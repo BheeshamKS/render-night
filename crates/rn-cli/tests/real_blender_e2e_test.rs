@@ -25,6 +25,18 @@ fn create_test_dir(name: &str) -> PathBuf {
     path
 }
 
+/// Real Blender tests share one machine's CPU and start several heavy headless
+/// Blender processes. Allowing them to run in parallel starves inspect's per-run
+/// timeout, so they take turns instead.
+static BLENDER_E2E_LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
+
+async fn blender_e2e_lock() -> tokio::sync::MutexGuard<'static, ()> {
+    BLENDER_E2E_LOCK
+        .get_or_init(|| tokio::sync::Mutex::new(()))
+        .lock()
+        .await
+}
+
 fn resolve_blender_cmd() -> Option<Vec<String>> {
     let blenders = discover_all_blenders(&[]);
     if let Some(b) = blenders.first() {
@@ -60,8 +72,40 @@ fn make_test_blend_script() -> PathBuf {
     path
 }
 
+/// Resolves a working Python interpreter.
+///
+/// Windows ships a `python3` execution-alias stub that fails instead of running
+/// Python, so `python3` cannot be assumed to work cross-platform.
+fn python_cmd() -> String {
+    for candidate in ["python3", "python", "py"] {
+        let works = Command::new(candidate)
+            .arg("--version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        if works {
+            return candidate.to_string();
+        }
+    }
+    panic!("No working Python interpreter found (tried python3, python, py)");
+}
+
+/// Builds a command that runs `tools/make-test-blend.py`, telling it which
+/// real Blender to use. Without this the script can only find `blender` on
+/// PATH, which never holds an installer-provided Blender on Windows.
+fn make_blend_cmd(script: &PathBuf, blender_cmd: &[String]) -> Command {
+    let mut cmd = Command::new(python_cmd());
+    cmd.arg(script);
+    if blender_cmd.len() == 1 {
+        cmd.env("RN_BLENDER_EXECUTABLE", &blender_cmd[0]);
+    }
+    cmd
+}
+
 #[tokio::test]
 async fn test_real_blender_e2e_render_pipeline() {
+    let _guard = blender_e2e_lock().await;
+
     let Some(blender_cmd) = resolve_blender_cmd() else {
         println!("SKIPPING: No real Blender installation found on test runner host.");
         return;
@@ -74,8 +118,7 @@ async fn test_real_blender_e2e_render_pipeline() {
 
     // 1. Generate real self-contained .blend file using tools/make-test-blend.py
     let make_script = make_test_blend_script();
-    let status = Command::new("python3")
-        .arg(&make_script)
+    let status = make_blend_cmd(&make_script, &blender_cmd)
         .arg(&test_blend)
         .status()
         .expect("Failed to execute make-test-blend.py");
@@ -259,6 +302,8 @@ async fn test_real_blender_e2e_render_pipeline() {
 
 #[tokio::test]
 async fn test_real_blender_preflight_missing_assets_classification() {
+    let _guard = blender_e2e_lock().await;
+
     let Some(blender_cmd) = resolve_blender_cmd() else {
         println!("SKIPPING: No real Blender installation found on test runner host.");
         return;
@@ -269,8 +314,7 @@ async fn test_real_blender_preflight_missing_assets_classification() {
 
     // 1. Create blend with 1 USED missing texture
     let used_blend = temp_dir.join("used.blend");
-    let status_used = Command::new("python3")
-        .arg(&make_script)
+    let status_used = make_blend_cmd(&make_script, &blender_cmd)
         .arg(&used_blend)
         .arg("--missing-used")
         .status()
@@ -279,8 +323,7 @@ async fn test_real_blender_preflight_missing_assets_classification() {
 
     // 2. Create blend with 1 UNUSED missing texture
     let unused_blend = temp_dir.join("unused.blend");
-    let status_unused = Command::new("python3")
-        .arg(&make_script)
+    let status_unused = make_blend_cmd(&make_script, &blender_cmd)
         .arg(&unused_blend)
         .arg("--missing-unused")
         .status()

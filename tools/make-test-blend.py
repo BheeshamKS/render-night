@@ -8,8 +8,38 @@ Produces a tiny self-contained .blend file for Render Night E2E testing:
 - Cycles or Eevee, 1 sample, fast render
 - Optional used and unused missing textures for pre-flight testing
 """
+import glob
 import os
+import shutil
 import sys
+
+
+def find_blender():
+    """Locate a Blender executable as a command list, or [] if none is found.
+
+    Portable across Linux, macOS and Windows: honours the
+    RN_BLENDER_EXECUTABLE override (set by the E2E tests), then PATH, then
+    flatpak, then the standard Windows install directory layout.
+    """
+    override = os.environ.get("RN_BLENDER_EXECUTABLE")
+    if override:
+        return [override]
+
+    on_path = shutil.which("blender")
+    if on_path:
+        return [on_path]
+
+    if os.name != "nt" and os.system("flatpak info org.blender.Blender > /dev/null 2>&1") == 0:
+        return ["flatpak", "run", "org.blender.Blender"]
+
+    if os.name == "nt":
+        program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
+        pattern = os.path.join(program_files, "Blender Foundation", "Blender *", "blender.exe")
+        installed = sorted(glob.glob(pattern), reverse=True)
+        if installed:
+            return [installed[0]]
+
+    return []
 
 try:
     import bpy
@@ -238,12 +268,8 @@ def main():
             print(f"Generated synthetic fixture: {crash_path}")
 
             # Find blender executable
-            blender_cmd = []
-            if os.system("which blender > /dev/null 2>&1") == 0:
-                blender_cmd = ["blender"]
-            elif os.system("flatpak info org.blender.Blender > /dev/null 2>&1") == 0:
-                blender_cmd = ["flatpak", "run", "org.blender.Blender"]
-            else:
+            blender_cmd = find_blender()
+            if not blender_cmd:
                 print(
                     "Warning: No blender executable found; generated only synthetic fixtures.",
                     file=sys.stderr,
@@ -284,12 +310,8 @@ def main():
             print("All 7 test fixtures generated successfully!")
             sys.exit(0)
 
-        blender_cmd = []
-        if os.system("which blender > /dev/null 2>&1") == 0:
-            blender_cmd = ["blender"]
-        elif os.system("flatpak info org.blender.Blender > /dev/null 2>&1") == 0:
-            blender_cmd = ["flatpak", "run", "org.blender.Blender"]
-        else:
+        blender_cmd = find_blender()
+        if not blender_cmd:
             print("Error: No blender executable found", file=sys.stderr)
             sys.exit(1)
 
