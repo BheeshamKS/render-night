@@ -13,7 +13,7 @@ pub use rn_core::queue::QueueStatus;
 use rn_core::queue::{QueueEngineHandle, QueueEvent};
 use rn_core::ranges::{FrameRangeConfig, FrameRangeMode, SimpleRange};
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
-use rn_core::schemas::inspect::InspectOutput;
+use rn_core::schemas::inspect::{InspectOutput, InspectScene};
 use rn_core::schemas::override_schema::OverrideMap;
 use rn_core::schemas::preflight::PreflightReport;
 use rn_core::schemas::preset::Preset;
@@ -2302,5 +2302,170 @@ impl AppState {
             created_at: 1732300000,
             updated_at: 1732300000,
         }];
+    }
+    pub fn job_scene(&self, job: &Job) -> Option<InspectScene> {
+        job.inspect.as_ref().and_then(|v| {
+            let out: Option<InspectOutput> = serde_json::from_value(v.clone()).ok();
+            out.and_then(|o| o.scenes.into_iter().next())
+        })
+    }
+
+    /// Set the frame-range mode for a job and recompute the effective range from
+    /// the scene when the mode is `SceneDefault` or `Custom` without a custom
+    /// expression. This is the stale-persisted-frame fix: a job reloaded from disk
+    /// no longer keeps whatever range was saved the last time it was touched — the
+    /// drawer always picks the range through these helpers, and `SceneDefault` always
+    /// reflects the scene's current frame range.
+    pub fn set_job_range_mode(&mut self, job_id: &str, mode: FrameRangeMode) {
+        let scene = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .and_then(|j| self.job_scene(j));
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            let (scene_start, scene_end, scene_step) = scene
+                .as_ref()
+                .map(|s| (s.frame_start, s.frame_end, s.frame_step.max(1)))
+                .unwrap_or((1, 1, 1));
+
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = mode;
+
+            match mode {
+                FrameRangeMode::SceneDefault => {
+                    // Stale-persisted-frame filter: recompute from the current scene.
+                    let step = scene_step.max(1);
+                    let (lo, hi) = if scene_start <= scene_end {
+                        (scene_start, scene_end)
+                    } else {
+                        (scene_end, scene_start)
+                    };
+                    let mut f = lo;
+                    let mut frames = Vec::new();
+                    while f <= hi {
+                        frames.push(f);
+                        f = match f.checked_add(step) {
+                            Some(next) => next,
+                            None => break,
+                        };
+                    }
+                    if let (Some(first), Some(last)) = (frames.first(), frames.last()) {
+                        job.range = SimpleRange {
+                            start: *first,
+                            end: *last,
+                            step,
+                        };
+                    }
+                }
+                FrameRangeMode::Simple => {
+                    // Keep the user-set range; do not regress it to the scene.
+                }
+                FrameRangeMode::Custom => {
+                    // If there is no custom expression yet, fall back to the scene range
+                    // so Custom mode is never empty the first time it is selected.
+                    if range_config.custom_expression.is_none() {
+                        range_config.custom_expression = Some(format!("{scene_start}-{scene_end}"));
+                        let step = scene_step.max(1);
+                        let (lo, hi) = if scene_start <= scene_end {
+                            (scene_start, scene_end)
+                        } else {
+                            (scene_end, scene_start)
+                        };
+                        let mut f = lo;
+                        let mut frames = Vec::new();
+                        while f <= hi {
+                            frames.push(f);
+                            f = match f.checked_add(step) {
+                                Some(next) => next,
+                                None => break,
+                            };
+                        }
+                        if let (Some(first), Some(last)) = (frames.first(), frames.last()) {
+                            job.range = SimpleRange {
+                                start: *first,
+                                end: *last,
+                                step,
+                            };
+                        }
+                    }
+                }
+                FrameRangeMode::SingleStill => {
+                    let single = range_config
+                        .single_still_frame
+                        .unwrap_or(scene_start)
+                        .max(1);
+                    range_config.single_still_frame = Some(single);
+                    job.range = SimpleRange {
+                        start: single,
+                        end: single,
+                        step: 1,
+                    };
+                }
+            }
+        }
+    }
+
+    /// Set a simple first/end/step range on a job. Switching to `Simple` mode
+    /// preserves the user's explicit choice and does not silently fall back to the
+    /// scene's range.
+    pub fn set_job_frame_range(&mut self, job_id: &str, start: i32, end: i32, step: i32) {
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            let step = step.max(1);
+            let (lo, hi) = if start <= end {
+                (start, end)
+            } else {
+                (end, start)
+            };
+            job.range = SimpleRange {
+                start: lo,
+                end: hi,
+                step,
+            };
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = FrameRangeMode::Simple;
+            range_config.simple = Some(SimpleRange {
+                start: lo,
+                end: hi,
+                step,
+            });
+        }
+    }
+
+    /// Render a single frame: the job's range becomes that one frame and the mode
+    /// is `SingleStill`.
+    pub fn set_job_single_frame(&mut self, job_id: &str, frame: i32) {
+        let frame = frame.max(1);
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            job.range = SimpleRange {
+                start: frame,
+                end: frame,
+                step: 1,
+            };
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = FrameRangeMode::SingleStill;
+            range_config.single_still_frame = Some(frame);
+        }
+    }
+
+    /// Replace the custom expression for a job in `Custom` mode.
+    pub fn set_job_custom_expression(&mut self, job_id: &str, expression: String) {
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = FrameRangeMode::Custom;
+            range_config.custom_expression = Some(expression);
+        }
     }
 }
