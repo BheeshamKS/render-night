@@ -13,8 +13,10 @@ fn test_tier_1_native_dialog_success_adds_files_directly() {
     let mock_dialog = Arc::new(MockFileDialog::with_blend_files(vec![sample_file.clone()]));
     state.file_dialog = mock_dialog.clone();
 
-    // Invoking prompt_add_blend_files should pick the file and add it immediately
+    // Invoking prompt_add_blend_files picks on a worker thread; the result lands
+    // on the next frame. wait_for_file_picker applies it deterministically.
     state.prompt_add_blend_files();
+    state.wait_for_file_picker();
 
     assert_eq!(mock_dialog.pick_blend_calls(), 1);
     assert_eq!(state.queue_state.jobs.len(), 1);
@@ -25,22 +27,23 @@ fn test_tier_1_native_dialog_success_adds_files_directly() {
 }
 
 #[test]
-fn test_tier_3_broken_portal_fallback_opens_in_app_browser() {
+fn test_cancelling_native_dialog_does_not_open_a_second_dialog() {
     let mut state = AppState::new();
-    // Empty mock dialog simulates a broken portal returning None
+    // Empty mock dialog simulates the user closing the picker without choosing
     let mock_dialog = Arc::new(MockFileDialog::new());
     state.file_dialog = mock_dialog.clone();
 
     assert_eq!(state.active_modal, None);
 
-    // When native/CLI dialog returns None, fallback engages: opens in-app browser
+    // Cancelling the OS dialog must cancel the action: no second, in-app browser
+    // and no surprise job is added.
     state.prompt_add_blend_files();
+    state.wait_for_file_picker();
 
     assert_eq!(mock_dialog.pick_blend_calls(), 1);
-    // Queue should not silently fail
-    assert!(
-        matches!(state.active_modal, Some(ModalState::FileBrowser(ref b)) if b.mode == FileBrowserMode::BlendFiles)
-    );
+    assert_eq!(state.active_modal, None);
+    assert_eq!(state.queue_state.jobs.len(), 0);
+    assert!(!state.picker_in_flight);
 }
 
 #[test]
@@ -147,13 +150,20 @@ fn test_in_app_browser_blender_executable_mode() {
     let mock_dialog = Arc::new(MockFileDialog::new());
     state.file_dialog = mock_dialog.clone();
 
-    // When locating blender fails via portal, opens in-app browser in BlenderExecutable mode
+    // Cancelling the native picker does not force the in-app browser open
     state.prompt_locate_blender();
+    state.wait_for_file_picker();
 
     assert_eq!(mock_dialog.pick_blender_calls(), 1);
-    assert!(
-        matches!(state.active_modal, Some(ModalState::FileBrowser(ref b)) if b.mode == FileBrowserMode::BlenderExecutable)
-    );
+    assert_eq!(state.active_modal, None);
+
+    // ...but the in-app browser stays reachable on demand
+    state.open_file_browser(FileBrowserMode::BlenderExecutable);
+
+    assert!(matches!(
+        state.active_modal,
+        Some(ModalState::FileBrowser(ref b)) if b.mode == FileBrowserMode::BlenderExecutable
+    ));
 
     // Select custom blender path
     let fake_blender = PathBuf::from("/opt/blender/blender");

@@ -14,7 +14,7 @@ use super::job_row::render_job_row;
 use super::preflight_banner::render_preflight_banner;
 use super::theme;
 use super::AppView;
-use crate::state::AppState;
+use crate::state::{AppState, FileBrowserMode};
 
 pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let has_jobs = !state.queue_state.jobs.is_empty();
@@ -111,33 +111,46 @@ fn render_empty_drop_zone(cx: &Context<AppView>) -> blenderui::element::Div {
                 .text_base()
                 .font_semibold()
                 .text_color(theme::TEXT_PRIMARY)
-                .child("Click '+ Add .blend' or Browse to select projects"),
+                .child("Add Blender projects to render"),
         )
         .child(
             span()
                 .text_xs()
                 .text_color(theme::TEXT_MUTED)
-                .child("Add Blender files to queue for background batch rendering"),
+                .child("Opens your system's file browser to pick .blend files"),
         )
         .child(
-            div().mt(px(8.0)).child(
-                Button()
-                    .id("btn-browse-blend")
-                    .child("+ Browse .blend Files")
-                    .on_click(cx.listener(|this, _event, _window, cx| {
-                        crate::trace_event!(
-                            "UI_EVENT",
-                            "click -> node: btn-browse-blend -> handler: prompt_add_blend_files [HANDLED]"
-                        );
-                        this.state.prompt_add_blend_files();
-                        cx.notify();
-                    })),
-            ),
-        )
-        .child(
-            span()
-                .text_xs()
-                .text_color(theme::TEXT_DIM)
-                .child("Tested on Blender 3.6 LTS, 4.2 LTS, 5.x · Automatic GPU/CPU detection"),
+            div()
+                .mt(px(8.0))
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(8.0))
+                .child(
+                    Button()
+                        .id("btn-browse-blend")
+                        .child("Choose .blend files…")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-browse-blend -> handler: prompt_add_blend_files [HANDLED]",
+                            );
+                            this.state.prompt_add_blend_files();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("btn-browse-manual")
+                        .child("Browse inside Render Night")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-browse-manual -> handler: open_file_browser [HANDLED]",
+                            );
+                            this.state.open_file_browser(FileBrowserMode::BlendFiles);
+                            cx.notify();
+                        })),
+                ),
         )
 }

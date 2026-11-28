@@ -181,6 +181,12 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         cx.draw(win_id);
         assert_eq!(mock_dialog.pick_blend_calls(), 1);
 
+        // The native picker runs on a worker thread; wait for it so the result is
+        // applied before the next assertion.
+        view_handle.update(cx, |this, _window, _cx| {
+            this.state.wait_for_file_picker();
+        });
+
         // 3. Toolbar "+ Add .blend" button
         let btn_add = cx
             .element_bounds(win_id, "btn-add-blend")
@@ -188,6 +194,10 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         cx.simulate_click(win_id, btn_add.origin.x + 5.0, btn_add.origin.y + 5.0);
         cx.draw(win_id);
         assert_eq!(mock_dialog.pick_blend_calls(), 2);
+
+        view_handle.update(cx, |this, _window, _cx| {
+            this.state.wait_for_file_picker();
+        });
 
         // 4. Expand / Collapse Monitor Dock and Tabs
         let btn_toggle_dock = cx

@@ -137,7 +137,7 @@ impl FileBrowserState {
             let is_dir = meta.is_dir();
             let size = meta.len();
             let size_str = if is_dir {
-                "—".to_string()
+                "â€”".to_string()
             } else if size < 1024 {
                 format!("{} B", size)
             } else if size < 1024 * 1024 {
@@ -326,10 +326,22 @@ pub struct AppState {
     pub engine_handle: Option<QueueEngineHandle>,
     pub inspect_tx: std::sync::mpsc::Sender<InspectResultMsg>,
     pub inspect_rx: InspectReceiver,
+    // Native file picker: runs on a worker thread so the OS dialog stays responsive
+    pub picker_tx: std::sync::mpsc::Sender<PickerResultMsg>,
+    pub picker_rx: PickerReceiver,
+    pub picker_in_flight: bool,
 }
 
 pub type InspectResultMsg = (String, Result<InspectOutput, String>);
 pub type InspectReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<InspectResultMsg>>>;
+/// Result of a native OS file-picker run executed off the UI thread.
+#[derive(Debug, Clone)]
+pub enum PickerResultMsg {
+    BlendFiles(Option<Vec<PathBuf>>),
+    BlenderExecutable(Option<PathBuf>),
+}
+
+pub type PickerReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<PickerResultMsg>>>;
 
 impl Default for AppState {
     fn default() -> Self {
@@ -340,6 +352,8 @@ impl Default for AppState {
 impl AppState {
     pub fn new() -> Self {
         let (inspect_tx, inspect_rx) = std::sync::mpsc::channel();
+        let (picker_tx, picker_rx) = std::sync::mpsc::channel();
+
         Self {
             queue_state: QueueState {
                 version: 1,
@@ -378,7 +392,7 @@ impl AppState {
             custom_blender_paths: Vec::new(),
             default_samples: 128,
             default_resolution_pct: 100.0,
-            compute_device_preference: "GPU · OptiX".to_string(),
+            compute_device_preference: "GPU Â· OptiX".to_string(),
             crash_retry_policy: "retry_then_cpu_fallback".to_string(),
             background_thread_limit: 4,
             memory_cache_budget_gb: 4,
@@ -396,6 +410,10 @@ impl AppState {
             file_dialog: default_dialog_service(),
             engine_handle: None,
             inspect_tx,
+            // Native file picker wiring
+            picker_tx,
+            picker_rx: Arc::new(std::sync::Mutex::new(picker_rx)),
+            picker_in_flight: false,
             inspect_rx: Arc::new(std::sync::Mutex::new(inspect_rx)),
         }
     }
@@ -1540,34 +1558,12 @@ impl AppState {
 
     /// Prompt user to add .blend files via file dialog service
     pub fn prompt_add_blend_files(&mut self) {
-        crate::trace_event!(
-            "FILE_PICKER",
-            "invoking file dialog service for .blend files"
+        self.start_picker(
+            "rn-file-picker",
+            PickerResultMsg::BlendFiles(None),
+            |dialog| PickerResultMsg::BlendFiles(dialog.pick_blend_files()),
         );
-        let files = self.file_dialog.pick_blend_files();
-        match &files {
-            Some(f) => {
-                crate::trace_event!(
-                    "FILE_PICKER",
-                    "file dialog returned {} file(s): {:?}",
-                    f.len(),
-                    f
-                );
-            }
-            None => {
-                crate::trace_event!(
-                    "FILE_PICKER",
-                    "file dialog returned None (cancelled or portal error) [FALLBACK TO IN-APP BROWSER]"
-                );
-            }
-        }
-        if let Some(files) = files {
-            self.add_blend_files(files);
-        } else {
-            self.open_file_browser(FileBrowserMode::BlendFiles);
-        }
     }
-
     /// Open built-in in-app BUI file browser dialog
     pub fn open_file_browser(&mut self, mode: FileBrowserMode) {
         crate::trace_event!(
@@ -1610,16 +1606,90 @@ impl AppState {
     }
 
     /// Prompt user to locate a Blender executable via file dialog service
-    pub fn prompt_locate_blender(&mut self) {
-        crate::trace_event!(
-            "FILE_PICKER",
-            "invoking file dialog service to locate blender"
-        );
-        if let Some(exe_path) = self.file_dialog.pick_blender_executable() {
-            self.add_custom_blender_path(exe_path);
-        } else {
-            self.open_file_browser(FileBrowserMode::BlenderExecutable);
+    /// Run one native picker off the UI thread and deliver its result through
+    /// `picker_rx`. `cancelled` is sent if the dialog thread dies, so the app can
+    /// never stay stuck believing a picker is still open.
+    fn start_picker(
+        &mut self,
+        thread_name: &'static str,
+        cancelled: PickerResultMsg,
+        run: impl FnOnce(Arc<dyn FileDialogService>) -> PickerResultMsg + Send + 'static,
+    ) {
+        if self.picker_in_flight {
+            self.add_toast("A file picker is already open.", None);
+            return;
         }
+        crate::trace_event!("FILE_PICKER", "opening native picker on {}", thread_name);
+        self.picker_in_flight = true;
+        let dialog = self.file_dialog.clone();
+        let tx = self.picker_tx.clone();
+        let spawned = std::thread::Builder::new()
+            .name(thread_name.to_string())
+            .spawn(move || {
+                let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
+                    .unwrap_or(cancelled);
+                let _ = tx.send(msg);
+            });
+        if spawned.is_err() {
+            self.picker_in_flight = false;
+            self.add_toast("Could not start the file picker.", None);
+        }
+    }
+
+    /// Drain finished native pickers and apply their result (called every frame).
+    pub fn poll_file_picker(&mut self) {
+        if !self.picker_in_flight {
+            return;
+        }
+        let mut pending = Vec::new();
+        if let Ok(rx) = self.picker_rx.lock() {
+            while let Ok(msg) = rx.try_recv() {
+                pending.push(msg);
+            }
+        }
+        for msg in pending {
+            self.apply_picker_result(msg);
+        }
+    }
+
+    /// Block until the pending native picker finishes (tests & automation only).
+    pub fn wait_for_file_picker(&mut self) {
+        let msg = self
+            .picker_rx
+            .lock()
+            .ok()
+            .and_then(|rx| rx.recv_timeout(std::time::Duration::from_secs(120)).ok());
+        if let Some(msg) = msg {
+            self.apply_picker_result(msg);
+        }
+    }
+
+    fn apply_picker_result(&mut self, msg: PickerResultMsg) {
+        self.picker_in_flight = false;
+        match msg {
+            PickerResultMsg::BlendFiles(Some(files)) if !files.is_empty() => {
+                self.add_blend_files(files);
+            }
+            // Cancelling the OS dialog cancels the action. We deliberately do not
+            // open Render Night's own browser here: that surprised users with a
+            // second, different file dialog they never asked for.
+            PickerResultMsg::BlendFiles(_) => {
+                self.add_toast("No .blend files selected.", None);
+            }
+            PickerResultMsg::BlenderExecutable(Some(exe)) => self.add_custom_blender_path(exe),
+            PickerResultMsg::BlenderExecutable(None) => {
+                self.add_toast("No Blender executable selected.", None);
+            }
+        }
+    }
+
+    /// Prompt user to locate a Blender executable via file dialog service
+    pub fn prompt_locate_blender(&mut self) {
+        self.start_picker(
+            "rn-exe-picker",
+            PickerResultMsg::BlenderExecutable(None),
+            |dialog| PickerResultMsg::BlenderExecutable(dialog.pick_blender_executable()),
+        );
     }
 
     /// Add a custom Blender executable path
@@ -1951,7 +2021,7 @@ impl AppState {
             let frames_count = (job.range.end - job.range.start + 1).max(1);
             let engine = job.engine.as_deref().unwrap_or("Cycles");
             return format!(
-                "Basic Mode (using file defaults) • Frames {}-{} ({}f) • {}",
+                "Basic Mode (using file defaults) â€¢ Frames {}-{} ({}f) â€¢ {}",
                 job.range.start, job.range.end, frames_count, engine
             );
         }
@@ -1999,7 +2069,7 @@ impl AppState {
         };
 
         format!(
-            "Scene: {} | Frames: {}..{} ({} f) | {}x{} ({:.0}%) | {} · {} ({} spl) | Output: {}",
+            "Scene: {} | Frames: {}..{} ({} f) | {}x{} ({:.0}%) | {} Â· {} ({} spl) | Output: {}",
             scene_name,
             job.range.start,
             job.range.end,
@@ -2029,7 +2099,7 @@ impl AppState {
         let p2 = scenes_dir.join(
             "production_render_shot_042_sequence_lighting_final_v098_with_compositing_passes.blend",
         );
-        let p3 = scenes_dir.join("منظر_رینڈر_رات_01.blend");
+        let p3 = scenes_dir.join("Ù…Ù†Ø¸Ø±_Ø±ÛŒÙ†ÚˆØ±_Ø±Ø§Øª_01.blend");
 
         std::fs::write(&p1, b"BLENDER_V402").ok();
         std::fs::write(&p2, b"BLENDER_V402").ok();
@@ -2042,7 +2112,7 @@ impl AppState {
                 .unwrap_or("/scenes/archviz_living_room_cycles.blend"),
             1,
             250,
-            "GPU · OptiX",
+            "GPU Â· OptiX",
             "CYCLES",
             None,
         );
@@ -2054,15 +2124,16 @@ impl AppState {
                 .unwrap_or("/scenes/production_render_shot_042.blend"),
             100,
             180,
-            "GPU · CUDA",
+            "GPU Â· CUDA",
             "CYCLES",
             None,
         );
 
         // Job 3: Non-Latin filenames (Urdu)
         let _j3 = self.add_job(
-            "منظر_رینڈر_رات_01.blend",
-            p3.to_str().unwrap_or("/scenes/منظر_رینڈر_رات_01.blend"),
+            "Ù…Ù†Ø¸Ø±_Ø±ÛŒÙ†ÚˆØ±_Ø±Ø§Øª_01.blend",
+            p3.to_str()
+                .unwrap_or("/scenes/Ù…Ù†Ø¸Ø±_Ø±ÛŒÙ†ÚˆØ±_Ø±Ø§Øª_01.blend"),
             1,
             120,
             "CPU",
@@ -2142,7 +2213,7 @@ impl AppState {
                 total_time_seconds: 288.4,
                 average_frame_time_seconds: 1.20,
                 engine: "CYCLES".to_string(),
-                device: "GPU · OptiX".to_string(),
+                device: "GPU Â· OptiX".to_string(),
                 result: HistoryResult::Completed,
                 failed_frames: Vec::new(),
                 output_path: "/renders/shot12_####.png".to_string(),
@@ -2160,7 +2231,7 @@ impl AppState {
                 total_time_seconds: 396.0,
                 average_frame_time_seconds: 2.20,
                 engine: "CYCLES".to_string(),
-                device: "GPU · CUDA".to_string(),
+                device: "GPU Â· CUDA".to_string(),
                 result: HistoryResult::CompletedWithWarnings,
                 failed_frames: Vec::new(),
                 output_path: "/renders/turntable_####.exr".to_string(),
@@ -2224,7 +2295,7 @@ impl AppState {
             name: "Production High-Quality Cycles".to_string(),
             description: Some("512 samples, 100% resolution for final deliverables".to_string()),
             overrides: p1_overrides,
-            device: Some("GPU · OptiX".to_string()),
+            device: Some("GPU Â· OptiX".to_string()),
             engine: Some("CYCLES".to_string()),
             output_dir: Some("//renders/final/".to_string()),
             output_pattern: Some("{scene}_{camera}_####.png".to_string()),

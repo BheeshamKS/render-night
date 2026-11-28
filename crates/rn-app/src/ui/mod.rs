@@ -54,6 +54,7 @@ impl Render for AppView {
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
         crate::watchdog::record_ui_tick();
+        self.state.poll_file_picker();
         self.state.poll_inspect_results();
         html()
             .styled()
@@ -61,7 +62,7 @@ impl Render for AppView {
                 head()
                     .child(title().child("Render Night"))
                     .child(style().child(
-                        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #181818; overflow: hidden; }"
+                        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #181818; overflow: hidden; }",
                     )),
             )
             .child(
