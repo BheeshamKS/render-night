@@ -63,7 +63,7 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         )
         // Slide-Over Job Editor Drawer (when a job is being edited)
         .child(if let Some(job) = editing_job {
-            render_job_editor(job, state)
+            render_job_editor(job, cx)
         } else {
             div()
         })

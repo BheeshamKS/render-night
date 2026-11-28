@@ -4,14 +4,15 @@
 use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
+use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
-use crate::state::AppState;
+use crate::AppView;
 use rn_core::schemas::inspect::{InspectOutput, RnaPropertyMeta};
 use rn_core::schemas::queue_state::Job;
 
-pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Div {
+pub fn render_job_editor(job: &Job, _cx: &Context<AppView>) -> blenderui::element::Div {
     let inspect_scene = job.inspect.as_ref().and_then(|v| {
         let out: Option<InspectOutput> = serde_json::from_value(v.clone()).ok();
         out.and_then(|o| o.scenes.into_iter().next())
