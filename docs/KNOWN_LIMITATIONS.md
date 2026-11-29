@@ -59,3 +59,20 @@ This document comprehensively records all known technical limitations, design bo
 ## 8. Pre-Render Hook Execution Scope
 - **Limitation**: Pre-render Python hooks run arbitrary Python code within Blender's runtime environment.
 - **Behavior**: Marked explicitly in the UI as **Advanced / Trusted Code Only**. Render Night executes the hook before starting the render range; any runtime exceptions raised by the hook immediately halt the job and report the error.
+
+---
+
+## 9. No Enforced Minimum Window Size
+- **Limitation**: The layout is designed for ≥1100×700, but the window cannot enforce that floor.
+- **Why**: `WindowOptions.window_min_size` in BUI 0.5.1 breaks the platform resize path on Windows — the window grows while the render surface keeps its old size, leaving an unpainted band. The field was tried and reverted.
+- **Behaviour**: The toolbar keeps one line and file names keep their space at narrow widths, so the layout degrades instead of collapsing, but below ~980×700 secondary chips and actions are clipped.
+
+## 10. Row Selection Cannot Be Started With the Mouse
+- **Limitation**: The bulk action bar and its seven actions exist, but nothing in the queue can currently be selected by clicking.
+- **Why**: BUI's `Checkbox` paints its own state and consumes the press, so the `.on_click` handler never runs; a wrapper `div` (with an `id`) around it inside `uniform_list` does not receive the click either. Verified with a temporary log: the handler is never invoked.
+- **Behaviour**: Selection works when set programmatically (the headless audit uses `select_all()`), and the bar then renders and its buttons work. A replacement control (plain button styled as a checkbox) is needed.
+
+## 11. No Text Shaping or Bidi for Non-Latin File Names
+- **Limitation**: Urdu/Arabic scene names render with the correct glyphs but as isolated letters, left to right.
+- **Why**: The bundled text renderer has no HarfBuzz-style shaping or bidi pass; only glyph fallback is available (`init_fonts` now loads a platform Arabic face).
+- **Behaviour**: Names are readable and no longer tofu boxes, but joining and direction are wrong until the renderer gains shaping.
