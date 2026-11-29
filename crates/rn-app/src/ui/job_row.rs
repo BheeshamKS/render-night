@@ -113,12 +113,29 @@ pub fn render_job_row(
                                 .min_w(px(0.0))
                                 .child({
                                     let jid = job.id.clone();
-                                    // BUI's Checkbox paints its own tick and swallows
-                                    // the click, so the handler has to live on a
-                                    // wrapper.
-                                    div()
-                                        .id(format!("chk-wrap-{}", job.id))
+                                    // BUI's Checkbox paints its own tick and eats the
+                                    // press, and a plain div inside uniform_list never
+                                    // receives one. A Button with a text tick is the
+                                    // only control the list reliably hit-tests.
+                                    Button()
+                                        .id(format!("btn-select-{}", job.id))
                                         .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(4.0))
+                                        .py(px(1.0))
+                                        .rounded_sm()
+                                        .border_1()
+                                        .bg(if is_selected {
+                                            theme::ACCENT_BLUE
+                                        } else {
+                                            theme::BG_PANEL_ALT
+                                        })
+                                        .border_color(if is_selected {
+                                            theme::ACCENT_BLUE
+                                        } else {
+                                            theme::BORDER_LIGHT
+                                        })
+                                        .text_color(theme::TEXT_PRIMARY)
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
                                             weak.update(app, |this, cx| {
@@ -131,11 +148,7 @@ pub fn render_job_row(
                                             });
                                             app.notify_all();
                                         })
-                                        .child(
-                                            Checkbox()
-                                                .id(format!("chk-job-{}", job.id))
-                                                .checked(is_selected),
-                                        )
+                                        .child(if is_selected { "\u{2713}" } else { " " })
                                 })
                                 .child({
                                     // Block-level + min_w(0) is what makes `.truncate()`
