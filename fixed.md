@@ -1,6 +1,6 @@
 # Render Night — fixes applied against `bugs.md`
 
-Branch: `fix/ship-working-app` · Base for this work: `140fce9` (previous turn) · Date: 2026-11-29
+Branch: `fix/ship-working-app` · Base for this work: `140fce9` · Updated 2026-11-29 (second pass: selection, BUG-02, BUG-03)
 
 This file reports only what was **changed and checked**. Nothing here is inferred from reading code alone: each row names the evidence. Items that are still broken are in [Still open](#still-open).
 
@@ -21,12 +21,24 @@ This file reports only what was **changed and checked**. Nothing here is inferre
 | **UI-48** | Queue and Settings used the same three-line glyph; History looked like an alert dot | History is now a clock face with hands; Settings is a three-track slider bank with offset knobs | Captured the rail at 1280×800: four visually distinct icons |
 | **UI-15 / UI-16 / UI-59** | Expanding ALL SETTINGS pushed content past the window bottom with no scroller; field order changed between renders | The panel body is now `flex_1` + `min_h(0)` + `overflow_y_scroll` (header outside the scroller); RNA maps are iterated in sorted key order | Structure verified by reopening the drawer repeatedly: the field order is identical every time. The scroll gesture itself was **not** exercised |
 
+## 1b. Second pass — selection, start guard, resume
+
+| Report ID | What was wrong | What changed | Evidence from the running app |
+|---|---|---|---|
+| **BUG-09** | Nothing in the queue could be selected, so the bulk bar never appeared | Root cause found: BUI's `Checkbox` paints its own tick and **consumes the press**, and a wrapper `div` inside `uniform_list` is never hit-tested. The tick is now a text `Button` (`btn-select-<job>`) that the list does register | Clicked two rows → "2 job(s) selected", both rows tinted; then `Set EEVEE` → both summaries switched to `EEVEE` with a `1 modified` chip while the unselected row stayed on Cycles |
+| **BUG-02** | Start Queue with no Blender flipped the queue to Running and left job 1 "Rendering" at 0 % forever | Two causes: the GUI **never constructed the queue engine**, and `start_queue` never checked that Blender existed. The engine is now attached (own runtime, event bridge, repaint on event) and a start refuses with a toast when no candidate binary can be launched. An explicit `RN_BLENDER_BIN` is authoritative — no silent fallback. `Stop` no longer claims Idle before the engine confirms it | With `RN_BLENDER_BIN=/no/such/blender`: Start Queue ⇒ toast "No Blender found…", queue stays **Idle**, all rows stay Queued, no Active row. With a launchable binary (the mock) the same click actually renders: `Rendering`, monitor `Frame 240/250 · Sample 64/128`, and the run completed all three jobs to `Completed` with history entries |
+| **BUG-03** | Resume left the job Paused while the queue said Running | The UI no longer marks jobs Active before the engine starts them (that also made the engine skip job 1); resume now revives the paused job explicitly, and Stop → Stopping → Idle follows the engine | Pause ⇒ row `Paused`, counter frozen at 88/250. Resume ⇒ row reads **Rendering** again. Caveat: under `rn-mock-blender` the child render does not actually continue (frame stays 88) because the mock ignores the runner's `control.json`; see `docs/KNOWN_LIMITATIONS.md` §11 |
+
+Supporting change: `QueueEngine` now reports `Idle` when `Stop` arrives with nothing running (it used to park in `Stopping` forever), and the UI shows a disabled "Stopping…" label instead of a Start button during that window.
+
+Tests: `test_start_refuses_without_a_runnable_blender` added; the acceptance test now asserts the engine-driven `JobStart` transition and the resume assertion checks the row reads `Active`. The tests that start a queue point `RN_BLENDER_BIN` at the workspace mock under a process-wide lock so they no longer depend on the host having Blender.
+
 ## 2. Fixed, checked by build/headless render only
 
 | Report ID | Change | Evidence |
 |---|---|---|
 | UI-07 / UI-09 | Truncation now happens at a usable boundary instead of collapsing to nothing | Captures at 1280 and 980 show full-length names clipped at the row edge |
-| BUG-09 (partial) | The bulk bar's seven buttons are wired (`bulk_set_engine`, `bulk_set_samples`, `bulk_set_resolution_percentage`, `bulk_reset_overrides`, `bulk_remove_with_undo`, `deselect_all`) | Headless audit with `select_all()` renders the bar and all seven buttons; the live bar still cannot be reached because selection itself is broken (see open) |
+| BUG-09 | The bulk bar's seven buttons are wired (`bulk_set_engine`, `bulk_set_samples`, `bulk_set_resolution_percentage`, `bulk_reset_overrides`, `bulk_remove_with_undo`, `deselect_all`) | Headless audit with `select_all()` renders the bar; the live path is covered in §1b after the selection control was replaced |
 | Repo hygiene | Removed `job_editor_COMMIT2.rs`, `job_editor_HEAD_backup.rs`, orphan `option.rs`, `state_commit1_blocks/`, `state_commit2_helpers.txt` and six one-shot splice scripts from `src/` | `cargo build` green afterwards; `src/ui` now contains only modules referenced by `mod.rs` |
 
 ## 3. Commits
@@ -40,6 +52,9 @@ This file reports only what was **changed and checked**. Nothing here is inferre
 60f7b90  feat(editor): make the job drawer functional and closable
 0d4e4af  feat(ui): wire history actions, bulk actions and distinct nav icons
 f87de32  chore(repo): drop dead build scaffolding and refresh audit screenshots
+c7ffd41  docs: report the verified fixes and the remaining defects
+b71216d  fix(ui): give each queue row a selectable tick that receives clicks
+f0a5ad8  fix(queue): start the real engine and stop faking a render
 ```
 
 Every commit passed `cargo fmt --check`, `cargo clippy -p rn-app --all-targets -- -D warnings` and `cargo test -p rn-app`. The last full run executed every test binary in the workspace — 9, 10, 11, 2, 6, 7, 7, 4 and 5 tests — with 0 failures. Note: the gates must be run with the GUI **closed** — a running `render-night-gui.exe` locks the binary and `cargo` fails with "Access is denied", which silently skips the tests.
@@ -59,9 +74,6 @@ Not attempted in this pass, in the order I would take them next:
 
 | Report ID | Issue | Note |
 |---|---|---|
-| **BUG-09** | Selection cannot be started — BUI's `Checkbox` swallows the press and a wrapper inside `uniform_list` never receives it (confirmed with a temporary log) | Needs a replacement control (button styled as a checkbox). The bar and its actions are already wired and correct |
-| **BUG-02** | `Start Queue` enters Running with no Blender and hangs at 0 % | Needs a pre-start check that resolves a Blender executable and refuses with a dialog |
-| **BUG-03** | Resume leaves the job Paused while the queue reports Running | State transition fix |
 | **BUG-06 / UI-42** | `✕ 📁 📄 ⌂` still render as tofu in the file browser and modal headers | Needs vector glyphs instead of emoji |
 | **UI-44** | File-browser empty-state buttons paint over the modal | Modal mounting/z-order |
 | **BUG-15 / BUG-16 / BUG-17** | Tools cards, most Settings controls and the clipped About section are still inert | Settings About is a scroll-container issue like the drawer; Tools needs the sequence player / presets / converter entry points wired |
@@ -69,6 +81,7 @@ Not attempted in this pass, in the order I would take them next:
 | **BUG-18** | Toasts still never expire (`expires_at` is written, never read) | Needs a repaint source to retire them |
 | **BUG-19 / UI-53** | Duplicate `btn-toggle-dock` id, Expand dock inert | |
 | **UI-46** | Shortcuts modal opened once and then refused to reopen | Needs the modal state traced |
+| **BUG-03 residual** | A resumed render does not actually continue under the mock (frame stays put) | The state fix is in; the child-process resume needs a real Blender run to confirm (`docs/KNOWN_LIMITATIONS.md` §11) |
 | **UI-39 / UI-52 / UI-56–58** | Settings About clipping, monitor-bar emphasis, type scale, corner radii, contrast | Polish pass |
 | **UI-54** (root) | No minimum window size is enforced | Not fixable in-app: `window_min_size` breaks resizing in BUI 0.5.1 (`docs/KNOWN_LIMITATIONS.md` §9). The layout now degrades instead of collapsing, which is the symptom-level fix |
 

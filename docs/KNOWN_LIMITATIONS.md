@@ -67,12 +67,15 @@ This document comprehensively records all known technical limitations, design bo
 - **Why**: `WindowOptions.window_min_size` in BUI 0.5.1 breaks the platform resize path on Windows — the window grows while the render surface keeps its old size, leaving an unpainted band. The field was tried and reverted.
 - **Behaviour**: The toolbar keeps one line and file names keep their space at narrow widths, so the layout degrades instead of collapsing, but below ~980×700 secondary chips and actions are clipped.
 
-## 10. Row Selection Cannot Be Started With the Mouse
-- **Limitation**: The bulk action bar and its seven actions exist, but nothing in the queue can currently be selected by clicking.
-- **Why**: BUI's `Checkbox` paints its own state and consumes the press, so the `.on_click` handler never runs; a wrapper `div` (with an `id`) around it inside `uniform_list` does not receive the click either. Verified with a temporary log: the handler is never invoked.
-- **Behaviour**: Selection works when set programmatically (the headless audit uses `select_all()`), and the bar then renders and its buttons work. A replacement control (plain button styled as a checkbox) is needed.
+## 10. List Rows Are Only Hit-Tested Through Buttons
+- **Limitation**: Inside `uniform_list`, only `Button` widgets receive clicks. A `div` with an `id` and an `on_click`, and BUI's `Checkbox` (which paints its own state and consumes the press), never fire.
+- **Behaviour**: Every interactive element inside a queue row — including the selection tick, which is a text `Button` — must be a Button. Nested non-button hit areas should be assumed dead until this is fixed upstream.
 
-## 11. No Text Shaping or Bidi for Non-Latin File Names
+## 11. Resuming a Paused Render Is Unverified
+- **Limitation**: Pausing a live render works (the row turns Paused and the frame counter stops), and a resume restores the row to Rendering, but the child render did not continue under `rn-mock-blender`: the frame stayed at 88/250 while the toolbar showed Resume.
+- **Why unknown**: Pause/resume is applied by the runner through `control.json`; the mock does not read that file, so the resume path cannot be exercised against it. Needs a real Blender render to confirm the child process actually continues.
+
+## 12. No Text Shaping or Bidi for Non-Latin File Names
 - **Limitation**: Urdu/Arabic scene names render with the correct glyphs but as isolated letters, left to right.
 - **Why**: The bundled text renderer has no HarfBuzz-style shaping or bidi pass; only glyph fallback is available (`init_fonts` now loads a platform Arabic face).
 - **Behaviour**: Names are readable and no longer tofu boxes, but joining and direction are wrong until the renderer gains shaping.
