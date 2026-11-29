@@ -21,31 +21,46 @@ pub use tracer::EventTracer;
 pub use ui::AppView;
 pub use watchdog::{is_stalled, last_ui_tick, record_ui_tick, start_watchdog, stop_watchdog};
 
-/// Initialize system fallback fonts if available
-pub fn init_fonts() {
-    let dejavu = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-    if let Ok(bytes) = std::fs::read(dejavu) {
-        unsafe {
-            let fam = std::ffi::CString::new("dejavu").unwrap();
-            blenderui_sys::BUI_text_add_font(
-                fam.as_ptr(),
-                0,
-                bytes.as_ptr() as *const _,
-                bytes.len() as i32,
-            );
+/// Register the first readable font file as `family`. Returns true on success.
+fn register_font(family: &str, candidates: &[&str]) -> bool {
+    for path in candidates {
+        if let Ok(bytes) = std::fs::read(path) {
+            if let Ok(fam) = std::ffi::CString::new(family) {
+                unsafe {
+                    blenderui_sys::BUI_text_add_font(
+                        fam.as_ptr(),
+                        0,
+                        bytes.as_ptr() as *const _,
+                        bytes.len() as i32,
+                    );
+                }
+                return true;
+            }
         }
     }
+    false
+}
 
-    let noto_arabic = "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf";
-    if let Ok(bytes) = std::fs::read(noto_arabic) {
-        unsafe {
-            let fam = std::ffi::CString::new("arabic").unwrap();
-            blenderui_sys::BUI_text_add_font(
-                fam.as_ptr(),
-                0,
-                bytes.as_ptr() as *const _,
-                bytes.len() as i32,
-            );
-        }
-    }
+/// Initialize system fallback fonts if available.
+///
+/// The only non-Latin text the UI shows is scene filenames, so the fallback is
+/// best-effort: DejaVu for symbols, an Arabic/Urdu-capable face for those names.
+pub fn init_fonts() {
+    register_font(
+        "dejavu",
+        &[
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            r"C:\Windows\Fonts\seguisym.ttf",
+        ],
+    );
+    register_font(
+        "arabic",
+        &[
+            "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+            r"C:\Windows\Fonts\segoeui.ttf",
+            r"C:\Windows\Fonts\tahoma.ttf",
+            r"C:\Windows\Fonts\arial.ttf",
+        ],
+    );
 }
