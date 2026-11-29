@@ -52,16 +52,19 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                         .flex_row()
                         .items_center()
                         .gap(px(6.0))
+                        .flex_shrink_0()
                         .child(
                             span()
                                 .text_sm()
                                 .font_bold()
+                                .whitespace_nowrap()
                                 .text_color(theme::TEXT_PRIMARY)
                                 .child("RENDER NIGHT"),
                         )
                         .child(
                             span()
                                 .text_xs()
+                                .whitespace_nowrap()
                                 .px(px(4.0))
                                 .py(px(1.0))
                                 .rounded_sm()
@@ -167,6 +170,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                         .child(
                             span()
                                 .text_xs()
+                                .whitespace_nowrap()
                                 .text_color(theme::TEXT_MUTED)
                                 .child("When finished:"),
                         )

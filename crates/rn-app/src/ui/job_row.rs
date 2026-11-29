@@ -129,13 +129,22 @@ pub fn render_job_row(
                                         })
                                 })
                                 .child({
+                                    // Block-level + min_w(0) is what makes `.truncate()`
+                                    // actually ellipsize inside the flex row instead of
+                                    // the row clipping the text at its edge.
                                     let mut s = span()
+                                        .block()
+                                        .flex_1()
+                                        .min_w(px(0.0))
                                         .text_sm()
                                         .font_semibold()
                                         .text_color(theme::TEXT_PRIMARY)
                                         .truncate();
+                                    // Non-Latin names need a face that has the glyphs;
+                                    // DejaVu is Latin-only, the "arabic" family is the
+                                    // best match available on the host.
                                     if job.name.chars().any(|c| (c as u32) > 0x0590) {
-                                        s = s.font_family("dejavu");
+                                        s = s.font_family("arabic");
                                     }
                                     s.child(job.name.clone())
                                 }),
@@ -293,39 +302,57 @@ pub fn render_job_row(
                 )
                 // Line 2: Effective-settings summary
                 .child(
-                    div().flex().flex_row().items_center().pl(px(26.0)).child(
-                        span()
-                            .text_xs()
-                            .text_color(theme::TEXT_MUTED)
-                            .truncate()
-                            .child(summary),
-                    ),
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .pl(px(26.0))
+                        .child(
+                            span()
+                                .block()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .text_xs()
+                                .text_color(theme::TEXT_MUTED)
+                                .truncate()
+                                .child(summary),
+                        ),
                 ),
         )
-        // Bottom edge progress bar (Full width along bottom border)
+        // Bottom edge progress bar: only shown once the job has actually
+        // started. A Queued row with a 35% bar reads as a lie.
         .child(
-            div().w_full().h(px(4.0)).bg(theme::BG_INPUT).child(
+            if matches!(
+                job.status,
+                JobStatus::Active | JobStatus::Paused | JobStatus::Done | JobStatus::Failed
+            ) {
+                div().w_full().h(px(4.0)).bg(theme::BG_INPUT).child(
+                    div()
+                        .h_full()
+                        .style(format!(
+                            "width: {:.1}%;",
+                            (job.progress.clamp(0.0, 1.0) * 100.0).max(
+                                if job.status == JobStatus::Active {
+                                    2.0
+                                } else {
+                                    0.0
+                                }
+                            )
+                        ))
+                        .bg(if job.status == JobStatus::Failed {
+                            theme::ACCENT_RED
+                        } else if job.status == JobStatus::Active {
+                            theme::ACCENT_GREEN
+                        } else if job.status == JobStatus::Done {
+                            theme::STATUS_DONE_TEXT
+                        } else {
+                            theme::STATUS_QUEUED_TEXT
+                        }),
+                )
+            } else {
                 div()
-                    .h_full()
-                    .style(format!(
-                        "width: {:.1}%;",
-                        (job.progress.clamp(0.0, 1.0) * 100.0).max(
-                            if job.status == JobStatus::Active {
-                                2.0
-                            } else {
-                                0.0
-                            }
-                        )
-                    ))
-                    .bg(if job.status == JobStatus::Failed {
-                        theme::ACCENT_RED
-                    } else if job.status == JobStatus::Active {
-                        theme::ACCENT_GREEN
-                    } else if job.status == JobStatus::Done {
-                        theme::STATUS_DONE_TEXT
-                    } else {
-                        theme::STATUS_QUEUED_TEXT
-                    }),
-            ),
+            },
         )
 }
