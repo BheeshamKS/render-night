@@ -4,11 +4,18 @@
 use std::path::Path;
 
 use blenderui::geometry::{px, Bounds, Point, Size};
-use blenderui::window::{Application, TitlebarOptions, WindowBounds, WindowOptions};
+use blenderui::window::{Application, TitlebarOptions, WeakEntity, WindowBounds, WindowOptions};
 
 use rn_app::screenshots::run_full_audit_suite;
 use rn_app::state::AppState;
 use rn_app::ui::AppView;
+
+/// Lets the window-closed callback reach the root view to stop a running
+/// render before the process exits.
+#[derive(Clone, Copy)]
+struct CloseHook {
+    view: WeakEntity<AppView>,
+}
 
 fn main() {
     rn_app::install_panic_hook();
@@ -175,6 +182,22 @@ fn main() {
             ..Default::default()
         };
 
-        let _ = cx.open_window(options, |_window, cx| cx.new(|_ctx| AppView::new(state)));
+        if let Ok(win) = cx.open_window(options, |_window, cx| cx.new(|_ctx| AppView::new(state))) {
+            cx.set_global(CloseHook {
+                view: win.root().downgrade(),
+            });
+        }
+
+        // Closing the window must actually quit: stop an in-flight render
+        // (killing the Blender child synchronously), persist the queue and end
+        // the event loop. Without this the title-bar X did nothing.
+        cx.on_window_closed(|_id, app| {
+            let hook = app.try_global::<CloseHook>().copied();
+            rn_app::trace_event!("SYSTEM", "window closed -> stopping render and quitting");
+            if let Some(CloseHook { view }) = hook {
+                view.update(app, |view, _cx| view.state.shutdown_blocking());
+            }
+            app.quit();
+        });
     });
 }

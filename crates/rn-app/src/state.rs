@@ -1793,6 +1793,30 @@ impl AppState {
         self.active_modal = None;
     }
 
+    /// Quit path used when the window closes.
+    ///
+    /// `stop_queue` cancels the render from a detached thread, which process
+    /// exit would tear down before the child is killed. Here the stop is
+    /// awaited so the Blender process is gone before the app returns.
+    pub fn shutdown_blocking(&mut self) {
+        crate::trace_event!("SYSTEM", "shutdown_blocking: stopping render before exit");
+        let handle = self.engine_handle.clone();
+        if let Some(handle) = handle {
+            if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                rt.block_on(async move {
+                    let _ = handle.stop().await;
+                });
+            }
+        }
+        self.stop_queue();
+        self.when_finished = PostAction::None;
+        let _ = self.persist_queue();
+        self.active_modal = None;
+    }
+
     /// Resume after crash
     pub fn resume_after_crash(&mut self) {
         if let Some(ModalState::ResumeAfterCrash {
