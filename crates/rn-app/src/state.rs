@@ -137,7 +137,7 @@ impl FileBrowserState {
             let is_dir = meta.is_dir();
             let size = meta.len();
             let size_str = if is_dir {
-                "â€”".to_string()
+                "—".to_string()
             } else if size < 1024 {
                 format!("{} B", size)
             } else if size < 1024 * 1024 {
@@ -392,7 +392,7 @@ impl AppState {
             custom_blender_paths: Vec::new(),
             default_samples: 128,
             default_resolution_pct: 100.0,
-            compute_device_preference: "GPU Â· OptiX".to_string(),
+            compute_device_preference: "GPU · OptiX".to_string(),
             crash_retry_policy: "retry_then_cpu_fallback".to_string(),
             background_thread_limit: 4,
             memory_cache_budget_gb: 4,
@@ -2021,7 +2021,7 @@ impl AppState {
             let frames_count = (job.range.end - job.range.start + 1).max(1);
             let engine = job.engine.as_deref().unwrap_or("Cycles");
             return format!(
-                "Basic Mode (using file defaults) â€¢ Frames {}-{} ({}f) â€¢ {}",
+                "Basic Mode (using file defaults) • Frames {}-{} ({}f) • {}",
                 job.range.start, job.range.end, frames_count, engine
             );
         }
@@ -2069,7 +2069,7 @@ impl AppState {
         };
 
         format!(
-            "Scene: {} | Frames: {}..{} ({} f) | {}x{} ({:.0}%) | {} Â· {} ({} spl) | Output: {}",
+            "Scene: {} | Frames: {}..{} ({} f) | {}x{} ({:.0}%) | {} · {} ({} spl) | Output: {}",
             scene_name,
             job.range.start,
             job.range.end,
@@ -2099,7 +2099,7 @@ impl AppState {
         let p2 = scenes_dir.join(
             "production_render_shot_042_sequence_lighting_final_v098_with_compositing_passes.blend",
         );
-        let p3 = scenes_dir.join("Ù…Ù†Ø¸Ø±_Ø±ÛŒÙ†ÚˆØ±_Ø±Ø§Øª_01.blend");
+        let p3 = scenes_dir.join("منظر_رینڈر_رات_01.blend");
 
         std::fs::write(&p1, b"BLENDER_V402").ok();
         std::fs::write(&p2, b"BLENDER_V402").ok();
@@ -2112,7 +2112,7 @@ impl AppState {
                 .unwrap_or("/scenes/archviz_living_room_cycles.blend"),
             1,
             250,
-            "GPU Â· OptiX",
+            "GPU · OptiX",
             "CYCLES",
             None,
         );
@@ -2124,16 +2124,15 @@ impl AppState {
                 .unwrap_or("/scenes/production_render_shot_042.blend"),
             100,
             180,
-            "GPU Â· CUDA",
+            "GPU · CUDA",
             "CYCLES",
             None,
         );
 
         // Job 3: Non-Latin filenames (Urdu)
         let _j3 = self.add_job(
-            "Ù…Ù†Ø¸Ø±_Ø±ÛŒÙ†ÚˆØ±_Ø±Ø§Øª_01.blend",
-            p3.to_str()
-                .unwrap_or("/scenes/Ù…Ù†Ø¸Ø±_Ø±ÛŒÙ†ÚˆØ±_Ø±Ø§Øª_01.blend"),
+            "منظر_رینڈر_رات_01.blend",
+            p3.to_str().unwrap_or("/scenes/منظر_رینڈر_رات_01.blend"),
             1,
             120,
             "CPU",
@@ -2213,7 +2212,7 @@ impl AppState {
                 total_time_seconds: 288.4,
                 average_frame_time_seconds: 1.20,
                 engine: "CYCLES".to_string(),
-                device: "GPU Â· OptiX".to_string(),
+                device: "GPU · OptiX".to_string(),
                 result: HistoryResult::Completed,
                 failed_frames: Vec::new(),
                 output_path: "/renders/shot12_####.png".to_string(),
@@ -2231,7 +2230,7 @@ impl AppState {
                 total_time_seconds: 396.0,
                 average_frame_time_seconds: 2.20,
                 engine: "CYCLES".to_string(),
-                device: "GPU Â· CUDA".to_string(),
+                device: "GPU · CUDA".to_string(),
                 result: HistoryResult::CompletedWithWarnings,
                 failed_frames: Vec::new(),
                 output_path: "/renders/turntable_####.exr".to_string(),
@@ -2295,7 +2294,7 @@ impl AppState {
             name: "Production High-Quality Cycles".to_string(),
             description: Some("512 samples, 100% resolution for final deliverables".to_string()),
             overrides: p1_overrides,
-            device: Some("GPU Â· OptiX".to_string()),
+            device: Some("GPU · OptiX".to_string()),
             engine: Some("CYCLES".to_string()),
             output_dir: Some("//renders/final/".to_string()),
             output_pattern: Some("{scene}_{camera}_####.png".to_string()),
