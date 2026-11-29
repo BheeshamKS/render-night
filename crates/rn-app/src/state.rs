@@ -671,9 +671,15 @@ impl AppState {
             result.as_ref().map(|_| "Ok(InspectOutput)")
         );
         if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            // An inspect result only decides the status of a job that is still
+            // waiting to start. Writing Pending unconditionally reset a job that
+            // was already Rendering back to "Queued" mid-render.
+            let may_set_status = matches!(job.status, JobStatus::Pending | JobStatus::Inspecting);
             match result {
                 Ok(inspect_output) => {
-                    job.status = JobStatus::Pending;
+                    if may_set_status {
+                        job.status = JobStatus::Pending;
+                    }
                     job.is_basic_mode = Some(false);
                     job.basic_mode_reason = None;
                     if let Some(scene) = inspect_output
@@ -695,7 +701,9 @@ impl AppState {
                     job.inspect = serde_json::to_value(&inspect_output).ok();
                 }
                 Err(err) => {
-                    job.status = JobStatus::Pending;
+                    if may_set_status {
+                        job.status = JobStatus::Pending;
+                    }
                     job.is_basic_mode = Some(true);
                     job.basic_mode_reason = Some(err.clone());
                     if job.engine.is_none() {
@@ -2207,6 +2215,11 @@ impl AppState {
             true,
         );
 
+        // Preflight first: it re-derives job statuses, so running it after the
+        // "currently rendering" block left the queue Running with every job
+        // Queued (phantom progress bar, Pause/Stop with nothing active).
+        self.run_preflight_check();
+
         // Set job 1 as currently rendering
         if let Some(j) = self.queue_state.jobs.first_mut() {
             j.status = JobStatus::Active;
@@ -2218,9 +2231,6 @@ impl AppState {
         self.current_sample = Some((45, 128));
         self.current_frame = Some((88, 250));
         self.eta_seconds = Some(145);
-
-        // Preflight check
-        self.run_preflight_check();
 
         // Seed realistic history entries for verification and audit
         self.history_entries = vec![
