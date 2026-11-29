@@ -2082,11 +2082,25 @@ impl AppState {
             .and_then(|v| v.as_f64())
             .unwrap_or(100.0);
 
-        let engine = job.engine.as_deref().unwrap_or("Cycles");
-        let device = job.device.as_deref().unwrap_or("GPU");
+        // An override is what will actually be rendered, so the summary has to
+        // prefer it over the inspected value (changing the engine in the drawer
+        // left the row still saying Cycles).
+        let engine = job
+            .overrides
+            .get("scene.render.engine")
+            .and_then(|v| v.as_str())
+            .or(job.engine.as_deref())
+            .unwrap_or("Cycles");
+        let device = job
+            .overrides
+            .get("scene.cycles.device")
+            .and_then(|v| v.as_str())
+            .or(job.device.as_deref())
+            .unwrap_or("GPU");
         let samples = job
             .overrides
             .get("scene.cycles.samples")
+            .or_else(|| job.overrides.get("scene.eevee.taa_render_samples"))
             .and_then(|v| v.as_i64())
             .unwrap_or(128);
 
