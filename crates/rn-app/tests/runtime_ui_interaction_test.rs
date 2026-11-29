@@ -93,6 +93,17 @@ fn test_window_full_height_and_no_white_background() {
 fn test_all_interactive_buttons_wire_and_dispatch() {
     init_fonts();
 
+    // Starting the queue requires a launchable Blender; use the workspace mock.
+    let mock = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("target")
+        .join("debug")
+        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+    std::env::set_var("RN_BLENDER_BIN", mock);
+
     let mock_dialog = Arc::new(MockFileDialog::new());
     mock_dialog.push_blend_files(vec![
         PathBuf::from("/mock/render_scene_1.blend"),

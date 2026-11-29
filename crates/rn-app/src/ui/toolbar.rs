@@ -22,6 +22,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
 
     let is_running = state.queue_status == QueueStatus::Running;
     let is_paused = state.queue_status == QueueStatus::Paused;
+    let is_stopping = state.queue_status == QueueStatus::Stopping;
     let has_jobs = !state.queue_state.jobs.is_empty();
 
     let version_str = format!("v{}", env!("CARGO_PKG_VERSION"));
@@ -123,6 +124,10 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                                     this.state.start_queue();
                                     cx.notify();
                                 }))
+                        } else if is_stopping {
+                            Button()
+                                .id("btn-queue-stopping")
+                                .child("Stopping…")
                         } else {
                             let mut btn = Button().id("btn-start-queue").child("▶ Start Queue");
                             if has_jobs {

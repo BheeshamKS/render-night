@@ -275,7 +275,13 @@ fn test_failed_job_shows_resume_from_frame_n_and_disarms_post_actions() {
     assert_eq!(next_frame, 24);
 
     // 3. User clicks "Resume from frame 24" button
-    state.resume_job_from_frame("job-50-frames", next_frame);
+    with_mock_blender(|| state.resume_job_from_frame("job-50-frames", next_frame));
+    // The engine marks the job active when it actually starts it.
+    state.handle_queue_event(rn_core::queue::QueueEvent::JobStart {
+        job_id: "job-50-frames".to_string(),
+        total_frames: 27,
+        frames: vec![],
+    });
 
     // 4. Assert invariants per docs/behavior/crash-recovery.md:
     let resumed_job = &state.queue_state.jobs[0];
@@ -374,4 +380,24 @@ fn test_unclean_shutdown_modal_flow() {
     );
     assert_eq!(state.queue_status, QueueStatus::Running);
     assert!(state.active_modal.is_none());
+}
+
+/// Resume starts the queue, which needs a launchable Blender.
+fn with_mock_blender(f: impl FnOnce()) {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    let _guard = LOCK
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap();
+    let mock = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("target")
+        .join("debug")
+        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+    std::env::set_var("RN_BLENDER_BIN", mock);
+    f();
+    std::env::remove_var("RN_BLENDER_BIN");
 }

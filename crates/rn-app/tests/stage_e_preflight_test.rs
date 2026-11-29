@@ -69,7 +69,7 @@ fn test_never_block_default_does_not_show_modal_or_block_queue() {
     assert_eq!(state.preflight_countdown, None);
 
     // Starting queue must proceed immediately without modal blocking
-    state.start_queue();
+    with_mock_blender(|| state.start_queue());
     assert_eq!(
         state.queue_status,
         QueueStatus::Running,
@@ -125,7 +125,7 @@ fn test_ask_mode_shows_banner_with_countdown_and_render_anyway() {
     assert_eq!(state.preflight_countdown, Some(30));
 
     // Render anyway starts queue and clears countdown
-    state.render_anyway();
+    with_mock_blender(|| state.render_anyway());
     assert_eq!(state.queue_status, QueueStatus::Running);
     assert_eq!(state.preflight_countdown, None);
 }
@@ -237,4 +237,24 @@ fn test_job_row_actions_edit_and_remove() {
     state.remove_job("job-edit-1");
     assert_eq!(state.queue_state.jobs.len(), 0);
     assert!(state.editing_job_id.is_none());
+}
+
+/// Start needs a launchable Blender; point the override at the workspace mock.
+fn with_mock_blender(f: impl FnOnce()) {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    let _guard = LOCK
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("target")
+        .join("debug")
+        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+    std::env::set_var("RN_BLENDER_BIN", root);
+    f();
+    std::env::remove_var("RN_BLENDER_BIN");
 }

@@ -221,10 +221,22 @@ impl QueueEngine {
                         if let Some(ref handle) = *engine_runner.active_supervisor.lock().await {
                             handle.stop();
                         }
-                        *engine_runner.status.lock().await = QueueStatus::Stopping;
+                        // Only a live queue task reports Idle once it drains.
+                        // With nothing running there is no such task, and
+                        // Stopping would stick forever.
+                        let cur = *engine_runner.status.lock().await;
+                        let next = if matches!(
+                            cur,
+                            QueueStatus::Running | QueueStatus::Paused | QueueStatus::Stopping
+                        ) {
+                            QueueStatus::Stopping
+                        } else {
+                            QueueStatus::Idle
+                        };
+                        *engine_runner.status.lock().await = next;
                         let active = engine_runner.active_job_id.lock().await.clone();
                         let _ = engine_runner.event_tx.send(QueueEvent::StateChanged {
-                            state: QueueStatus::Stopping,
+                            state: next,
                             active_job_id: active,
                         });
                     }

@@ -56,6 +56,7 @@ impl Render for AppView {
         crate::watchdog::record_ui_tick();
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
+        self.state.poll_queue_events();
         html()
             .styled()
             .child(

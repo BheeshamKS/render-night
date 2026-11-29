@@ -68,23 +68,39 @@ fn test_acceptance_criteria_drop_3_files_start_in_2_actions() {
     assert_eq!(state.queue_state.jobs[1].status, JobStatus::Inspecting);
     assert_eq!(state.queue_state.jobs[2].status, JobStatus::Inspecting);
 
-    // Action 2: Press Start Queue
+    // Action 2: Press Start Queue (with a launchable Blender so the guard
+    // lets the queue start).
+    let _guard = env_lock().lock().unwrap();
+    let mock = mock_blender_path();
+    std::env::set_var("RN_BLENDER_BIN", &mock);
     state.start_queue();
+    std::env::remove_var("RN_BLENDER_BIN");
 
-    // Verify queue is actively rendering job 1
+    // The queue accepts the start; the engine owns which job is active, so the
+    // rows keep their inspecting status until its JobStart event arrives.
     assert_eq!(state.queue_status, QueueStatus::Running);
-    assert_eq!(state.active_job_id.as_deref(), Some(j1.as_str()));
-    assert_eq!(state.queue_state.jobs[0].status, JobStatus::Active);
+    assert_eq!(state.queue_state.jobs[0].status, JobStatus::Inspecting);
     assert_eq!(state.queue_state.jobs[1].status, JobStatus::Inspecting);
     assert_eq!(state.queue_state.jobs[2].status, JobStatus::Inspecting);
 
-    // Verify pause and resume
+    // The engine marks job 1 active when it starts rendering it.
+    state.handle_queue_event(rn_core::queue::QueueEvent::JobStart {
+        job_id: j1.clone(),
+        total_frames: 100,
+        frames: vec![],
+    });
+    assert_eq!(state.active_job_id.as_deref(), Some(j1.as_str()));
+    assert_eq!(state.queue_state.jobs[0].status, JobStatus::Active);
+
+    // Verify pause and resume: the row must read Rendering again afterwards,
+    // not stay Paused while the queue claims to be running.
     state.pause_queue();
     assert_eq!(state.queue_status, QueueStatus::Paused);
     assert_eq!(state.queue_state.jobs[0].status, JobStatus::Paused);
 
     state.start_queue(); // Resume
     assert_eq!(state.queue_status, QueueStatus::Running);
+    assert_eq!(state.queue_state.jobs[0].status, JobStatus::Active);
 
     state.stop_queue();
     assert_eq!(state.queue_status, QueueStatus::Idle);
@@ -284,8 +300,11 @@ fn test_preflight_non_modal_behavior() {
     // Non-modal banner is visible
     assert!(state.show_preflight_banner);
 
-    // Render anyway starts queue immediately
+    // Render anyway starts queue immediately (needs a launchable Blender)
+    let _guard = env_lock().lock().unwrap();
+    std::env::set_var("RN_BLENDER_BIN", mock_blender_path());
     state.render_anyway();
+    std::env::remove_var("RN_BLENDER_BIN");
     assert!(!state.show_preflight_banner);
     assert_eq!(state.queue_status, QueueStatus::Running);
 
@@ -444,4 +463,62 @@ fn test_headless_screenshots_1100x700_1280x800_1920x1080() {
         p3
     );
     assert!(path_1920.exists());
+}
+
+/// BUG-02: starting with no usable Blender must refuse instead of flipping the
+/// queue to Running and leaving a job "rendering" at 0% forever.
+#[test]
+fn test_start_refuses_without_a_runnable_blender() {
+    // An explicit override that does not exist must not silently fall back to
+    // some other binary on the machine.
+    let _guard = env_lock().lock().unwrap();
+    std::env::set_var("RN_BLENDER_BIN", "/nonexistent/blender-for-test");
+    let mut state = AppState::new();
+    state.add_job(
+        "no_blender.blend",
+        "/projects/no_blender.blend",
+        1,
+        100,
+        "GPU",
+        "CYCLES",
+        None,
+    );
+    for job in state.queue_state.jobs.iter_mut() {
+        job.status = JobStatus::Pending;
+    }
+
+    state.start_queue();
+
+    assert_eq!(state.queue_status, QueueStatus::Idle);
+    assert!(state.active_job_id.is_none());
+    assert!(state
+        .queue_state
+        .jobs
+        .iter()
+        .all(|j| j.status == JobStatus::Pending));
+    assert!(state
+        .toasts
+        .iter()
+        .any(|t| t.message.contains("No Blender found")));
+    std::env::remove_var("RN_BLENDER_BIN");
+}
+
+/// `RN_BLENDER_BIN` is process-wide, so the tests that set it take turns.
+fn env_lock() -> &'static std::sync::Mutex<()> {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+}
+
+fn mock_blender_path() -> String {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    manifest
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("target")
+        .join("debug")
+        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX))
+        .to_string_lossy()
+        .to_string()
 }

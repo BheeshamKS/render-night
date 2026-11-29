@@ -162,7 +162,10 @@ fn main() {
     let app = Application::new();
     app.run(move |cx| {
         let ui_sender = cx.ui_sender();
-        let _watchdog = rn_app::start_watchdog(Some(ui_sender));
+        let _watchdog = rn_app::start_watchdog(Some(ui_sender.clone()));
+        // The queue engine is what actually renders; without attaching it
+        // Start Queue only flipped flags in the UI.
+        state.init_engine(Some(ui_sender));
 
         let bounds = Bounds {
             origin: Point {

@@ -10,7 +10,7 @@ use rn_core::blender::discovery::BlenderInstallation;
 use rn_core::overrides::compatibility::{validate_overrides_for_job, SkippedOverride};
 use rn_core::preflight::checker::{PreflightChecker, PreflightJobInput, PreflightOptions};
 pub use rn_core::queue::QueueStatus;
-use rn_core::queue::{QueueEngineHandle, QueueEvent};
+use rn_core::queue::{QueueEngineHandle, QueueEngineOptions, QueueEvent};
 use rn_core::ranges::{FrameRangeConfig, FrameRangeMode, SimpleRange};
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
 use rn_core::schemas::inspect::{InspectOutput, InspectScene};
@@ -324,6 +324,8 @@ pub struct AppState {
     // Services & Engine
     pub file_dialog: Arc<dyn FileDialogService>,
     pub engine_handle: Option<QueueEngineHandle>,
+    /// Events forwarded from the queue engine; drained once per frame.
+    pub queue_events_rx: Option<Arc<std::sync::Mutex<std::sync::mpsc::Receiver<QueueEvent>>>>,
     pub inspect_tx: std::sync::mpsc::Sender<InspectResultMsg>,
     pub inspect_rx: InspectReceiver,
     // Native file picker: runs on a worker thread so the OS dialog stays responsive
@@ -409,6 +411,7 @@ impl AppState {
             // Services & Engine
             file_dialog: default_dialog_service(),
             engine_handle: None,
+            queue_events_rx: None,
             inspect_tx,
             // Native file picker wiring
             picker_tx,
@@ -527,8 +530,169 @@ impl AppState {
         false
     }
 
+    /// True when the command can actually be launched on this host.
+    fn is_runnable_cmd(cmd: &[String]) -> bool {
+        match cmd.first().map(String::as_str) {
+            None | Some("") => false,
+            Some("blender") => Self::is_executable_in_path("blender"),
+            Some("flatpak") => Self::is_executable_in_path("flatpak"),
+            Some(first) => std::path::Path::new(first).is_file(),
+        }
+    }
+
+    /// First Blender launch command that exists on this machine.
+    ///
+    /// Discovered installations are seeded from records rather than probed
+    /// every time, so a stale record must not win over a real binary.
+    pub fn resolve_runnable_blender(&self) -> Option<Vec<String>> {
+        let mut candidates: Vec<Vec<String>> = self
+            .discovered_blenders
+            .iter()
+            .map(|b| b.executable.clone())
+            .collect();
+        candidates.extend(
+            self.custom_blender_paths
+                .iter()
+                .map(|p| vec![p.to_string_lossy().to_string()]),
+        );
+        // An explicit override is authoritative: silently falling back to some
+        // other binary would render with something the user did not pick.
+        if let Ok(exe) = std::env::var("RN_BLENDER_BIN") {
+            let cmd = vec![exe];
+            return Self::is_runnable_cmd(&cmd).then_some(cmd);
+        }
+        if let Ok(mock) = std::env::var("CARGO_BIN_EXE_rn-mock-blender") {
+            candidates.push(vec![mock]);
+        }
+        candidates.push(vec!["blender".to_string()]);
+        candidates.push(vec![
+            "flatpak".to_string(),
+            "run".to_string(),
+            "org.blender.Blender".to_string(),
+        ]);
+        // Debug builds fall back to the mock that sits next to the binary.
+        #[cfg(debug_assertions)]
+        {
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(parent) = exe.parent() {
+                    let dir = if parent.file_name() == Some(std::ffi::OsStr::new("deps")) {
+                        parent.parent().unwrap_or(parent)
+                    } else {
+                        parent
+                    };
+                    let mock = dir.join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+                    if mock.is_file() {
+                        candidates.push(vec![mock.to_string_lossy().to_string()]);
+                    }
+                }
+            }
+        }
+        candidates.into_iter().find(|c| Self::is_runnable_cmd(c))
+    }
+
+    /// Build the queue engine and start forwarding its events to the UI.
+    ///
+    /// The engine actor lives on its own tokio runtime; a second thread turns
+    /// the broadcast stream into plain messages the UI drains each frame.
+    pub fn init_engine(&mut self, ui_sender: Option<blenderui::window::UiSender>) -> bool {
+        if self.engine_handle.is_some() {
+            return true;
+        }
+        let app_dir = directories::ProjectDirs::from("com", "rendernight", "Render-Night")
+            .map(|d| d.data_local_dir().to_path_buf())
+            .unwrap_or_else(|| std::env::temp_dir().join("render_night"));
+        let _ = std::fs::create_dir_all(&app_dir);
+
+        let rt = match tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(rt) => rt,
+            Err(e) => {
+                crate::trace_event!("CORE_EVENT", "engine runtime failed: {e}");
+                return false;
+            }
+        };
+
+        let opts = QueueEngineOptions {
+            app_data_dir: app_dir.clone(),
+            runtime_dir: app_dir.join("runtime"),
+            logs_dir: app_dir.join("logs"),
+            runner_script: rn_core::blender::resolve_render_runner_script_path(None),
+            blender_executable: self
+                .resolve_runnable_blender()
+                .unwrap_or_else(|| vec!["blender".to_string()]),
+        };
+        let (_engine, handle) = {
+            let _guard = rt.enter();
+            rn_core::queue::QueueEngine::new(opts)
+        };
+        let mut events = handle.subscribe();
+        let (tx, rx) = std::sync::mpsc::channel::<QueueEvent>();
+
+        std::thread::spawn(move || {
+            rt.block_on(std::future::pending::<()>());
+        });
+        std::thread::spawn(move || {
+            let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            else {
+                return;
+            };
+            rt.block_on(async move {
+                // A full broadcast buffer reports Lagged; ending the bridge
+                // there froze the UI mid-render, so skip the dropped events.
+                loop {
+                    match events.recv().await {
+                        Ok(ev) => {
+                            if tx.send(ev).is_err() {
+                                break;
+                            }
+                            // The queue poll is frame-driven, so ask for one.
+                            if let Some(ref s) = ui_sender {
+                                let _ = s.send(|app| app.notify_all());
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                            crate::trace_event!(
+                                "CORE_EVENT",
+                                "engine event bridge skipped {skipped} events"
+                            );
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+            });
+        });
+
+        self.engine_handle = Some(handle);
+        self.queue_events_rx = Some(Arc::new(std::sync::Mutex::new(rx)));
+        crate::trace_event!("CORE_EVENT", "queue engine attached");
+        true
+    }
+
+    /// Drain engine events queued since the last frame.
+    pub fn poll_queue_events(&mut self) {
+        let Some(rx) = self.queue_events_rx.clone() else {
+            return;
+        };
+        let mut events = Vec::new();
+        if let Ok(rx) = rx.try_lock() {
+            while let Ok(ev) = rx.try_recv() {
+                events.push(ev);
+            }
+        }
+        for ev in events {
+            self.handle_queue_event(ev);
+        }
+    }
+
     /// Resolve effective blender executable command for inspect or render
     pub fn get_blender_cmd(&self) -> Vec<String> {
+        if let Some(cmd) = self.resolve_runnable_blender() {
+            return cmd;
+        }
         if let Some(first) = self.discovered_blenders.first() {
             return first.executable.clone();
         }
@@ -1027,9 +1191,29 @@ impl AppState {
             self.queue_status,
             self.queue_state.jobs.len()
         );
+        if self.queue_status == QueueStatus::Stopping {
+            self.add_toast("The queue is stopping. Start it again in a moment.", None);
+            return;
+        }
         let is_paused = self.queue_status == QueueStatus::Paused;
         if is_paused {
             self.queue_status = QueueStatus::Running;
+            // The engine keeps the render suspended, not stopped: the job has
+            // to read "Rendering" again or the row contradicts the queue. Fall
+            // back to the paused job when no active id survived.
+            let revived = self.active_job_id.clone().or_else(|| {
+                self.queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.status == JobStatus::Paused)
+                    .map(|j| j.id.clone())
+            });
+            if let Some(id) = revived {
+                self.active_job_id = Some(id.clone());
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == id) {
+                    job.status = JobStatus::Active;
+                }
+            }
             if let Some(ref handle) = self.engine_handle {
                 let h = handle.clone();
                 std::thread::spawn(move || {
@@ -1049,13 +1233,21 @@ impl AppState {
             return;
         }
 
-        self.queue_status = QueueStatus::Running;
-        if self.active_job_id.is_none() {
-            if let Some(first) = self.queue_state.jobs.first_mut() {
-                first.status = JobStatus::Active;
-                self.active_job_id = Some(first.id.clone());
-            }
+        // Starting without a runnable Blender used to flip the queue to
+        // Running and mark the first job Active, leaving 0% forever.
+        if self.resolve_runnable_blender().is_none() {
+            self.queue_status = QueueStatus::Idle;
+            self.add_toast(
+                "No Blender found. Install Blender or pick its executable in Settings, then start the queue.",
+                None,
+            );
+            return;
         }
+
+        self.queue_status = QueueStatus::Running;
+        // The job is marked Active by the engine's JobStart event. Doing it
+        // here hid a start that never happened and could make the engine skip
+        // that job when the state was pushed to it.
 
         if let Some(ref handle) = self.engine_handle {
             let h = handle.clone();
@@ -1107,7 +1299,13 @@ impl AppState {
     /// Stop Queue
     pub fn stop_queue(&mut self) {
         crate::trace_event!("CORE_EVENT", "stop_queue called");
-        self.queue_status = QueueStatus::Idle;
+        // Report Stopping until the engine confirms Idle: claiming Idle here
+        // let a Start click race the engine, which ignores it while stopping.
+        self.queue_status = if self.engine_handle.is_some() {
+            QueueStatus::Stopping
+        } else {
+            QueueStatus::Idle
+        };
         if let Some(ref active_id) = self.active_job_id {
             if let Some(job) = self
                 .queue_state
