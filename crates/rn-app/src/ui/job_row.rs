@@ -113,9 +113,12 @@ pub fn render_job_row(
                                 .min_w(px(0.0))
                                 .child({
                                     let jid = job.id.clone();
-                                    Checkbox()
-                                        .id(format!("chk-job-{}", job.id))
-                                        .checked(is_selected)
+                                    // BUI's Checkbox paints its own tick and swallows
+                                    // the click, so the handler has to live on a
+                                    // wrapper.
+                                    div()
+                                        .id(format!("chk-wrap-{}", job.id))
+                                        .cursor_pointer()
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
                                             weak.update(app, |this, cx| {
@@ -126,7 +129,13 @@ pub fn render_job_row(
                                                 }
                                                 cx.notify();
                                             });
+                                            app.notify_all();
                                         })
+                                        .child(
+                                            Checkbox()
+                                                .id(format!("chk-job-{}", job.id))
+                                                .checked(is_selected),
+                                        )
                                 })
                                 .child({
                                     // Block-level + min_w(0) is what makes `.truncate()`
@@ -203,6 +212,7 @@ pub fn render_job_row(
                                                 this.state.open_basic_mode_details(&jid_c);
                                                 cx.notify();
                                             });
+                                            app.notify_all();
                                         })
                                 } else {
                                     Button().hidden()
@@ -233,6 +243,7 @@ pub fn render_job_row(
                                                 this.state.open_job_warnings(&jid_c);
                                                 cx.notify();
                                             });
+                                            app.notify_all();
                                         })
                                 } else {
                                     Button().hidden()
@@ -268,6 +279,7 @@ pub fn render_job_row(
                                                     .resume_job_from_frame(&jid_c, next_frame);
                                                 cx.notify();
                                             });
+                                            app.notify_all();
                                         })
                                 } else {
                                     Button().hidden()
@@ -283,6 +295,7 @@ pub fn render_job_row(
                                                 this.state.open_editor(&jid_c);
                                                 cx.notify();
                                             });
+                                            app.notify_all();
                                         })
                                 })
                                 .child({
@@ -296,6 +309,7 @@ pub fn render_job_row(
                                                 this.state.remove_job(&jid_c);
                                                 cx.notify();
                                             });
+                                            app.notify_all();
                                         })
                                 }),
                         ),

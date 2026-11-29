@@ -43,7 +43,7 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .flex_col()
                 .overflow_hidden()
                 .child(render_preflight_banner(state, cx))
-                .child(render_bulk_bar(state))
+                .child(render_bulk_bar(state, cx))
                 .child(if !has_jobs {
                     div().w_full().child(render_empty_drop_zone(cx))
                 } else {
