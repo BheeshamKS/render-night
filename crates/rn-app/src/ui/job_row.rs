@@ -4,18 +4,29 @@
 use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
+use blenderui::window::WeakEntity;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::AppView;
 use crate::state::AppState;
 use rn_core::schemas::queue_state::{Job, JobStatus};
 
-pub fn render_job_row(job: &Job, state: &AppState) -> blenderui::element::Div {
+pub fn render_job_row(
+    job: &Job,
+    state: &AppState,
+    weak: WeakEntity<AppView>,
+) -> blenderui::element::Div {
     let is_selected = state.selected_job_ids.contains(&job.id);
     let is_editing = state.editing_job_id.as_deref() == Some(&job.id);
 
     let (status_text, status_bg, status_color) = match job.status {
         JobStatus::Pending => ("Queued", theme::STATUS_QUEUED_BG, theme::STATUS_QUEUED_TEXT),
+        JobStatus::Inspecting => (
+            "⟳ Inspecting",
+            theme::STATUS_QUEUED_BG,
+            theme::STATUS_QUEUED_TEXT,
+        ),
         JobStatus::Active => (
             "Rendering",
             theme::STATUS_ACTIVE_BG,
@@ -100,15 +111,62 @@ pub fn render_job_row(job: &Job, state: &AppState) -> blenderui::element::Div {
                                 .gap(px(8.0))
                                 .flex_1()
                                 .min_w(px(0.0))
-                                .child(Checkbox().checked(is_selected))
                                 .child({
+                                    let jid = job.id.clone();
+                                    // BUI's Checkbox paints its own tick and eats the
+                                    // press, and a plain div inside uniform_list never
+                                    // receives one. A Button with a text tick is the
+                                    // only control the list reliably hit-tests.
+                                    Button()
+                                        .id(format!("btn-select-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(4.0))
+                                        .py(px(1.0))
+                                        .rounded_sm()
+                                        .border_1()
+                                        .bg(if is_selected {
+                                            theme::ACCENT_BLUE
+                                        } else {
+                                            theme::BG_PANEL_ALT
+                                        })
+                                        .border_color(if is_selected {
+                                            theme::ACCENT_BLUE
+                                        } else {
+                                            theme::BORDER_LIGHT
+                                        })
+                                        .text_color(theme::TEXT_PRIMARY)
+                                        .on_click(move |_e, _window, app| {
+                                            let jid_c = jid.clone();
+                                            weak.update(app, |this, cx| {
+                                                if this.state.selected_job_ids.contains(&jid_c) {
+                                                    this.state.selected_job_ids.remove(&jid_c);
+                                                } else {
+                                                    this.state.selected_job_ids.insert(jid_c);
+                                                }
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        })
+                                        .child(if is_selected { "\u{2713}" } else { " " })
+                                })
+                                .child({
+                                    // Block-level + min_w(0) is what makes `.truncate()`
+                                    // actually ellipsize inside the flex row instead of
+                                    // the row clipping the text at its edge.
                                     let mut s = span()
+                                        .block()
+                                        .flex_1()
+                                        .min_w(px(0.0))
                                         .text_sm()
                                         .font_semibold()
                                         .text_color(theme::TEXT_PRIMARY)
                                         .truncate();
+                                    // Non-Latin names need a face that has the glyphs;
+                                    // DejaVu is Latin-only, the "arabic" family is the
+                                    // best match available on the host.
                                     if job.name.chars().any(|c| (c as u32) > 0x0590) {
-                                        s = s.font_family("dejavu");
+                                        s = s.font_family("arabic");
                                     }
                                     s.child(job.name.clone())
                                 }),
@@ -145,9 +203,39 @@ pub fn render_job_row(job: &Job, state: &AppState) -> blenderui::element::Div {
                                         .text_color(device_color)
                                         .child(device_text),
                                 )
+                                // Basic mode chip
+                                .child(if job.is_basic_mode == Some(true) {
+                                    let jid = job.id.clone();
+                                    Button()
+                                        .id(format!("btn-basic-mode-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .font_medium()
+                                        .px(px(6.0))
+                                        .py(px(2.0))
+                                        .rounded_sm()
+                                        .bg(theme::WARNING_BG)
+                                        .border_1()
+                                        .border_color(theme::WARNING_BORDER)
+                                        .text_color(theme::WARNING_TEXT)
+                                        .child("⚡ Basic mode")
+                                        .on_click(move |_e, _window, app| {
+                                            let jid_c = jid.clone();
+                                            weak.update(app, |this, cx| {
+                                                this.state.open_basic_mode_details(&jid_c);
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        })
+                                } else {
+                                    Button().hidden()
+                                })
                                 // Warnings chip
                                 .child(if warning_count > 0 {
-                                    span()
+                                    let jid = job.id.clone();
+                                    Button()
+                                        .id(format!("btn-job-warnings-{}", job.id))
+                                        .cursor_pointer()
                                         .text_xs()
                                         .font_medium()
                                         .px(px(6.0))
@@ -162,8 +250,16 @@ pub fn render_job_row(job: &Job, state: &AppState) -> blenderui::element::Div {
                                             warning_count,
                                             if warning_count > 1 { "s" } else { "" }
                                         ))
+                                        .on_click(move |_e, _window, app| {
+                                            let jid_c = jid.clone();
+                                            weak.update(app, |this, cx| {
+                                                this.state.open_job_warnings(&jid_c);
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        })
                                 } else {
-                                    span()
+                                    Button().hidden()
                                 })
                                 // Changes chip
                                 .child(if change_count > 0 {
@@ -182,45 +278,108 @@ pub fn render_job_row(job: &Job, state: &AppState) -> blenderui::element::Div {
                                     span()
                                 })
                                 // Quick action buttons
-                                .child(Button().child("Edit"))
-                                .child(Button().child("×")),
+                                .child(if job.status == JobStatus::Failed {
+                                    let next_frame =
+                                        job.last_frame.map(|f| f + 1).unwrap_or(job.range.start);
+                                    let jid = job.id.clone();
+                                    Button()
+                                        .id(format!("btn-resume-job-{}", job.id))
+                                        .child(format!("Resume from frame {}", next_frame))
+                                        .on_click(move |_e, _window, app| {
+                                            let jid_c = jid.clone();
+                                            weak.update(app, |this, cx| {
+                                                this.state
+                                                    .resume_job_from_frame(&jid_c, next_frame);
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        })
+                                } else {
+                                    Button().hidden()
+                                })
+                                .child({
+                                    let jid = job.id.clone();
+                                    Button()
+                                        .id(format!("btn-edit-job-{}", job.id))
+                                        .child("Edit")
+                                        .on_click(move |_e, _window, app| {
+                                            let jid_c = jid.clone();
+                                            weak.update(app, |this, cx| {
+                                                this.state.open_editor(&jid_c);
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        })
+                                })
+                                .child({
+                                    let jid = job.id.clone();
+                                    Button()
+                                        .id(format!("btn-remove-job-{}", job.id))
+                                        .child("×")
+                                        .on_click(move |_e, _window, app| {
+                                            let jid_c = jid.clone();
+                                            weak.update(app, |this, cx| {
+                                                this.state.remove_job(&jid_c);
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        })
+                                }),
                         ),
                 )
                 // Line 2: Effective-settings summary
                 .child(
-                    div().flex().flex_row().items_center().pl(px(26.0)).child(
-                        span()
-                            .text_xs()
-                            .text_color(theme::TEXT_MUTED)
-                            .truncate()
-                            .child(summary),
-                    ),
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .pl(px(26.0))
+                        .child(
+                            span()
+                                .block()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .text_xs()
+                                .text_color(theme::TEXT_MUTED)
+                                .truncate()
+                                .child(summary),
+                        ),
                 ),
         )
-        // Bottom edge progress bar (Full width along bottom border)
+        // Bottom edge progress bar: only shown once the job has actually
+        // started. A Queued row with a 35% bar reads as a lie.
         .child(
-            div().w_full().h(px(4.0)).bg(theme::BG_INPUT).child(
+            if matches!(
+                job.status,
+                JobStatus::Active | JobStatus::Paused | JobStatus::Done | JobStatus::Failed
+            ) {
+                div().w_full().h(px(4.0)).bg(theme::BG_INPUT).child(
+                    div()
+                        .h_full()
+                        .style(format!(
+                            "width: {:.1}%;",
+                            (job.progress.clamp(0.0, 1.0) * 100.0).max(
+                                if job.status == JobStatus::Active {
+                                    2.0
+                                } else {
+                                    0.0
+                                }
+                            )
+                        ))
+                        .bg(if job.status == JobStatus::Failed {
+                            theme::ACCENT_RED
+                        } else if job.status == JobStatus::Active {
+                            theme::ACCENT_GREEN
+                        } else if job.status == JobStatus::Done {
+                            theme::STATUS_DONE_TEXT
+                        } else {
+                            theme::STATUS_QUEUED_TEXT
+                        }),
+                )
+            } else {
                 div()
-                    .h_full()
-                    .style(format!(
-                        "width: {:.1}%;",
-                        (job.progress.clamp(0.0, 1.0) * 100.0).max(
-                            if job.status == JobStatus::Active {
-                                2.0
-                            } else {
-                                0.0
-                            }
-                        )
-                    ))
-                    .bg(if job.status == JobStatus::Failed {
-                        theme::ACCENT_RED
-                    } else if job.status == JobStatus::Active {
-                        theme::ACCENT_GREEN
-                    } else if job.status == JobStatus::Done {
-                        theme::STATUS_DONE_TEXT
-                    } else {
-                        theme::STATUS_QUEUED_TEXT
-                    }),
-            ),
+            },
         )
 }

@@ -4,15 +4,45 @@
 use std::path::Path;
 
 use blenderui::geometry::{px, Bounds, Point, Size};
-use blenderui::window::{Application, TitlebarOptions, WindowBounds, WindowOptions};
+use blenderui::window::{Application, TitlebarOptions, WeakEntity, WindowBounds, WindowOptions};
 
 use rn_app::screenshots::run_full_audit_suite;
 use rn_app::state::AppState;
 use rn_app::ui::AppView;
 
+/// Lets the window-closed callback reach the root view to stop a running
+/// render before the process exits.
+#[derive(Clone, Copy)]
+struct CloseHook {
+    view: WeakEntity<AppView>,
+}
+
 fn main() {
+    rn_app::install_panic_hook();
+    rn_app::EventTracer::init();
+    rn_app::trace_event!(
+        "SYSTEM",
+        "Render Night GUI starting - version {}",
+        env!("RN_FULL_VERSION")
+    );
     rn_app::init_fonts();
     let args: Vec<String> = std::env::args().collect();
+
+    // Handle version flag
+    if args
+        .iter()
+        .any(|a| a == "--version" || a == "-V" || a == "-v")
+    {
+        println!("render-night-gui {}", env!("RN_FULL_VERSION"));
+        return;
+    }
+
+    // Handle system diagnostics flag
+    if args.iter().any(|a| a == "--doctor") {
+        let report = rn_core::diagnostics::run_diagnostics(None);
+        println!("{}", report.to_markdown());
+        return;
+    }
 
     // Check for quick smoke test mode (draws 1 frame, verifies pixels, exits 0)
     if args.iter().any(|a| a == "--smoke-test") {
@@ -97,6 +127,22 @@ fn main() {
         state.load_acceptance_scenario();
     }
 
+    let blend_args: Vec<std::path::PathBuf> = args
+        .iter()
+        .skip(1)
+        .filter(|a| !a.starts_with('-') && a.ends_with(".blend"))
+        .map(std::path::PathBuf::from)
+        .collect();
+    if !blend_args.is_empty() {
+        rn_app::trace_event!(
+            "INPUT",
+            "CLI args specified {} .blend file(s): {:?}",
+            blend_args.len(),
+            blend_args
+        );
+        state.add_blend_files(blend_args);
+    }
+
     let has_display = std::env::var("DISPLAY").is_ok()
         || std::env::var("WAYLAND_DISPLAY").is_ok()
         || cfg!(target_os = "windows")
@@ -115,6 +161,12 @@ fn main() {
 
     let app = Application::new();
     app.run(move |cx| {
+        let ui_sender = cx.ui_sender();
+        let _watchdog = rn_app::start_watchdog(Some(ui_sender.clone()));
+        // The queue engine is what actually renders; without attaching it
+        // Start Queue only flipped flags in the UI.
+        state.init_engine(Some(ui_sender));
+
         let bounds = Bounds {
             origin: Point {
                 x: px(100.0),
@@ -133,6 +185,22 @@ fn main() {
             ..Default::default()
         };
 
-        let _ = cx.open_window(options, |_window, cx| cx.new(|_ctx| AppView::new(state)));
+        if let Ok(win) = cx.open_window(options, |_window, cx| cx.new(|_ctx| AppView::new(state))) {
+            cx.set_global(CloseHook {
+                view: win.root().downgrade(),
+            });
+        }
+
+        // Closing the window must actually quit: stop an in-flight render
+        // (killing the Blender child synchronously), persist the queue and end
+        // the event loop. Without this the title-bar X did nothing.
+        cx.on_window_closed(|_id, app| {
+            let hook = app.try_global::<CloseHook>().copied();
+            rn_app::trace_event!("SYSTEM", "window closed -> stopping render and quitting");
+            if let Some(CloseHook { view }) = hook {
+                view.update(app, |view, _cx| view.state.shutdown_blocking());
+            }
+            app.quit();
+        });
     });
 }

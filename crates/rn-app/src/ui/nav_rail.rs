@@ -79,6 +79,19 @@ pub fn render_nav_rail(state: &AppState, cx: &Context<AppView>) -> blenderui::el
         ))
 }
 
+fn settings_slider(col: blenderui::color::Rgba, knob_at: f32) -> blenderui::element::Div {
+    div()
+        .h(px(2.0))
+        .w_full()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(2.0))
+        .child(div().w(px(knob_at)).h(px(2.0)).bg(col))
+        .child(div().size(px(3.0)).rounded_full().bg(col))
+        .child(div().flex_1().h(px(2.0)).bg(col))
+}
+
 fn render_nav_item(
     id: &'static str,
     icon: NavIcon,
@@ -122,15 +135,32 @@ fn render_nav_item(
             .child(div().w_full().h(px(2.5)).bg(icon_col).rounded_sm())
             .child(div().w_full().h(px(2.5)).bg(icon_col).rounded_sm())
             .child(div().w(px(12.0)).h(px(2.5)).bg(icon_col).rounded_sm()),
+        // Clock face with two hands, so it reads as "history" rather than a
+        // stopwatch or an alert dot.
         NavIcon::History => div()
             .size(px(15.0))
             .rounded_full()
             .border_2()
             .border_color(icon_col)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(div().w(px(2.0)).h(px(5.0)).bg(icon_col)),
+            .relative()
+            .child(
+                div()
+                    .absolute()
+                    .left(px(5.5))
+                    .top(px(3.0))
+                    .w(px(1.5))
+                    .h(px(4.5))
+                    .bg(icon_col),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(px(6.0))
+                    .top(px(6.0))
+                    .w(px(3.5))
+                    .h(px(1.5))
+                    .bg(icon_col),
+            ),
         NavIcon::Tools => div()
             .size(px(15.0))
             .flex()
@@ -146,15 +176,17 @@ fn render_nav_item(
                     .child(div().size(px(4.0)).rounded_full().bg(icon_col))
                     .child(div().size(px(4.0)).rounded_full().bg(icon_col)),
             ),
+        // Slider bank: three tracks with the knob in a different place. The old
+        // glyph was three identical lines and was indistinguishable from Queue.
         NavIcon::Settings => div()
             .size(px(15.0))
             .flex()
             .flex_col()
             .justify_between()
-            .py(px(1.0))
-            .child(div().w_full().h(px(2.0)).bg(icon_col).rounded_sm())
-            .child(div().w_full().h(px(2.0)).bg(icon_col).rounded_sm())
-            .child(div().w_full().h(px(2.0)).bg(icon_col).rounded_sm()),
+            .py(px(0.5))
+            .child(settings_slider(icon_col, 5.0))
+            .child(settings_slider(icon_col, 2.0))
+            .child(settings_slider(icon_col, 8.0)),
     };
 
     div()

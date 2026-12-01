@@ -194,7 +194,7 @@ fn test_shutdown_countdown_and_disarm_on_keystroke() {
 fn test_confirm_quit_modal_flow() {
     let mut state = AppState::new();
     state.load_acceptance_scenario();
-    state.start_queue();
+    with_mock_blender(|| state.start_queue());
     assert_eq!(state.queue_status, QueueStatus::Running);
 
     state.active_modal = Some(ModalState::ConfirmQuit);
@@ -310,4 +310,24 @@ fn test_native_dialogs_and_reveal_and_confirm_quit_persistence() {
         saved_queue.exists(),
         "Queue state must be persisted upon confirm_quit"
     );
+}
+
+/// Start needs a launchable Blender; point the override at the workspace mock.
+fn with_mock_blender(f: impl FnOnce()) {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    let _guard = LOCK
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("target")
+        .join("debug")
+        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+    std::env::set_var("RN_BLENDER_BIN", root);
+    f();
+    std::env::remove_var("RN_BLENDER_BIN");
 }

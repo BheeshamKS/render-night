@@ -182,6 +182,10 @@ pub async fn spawn_isolated_child(
         }
     }
 
+    // Priority is applied via `setpriority` above, which only exists on unix.
+    #[cfg(not(unix))]
+    let _ = priority;
+
     let (responder_tx, responder_rx) = tokio::sync::oneshot::channel();
     let spawner = get_spawner();
 
