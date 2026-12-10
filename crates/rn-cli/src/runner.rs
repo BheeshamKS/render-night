@@ -445,8 +445,24 @@ pub async fn run_cli_queue(options: CliRunOptions) -> CliRunResult {
 
     let _ = handle.start().await;
 
-    // Listen to events
-    while let Ok(event) = event_rx.recv().await {
+    // Listen to events. The event channel is a broadcast with a small buffer: a
+    // burst of Blender output (a noisy add-on, a flood of warnings) can make this
+    // receiver lag. Dropping the loop on a lag used to end the CLI while the
+    // render still ran, then print a green summary with 0 frames. Keep going and
+    // reconcile the counts from the engine state at the end.
+    let mut lagged = false;
+    loop {
+        let event = match event_rx.recv().await {
+            Ok(event) => event,
+            Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                lagged = true;
+                eprintln!(
+                    "Warning: the CLI fell behind the progress stream; {skipped} event(s) were dropped. Rendering continues."
+                );
+                continue;
+            }
+            Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+        };
         match event {
             QueueEvent::JobStart {
                 job_id,
@@ -507,6 +523,24 @@ pub async fn run_cli_queue(options: CliRunOptions) -> CliRunResult {
                 break;
             }
             _ => {}
+        }
+    }
+
+    if lagged {
+        if let Ok(state) = handle.get_state().await {
+            let failed_frames: usize = state.jobs.iter().map(|j| j.failed_frames.len()).sum();
+            summary.failed_frames = failed_frames;
+            summary.completed_frames = summary.total_frames.saturating_sub(failed_frames);
+            summary.completed_jobs = state
+                .jobs
+                .iter()
+                .filter(|j| matches!(j.status, JobStatus::Done))
+                .count();
+            summary.failed_jobs = state
+                .jobs
+                .iter()
+                .filter(|j| matches!(j.status, JobStatus::Failed))
+                .count();
         }
     }
 

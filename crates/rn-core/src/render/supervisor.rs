@@ -397,14 +397,18 @@ impl RunnerSupervisor {
             let stdout = child.stdout.take().expect("Child stdout piped");
             let stderr = child.stderr.take().expect("Child stderr piped");
 
+            // Read raw bytes and decode lossily. `lines()` fails on the first
+            // invalid UTF-8 byte, which used to stop the reader while Blender
+            // kept rendering: every later RN_EVENT was lost and the job was
+            // reported as a crash.
             let mut stdout_reader = BufReader::new(
                 tokio::process::ChildStdout::from_std(stdout).map_err(|e| e.to_string())?,
-            )
-            .lines();
+            );
             let mut stderr_reader = BufReader::new(
                 tokio::process::ChildStderr::from_std(stderr).map_err(|e| e.to_string())?,
-            )
-            .lines();
+            );
+            let mut stdout_buf: Vec<u8> = Vec::new();
+            let mut stderr_buf: Vec<u8> = Vec::new();
 
             let mut stderr_tail = Vec::new();
             let mut last_completed_frame = None;
@@ -413,9 +417,11 @@ impl RunnerSupervisor {
 
             while !stdout_done || !stderr_done {
                 tokio::select! {
-                    stdout_res = stdout_reader.next_line(), if !stdout_done => {
+                    stdout_res = stdout_reader.read_until(b'\n', &mut stdout_buf), if !stdout_done => {
                         match stdout_res {
-                            Ok(Some(line)) => {
+                            Ok(n) if n > 0 => {
+                                let line = String::from_utf8_lossy(&stdout_buf).to_string();
+                                stdout_buf.clear();
                                 let trimmed = line.trim();
                                 if trimmed.is_empty() {
                                     continue;
@@ -523,14 +529,17 @@ impl RunnerSupervisor {
                                     _ => {}
                                 }
                             }
-                            Ok(None) | Err(_) => {
+                            Ok(_) | Err(_) => {
+                                stdout_buf.clear();
                                 stdout_done = true;
                             }
                         }
                     }
-                    stderr_res = stderr_reader.next_line(), if !stderr_done => {
+                    stderr_res = stderr_reader.read_until(b'\n', &mut stderr_buf), if !stderr_done => {
                         match stderr_res {
-                            Ok(Some(line)) => {
+                            Ok(n) if n > 0 => {
+                                let line = String::from_utf8_lossy(&stderr_buf).to_string();
+                                stderr_buf.clear();
                                 let trimmed = line.trim();
                                 if !trimmed.is_empty() {
                                     append_log_line(&log_file_path, "stderr", trimmed);
@@ -547,7 +556,8 @@ impl RunnerSupervisor {
                                     });
                                 }
                             }
-                            Ok(None) | Err(_) => {
+                            Ok(_) | Err(_) => {
+                                stderr_buf.clear();
                                 stderr_done = true;
                             }
                         }
