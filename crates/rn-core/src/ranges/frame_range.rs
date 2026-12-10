@@ -65,7 +65,14 @@ pub enum RangeParseError {
     EmptyToken,
     #[error("Step must be a positive integer")]
     InvalidStep(i32),
+    #[error("Frame expression expands to more than {MAX_CUSTOM_FRAMES} frames")]
+    TooManyFrames,
 }
+
+/// Upper bound for an expanded custom range. A typo like `1-8000000` used to
+/// allocate a multi-million entry list on the UI thread; a feature-length render
+/// is far below this limit.
+pub const MAX_CUSTOM_FRAMES: usize = 100_000;
 
 pub fn parse_custom_range(expression: &str) -> Result<Vec<i32>, RangeParseError> {
     let trimmed = expression.trim();
@@ -100,9 +107,15 @@ pub fn parse_custom_range(expression: &str) -> Result<Vec<i32>, RangeParseError>
         if let Some((start, end)) = parse_range_bounds(base) {
             let low = std::cmp::min(start, end);
             let high = std::cmp::max(start, end);
+            if (i64::from(high) - i64::from(low)) / i64::from(step) + 1 > MAX_CUSTOM_FRAMES as i64 {
+                return Err(RangeParseError::TooManyFrames);
+            }
             let mut f = low;
             while f <= high {
                 frame_set.insert(f);
+                if frame_set.len() > MAX_CUSTOM_FRAMES {
+                    return Err(RangeParseError::TooManyFrames);
+                }
                 f = match f.checked_add(step) {
                     Some(next) => next,
                     None => break,
@@ -114,6 +127,9 @@ pub fn parse_custom_range(expression: &str) -> Result<Vec<i32>, RangeParseError>
         // 3. Single frame number
         if let Ok(f) = base.parse::<i32>() {
             frame_set.insert(f);
+            if frame_set.len() > MAX_CUSTOM_FRAMES {
+                return Err(RangeParseError::TooManyFrames);
+            }
             continue;
         }
 
