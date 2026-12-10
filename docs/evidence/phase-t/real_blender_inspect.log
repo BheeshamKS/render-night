@@ -1,0 +1,4311 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "5.3.0",
+  "savedWithVersion": "5.3.0",
+  "blendPath": "/mnt/SSD_Storage/Coding/Render-Night/tests/fixtures/eevee-basic.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": [
+        "Camera"
+      ],
+      "viewLayers": [
+        "ViewLayer"
+      ],
+      "frameStart": 1,
+      "frameEnd": 10,
+      "frameStep": 1,
+      "fps": 24.0,
+      "fpsBase": 1.0,
+      "resolutionX": 32,
+      "resolutionY": 32,
+      "resolutionPercentage": 100.0,
+      "render": {
+        "use_sequencer_override_scene_strip": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Override Scene Settings",
+          "description": "Use Workbench render and world settings from the sequencer scene, instead of each strip's scene",
+          "default": false
+        },
+        "simplify_child_particles": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Simplify Child Particles",
+          "description": "Global child particles percentage",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "has_multiple_engines": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Multiple Engines",
+          "description": "More than one rendering engine is available",
+          "default": false
+        },
+        "engine": {
+          "value": "BLENDER_EEVEE",
+          "type": "ENUM",
+          "name": "Engine",
+          "description": "Engine to use for rendering",
+          "default": "BLENDER_EEVEE",
+          "enumItems": [
+            {
+              "identifier": "BLENDER_EEVEE",
+              "name": "EEVEE",
+              "description": ""
+            }
+          ]
+        },
+        "pixel_aspect_y": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Pixel Aspect Y",
+          "description": "Vertical aspect ratio - for anamorphic or non-square pixel output",
+          "default": 1.0,
+          "min": 1.0,
+          "max": 200.0
+        },
+        "simplify_gpencil_view_fill": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Fill",
+          "description": "Display fill strokes in the viewport",
+          "default": true
+        },
+        "use_border": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Render Region",
+          "description": "Render a user-defined render region, within the frame size",
+          "default": false
+        },
+        "compositor_denoise_final_quality": {
+          "value": "HIGH",
+          "type": "ENUM",
+          "name": "Compositor Final Denoise Quality",
+          "description": "The quality used by denoise nodes during the compositing of final renders if the nodes' quality option is set to Follow Scene",
+          "default": "HIGH",
+          "enumItems": [
+            {
+              "identifier": "HIGH",
+              "name": "High",
+              "description": "High quality"
+            },
+            {
+              "identifier": "BALANCED",
+              "name": "Balanced",
+              "description": "Balanced between performance and quality"
+            },
+            {
+              "identifier": "FAST",
+              "name": "Fast",
+              "description": "High performance"
+            }
+          ]
+        },
+        "pixel_aspect_x": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Pixel Aspect X",
+          "description": "Horizontal aspect ratio - for anamorphic or non-square pixel output",
+          "default": 1.0,
+          "min": 1.0,
+          "max": 200.0
+        },
+        "simplify_child_particles_render": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Simplify Child Particles",
+          "description": "Global child particles percentage during rendering",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "filter_size": {
+          "value": 1.5,
+          "type": "FLOAT",
+          "name": "Filter Size",
+          "description": "Width over which the reconstruction filter combines samples",
+          "default": 1.5,
+          "min": 0.0,
+          "max": 500.0
+        },
+        "anisotropic_filter": {
+          "value": "FILTER_2",
+          "type": "ENUM",
+          "name": "Anisotropic Filtering",
+          "description": "Quality of anisotropic filtering in materials",
+          "default": "FILTER_2",
+          "enumItems": [
+            {
+              "identifier": "FILTER_0",
+              "name": "Off",
+              "description": "Turn off anisotropic filtering"
+            },
+            {
+              "identifier": "FILTER_2",
+              "name": "2×",
+              "description": "Use 2 samples for anisotropic filtering"
+            },
+            {
+              "identifier": "FILTER_4",
+              "name": "4×",
+              "description": "Use 4 samples for anisotropic filtering"
+            },
+            {
+              "identifier": "FILTER_8",
+              "name": "8×",
+              "description": "Use 8 samples for anisotropic filtering"
+            },
+            {
+              "identifier": "FILTER_16",
+              "name": "16×",
+              "description": "Use 16 samples for anisotropic filtering"
+            }
+          ]
+        },
+        "use_stamp_time": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Time",
+          "description": "Include the rendered frame timecode as HH:MM:SS.FF in image metadata",
+          "default": true
+        },
+        "simplify_subdivision_render": {
+          "value": 6,
+          "type": "INT",
+          "name": "Simplify Subdivision",
+          "description": "Global maximum subdivision level during rendering",
+          "default": 0,
+          "min": 0.0,
+          "max": 32767.0
+        },
+        "use_auto_generate_texture_cache": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Auto Generate Texture Cache",
+          "description": "Automatically create tx files from image files when rendering, if the files do not exist or are outdated. The path to store the texture cache files is configured in the preferences",
+          "default": false
+        },
+        "use_compositing": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Compositing",
+          "description": "Process the render result through the compositing pipeline, if a compositing node group is assigned to the scene",
+          "default": true
+        },
+        "frame_map_new": {
+          "value": 100,
+          "type": "INT",
+          "name": "Frame Map New",
+          "description": "How many frames the Map Old will last",
+          "default": 100,
+          "min": 1.0,
+          "max": 900.0
+        },
+        "frame_map_old": {
+          "value": 100,
+          "type": "INT",
+          "name": "Frame Map Old",
+          "description": "Old mapping value in frames",
+          "default": 100,
+          "min": 1.0,
+          "max": 900.0
+        },
+        "hair_type": {
+          "value": "STRAND",
+          "type": "ENUM",
+          "name": "Curves Shape Type",
+          "description": "Curves shape type",
+          "default": "STRAND",
+          "enumItems": [
+            {
+              "identifier": "STRAND",
+              "name": "Strand",
+              "description": ""
+            },
+            {
+              "identifier": "STRIP",
+              "name": "Strip",
+              "description": ""
+            },
+            {
+              "identifier": "CYLINDER",
+              "name": "Cylinder",
+              "description": ""
+            }
+          ]
+        },
+        "ppm_base": {
+          "value": 0.02539999969303608,
+          "type": "FLOAT",
+          "name": "PPM Base",
+          "description": "The base unit for pixels per meter.",
+          "default": 0.02539999969303608,
+          "min": 9.999999747378752e-6,
+          "max": 1000000.0
+        },
+        "threads_mode": {
+          "value": "AUTO",
+          "type": "ENUM",
+          "name": "Threads Mode",
+          "description": "Determine the amount of render threads used",
+          "default": "AUTO",
+          "enumItems": [
+            {
+              "identifier": "AUTO",
+              "name": "Auto-Detect",
+              "description": "Automatically determine the number of threads, based on CPUs"
+            },
+            {
+              "identifier": "FIXED",
+              "name": "Fixed",
+              "description": "Manually determine the number of threads"
+            }
+          ]
+        },
+        "use_sequencer": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Sequencer",
+          "description": "Process the render (and composited) result through the video sequence editor pipeline, if sequencer strips exist",
+          "default": true
+        },
+        "use_persistent_data": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Persistent Data",
+          "description": "Keep render data around for faster re-renders and animation renders, at the cost of increased memory usage",
+          "default": false
+        },
+        "motion_blur_shutter_curve": {
+          "value": "<bpy_struct, CurveMapping at 0x7f87755f52f8>",
+          "type": "POINTER",
+          "name": "Shutter Curve",
+          "description": "Curve defining the shutter's openness over time"
+        },
+        "stamp_background": {
+          "value": [
+            0.0,
+            0.0,
+            0.0,
+            0.25
+          ],
+          "type": "FLOAT",
+          "name": "Background",
+          "description": "Color to use behind stamp text",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "use_simplify_normals": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Mesh Normals",
+          "description": "Skip computing custom normals and face corner normals for displaying meshes in the viewport",
+          "default": false
+        },
+        "use_spherical_stereo": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Spherical Stereo",
+          "description": "Active render engine supports spherical stereo rendering",
+          "default": false
+        },
+        "use_lock_interface": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Lock Interface",
+          "description": "Lock interface during rendering in favor of giving more memory to the renderer",
+          "default": false
+        },
+        "compositor_denoise_device": {
+          "value": "AUTO",
+          "type": "ENUM",
+          "name": "Compositor Denoise Node Device",
+          "description": "The device to use to process the denoise nodes in the compositor",
+          "default": "AUTO",
+          "enumItems": [
+            {
+              "identifier": "AUTO",
+              "name": "Auto",
+              "description": "Use the same device used by the compositor to process the denoise node"
+            },
+            {
+              "identifier": "CPU",
+              "name": "CPU",
+              "description": "Use the CPU to process the denoise node"
+            },
+            {
+              "identifier": "GPU",
+              "name": "GPU",
+              "description": "Use the GPU to process the denoise node if available, otherwise fallback to CPU"
+            }
+          ]
+        },
+        "use_single_layer": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Render Single Layer",
+          "description": "Only render the active layer. Only affects rendering from the interface, ignored for rendering from command line.",
+          "default": false
+        },
+        "stereo_views": {
+          "value": [
+            "left",
+            "right"
+          ],
+          "type": "COLLECTION",
+          "name": "Render Views",
+          "description": ""
+        },
+        "simplify_gpencil_shader_fx": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Shader Effects",
+          "description": "Display Shader Effects",
+          "default": true
+        },
+        "is_movie_format": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Movie Format",
+          "description": "When true the format is a movie",
+          "default": false
+        },
+        "simplify_volumes": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Simplify Volumes",
+          "description": "Resolution percentage of volume objects in viewport",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "use_stamp_frame": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Frame",
+          "description": "Include the frame number in image metadata",
+          "default": true
+        },
+        "stamp_note_text": {
+          "value": "",
+          "type": "STRING",
+          "name": "Stamp Note Text",
+          "description": "Custom text to appear in the stamp note",
+          "default": ""
+        },
+        "use_stamp_marker": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Marker",
+          "description": "Include the name of the last marker in image metadata",
+          "default": false
+        },
+        "bake": {
+          "value": "<bpy_struct, BakeSettings at 0x7f87755f4d08>",
+          "type": "POINTER",
+          "name": "Bake Data",
+          "description": ""
+        },
+        "resolution_y": {
+          "value": 32,
+          "type": "INT",
+          "name": "Resolution Y",
+          "description": "Number of vertical pixels in the rendered image",
+          "default": 1080,
+          "min": 4.0,
+          "max": 65536.0
+        },
+        "motion_blur_shutter": {
+          "value": 0.5,
+          "type": "FLOAT",
+          "name": "Shutter",
+          "description": "Time taken in frames between shutter open and close",
+          "default": 0.5,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "save_output": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Save Output",
+          "description": "Write frames to disk for animation renders",
+          "default": true
+        },
+        "film_transparent": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Transparent",
+          "description": "World background is transparent, for compositing the render over another background",
+          "default": false
+        },
+        "motion_blur_position": {
+          "value": "CENTER",
+          "type": "ENUM",
+          "name": "Motion Blur Position",
+          "description": "Offset for the shutter's time interval, allows to change the motion blur trails",
+          "default": "CENTER",
+          "enumItems": [
+            {
+              "identifier": "START",
+              "name": "Start on Frame",
+              "description": "The shutter opens at the current frame"
+            },
+            {
+              "identifier": "CENTER",
+              "name": "Center on Frame",
+              "description": "The shutter is open during the current frame"
+            },
+            {
+              "identifier": "END",
+              "name": "End on Frame",
+              "description": "The shutter closes at the current frame"
+            }
+          ]
+        },
+        "sequencer_gl_preview": {
+          "value": "SOLID",
+          "type": "ENUM",
+          "name": "Sequencer Preview Shading",
+          "description": "Display method used in the sequencer view",
+          "default": "SOLID",
+          "enumItems": [
+            {
+              "identifier": "WIREFRAME",
+              "name": "Wireframe",
+              "description": "Display only edges of geometry without surface shading"
+            },
+            {
+              "identifier": "SOLID",
+              "name": "Solid",
+              "description": "Display objects with flat lighting and basic surface shading"
+            },
+            {
+              "identifier": "MATERIAL",
+              "name": "Material Preview",
+              "description": "Preview materials using predefined environment lights"
+            },
+            {
+              "identifier": "RENDERED",
+              "name": "Rendered",
+              "description": "Preview the final scene using the active render engine"
+            }
+          ]
+        },
+        "stamp_foreground": {
+          "value": [
+            0.800000011920929,
+            0.800000011920929,
+            0.800000011920929,
+            1.0
+          ],
+          "type": "FLOAT",
+          "name": "Text Color",
+          "description": "Color to use for stamp text",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "ppm_factor": {
+          "value": 72.0,
+          "type": "FLOAT",
+          "name": "PPM Factor",
+          "description": "The pixel density meta-data written to supported image formats. This value is multiplied by the PPM-base which defines the unit (typically inches or meters)",
+          "default": 72.0,
+          "min": 9.999999747378752e-6,
+          "max": 1000000.0
+        },
+        "ffmpeg": {
+          "value": "<bpy_struct, FFmpegSettings at 0x7f87755f44a8>",
+          "type": "POINTER",
+          "name": "FFmpeg Settings",
+          "description": "FFmpeg related settings for the scene"
+        },
+        "simplify_subdivision": {
+          "value": 6,
+          "type": "INT",
+          "name": "Simplify Subdivision",
+          "description": "Global maximum subdivision level",
+          "default": 6,
+          "min": 0.0,
+          "max": 32767.0
+        },
+        "border_min_y": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Region Minimum Y",
+          "description": "Minimum Y value for the render region",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "use_crop_to_border": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Crop to Render Region",
+          "description": "Crop the rendered frame to the defined render region size",
+          "default": false
+        },
+        "use_overwrite": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Overwrite",
+          "description": "Overwrite existing files while rendering",
+          "default": true
+        },
+        "use_stamp_camera": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Camera",
+          "description": "Include the name of the active camera in image metadata",
+          "default": true
+        },
+        "line_thickness": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Line Thickness",
+          "description": "Line thickness in pixels",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 10000.0
+        },
+        "simplify_gpencil": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Simplify",
+          "description": "Simplify Grease Pencil drawing",
+          "default": false
+        },
+        "dither_intensity": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Dither Intensity",
+          "description": "Amount of dithering noise added to the rendered image to break up banding",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "preview_pixel_size": {
+          "value": "AUTO",
+          "type": "ENUM",
+          "name": "Pixel Size",
+          "description": "Pixel size for viewport rendering",
+          "default": "AUTO",
+          "enumItems": [
+            {
+              "identifier": "AUTO",
+              "name": "Automatic",
+              "description": "Automatic pixel size, depends on the user interface scale"
+            },
+            {
+              "identifier": "1",
+              "name": "1×",
+              "description": "Render at full resolution"
+            },
+            {
+              "identifier": "2",
+              "name": "2×",
+              "description": "Render at 50% resolution"
+            },
+            {
+              "identifier": "4",
+              "name": "4×",
+              "description": "Render at 25% resolution"
+            },
+            {
+              "identifier": "8",
+              "name": "8×",
+              "description": "Render at 12.5% resolution"
+            }
+          ]
+        },
+        "use_stamp": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Output",
+          "description": "Render the stamp info text in the rendered image",
+          "default": false
+        },
+        "use_stamp_date": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Date",
+          "description": "Include the current date in image/video metadata",
+          "default": true
+        },
+        "use_stamp_note": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Note",
+          "description": "Include a custom note in image/video metadata",
+          "default": false
+        },
+        "simplify_gpencil_tint": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Layers Tinting",
+          "description": "Display layer tint",
+          "default": true
+        },
+        "use_high_quality_normals": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "High Quality Normals",
+          "description": "Use high quality tangent space at the cost of lower performance",
+          "default": false
+        },
+        "use_stamp_labels": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Labels",
+          "description": "Display stamp labels (\"Camera\" in front of camera name, etc.)",
+          "default": true
+        },
+        "use_stamp_render_time": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Render Time",
+          "description": "Include the render time in image metadata",
+          "default": true
+        },
+        "use_stamp_scene": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Scene",
+          "description": "Include the name of the active scene in image/video metadata",
+          "default": true
+        },
+        "use_texture_cache": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Texture Cache",
+          "description": "Load texture tiles at appropriate resolution on demand to reduce memory usage. This avoids loading all textures into memory, at the cost of extra disk space and some performance",
+          "default": true
+        },
+        "use_file_extension": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "File Extensions",
+          "description": "Add the file format extensions to the rendered file name (eg: filename + .jpg)",
+          "default": true
+        },
+        "simplify_gpencil_antialiasing": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Antialiasing",
+          "description": "Use Antialiasing to smooth stroke edges",
+          "default": true
+        },
+        "views_format": {
+          "value": "STEREO_3D",
+          "type": "ENUM",
+          "name": "Setup Stereo Mode",
+          "description": "",
+          "default": "STEREO_3D",
+          "enumItems": [
+            {
+              "identifier": "STEREO_3D",
+              "name": "Stereo 3D",
+              "description": "Single stereo camera system, adjust the stereo settings in the camera panel"
+            },
+            {
+              "identifier": "MULTIVIEW",
+              "name": "Multi-View",
+              "description": "Multi camera system, adjust the cameras individually"
+            }
+          ]
+        },
+        "compositor_precision": {
+          "value": "AUTO",
+          "type": "ENUM",
+          "name": "Compositor Precision",
+          "description": "The precision of compositor intermediate result",
+          "default": "AUTO",
+          "enumItems": [
+            {
+              "identifier": "AUTO",
+              "name": "Auto",
+              "description": "Full precision for final renders, half precision otherwise"
+            },
+            {
+              "identifier": "FULL",
+              "name": "Full",
+              "description": "Full precision"
+            }
+          ]
+        },
+        "image_settings": {
+          "value": "<bpy_struct, ImageFormatSettings at 0x7f87755f4310>",
+          "type": "POINTER",
+          "name": "Image Format",
+          "description": ""
+        },
+        "use_stamp_frame_range": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Frame",
+          "description": "Include the rendered frame range in image/video metadata",
+          "default": false
+        },
+        "threads": {
+          "value": 8,
+          "type": "INT",
+          "name": "Threads",
+          "description": "Maximum number of CPU cores to use simultaneously while rendering (for multi-core/CPU systems)",
+          "default": 1,
+          "min": 1.0,
+          "max": 1024.0
+        },
+        "use_placeholder": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Placeholders",
+          "description": "Create empty placeholder files while rendering frames (similar to Unix 'touch')",
+          "default": false
+        },
+        "stamp_font_size": {
+          "value": 12,
+          "type": "INT",
+          "name": "Font Size",
+          "description": "Size of the font used when rendering stamp text",
+          "default": 12,
+          "min": 8.0,
+          "max": 64.0
+        },
+        "use_simplify": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Simplify",
+          "description": "Enable simplification of scene for quicker preview renders",
+          "default": false
+        },
+        "use_stamp_hostname": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Hostname",
+          "description": "Include the hostname of the machine that rendered the frame",
+          "default": false
+        },
+        "simplify_gpencil_modifier": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Modifiers",
+          "description": "Display modifiers",
+          "default": true
+        },
+        "use_motion_blur": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Motion Blur",
+          "description": "Use multi-sampled 3D scene motion blur",
+          "default": false
+        },
+        "use_stamp_sequencer_strip": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Sequence Strip",
+          "description": "Include the name of the foreground sequence strip in image metadata",
+          "default": false
+        },
+        "resolution_x": {
+          "value": 32,
+          "type": "INT",
+          "name": "Resolution X",
+          "description": "Number of horizontal pixels in the rendered image",
+          "default": 1920,
+          "min": 4.0,
+          "max": 65536.0
+        },
+        "fps": {
+          "value": 24,
+          "type": "INT",
+          "name": "FPS",
+          "description": "Framerate, expressed in frames per second",
+          "default": 24,
+          "min": 1.0,
+          "max": 32767.0
+        },
+        "use_stamp_memory": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Peak Memory",
+          "description": "Include the peak memory usage in image metadata",
+          "default": true
+        },
+        "use_compositor_frames_cache": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Compositor Frames Cache",
+          "description": "Cache the result of the interactive compositor across frames",
+          "default": false
+        },
+        "compositor_device": {
+          "value": "GPU",
+          "type": "ENUM",
+          "name": "Compositor Device",
+          "description": "Set how compositing is executed",
+          "default": "GPU",
+          "enumItems": [
+            {
+              "identifier": "CPU",
+              "name": "CPU",
+              "description": ""
+            },
+            {
+              "identifier": "GPU",
+              "name": "GPU",
+              "description": ""
+            }
+          ]
+        },
+        "fps_base": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "FPS Base",
+          "description": "Framerate base",
+          "default": 1.0,
+          "min": 9.999999747378752e-6,
+          "max": 1000000.0
+        },
+        "border_max_x": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Region Maximum X",
+          "description": "Maximum X value for the render region",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "line_thickness_mode": {
+          "value": "ABSOLUTE",
+          "type": "ENUM",
+          "name": "Line Thickness Mode",
+          "description": "Line thickness mode for Freestyle line drawing",
+          "default": "ABSOLUTE",
+          "enumItems": [
+            {
+              "identifier": "ABSOLUTE",
+              "name": "Absolute",
+              "description": "Specify unit line thickness in pixels"
+            },
+            {
+              "identifier": "RELATIVE",
+              "name": "Relative",
+              "description": "Unit line thickness is scaled by the proportion of the present vertical image resolution to 480 pixels"
+            }
+          ]
+        },
+        "use_multiview": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Multiple Views",
+          "description": "Use multiple views in the scene",
+          "default": false
+        },
+        "filepath": {
+          "value": "/tmp/",
+          "type": "STRING",
+          "name": "Output Path",
+          "description": "Directory/name to save animations, # characters define the position and padding of frame numbers",
+          "default": "//"
+        },
+        "views": {
+          "value": [
+            "left",
+            "right"
+          ],
+          "type": "COLLECTION",
+          "name": "Render Views",
+          "description": ""
+        },
+        "border_min_x": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Region Minimum X",
+          "description": "Minimum X value for the render region",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "border_max_y": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Region Maximum Y",
+          "description": "Maximum Y value for the render region",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "hair_subdiv": {
+          "value": 0,
+          "type": "INT",
+          "name": "Additional Subdivision",
+          "description": "Additional subdivision along the curves",
+          "default": 0,
+          "min": 0.0,
+          "max": 3.0
+        },
+        "simplify_gpencil_onplay": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Playback Only",
+          "description": "Simplify Grease Pencil only during animation playback",
+          "default": false
+        },
+        "use_stamp_filename": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Stamp Filename",
+          "description": "Include the .blend filename in image/video metadata",
+          "default": true
+        },
+        "use_stamp_lens": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Stamp Lens",
+          "description": "Include the active camera's lens in image metadata",
+          "default": false
+        },
+        "file_extension": {
+          "value": ".png",
+          "type": "STRING",
+          "name": "Extension",
+          "description": "The file extension used for saving renders",
+          "default": ""
+        },
+        "metadata_input": {
+          "value": "SCENE",
+          "type": "ENUM",
+          "name": "Metadata Input",
+          "description": "Where to take the metadata from",
+          "default": "SCENE",
+          "enumItems": [
+            {
+              "identifier": "SCENE",
+              "name": "Scene",
+              "description": "Use metadata from the current scene"
+            },
+            {
+              "identifier": "STRIPS",
+              "name": "Sequencer Strips",
+              "description": "Use metadata from the strips in the sequencer"
+            }
+          ]
+        },
+        "resolution_percentage": {
+          "value": 100,
+          "type": "INT",
+          "name": "Resolution Scale",
+          "description": "Percentage scale for render resolution",
+          "default": 100,
+          "min": 1.0,
+          "max": 32767.0
+        },
+        "use_freestyle": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Freestyle",
+          "description": "Draw stylized strokes using Freestyle",
+          "default": false
+        },
+        "compositor_denoise_preview_quality": {
+          "value": "BALANCED",
+          "type": "ENUM",
+          "name": "Compositor Preview Denoise Quality",
+          "description": "The quality used by denoise nodes during viewport and interactive compositing if the nodes' quality option is set to Follow Scene",
+          "default": "BALANCED",
+          "enumItems": [
+            {
+              "identifier": "HIGH",
+              "name": "High",
+              "description": "High quality"
+            },
+            {
+              "identifier": "BALANCED",
+              "name": "Balanced",
+              "description": "Balanced between performance and quality"
+            },
+            {
+              "identifier": "FAST",
+              "name": "Fast",
+              "description": "High performance"
+            }
+          ]
+        },
+        "use_render_cache": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Cache Result",
+          "description": "Save render cache to EXR files (useful for heavy compositing, Note: affects indirectly rendered scenes)",
+          "default": false
+        }
+      },
+      "imageSettings": {
+        "cineon_white": {
+          "value": 0,
+          "type": "INT",
+          "name": "White",
+          "description": "Log conversion reference whitepoint",
+          "default": 0,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "use_exr_interleave": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Interleave",
+          "description": "Use legacy interleaved storage of views, layers and passes for compatibility with applications that do not support more efficient multi-part OpenEXR files.",
+          "default": false
+        },
+        "cineon_gamma": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Gamma",
+          "description": "Log conversion gamma",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 10.0
+        },
+        "file_format": {
+          "value": "PNG",
+          "type": "ENUM",
+          "name": "File Format",
+          "description": "File format to save the rendered images as",
+          "default": "PNG",
+          "enumItems": [
+            {
+              "identifier": "AVIF",
+              "name": "AVIF (.avif)",
+              "description": "Output image in AVIF format"
+            },
+            {
+              "identifier": "JPEG",
+              "name": "JPEG (.jpg)",
+              "description": "Output image in JPEG format"
+            },
+            {
+              "identifier": "OPEN_EXR",
+              "name": "OpenEXR (.exr)",
+              "description": "Output image in OpenEXR format"
+            },
+            {
+              "identifier": "PNG",
+              "name": "PNG (.png)",
+              "description": "Output image in PNG format"
+            },
+            {
+              "identifier": "WEBP",
+              "name": "WebP (.webp)",
+              "description": "Output image in WebP format"
+            },
+            {
+              "identifier": "BMP",
+              "name": "Bitmap (.bmp)",
+              "description": "Output image in bitmap format"
+            },
+            {
+              "identifier": "CINEON",
+              "name": "Cineon (.cin)",
+              "description": "Output image in Cineon format"
+            },
+            {
+              "identifier": "DPX",
+              "name": "DPX (.dpx)",
+              "description": "Output image in DPX format"
+            },
+            {
+              "identifier": "IRIS",
+              "name": "Iris (.rgb)",
+              "description": "Output image in SGI IRIS format"
+            },
+            {
+              "identifier": "JPEG2000",
+              "name": "JPEG 2000 (.jp2)",
+              "description": "Output image in JPEG 2000 format"
+            },
+            {
+              "identifier": "HDR",
+              "name": "Radiance HDR (.hdr)",
+              "description": "Output image in Radiance HDR format"
+            },
+            {
+              "identifier": "TARGA",
+              "name": "Targa (.tga)",
+              "description": "Output image in Targa format"
+            },
+            {
+              "identifier": "TARGA_RAW",
+              "name": "Targa Raw (.tga)",
+              "description": "Output image in uncompressed Targa format"
+            },
+            {
+              "identifier": "TIFF",
+              "name": "TIFF (.tif)",
+              "description": "Output image in TIFF format"
+            },
+            {
+              "identifier": "OPEN_EXR_MULTILAYER",
+              "name": "OpenEXR MultiLayer (.exr)",
+              "description": "Output image in multilayer OpenEXR format"
+            },
+            {
+              "identifier": "FFMPEG",
+              "name": "FFmpeg Video",
+              "description": ""
+            }
+          ]
+        },
+        "display_settings": {
+          "value": "<bpy_struct, ColorManagedDisplaySettings at 0x7f87755f43e0>",
+          "type": "POINTER",
+          "name": "Display Settings",
+          "description": "Settings of device saved image would be displayed on"
+        },
+        "tiff_codec": {
+          "value": "DEFLATE",
+          "type": "ENUM",
+          "name": "Compression",
+          "description": "Compression mode for TIFF",
+          "default": "DEFLATE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": ""
+            },
+            {
+              "identifier": "DEFLATE",
+              "name": "Deflate",
+              "description": ""
+            },
+            {
+              "identifier": "LZW",
+              "name": "LZW",
+              "description": ""
+            },
+            {
+              "identifier": "PACKBITS",
+              "name": "Pack Bits",
+              "description": ""
+            }
+          ]
+        },
+        "jpeg2k_codec": {
+          "value": "JP2",
+          "type": "ENUM",
+          "name": "Codec",
+          "description": "Codec settings for JPEG 2000",
+          "default": "JP2",
+          "enumItems": [
+            {
+              "identifier": "JP2",
+              "name": "JP2",
+              "description": ""
+            },
+            {
+              "identifier": "J2K",
+              "name": "J2K",
+              "description": ""
+            }
+          ]
+        },
+        "exr_codec": {
+          "value": "ZIP",
+          "type": "ENUM",
+          "name": "Codec",
+          "description": "Compression codec settings for OpenEXR",
+          "default": "NONE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": "No compression"
+            },
+            {
+              "identifier": "ZIP",
+              "name": "ZIP",
+              "description": "Lossless zip compression of 16 row image blocks"
+            },
+            {
+              "identifier": "PIZ",
+              "name": "PIZ",
+              "description": "Lossless wavelet compression, effective for noisy/grainy images"
+            },
+            {
+              "identifier": "DWAA",
+              "name": "DWAA (lossy)",
+              "description": "JPEG-like lossy compression on 32 row image blocks"
+            },
+            {
+              "identifier": "DWAB",
+              "name": "DWAB (lossy)",
+              "description": "JPEG-like lossy compression on 256 row image blocks"
+            },
+            {
+              "identifier": "HTJ2K",
+              "name": "HTJ2K",
+              "description": "Lossless compression based on high throughput JPEG 2000 encoding. It produces smaller files, but it is new and not widely supported by other software yet."
+            },
+            {
+              "identifier": "ZIPS",
+              "name": "ZIPS",
+              "description": "Lossless zip compression, each image row compressed separately"
+            },
+            {
+              "identifier": "RLE",
+              "name": "RLE",
+              "description": "Lossless run length encoding compression"
+            },
+            {
+              "identifier": "PXR24",
+              "name": "Pxr24 (lossy)",
+              "description": "Lossy compression for 32 bit float images (stores 24 bits of each float)"
+            },
+            {
+              "identifier": "B44",
+              "name": "B44 (lossy)",
+              "description": "Lossy compression for 16 bit float images, at fixed 2.3:1 ratio"
+            },
+            {
+              "identifier": "B44A",
+              "name": "B44A (lossy)",
+              "description": "Lossy compression for 16 bit float images, at fixed 2.3:1 ratio"
+            }
+          ]
+        },
+        "linear_colorspace_settings": {
+          "value": "sRGB",
+          "type": "POINTER",
+          "name": "Color Space Settings",
+          "description": "Output color space settings"
+        },
+        "use_preview": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Preview",
+          "description": "When rendering animations, save JPG preview images in same directory",
+          "default": false
+        },
+        "cineon_black": {
+          "value": 0,
+          "type": "INT",
+          "name": "Black",
+          "description": "Log conversion reference blackpoint",
+          "default": 0,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "color_depth": {
+          "value": "8",
+          "type": "ENUM",
+          "name": "Color Depth",
+          "description": "Bit depth per channel",
+          "default": "8",
+          "enumItems": [
+            {
+              "identifier": "8",
+              "name": "8",
+              "description": "8-bit color channels"
+            },
+            {
+              "identifier": "10",
+              "name": "10",
+              "description": "10-bit color channels"
+            },
+            {
+              "identifier": "12",
+              "name": "12",
+              "description": "12-bit color channels"
+            },
+            {
+              "identifier": "16",
+              "name": "16",
+              "description": "16-bit color channels"
+            },
+            {
+              "identifier": "32",
+              "name": "32",
+              "description": "32-bit color channels"
+            }
+          ]
+        },
+        "color_management": {
+          "value": "FOLLOW_SCENE",
+          "type": "ENUM",
+          "name": "Color Management",
+          "description": "Which color management settings to use for file saving",
+          "default": "FOLLOW_SCENE",
+          "enumItems": [
+            {
+              "identifier": "FOLLOW_SCENE",
+              "name": "Follow Scene",
+              "description": ""
+            },
+            {
+              "identifier": "OVERRIDE",
+              "name": "Override",
+              "description": ""
+            }
+          ]
+        },
+        "color_mode": {
+          "value": "RGBA",
+          "type": "ENUM",
+          "name": "Color Mode",
+          "description": "Choose BW for saving grayscale images, RGB for saving red, green and blue channels, and RGBA for saving red, green, blue and alpha channels",
+          "default": "RGBA",
+          "enumItems": [
+            {
+              "identifier": "BW",
+              "name": "BW",
+              "description": "Images get saved in 8-bit grayscale (only PNG, JPEG, TGA, TIF)"
+            },
+            {
+              "identifier": "RGB",
+              "name": "RGB",
+              "description": "Images are saved with RGB (color) data"
+            },
+            {
+              "identifier": "RGBA",
+              "name": "RGBA",
+              "description": "Images are saved with RGB and Alpha data (if supported)"
+            }
+          ]
+        },
+        "compression": {
+          "value": 15,
+          "type": "INT",
+          "name": "Compression",
+          "description": "Amount of time to determine best compression: 0 = no compression with fast file output, 100 = maximum lossless compression with slow file output",
+          "default": 15,
+          "min": 0.0,
+          "max": 100.0
+        },
+        "has_linear_colorspace": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Has Linear Color Space",
+          "description": "File format expects linear color space",
+          "default": false
+        },
+        "quality": {
+          "value": 90,
+          "type": "INT",
+          "name": "Quality",
+          "description": "Quality for image formats that support lossy compression",
+          "default": 90,
+          "min": 0.0,
+          "max": 100.0
+        },
+        "stereo_3d_format": {
+          "value": "<bpy_struct, Stereo3dFormat at 0x7f87755f4328>",
+          "type": "POINTER",
+          "name": "Stereo 3D Format",
+          "description": "Settings for stereo 3D"
+        },
+        "use_cineon_log": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Log",
+          "description": "Convert to logarithmic color space",
+          "default": false
+        },
+        "use_jpeg2k_cinema_48": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Cinema (48)",
+          "description": "Use OpenJPEG Cinema Preset (48fps)",
+          "default": false
+        },
+        "media_type": {
+          "value": "IMAGE",
+          "type": "ENUM",
+          "name": "Media Type",
+          "description": "The type of media to save",
+          "default": "IMAGE",
+          "enumItems": [
+            {
+              "identifier": "IMAGE",
+              "name": "Image",
+              "description": ""
+            },
+            {
+              "identifier": "MULTI_LAYER_IMAGE",
+              "name": "Multi-Layer EXR",
+              "description": ""
+            },
+            {
+              "identifier": "VIDEO",
+              "name": "Video",
+              "description": ""
+            }
+          ]
+        },
+        "use_jpeg2k_cinema_preset": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Cinema",
+          "description": "Use OpenJPEG Cinema Preset",
+          "default": false
+        },
+        "use_jpeg2k_ycc": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "YCC",
+          "description": "Save luminance-chrominance-chrominance channels instead of RGB colors",
+          "default": false
+        },
+        "view_settings": {
+          "value": "<bpy_struct, ColorManagedViewSettings at 0x7f87755f4338>",
+          "type": "POINTER",
+          "name": "View Settings",
+          "description": "Color management settings applied on image before saving"
+        },
+        "views_format": {
+          "value": "INDIVIDUAL",
+          "type": "ENUM",
+          "name": "Views Format",
+          "description": "Format of multiview media",
+          "default": "INDIVIDUAL",
+          "enumItems": [
+            {
+              "identifier": "INDIVIDUAL",
+              "name": "Individual",
+              "description": "Individual files for each view with the prefix as defined by the scene views"
+            },
+            {
+              "identifier": "STEREO_3D",
+              "name": "Stereo 3D",
+              "description": "Single file with an encoded stereo pair"
+            },
+            {
+              "identifier": "MULTIVIEW",
+              "name": "Multi-View",
+              "description": "Single file with all the views"
+            }
+          ]
+        }
+      },
+      "ffmpeg": {
+        "maxrate": {
+          "value": 0,
+          "type": "INT",
+          "name": "Max Rate",
+          "description": "Rate control: max rate (kbit/s)",
+          "default": 0,
+          "min": -2147483648.0,
+          "max": 2147483647.0
+        },
+        "muxrate": {
+          "value": 0,
+          "type": "INT",
+          "name": "Mux Rate",
+          "description": "Mux rate (bits/second)",
+          "default": 0,
+          "min": 0.0,
+          "max": 100000000.0
+        },
+        "format": {
+          "value": "MPEG1",
+          "type": "ENUM",
+          "name": "Container",
+          "description": "Output file container",
+          "default": "MKV",
+          "enumItems": [
+            {
+              "identifier": "MPEG4",
+              "name": "MPEG-4",
+              "description": ""
+            },
+            {
+              "identifier": "MKV",
+              "name": "Matroska",
+              "description": ""
+            },
+            {
+              "identifier": "WEBM",
+              "name": "WebM",
+              "description": ""
+            },
+            {
+              "identifier": "AVI",
+              "name": "AVI",
+              "description": ""
+            },
+            {
+              "identifier": "DV",
+              "name": "DV",
+              "description": ""
+            },
+            {
+              "identifier": "FLASH",
+              "name": "Flash",
+              "description": ""
+            },
+            {
+              "identifier": "MPEG1",
+              "name": "MPEG-1",
+              "description": ""
+            },
+            {
+              "identifier": "MPEG2",
+              "name": "MPEG-2",
+              "description": ""
+            },
+            {
+              "identifier": "OGG",
+              "name": "Ogg",
+              "description": ""
+            },
+            {
+              "identifier": "QUICKTIME",
+              "name": "QuickTime",
+              "description": ""
+            }
+          ]
+        },
+        "audio_mixrate": {
+          "value": 48000,
+          "type": "INT",
+          "name": "Sample Rate",
+          "description": "Audio sample rate (samples/s)",
+          "default": 48000,
+          "min": 8000.0,
+          "max": 192000.0
+        },
+        "use_max_b_frames": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Max B-Frames",
+          "description": "Set a maximum number of B-frames",
+          "default": false
+        },
+        "use_lossless_output": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Lossless Output",
+          "description": "Use lossless output for video streams",
+          "default": false
+        },
+        "audio_bitrate": {
+          "value": 192,
+          "type": "INT",
+          "name": "Bitrate",
+          "description": "Audio bitrate (kb/s)",
+          "default": 192,
+          "min": 32.0,
+          "max": 2048.0
+        },
+        "audio_volume": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Volume",
+          "description": "Audio volume",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "constant_rate_factor": {
+          "value": "NONE",
+          "type": "ENUM",
+          "name": "Output Quality",
+          "description": "Constant Rate Factor (CRF); tradeoff between video quality and file size",
+          "default": "MEDIUM",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "Constant Bitrate",
+              "description": "Configure constant bit rate, rather than constant output quality"
+            },
+            {
+              "identifier": "LOSSLESS",
+              "name": "Lossless",
+              "description": ""
+            },
+            {
+              "identifier": "PERC_LOSSLESS",
+              "name": "Perceptually Lossless",
+              "description": ""
+            },
+            {
+              "identifier": "HIGH",
+              "name": "High Quality",
+              "description": ""
+            },
+            {
+              "identifier": "MEDIUM",
+              "name": "Medium Quality",
+              "description": ""
+            },
+            {
+              "identifier": "LOW",
+              "name": "Low Quality",
+              "description": ""
+            },
+            {
+              "identifier": "VERYLOW",
+              "name": "Very Low Quality",
+              "description": ""
+            },
+            {
+              "identifier": "LOWEST",
+              "name": "Lowest Quality",
+              "description": ""
+            },
+            {
+              "identifier": "CUSTOM",
+              "name": "Custom Quality",
+              "description": "Set a custom Constant Rate Factor (CRF)."
+            }
+          ]
+        },
+        "ffmpeg_preset": {
+          "value": "GOOD",
+          "type": "ENUM",
+          "name": "Encoding Speed",
+          "description": "Tradeoff between encoding speed and compression ratio",
+          "default": "GOOD",
+          "enumItems": [
+            {
+              "identifier": "BEST",
+              "name": "Slowest",
+              "description": "Recommended if you have lots of time and want the best compression efficiency"
+            },
+            {
+              "identifier": "GOOD",
+              "name": "Good",
+              "description": "The default and recommended for most applications"
+            },
+            {
+              "identifier": "REALTIME",
+              "name": "Realtime",
+              "description": "Recommended for fast encoding"
+            }
+          ]
+        },
+        "custom_constant_rate_factor": {
+          "value": 23,
+          "type": "INT",
+          "name": "CRF",
+          "description": "A smaller Constant Rate Factor (CRF) results in better video quality but larger file size. The range of allowed CRF values is dependent on the codec.",
+          "default": 23,
+          "min": 0.0,
+          "max": 63.0
+        },
+        "ffmpeg_prores_profile": {
+          "value": "422_PROXY",
+          "type": "ENUM",
+          "name": "Profile",
+          "description": "ProRes Profile",
+          "default": "422_STD",
+          "enumItems": [
+            {
+              "identifier": "422_PROXY",
+              "name": "ProRes 422 Proxy",
+              "description": ""
+            },
+            {
+              "identifier": "422_LT",
+              "name": "ProRes 422 LT",
+              "description": ""
+            },
+            {
+              "identifier": "422_STD",
+              "name": "ProRes 422",
+              "description": ""
+            },
+            {
+              "identifier": "422_HQ",
+              "name": "ProRes 422 HQ",
+              "description": ""
+            },
+            {
+              "identifier": "4444",
+              "name": "ProRes 4444",
+              "description": ""
+            },
+            {
+              "identifier": "4444_XQ",
+              "name": "ProRes 4444 XQ",
+              "description": ""
+            }
+          ]
+        },
+        "minrate": {
+          "value": 0,
+          "type": "INT",
+          "name": "Min Rate",
+          "description": "Rate control: min rate (kbit/s)",
+          "default": 0,
+          "min": -2147483648.0,
+          "max": 2147483647.0
+        },
+        "packetsize": {
+          "value": 0,
+          "type": "INT",
+          "name": "Mux Packet Size",
+          "description": "Mux packet size (byte)",
+          "default": 0,
+          "min": 0.0,
+          "max": 16384.0
+        },
+        "use_autosplit": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Autosplit Output",
+          "description": "Autosplit output at 2GB boundary",
+          "default": false
+        },
+        "video_bitrate": {
+          "value": 0,
+          "type": "INT",
+          "name": "Bitrate",
+          "description": "Video bitrate (kbit/s)",
+          "default": 0,
+          "min": -2147483648.0,
+          "max": 2147483647.0
+        },
+        "gopsize": {
+          "value": 0,
+          "type": "INT",
+          "name": "Keyframe Interval",
+          "description": "Distance between key frames, also known as GOP size; influences file size and seekability",
+          "default": 25,
+          "min": 0.0,
+          "max": 500.0
+        },
+        "max_b_frames": {
+          "value": 0,
+          "type": "INT",
+          "name": "Max B-Frames",
+          "description": "Maximum number of B-frames between non-B-frames; influences file size and seekability",
+          "default": 0,
+          "min": 0.0,
+          "max": 16.0
+        },
+        "audio_channels": {
+          "value": "STEREO",
+          "type": "ENUM",
+          "name": "Audio Channels",
+          "description": "Audio channel count",
+          "default": "STEREO",
+          "enumItems": [
+            {
+              "identifier": "MONO",
+              "name": "Mono",
+              "description": "Set audio channels to mono"
+            },
+            {
+              "identifier": "STEREO",
+              "name": "Stereo",
+              "description": "Set audio channels to stereo"
+            },
+            {
+              "identifier": "SURROUND4",
+              "name": "4 Channels",
+              "description": "Set audio channels to 4 channels"
+            },
+            {
+              "identifier": "SURROUND51",
+              "name": "5.1 Surround",
+              "description": "Set audio channels to 5.1 surround sound"
+            },
+            {
+              "identifier": "SURROUND71",
+              "name": "7.1 Surround",
+              "description": "Set audio channels to 7.1 surround sound"
+            }
+          ]
+        },
+        "codec": {
+          "value": "NONE",
+          "type": "ENUM",
+          "name": "Video Codec",
+          "description": "FFmpeg codec to use for video output",
+          "default": "H264",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "No Video",
+              "description": "Disables video output, for audio-only renders"
+            },
+            {
+              "identifier": "AV1",
+              "name": "AV1",
+              "description": ""
+            },
+            {
+              "identifier": "H264",
+              "name": "H.264",
+              "description": ""
+            },
+            {
+              "identifier": "H265",
+              "name": "H.265 / HEVC",
+              "description": ""
+            },
+            {
+              "identifier": "WEBM",
+              "name": "WebM / VP9",
+              "description": ""
+            },
+            {
+              "identifier": "DNXHD",
+              "name": "DNxHD",
+              "description": ""
+            },
+            {
+              "identifier": "DV",
+              "name": "DV",
+              "description": ""
+            },
+            {
+              "identifier": "FFV1",
+              "name": "FFmpeg video codec #1",
+              "description": ""
+            },
+            {
+              "identifier": "FLASH",
+              "name": "Flash Video",
+              "description": ""
+            },
+            {
+              "identifier": "HUFFYUV",
+              "name": "HuffYUV",
+              "description": ""
+            },
+            {
+              "identifier": "MPEG1",
+              "name": "MPEG-1",
+              "description": ""
+            },
+            {
+              "identifier": "MPEG2",
+              "name": "MPEG-2",
+              "description": ""
+            },
+            {
+              "identifier": "MPEG4",
+              "name": "MPEG-4 (divx)",
+              "description": ""
+            },
+            {
+              "identifier": "PNG",
+              "name": "PNG",
+              "description": ""
+            },
+            {
+              "identifier": "PRORES",
+              "name": "ProRes",
+              "description": ""
+            },
+            {
+              "identifier": "QTRLE",
+              "name": "QuickTime Animation",
+              "description": ""
+            },
+            {
+              "identifier": "THEORA",
+              "name": "Theora",
+              "description": ""
+            }
+          ]
+        },
+        "buffersize": {
+          "value": 0,
+          "type": "INT",
+          "name": "Buffersize",
+          "description": "Rate control: buffer size (kb)",
+          "default": 0,
+          "min": 0.0,
+          "max": 2000.0
+        },
+        "audio_codec": {
+          "value": "NONE",
+          "type": "ENUM",
+          "name": "Audio Codec",
+          "description": "FFmpeg audio codec to use",
+          "default": "NONE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "No Audio",
+              "description": "Disables audio output, for video-only renders"
+            },
+            {
+              "identifier": "AAC",
+              "name": "AAC",
+              "description": ""
+            },
+            {
+              "identifier": "AC3",
+              "name": "AC3",
+              "description": ""
+            },
+            {
+              "identifier": "FLAC",
+              "name": "FLAC",
+              "description": ""
+            },
+            {
+              "identifier": "MP2",
+              "name": "MP2",
+              "description": ""
+            },
+            {
+              "identifier": "MP3",
+              "name": "MP3",
+              "description": ""
+            },
+            {
+              "identifier": "OPUS",
+              "name": "Opus",
+              "description": ""
+            },
+            {
+              "identifier": "PCM",
+              "name": "PCM",
+              "description": ""
+            },
+            {
+              "identifier": "VORBIS",
+              "name": "Vorbis",
+              "description": ""
+            }
+          ]
+        }
+      },
+      "cycles": {
+        "glossy_bounces": {
+          "value": 4,
+          "type": "INT",
+          "name": "Glossy Bounces",
+          "description": "Maximum number of glossy reflection bounces, bounded by total maximum",
+          "default": 4,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "debug_use_texture_cache_eviction": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Cache Eviction",
+          "description": "Evict unused tiles from the texture cache to free up memory",
+          "default": true
+        },
+        "caustics_reflective": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Reflective Caustics",
+          "description": "Use reflective caustics, resulting in a brighter image (more noise but added realism)",
+          "default": true
+        },
+        "denoising_use_gpu": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Denoise on GPU",
+          "description": "Perform denoising on GPU devices configured in the system tab in the user preferences. This is significantly faster than on CPU, but requires additional GPU memory. When large scenes need more GPU memory, this option can be disabled",
+          "default": false
+        },
+        "sample_offset": {
+          "value": 0,
+          "type": "INT",
+          "name": "Sample Subset Offset",
+          "description": "0-based index of sample to start rendering from",
+          "default": 0,
+          "min": 0.0,
+          "max": 16777216.0
+        },
+        "use_distance_cull": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Distance Cull",
+          "description": "Allow objects to be culled based on the distance from camera",
+          "default": false
+        },
+        "time_limit": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Time Limit",
+          "description": "Limit the render time (excluding synchronization time). Zero disables the limit",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "volume_max_steps": {
+          "value": 1024,
+          "type": "INT",
+          "name": "Max Steps",
+          "description": "Maximum number of steps through the volume before giving up, to avoid extremely long render times with big objects or small step sizes",
+          "default": 1024,
+          "min": 2.0,
+          "max": 65536.0
+        },
+        "distance_cull_margin": {
+          "value": 50.0,
+          "type": "FLOAT",
+          "name": "Cull Distance",
+          "description": "Cull objects which are further away from camera than this distance",
+          "default": 50.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "preview_denoising_prefilter": {
+          "value": "FAST",
+          "type": "ENUM",
+          "name": "Viewport Denoising Prefilter",
+          "description": "Prefilter noisy guiding (albedo and normal) passes to improve denoising quality when using OpenImageDenoise",
+          "default": "FAST",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": "No prefiltering, use when guiding passes are noise-free"
+            },
+            {
+              "identifier": "FAST",
+              "name": "Fast",
+              "description": "Denoise color and guiding passes together. Improves quality when guiding passes are noisy using least amount of extra processing time"
+            },
+            {
+              "identifier": "ACCURATE",
+              "name": "Accurate",
+              "description": "Prefilter noisy guiding passes before denoising color. Improves quality when guiding passes are noisy using extra processing time"
+            }
+          ]
+        },
+        "denoising_prefilter": {
+          "value": "ACCURATE",
+          "type": "ENUM",
+          "name": "Denoising Prefilter",
+          "description": "Prefilter noisy guiding (albedo and normal) passes to improve denoising quality when using OpenImageDenoise",
+          "default": "ACCURATE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": "No prefiltering, use when guiding passes are noise-free"
+            },
+            {
+              "identifier": "FAST",
+              "name": "Fast",
+              "description": "Denoise color and guiding passes together. Improves quality when guiding passes are noisy using least amount of extra processing time"
+            },
+            {
+              "identifier": "ACCURATE",
+              "name": "Accurate",
+              "description": "Prefilter noisy guiding passes before denoising color. Improves quality when guiding passes are noisy using extra processing time"
+            }
+          ]
+        },
+        "min_light_bounces": {
+          "value": 0,
+          "type": "INT",
+          "name": "Min Light Bounces",
+          "description": "Minimum number of light bounces. Setting this higher reduces noise in the first bounces, but can also be less efficient for more complex geometry like curves and volumes",
+          "default": 0,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "texture_limit": {
+          "value": "OFF",
+          "type": "ENUM",
+          "name": "Viewport Texture Limit",
+          "description": "Limit texture size used by viewport rendering",
+          "default": "OFF",
+          "enumItems": [
+            {
+              "identifier": "OFF",
+              "name": "No Limit",
+              "description": "No texture size limit"
+            },
+            {
+              "identifier": "128",
+              "name": "128",
+              "description": "Limit texture size to 128 pixels"
+            },
+            {
+              "identifier": "256",
+              "name": "256",
+              "description": "Limit texture size to 256 pixels"
+            },
+            {
+              "identifier": "512",
+              "name": "512",
+              "description": "Limit texture size to 512 pixels"
+            },
+            {
+              "identifier": "1024",
+              "name": "1024",
+              "description": "Limit texture size to 1024 pixels"
+            },
+            {
+              "identifier": "2048",
+              "name": "2048",
+              "description": "Limit texture size to 2048 pixels"
+            },
+            {
+              "identifier": "4096",
+              "name": "4096",
+              "description": "Limit texture size to 4096 pixels"
+            },
+            {
+              "identifier": "8192",
+              "name": "8192",
+              "description": "Limit texture size to 8192 pixels"
+            }
+          ]
+        },
+        "offscreen_dicing_scale": {
+          "value": 4.0,
+          "type": "FLOAT",
+          "name": "Offscreen Dicing Scale",
+          "description": "Multiplier for dicing rate of geometry outside of the camera view. The dicing rate of objects is gradually increased the further they are outside the camera view. Lower values provide higher quality reflections and shadows for off screen objects, while higher values use less memory",
+          "default": 4.0,
+          "min": 1.0,
+          "max": 3.402823466385289e+38
+        },
+        "volume_bounces": {
+          "value": 0,
+          "type": "INT",
+          "name": "Volume Bounces",
+          "description": "Maximum number of volumetric scattering events",
+          "default": 0,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "preview_adaptive_min_samples": {
+          "value": 0,
+          "type": "INT",
+          "name": "Adaptive Min Samples",
+          "description": "Minimum AA samples for adaptive sampling, to discover noisy features before stopping sampling. Zero for automatic setting based on noise threshold, for viewport renders",
+          "default": 0,
+          "min": 0.0,
+          "max": 4096.0
+        },
+        "tile_size": {
+          "value": 2048,
+          "type": "INT",
+          "name": "Tile Size",
+          "description": "Render high resolution images in tiles of this size, to reduce memory usage. Tiles are cached to disk while rendering to save memory",
+          "default": 2048,
+          "min": 8.0,
+          "max": 8192.0
+        },
+        "guiding_roughness_threshold": {
+          "value": 0.05000000074505806,
+          "type": "FLOAT",
+          "name": "Guiding Roughness Threshold",
+          "description": "The minimal roughness value of a material to apply guiding",
+          "default": 0.05000000074505806,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "texture_limit_render": {
+          "value": "OFF",
+          "type": "ENUM",
+          "name": "Render Texture Limit",
+          "description": "Limit texture size used by final rendering",
+          "default": "OFF",
+          "enumItems": [
+            {
+              "identifier": "OFF",
+              "name": "No Limit",
+              "description": "No texture size limit"
+            },
+            {
+              "identifier": "128",
+              "name": "128",
+              "description": "Limit texture size to 128 pixels"
+            },
+            {
+              "identifier": "256",
+              "name": "256",
+              "description": "Limit texture size to 256 pixels"
+            },
+            {
+              "identifier": "512",
+              "name": "512",
+              "description": "Limit texture size to 512 pixels"
+            },
+            {
+              "identifier": "1024",
+              "name": "1024",
+              "description": "Limit texture size to 1024 pixels"
+            },
+            {
+              "identifier": "2048",
+              "name": "2048",
+              "description": "Limit texture size to 2048 pixels"
+            },
+            {
+              "identifier": "4096",
+              "name": "4096",
+              "description": "Limit texture size to 4096 pixels"
+            },
+            {
+              "identifier": "8192",
+              "name": "8192",
+              "description": "Limit texture size to 8192 pixels"
+            }
+          ]
+        },
+        "denoising_quality": {
+          "value": "HIGH",
+          "type": "ENUM",
+          "name": "Denoising Quality",
+          "description": "Overall denoising quality when using OpenImageDenoise",
+          "default": "HIGH",
+          "enumItems": [
+            {
+              "identifier": "HIGH",
+              "name": "High",
+              "description": "High quality"
+            },
+            {
+              "identifier": "BALANCED",
+              "name": "Balanced",
+              "description": "Balanced between performance and quality"
+            },
+            {
+              "identifier": "FAST",
+              "name": "Fast",
+              "description": "High performance"
+            }
+          ]
+        },
+        "guiding_training_samples": {
+          "value": 128,
+          "type": "INT",
+          "name": "Training Samples",
+          "description": "The maximum number of samples used for training path guiding. Higher samples lead to more accurate guiding, however may also unnecessarily slow down rendering once guiding is accurate enough. A value of 0 will continue training until the last sample",
+          "default": 128,
+          "min": 0.0,
+          "max": 2147483647.0
+        },
+        "ao_bounces": {
+          "value": 1,
+          "type": "INT",
+          "name": "AO Bounces",
+          "description": "After this number of light bounces, use approximate global illumination. 0 disables this feature",
+          "default": 1,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "texture_resolution_render": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Render Texture Resolution",
+          "description": "Scale factor for texture resolution used by final rendering",
+          "default": 1.0,
+          "min": 9.999999747378752e-6,
+          "max": 1.0
+        },
+        "direct_light_sampling_type": {
+          "value": "MULTIPLE_IMPORTANCE_SAMPLING",
+          "type": "ENUM",
+          "name": "Direct Light Sampling",
+          "description": "The type of strategy used for sampling direct light contributions",
+          "default": "MULTIPLE_IMPORTANCE_SAMPLING",
+          "enumItems": [
+            {
+              "identifier": "MULTIPLE_IMPORTANCE_SAMPLING",
+              "name": "Multiple Importance Sampling",
+              "description": "Multiple importance sampling is used to combine direct light contributions from next-event estimation and forward path tracing"
+            },
+            {
+              "identifier": "FORWARD_PATH_TRACING",
+              "name": "Forward Path Tracing",
+              "description": "Direct light contributions are only sampled using forward path tracing"
+            },
+            {
+              "identifier": "NEXT_EVENT_ESTIMATION",
+              "name": "Next-Event Estimation",
+              "description": "Direct light contributions are only sampled using next-event estimation"
+            }
+          ]
+        },
+        "use_adaptive_sampling": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Use Adaptive Sampling",
+          "description": "Automatically reduce the number of samples per pixel based on estimated noise level",
+          "default": true
+        },
+        "sample_clamp_indirect": {
+          "value": 10.0,
+          "type": "FLOAT",
+          "name": "Clamp Indirect",
+          "description": "If non-zero, the maximum value for an indirect sample, higher values will be scaled down to avoid too much noise and slow convergence at the cost of accuracy",
+          "default": 10.0,
+          "min": 0.0,
+          "max": 100000000.0
+        },
+        "use_animated_seed": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Animated Seed",
+          "description": "Use different seed values (and hence noise patterns) at different frames",
+          "default": false
+        },
+        "blur_glossy": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Filter Glossy",
+          "description": "Adaptively blur glossy shaders and image textures after blurry bounces, to reduce noise and improve texture cache efficiency at the cost of accuracy. Lower this value to render caustics",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 10.0
+        },
+        "preview_samples": {
+          "value": 1024,
+          "type": "INT",
+          "name": "Viewport Samples",
+          "description": "Number of samples to render in the viewport, unlimited if 0",
+          "default": 1024,
+          "min": 0.0,
+          "max": 16777216.0
+        },
+        "film_exposure": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Exposure",
+          "description": "Image brightness scale",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 4294967296.0
+        },
+        "preview_dicing_rate": {
+          "value": 8.0,
+          "type": "FLOAT",
+          "name": "Viewport Dicing Rate",
+          "description": "Multiplier for per object adaptive subdivision size in the viewport",
+          "default": 8.0,
+          "min": 0.10000000149011612,
+          "max": 1000.0
+        },
+        "rolling_shutter_duration": {
+          "value": 0.10000000149011612,
+          "type": "FLOAT",
+          "name": "Rolling Shutter Duration",
+          "description": "Scanline \"exposure\" time for the rolling shutter effect",
+          "default": 0.10000000149011612,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "use_guiding_mis_weights": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Use MIS Weights",
+          "description": "Use the MIS weight to weight the contribution of directly visible light sources during guiding",
+          "default": true
+        },
+        "use_layer_samples": {
+          "value": "USE",
+          "type": "ENUM",
+          "name": "Layer Samples",
+          "description": "How to use per view layer sample settings",
+          "default": "USE",
+          "enumItems": [
+            {
+              "identifier": "USE",
+              "name": "Use",
+              "description": "Per render layer number of samples override scene samples"
+            },
+            {
+              "identifier": "BOUNDED",
+              "name": "Bounded",
+              "description": "Bound per render layer number of samples by global samples"
+            },
+            {
+              "identifier": "IGNORE",
+              "name": "Ignore",
+              "description": "Ignore per render layer number of samples"
+            }
+          ]
+        },
+        "volume_biased": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Biased",
+          "description": "Default volume rendering uses null scattering, which is unbiased and has less artifacts, but could be noisier. Biased option uses ray marching, with controls for steps size and max steps",
+          "default": false
+        },
+        "volume_preview_step_rate": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Step Rate",
+          "description": "Globally adjust detail for volume rendering, on top of automatically estimated step size. Higher values reduce render time, lower values render with more detail",
+          "default": 1.0,
+          "min": 0.009999999776482582,
+          "max": 100.0
+        },
+        "device": {
+          "value": "CPU",
+          "type": "ENUM",
+          "name": "Device",
+          "description": "Device to use for rendering",
+          "default": "CPU",
+          "enumItems": [
+            {
+              "identifier": "CPU",
+              "name": "CPU",
+              "description": "Use CPU for rendering"
+            },
+            {
+              "identifier": "GPU",
+              "name": "GPU Compute",
+              "description": "Use GPU compute device for rendering, configured in the system tab in the user preferences"
+            }
+          ]
+        },
+        "max_subdivisions": {
+          "value": 12,
+          "type": "INT",
+          "name": "Max Subdivisions",
+          "description": "Stop subdividing when this level is reached even if the dicing rate would produce finer tessellation",
+          "default": 12,
+          "min": 0.0,
+          "max": 16.0
+        },
+        "debug_use_cpu_sse42": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "SSE42",
+          "description": "",
+          "default": true
+        },
+        "debug_use_metal_adaptive_compile": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Adaptive Compile",
+          "description": "Compile the Cycles GPU kernel with only the feature set required for the current scene",
+          "default": false
+        },
+        "preview_scrambling_distance": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Scrambling Distance viewport",
+          "description": "Uses the Scrambling Distance value for the viewport. Faster but may flicker",
+          "default": false
+        },
+        "seed": {
+          "value": 0,
+          "type": "INT",
+          "name": "Seed",
+          "description": "Seed value for integrator to get different noise patterns",
+          "default": 0,
+          "min": 0.0,
+          "max": 2147483647.0
+        },
+        "transmission_bounces": {
+          "value": 12,
+          "type": "INT",
+          "name": "Transmission Bounces",
+          "description": "Maximum number of transmission bounces, bounded by total maximum",
+          "default": 12,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "use_auto_tile": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Auto Tile",
+          "description": "Deprecated, tiling is always enabled",
+          "default": true
+        },
+        "use_guiding_direct_light": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Guide Direct Light",
+          "description": "Consider the contribution of directly visible light sources during guiding",
+          "default": true
+        },
+        "use_volume_guiding": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Volume Guiding",
+          "description": "Use guiding when sampling directions inside a volume",
+          "default": true
+        },
+        "texture_resolution": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Viewport Texture Resolution",
+          "description": "Scale factor for texture resolution used by viewport rendering",
+          "default": 1.0,
+          "min": 9.999999747378752e-6,
+          "max": 1.0
+        },
+        "debug_use_spatial_splits": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Spatial Splits",
+          "description": "Use BVH spatial splits: longer builder time, faster render",
+          "default": false
+        },
+        "min_transparent_bounces": {
+          "value": 0,
+          "type": "INT",
+          "name": "Min Transparent Bounces",
+          "description": "Minimum number of transparent bounces. Setting this higher reduces noise in the first bounces, but can also be less efficient for more complex geometry like curves and volumes",
+          "default": 0,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "surface_guiding_probability": {
+          "value": 0.5,
+          "type": "FLOAT",
+          "name": "Surface Guiding Probability",
+          "description": "The probability of guiding a direction on a surface",
+          "default": 0.5,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "preview_denoising_start_sample": {
+          "value": 1,
+          "type": "INT",
+          "name": "Start Denoising",
+          "description": "Sample to start denoising the preview at",
+          "default": 1,
+          "min": 0.0,
+          "max": 16777216.0
+        },
+        "transparent_max_bounces": {
+          "value": 8,
+          "type": "INT",
+          "name": "Transparent Max Bounces",
+          "description": "Maximum number of transparent bounces. This is independent of maximum number of other bounces",
+          "default": 8,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "caustics_refractive": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Refractive Caustics",
+          "description": "Use refractive caustics, resulting in a brighter image (more noise but added realism)",
+          "default": true
+        },
+        "use_pixel_jitter": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Pixel Jitter",
+          "description": "",
+          "default": false
+        },
+        "bake_type": {
+          "value": "COMBINED",
+          "type": "ENUM",
+          "name": "Bake Type",
+          "description": "Type of pass to bake",
+          "default": "COMBINED",
+          "enumItems": [
+            {
+              "identifier": "COMBINED",
+              "name": "Combined",
+              "description": ""
+            },
+            {
+              "identifier": "AO",
+              "name": "Ambient Occlusion",
+              "description": ""
+            },
+            {
+              "identifier": "SHADOW",
+              "name": "Shadow",
+              "description": ""
+            },
+            {
+              "identifier": "POSITION",
+              "name": "Position",
+              "description": ""
+            },
+            {
+              "identifier": "NORMAL",
+              "name": "Normal",
+              "description": ""
+            },
+            {
+              "identifier": "UV",
+              "name": "UV",
+              "description": ""
+            },
+            {
+              "identifier": "ROUGHNESS",
+              "name": "Roughness",
+              "description": ""
+            },
+            {
+              "identifier": "EMIT",
+              "name": "Emission",
+              "description": ""
+            },
+            {
+              "identifier": "ENVIRONMENT",
+              "name": "Environment",
+              "description": ""
+            },
+            {
+              "identifier": "DIFFUSE",
+              "name": "Diffuse",
+              "description": ""
+            },
+            {
+              "identifier": "GLOSSY",
+              "name": "Glossy",
+              "description": ""
+            },
+            {
+              "identifier": "TRANSMISSION",
+              "name": "Transmission",
+              "description": ""
+            }
+          ]
+        },
+        "preview_denoiser": {
+          "value": "AUTO",
+          "type": "ENUM",
+          "name": "Viewport Denoiser",
+          "description": "Denoise the image after each preview update with the selected denoiser",
+          "default": "",
+          "enumItems": []
+        },
+        "film_transparent_glass": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Transparent Glass",
+          "description": "Render transmissive surfaces as transparent, for compositing glass over another background",
+          "default": false
+        },
+        "sample_subset_length": {
+          "value": 2048,
+          "type": "INT",
+          "name": "Sample Subset Length",
+          "description": "The number of samples to render in this subset",
+          "default": 2048,
+          "min": 1.0,
+          "max": 16777216.0
+        },
+        "sampling_pattern": {
+          "value": "AUTOMATIC",
+          "type": "ENUM",
+          "name": "Sampling Pattern",
+          "description": "Random sampling pattern used by the integrator",
+          "default": "",
+          "enumItems": []
+        },
+        "debug_use_cuda_adaptive_compile": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Adaptive Compile",
+          "description": "Compile the Cycles GPU kernel with only the feature set required for the current scene",
+          "default": false
+        },
+        "debug_use_hip_adaptive_compile": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Adaptive Compile",
+          "description": "Compile the Cycles GPU kernel with only the feature set required for the current scene",
+          "default": false
+        },
+        "adaptive_min_samples": {
+          "value": 0,
+          "type": "INT",
+          "name": "Adaptive Min Samples",
+          "description": "Minimum AA samples for adaptive sampling, to discover noisy features before stopping sampling. Zero for automatic setting based on noise threshold",
+          "default": 0,
+          "min": 0.0,
+          "max": 4096.0
+        },
+        "adaptive_threshold": {
+          "value": 0.009999999776482582,
+          "type": "FLOAT",
+          "name": "Adaptive Sampling Threshold",
+          "description": "Noise level step to stop sampling at, lower values reduce noise at the cost of render time. Zero for automatic setting based on number of AA samples",
+          "default": 0.009999999776482582,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "dicing_rate": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Dicing Rate",
+          "description": "Multiplier for per object adaptive subdivision size",
+          "default": 1.0,
+          "min": 0.10000000149011612,
+          "max": 1000.0
+        },
+        "fast_gi_method": {
+          "value": "REPLACE",
+          "type": "ENUM",
+          "name": "Fast GI Method",
+          "description": "Fast GI approximation method",
+          "default": "REPLACE",
+          "enumItems": [
+            {
+              "identifier": "REPLACE",
+              "name": "Replace",
+              "description": "Replace global illumination with ambient occlusion after a specified number of bounces"
+            },
+            {
+              "identifier": "ADD",
+              "name": "Add",
+              "description": "Add ambient occlusion to diffuse surfaces"
+            }
+          ]
+        },
+        "dicing_camera": {
+          "value": null,
+          "type": "POINTER",
+          "name": "Dicing Camera",
+          "description": "Camera to use as reference point when subdividing geometry, useful to avoid crawling artifacts in animations when the scene camera is moving"
+        },
+        "max_bounces": {
+          "value": 12,
+          "type": "INT",
+          "name": "Max Bounces",
+          "description": "Total maximum number of bounces",
+          "default": 12,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "guiding_directional_sampling_type": {
+          "value": "RIS",
+          "type": "ENUM",
+          "name": "Directional Sampling Type",
+          "description": "Type of the directional sampling used for guiding",
+          "default": "RIS",
+          "enumItems": [
+            {
+              "identifier": "MIS",
+              "name": "Diffuse Product MIS",
+              "description": "Guided diffuse BSDF component based on the incoming light distribution and the cosine product (closed form product)"
+            },
+            {
+              "identifier": "RIS",
+              "name": "Re-sampled Importance Sampling",
+              "description": "Perform RIS sampling to guided based on the product of the incoming light distribution and the BSDF"
+            },
+            {
+              "identifier": "ROUGHNESS",
+              "name": "Roughness-based",
+              "description": "Adjust the guiding probability based on the roughness of the material components"
+            }
+          ]
+        },
+        "debug_bvh_layout": {
+          "value": "EMBREE",
+          "type": "ENUM",
+          "name": "BVH Layout",
+          "description": "",
+          "default": "EMBREE",
+          "enumItems": [
+            {
+              "identifier": "BVH2",
+              "name": "BVH2",
+              "description": ""
+            },
+            {
+              "identifier": "EMBREE",
+              "name": "Embree",
+              "description": ""
+            }
+          ]
+        },
+        "debug_bvh_type": {
+          "value": "DYNAMIC_BVH",
+          "type": "ENUM",
+          "name": "Viewport BVH Type",
+          "description": "Choose between faster updates, or faster render",
+          "default": "DYNAMIC_BVH",
+          "enumItems": [
+            {
+              "identifier": "DYNAMIC_BVH",
+              "name": "Dynamic BVH",
+              "description": "Objects can be individually updated, at the cost of slower render time"
+            },
+            {
+              "identifier": "STATIC_BVH",
+              "name": "Static BVH",
+              "description": "Any object modification requires a complete BVH rebuild, but renders faster"
+            }
+          ]
+        },
+        "pixel_filter_type": {
+          "value": "BLACKMAN_HARRIS",
+          "type": "ENUM",
+          "name": "Filter Type",
+          "description": "Pixel filter type",
+          "default": "BLACKMAN_HARRIS",
+          "enumItems": [
+            {
+              "identifier": "BOX",
+              "name": "Box",
+              "description": "Box filter"
+            },
+            {
+              "identifier": "GAUSSIAN",
+              "name": "Gaussian",
+              "description": "Gaussian filter"
+            },
+            {
+              "identifier": "BLACKMAN_HARRIS",
+              "name": "Blackman-Harris",
+              "description": "Blackman-Harris filter"
+            }
+          ]
+        },
+        "camera_cull_margin": {
+          "value": 0.10000000149011612,
+          "type": "FLOAT",
+          "name": "Camera Cull Margin",
+          "description": "Margin for the camera space culling",
+          "default": 0.10000000149011612,
+          "min": 0.0,
+          "max": 5.0
+        },
+        "auto_scrambling_distance": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Automatic Scrambling Distance",
+          "description": "Automatically reduce the randomization between pixels to improve GPU rendering performance, at the cost of possible rendering artifacts",
+          "default": false
+        },
+        "film_transparent_roughness": {
+          "value": 0.10000000149011612,
+          "type": "FLOAT",
+          "name": "Transparent Roughness Threshold",
+          "description": "For transparent transmission, keep surfaces with roughness above the threshold opaque",
+          "default": 0.10000000149011612,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "debug_bvh_time_steps": {
+          "value": 0,
+          "type": "INT",
+          "name": "BVH Time Steps",
+          "description": "Split BVH primitives by this number of time steps to speed up render time in cost of memory",
+          "default": 0,
+          "min": 0.0,
+          "max": 16.0
+        },
+        "preview_denoising_use_gpu": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Denoise Preview on GPU",
+          "description": "Perform denoising on GPU devices configured in the system tab in the user preferences. This is significantly faster than on CPU, but requires additional GPU memory. When large scenes need more GPU memory, this option can be disabled",
+          "default": true
+        },
+        "debug_use_compact_bvh": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Compact BVH",
+          "description": "Use compact BVH structure (uses less ram but renders slower)",
+          "default": false
+        },
+        "preview_pause": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Pause Preview",
+          "description": "Deprecated, this has no effect anymore. Use RegionView3D.pause_render instead",
+          "default": false
+        },
+        "preview_denoising_upscale_quality": {
+          "value": "BALANCED",
+          "type": "ENUM",
+          "name": "Viewport Denoising Upscale Quality",
+          "description": "Overall upscale factor and denoising quality when using DLSS",
+          "default": "BALANCED",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": "Highest quality without upscaling"
+            },
+            {
+              "identifier": "QUALITY",
+              "name": "Quality",
+              "description": "Offers higher image quality than balanced mode"
+            },
+            {
+              "identifier": "BALANCED",
+              "name": "Balanced",
+              "description": "Offers both optimized performance and image quality"
+            },
+            {
+              "identifier": "PERFORMANCE",
+              "name": "Performance",
+              "description": "Offers a higher performance boost than balanced mode"
+            },
+            {
+              "identifier": "ULTRA_PERFORMANCE",
+              "name": "Ultra Performance",
+              "description": "Offers the highest performance boost"
+            }
+          ]
+        },
+        "filter_width": {
+          "value": 1.5,
+          "type": "FLOAT",
+          "name": "Filter Width",
+          "description": "Pixel filter width",
+          "default": 1.5,
+          "min": 0.009999999776482582,
+          "max": 10.0
+        },
+        "rolling_shutter_type": {
+          "value": "NONE",
+          "type": "ENUM",
+          "name": "Shutter Type",
+          "description": "Type of rolling shutter effect matching CMOS-based cameras",
+          "default": "NONE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": "No rolling shutter effect used"
+            },
+            {
+              "identifier": "TOP",
+              "name": "Top-Bottom",
+              "description": "Sensor is being scanned from top to bottom"
+            }
+          ]
+        },
+        "sample_clamp_direct": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Clamp Direct",
+          "description": "If non-zero, the maximum value for a direct sample, higher values will be scaled down to avoid too much noise and slow convergence at the cost of accuracy",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 100000000.0
+        },
+        "samples": {
+          "value": 4096,
+          "type": "INT",
+          "name": "Samples",
+          "description": "Number of samples to render for each pixel",
+          "default": 4096,
+          "min": 1.0,
+          "max": 16777216.0
+        },
+        "use_denoising": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Use Denoising",
+          "description": "Denoise the rendered image",
+          "default": true
+        },
+        "shading_system": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Open Shading Language",
+          "description": "Use Open Shading Language",
+          "default": false
+        },
+        "use_deterministic_guiding": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Deterministic",
+          "description": "Makes path guiding deterministic which means renderings will be reproducible with the same pixel values every time. This feature slows down training",
+          "default": true
+        },
+        "use_fast_gi": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Fast GI Approximation",
+          "description": "Approximate diffuse indirect light with background tinted ambient occlusion. This provides fast alternative to full global illumination, for interactive viewport rendering or final renders with reduced quality",
+          "default": false
+        },
+        "use_guiding": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Guiding",
+          "description": "Use path guiding for sampling paths. Path guiding incrementally learns the light distribution of the scene and guides path into directions with high direct and indirect light contributions",
+          "default": false
+        },
+        "use_preview_denoising": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Viewport Denoising",
+          "description": "Denoise the image in the 3D viewport",
+          "default": false
+        },
+        "ao_bounces_render": {
+          "value": 1,
+          "type": "INT",
+          "name": "AO Bounces Render",
+          "description": "After this number of light bounces, use approximate global illumination. 0 disables this feature",
+          "default": 1,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "debug_use_hair_bvh": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Use Curves BVH",
+          "description": "Use special type BVH optimized for curves (uses more ram but renders faster)",
+          "default": true
+        },
+        "scrambling_distance": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Scrambling Distance",
+          "description": "Reduce randomization between pixels to improve GPU rendering performance, at the cost of possible rendering artifacts if set too low",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "use_surface_guiding": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Surface Guiding",
+          "description": "Use guiding when sampling directions on a surface",
+          "default": true
+        },
+        "use_camera_cull": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Camera Cull",
+          "description": "Allow objects to be culled based on the camera frustum",
+          "default": false
+        },
+        "use_light_tree": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Light Tree",
+          "description": "Sample multiple lights more efficiently based on estimated contribution at every shading point",
+          "default": true
+        },
+        "volume_guiding_probability": {
+          "value": 0.5,
+          "type": "FLOAT",
+          "name": "Volume Guiding Probability",
+          "description": "The probability of guiding a direction inside a volume",
+          "default": 0.5,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "volume_step_rate": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Step Rate",
+          "description": "Globally adjust detail for volume rendering, on top of automatically estimated step size. Higher values reduce render time, lower values render with more detail",
+          "default": 1.0,
+          "min": 0.009999999776482582,
+          "max": 100.0
+        },
+        "debug_texture_cache_preserve_unused": {
+          "value": 0,
+          "type": "INT",
+          "name": "Preserve Unused MB",
+          "description": "Preserve unused texture cache data, up to this amount of memory",
+          "default": 0,
+          "min": 0.0,
+          "max": 2147483647.0
+        },
+        "preview_adaptive_threshold": {
+          "value": 0.10000000149011612,
+          "type": "FLOAT",
+          "name": "Adaptive Sampling Threshold",
+          "description": "Noise level step to stop sampling at, lower values reduce noise at the cost of render time. Zero for automatic setting based on number of AA samples, for viewport renders",
+          "default": 0.10000000149011612,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "guiding_distribution_type": {
+          "value": "PARALLAX_AWARE_VMM",
+          "type": "ENUM",
+          "name": "Guiding Distribution Type",
+          "description": "Type of representation for the guiding distribution",
+          "default": "PARALLAX_AWARE_VMM",
+          "enumItems": [
+            {
+              "identifier": "PARALLAX_AWARE_VMM",
+              "name": "Parallax-Aware VMM",
+              "description": "Use Parallax-aware von Mises-Fisher models as directional distribution"
+            },
+            {
+              "identifier": "DIRECTIONAL_QUAD_TREE",
+              "name": "Directional Quad Tree",
+              "description": "Use Directional Quad Trees as directional distribution"
+            },
+            {
+              "identifier": "VMM",
+              "name": "VMM",
+              "description": "Use von Mises-Fisher models as directional distribution"
+            }
+          ]
+        },
+        "denoising_input_passes": {
+          "value": "RGB_ALBEDO_NORMAL",
+          "type": "ENUM",
+          "name": "Denoising Input Passes",
+          "description": "Passes used by the denoiser to distinguish noise from shader and geometry detail",
+          "default": "RGB_ALBEDO_NORMAL",
+          "enumItems": [
+            {
+              "identifier": "RGB",
+              "name": "None",
+              "description": "Do not use utility passes for denoising"
+            },
+            {
+              "identifier": "RGB_ALBEDO",
+              "name": "Albedo",
+              "description": "Use albedo pass for denoising"
+            },
+            {
+              "identifier": "RGB_ALBEDO_NORMAL",
+              "name": "Albedo and Normal",
+              "description": "Use albedo and normal passes for denoising"
+            }
+          ]
+        },
+        "light_sampling_threshold": {
+          "value": 0.009999999776482582,
+          "type": "FLOAT",
+          "name": "Light Sampling Threshold",
+          "description": "Probabilistically terminate light samples when the light contribution is below this threshold (more noise but faster rendering). Zero disables the test and never ignores lights",
+          "default": 0.009999999776482582,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "denoiser": {
+          "value": "OPENIMAGEDENOISE",
+          "type": "ENUM",
+          "name": "Denoiser",
+          "description": "Denoise the image with the selected denoiser. For denoising the image after rendering",
+          "default": "",
+          "enumItems": []
+        },
+        "debug_use_optix_debug": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "OptiX Module Debug",
+          "description": "Load OptiX module in debug mode: lower logging verbosity level, enable validations, and lower optimization level",
+          "default": false
+        },
+        "preview_denoising_input_passes": {
+          "value": "RGB_ALBEDO",
+          "type": "ENUM",
+          "name": "Viewport Denoising Input Passes",
+          "description": "Passes used by the denoiser to distinguish noise from shader and geometry detail",
+          "default": "RGB_ALBEDO",
+          "enumItems": [
+            {
+              "identifier": "RGB",
+              "name": "None",
+              "description": "Do not use utility passes for denoising"
+            },
+            {
+              "identifier": "RGB_ALBEDO",
+              "name": "Albedo",
+              "description": "Use albedo pass for denoising"
+            },
+            {
+              "identifier": "RGB_ALBEDO_NORMAL",
+              "name": "Albedo and Normal",
+              "description": "Use albedo and normal passes for denoising"
+            }
+          ]
+        },
+        "diffuse_bounces": {
+          "value": 4,
+          "type": "INT",
+          "name": "Diffuse Bounces",
+          "description": "Maximum number of diffuse reflection bounces, bounded by total maximum",
+          "default": 4,
+          "min": 0.0,
+          "max": 1024.0
+        },
+        "preview_denoising_quality": {
+          "value": "BALANCED",
+          "type": "ENUM",
+          "name": "Viewport Denoising Quality",
+          "description": "Overall denoising quality when using OpenImageDenoise",
+          "default": "BALANCED",
+          "enumItems": [
+            {
+              "identifier": "HIGH",
+              "name": "High",
+              "description": "High quality"
+            },
+            {
+              "identifier": "BALANCED",
+              "name": "Balanced",
+              "description": "Balanced between performance and quality"
+            },
+            {
+              "identifier": "FAST",
+              "name": "Fast",
+              "description": "High performance"
+            }
+          ]
+        },
+        "use_preview_adaptive_sampling": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Use Adaptive Sampling",
+          "description": "Automatically reduce the number of samples per pixel based on estimated noise level, for viewport renders",
+          "default": true
+        },
+        "use_sample_subset": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Sample Subset",
+          "description": "Render a subset of the specified max samples. Typically used for distributed rendering across multiple devices",
+          "default": false
+        },
+        "debug_use_cpu_avx2": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "AVX2",
+          "description": "",
+          "default": true
+        }
+      },
+      "eevee": {
+        "bokeh_max_size": {
+          "value": 100.0,
+          "type": "FLOAT",
+          "name": "Max Size",
+          "description": "Max size of the bokeh shape for the depth of field (lower is faster)",
+          "default": 100.0,
+          "min": 0.0,
+          "max": 2000.0
+        },
+        "fast_gi_quality": {
+          "value": 0.25,
+          "type": "FLOAT",
+          "name": "Trace Precision",
+          "description": "Precision of the fast GI ray marching",
+          "default": 0.25,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "volumetric_ray_depth": {
+          "value": 16,
+          "type": "INT",
+          "name": "Volume Max Ray Depth",
+          "description": "Maximum surface intersection count used by the accurate volume intersection method. Will create artifact if it is exceeded. Higher count increases VRAM usage.",
+          "default": 16,
+          "min": 1.0,
+          "max": 16.0
+        },
+        "fast_gi_ray_count": {
+          "value": 2,
+          "type": "INT",
+          "name": "Ray Count",
+          "description": "Amount of GI ray to trace for each pixel",
+          "default": 2,
+          "min": 1.0,
+          "max": 16.0
+        },
+        "gi_diffuse_bounces": {
+          "value": 3,
+          "type": "INT",
+          "name": "Diffuse Bounces",
+          "description": "Number of times the light is reinjected inside light grids, 0 disable indirect diffuse light",
+          "default": 3,
+          "min": 0.0,
+          "max": 2147483647.0
+        },
+        "shadow_ray_count": {
+          "value": 1,
+          "type": "INT",
+          "name": "Shadow Ray Count",
+          "description": "Amount of shadow ray to trace for each light",
+          "default": 1,
+          "min": 1.0,
+          "max": 4.0
+        },
+        "taa_render_samples": {
+          "value": 64,
+          "type": "INT",
+          "name": "Render Samples",
+          "description": "Number of samples per pixel for rendering",
+          "default": 64,
+          "min": 1.0,
+          "max": 2147483647.0
+        },
+        "volumetric_end": {
+          "value": 100.0,
+          "type": "FLOAT",
+          "name": "End",
+          "description": "End distance of the volumetric effect",
+          "default": 100.0,
+          "min": 9.999999974752427e-7,
+          "max": 3.402823466385289e+38
+        },
+        "bokeh_threshold": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Sprite Threshold",
+          "description": "Brightness threshold for using sprite base depth of field",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 100000.0
+        },
+        "clamp_volume_direct": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Clamp Volume Direct",
+          "description": "If non-zero, the maximum value for lights contribution in volumes. Higher values will be scaled down to avoid too much noise and slow convergence at the cost of accuracy. Used by light objects.",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "fast_gi_bias": {
+          "value": 0.05000000074505806,
+          "type": "FLOAT",
+          "name": "Bias",
+          "description": "Bias the shading normal to reduce self intersection artifacts",
+          "default": 0.05000000074505806,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "motion_blur_steps": {
+          "value": 1,
+          "type": "INT",
+          "name": "Motion steps",
+          "description": "Controls accuracy of motion blur, more steps means longer render time",
+          "default": 1,
+          "min": 1.0,
+          "max": 2147483647.0
+        },
+        "use_fast_gi": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Fast GI Approximation",
+          "description": "Use faster global illumination technique for high roughness surfaces",
+          "default": false
+        },
+        "fast_gi_step_count": {
+          "value": 8,
+          "type": "INT",
+          "name": "Step Count",
+          "description": "Amount of screen sample per GI ray",
+          "default": 8,
+          "min": 1.0,
+          "max": 64.0
+        },
+        "clamp_surface_direct": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Clamp Surface Direct",
+          "description": "If non-zero, the maximum value for lights contribution on a surface. Higher values will be scaled down to avoid too much noise and slow convergence at the cost of accuracy. Used by light objects.",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "clamp_volume_indirect": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Clamp Volume Indirect",
+          "description": "If non-zero, the maximum value for indirect lighting in volumes. Higher values will be scaled down to avoid too much noise and slow convergence at the cost of accuracy. Used by light-probes.",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "use_shadow_jitter_viewport": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Jittered Shadows (Viewport)",
+          "description": "Enable jittered shadows on the viewport. (Jittered shadows are always enabled for final renders).",
+          "default": false
+        },
+        "use_volume_custom_range": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Volume Custom Range",
+          "description": "Enable custom start and end clip distances for volume computation",
+          "default": false
+        },
+        "shadow_resolution_scale": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Shadows Resolution Scale",
+          "description": "Resolution percentage of shadow maps",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "volumetric_sample_distribution": {
+          "value": 0.800000011920929,
+          "type": "FLOAT",
+          "name": "Exponential Sampling",
+          "description": "Distribute more samples closer to the camera",
+          "default": 0.800000011920929,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "volumetric_start": {
+          "value": 0.10000000149011612,
+          "type": "FLOAT",
+          "name": "Start",
+          "description": "Start distance of the volumetric effect",
+          "default": 0.10000000149011612,
+          "min": 9.999999974752427e-7,
+          "max": 3.402823466385289e+38
+        },
+        "volumetric_tile_size": {
+          "value": "8",
+          "type": "ENUM",
+          "name": "Resolution",
+          "description": "Control the quality of the volumetric effects. Higher resolution uses more memory.",
+          "default": "8",
+          "enumItems": [
+            {
+              "identifier": "1",
+              "name": "1:1",
+              "description": "Full resolution"
+            },
+            {
+              "identifier": "2",
+              "name": "1:2",
+              "description": "Render this effect at 50% render resolution"
+            },
+            {
+              "identifier": "4",
+              "name": "1:4",
+              "description": "Render this effect at 25% render resolution"
+            },
+            {
+              "identifier": "8",
+              "name": "1:8",
+              "description": "Render this effect at 12.5% render resolution"
+            },
+            {
+              "identifier": "16",
+              "name": "1:16",
+              "description": "Render this effect at 6.25% render resolution"
+            }
+          ]
+        },
+        "indirect_light_intensity": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Indirect Light Strength",
+          "description": "Scale the contribution of indirect lighting",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "fast_gi_distance": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Distance",
+          "description": "If non-zero, the maximum distance at which other surfaces will contribute to the fast GI approximation",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 100000.0
+        },
+        "bokeh_overblur": {
+          "value": 5.0,
+          "type": "FLOAT",
+          "name": "Over-blur",
+          "description": "Apply blur to each jittered sample to reduce under-sampling artifacts",
+          "default": 5.0,
+          "min": 0.0,
+          "max": 100.0
+        },
+        "gi_visibility_resolution": {
+          "value": "32",
+          "type": "ENUM",
+          "name": "Irradiance Visibility Size",
+          "description": "Size of the shadow map applied to each irradiance sample",
+          "default": "32",
+          "enumItems": [
+            {
+              "identifier": "8",
+              "name": "8 px",
+              "description": ""
+            },
+            {
+              "identifier": "16",
+              "name": "16 px",
+              "description": ""
+            },
+            {
+              "identifier": "32",
+              "name": "32 px",
+              "description": ""
+            },
+            {
+              "identifier": "64",
+              "name": "64 px",
+              "description": ""
+            }
+          ]
+        },
+        "motion_blur_depth_scale": {
+          "value": 100.0,
+          "type": "FLOAT",
+          "name": "Bleeding Bias",
+          "description": "Lower values will reduce background bleeding onto foreground elements",
+          "default": 100.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "clamp_surface_indirect": {
+          "value": 10.0,
+          "type": "FLOAT",
+          "name": "Clamp Surface Indirect",
+          "description": "If non-zero, the maximum value for indirect lighting on surface. Higher values will be scaled down to avoid too much noise and slow convergence at the cost of accuracy. Used by ray-tracing and light-probes.",
+          "default": 10.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "gi_cubemap_resolution": {
+          "value": "512",
+          "type": "ENUM",
+          "name": "Cubemap Size",
+          "description": "Size of every cubemaps",
+          "default": "512",
+          "enumItems": [
+            {
+              "identifier": "128",
+              "name": "128 px",
+              "description": ""
+            },
+            {
+              "identifier": "256",
+              "name": "256 px",
+              "description": ""
+            },
+            {
+              "identifier": "512",
+              "name": "512 px",
+              "description": ""
+            },
+            {
+              "identifier": "1024",
+              "name": "1024 px",
+              "description": ""
+            },
+            {
+              "identifier": "2048",
+              "name": "2048 px",
+              "description": ""
+            },
+            {
+              "identifier": "4096",
+              "name": "4096 px",
+              "description": ""
+            }
+          ]
+        },
+        "fast_gi_method": {
+          "value": "GLOBAL_ILLUMINATION",
+          "type": "ENUM",
+          "name": "Method",
+          "description": "Fast GI approximation method",
+          "default": "GLOBAL_ILLUMINATION",
+          "enumItems": [
+            {
+              "identifier": "AMBIENT_OCCLUSION_ONLY",
+              "name": "Ambient Occlusion",
+              "description": "Use ambient occlusion instead of full global illumination"
+            },
+            {
+              "identifier": "GLOBAL_ILLUMINATION",
+              "name": "Global Illumination",
+              "description": "Compute global illumination taking into account light bouncing off surrounding objects"
+            }
+          ]
+        },
+        "gi_glossy_clamp": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Clamp Glossy",
+          "description": "Clamp pixel intensity to reduce noise inside glossy reflections from reflection cubemaps (0 to disable)",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "ray_tracing_method": {
+          "value": "SCREEN",
+          "type": "ENUM",
+          "name": "Tracing Method",
+          "description": "Select the tracing method used to find scene-ray intersections",
+          "default": "SCREEN",
+          "enumItems": [
+            {
+              "identifier": "PROBE",
+              "name": "Light Probe",
+              "description": "Use light probes to find scene intersection"
+            },
+            {
+              "identifier": "SCREEN",
+              "name": "Screen-Trace",
+              "description": "Raytrace against the depth buffer. Fallback to light probes for invalid rays."
+            }
+          ]
+        },
+        "ray_tracing_options": {
+          "value": "<bpy_struct, RaytraceEEVEE at 0x7f87755f5c38>",
+          "type": "POINTER",
+          "name": "Reflection Trace Options",
+          "description": "EEVEE settings for tracing reflections"
+        },
+        "fast_gi_thickness_near": {
+          "value": 0.10000000149011612,
+          "type": "FLOAT",
+          "name": "Thickness",
+          "description": "Geometric thickness of the surfaces when computing fast GI and ambient occlusion. Reduces light leaking and missing contact occlusion.",
+          "default": 0.10000000149011612,
+          "min": 0.0,
+          "max": 100000.0
+        },
+        "fast_gi_resolution": {
+          "value": "2",
+          "type": "ENUM",
+          "name": "Resolution",
+          "description": "Control the quality of the fast GI lighting. Higher resolution uses more memory.",
+          "default": "2",
+          "enumItems": [
+            {
+              "identifier": "1",
+              "name": "1:1",
+              "description": "Full resolution"
+            },
+            {
+              "identifier": "2",
+              "name": "1:2",
+              "description": "Render this effect at 50% render resolution"
+            },
+            {
+              "identifier": "4",
+              "name": "1:4",
+              "description": "Render this effect at 25% render resolution"
+            },
+            {
+              "identifier": "8",
+              "name": "1:8",
+              "description": "Render this effect at 12.5% render resolution"
+            },
+            {
+              "identifier": "16",
+              "name": "1:16",
+              "description": "Render this effect at 6.25% render resolution"
+            }
+          ]
+        },
+        "shadow_step_count": {
+          "value": 6,
+          "type": "INT",
+          "name": "Shadow Step Count",
+          "description": "Amount of shadow map sample per shadow ray",
+          "default": 6,
+          "min": 1.0,
+          "max": 16.0
+        },
+        "time_limit": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Time Limit",
+          "description": "Limit the render time. Zero disables the limit.",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "use_bokeh_jittered": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Jitter Camera",
+          "description": "Jitter camera position to create accurate blurring using render samples (only for final render)",
+          "default": false
+        },
+        "use_raytracing": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Ray-Tracing",
+          "description": "Enable the ray-tracing module",
+          "default": false
+        },
+        "direct_light_intensity": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Direct Light Strength",
+          "description": "Scale the contribution of direct lighting",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "use_volumetric_shadows": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Volumetric Shadows",
+          "description": "Cast shadows from volumetric materials onto volumetric materials (Very expensive)",
+          "default": false
+        },
+        "bokeh_neighbor_max": {
+          "value": 10.0,
+          "type": "FLOAT",
+          "name": "Neighbor Rejection",
+          "description": "Maximum brightness to consider when rejecting bokeh sprites based on neighborhood (lower is faster)",
+          "default": 10.0,
+          "min": 0.0,
+          "max": 100000.0
+        },
+        "overscan_size": {
+          "value": 3.0,
+          "type": "FLOAT",
+          "name": "Overscan Size",
+          "description": "Percentage of render size to add as overscan to the internal render buffers",
+          "default": 3.0,
+          "min": 0.0,
+          "max": 50.0
+        },
+        "taa_samples": {
+          "value": 16,
+          "type": "INT",
+          "name": "Viewport Samples",
+          "description": "Number of samples, unlimited if 0",
+          "default": 16,
+          "min": 0.0,
+          "max": 2147483647.0
+        },
+        "volumetric_samples": {
+          "value": 64,
+          "type": "INT",
+          "name": "Steps",
+          "description": "Number of steps to compute volumetric effects. Higher step count increase VRAM usage and quality.",
+          "default": 64,
+          "min": 1.0,
+          "max": 256.0
+        },
+        "shadow_pool_size": {
+          "value": "512",
+          "type": "ENUM",
+          "name": "Shadow Pool Size",
+          "description": "Size of the shadow pool, a bigger pool size allows for more shadows in the scene but might not fit into GPU memory",
+          "default": "512",
+          "enumItems": [
+            {
+              "identifier": "16",
+              "name": "16 MB",
+              "description": ""
+            },
+            {
+              "identifier": "32",
+              "name": "32 MB",
+              "description": ""
+            },
+            {
+              "identifier": "64",
+              "name": "64 MB",
+              "description": ""
+            },
+            {
+              "identifier": "128",
+              "name": "128 MB",
+              "description": ""
+            },
+            {
+              "identifier": "256",
+              "name": "256 MB",
+              "description": ""
+            },
+            {
+              "identifier": "512",
+              "name": "512 MB",
+              "description": ""
+            },
+            {
+              "identifier": "1024",
+              "name": "1 GB",
+              "description": ""
+            },
+            {
+              "identifier": "1536",
+              "name": "1.5 GB",
+              "description": ""
+            },
+            {
+              "identifier": "2048",
+              "name": "2 GB",
+              "description": ""
+            }
+          ]
+        },
+        "volumetric_shadow_samples": {
+          "value": 16,
+          "type": "INT",
+          "name": "Volumetric Shadow Samples",
+          "description": "Number of samples to compute volumetric shadowing",
+          "default": 16,
+          "min": 1.0,
+          "max": 128.0
+        },
+        "use_taa_reprojection": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Viewport Denoising",
+          "description": "Denoise image using temporal reprojection (can leave some ghosting)",
+          "default": true
+        },
+        "gi_irradiance_pool_size": {
+          "value": "16",
+          "type": "ENUM",
+          "name": "Irradiance Pool Size",
+          "description": "Size of the irradiance pool, a bigger pool size allows for more irradiance grid in the scene but might not fit into GPU memory and decrease performance",
+          "default": "16",
+          "enumItems": [
+            {
+              "identifier": "16",
+              "name": "16 MB",
+              "description": ""
+            },
+            {
+              "identifier": "32",
+              "name": "32 MB",
+              "description": ""
+            },
+            {
+              "identifier": "64",
+              "name": "64 MB",
+              "description": ""
+            },
+            {
+              "identifier": "128",
+              "name": "128 MB",
+              "description": ""
+            },
+            {
+              "identifier": "256",
+              "name": "256 MB",
+              "description": ""
+            },
+            {
+              "identifier": "512",
+              "name": "512 MB",
+              "description": ""
+            },
+            {
+              "identifier": "1024",
+              "name": "1 GB",
+              "description": ""
+            }
+          ]
+        },
+        "use_overscan": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Overscan",
+          "description": "Internally render past the image border to avoid screen-space effects disappearing",
+          "default": false
+        },
+        "light_threshold": {
+          "value": 0.009999999776482582,
+          "type": "FLOAT",
+          "name": "Light Threshold",
+          "description": "Minimum light intensity for a light to contribute to the lighting",
+          "default": 0.009999999776482582,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "motion_blur_max": {
+          "value": 32,
+          "type": "INT",
+          "name": "Max Blur",
+          "description": "Maximum blur distance a pixel can spread over",
+          "default": 32,
+          "min": 0.0,
+          "max": 2048.0
+        },
+        "use_shadows": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Shadows",
+          "description": "Enable shadow casting from lights",
+          "default": true
+        },
+        "volumetric_light_clamp": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Clamp",
+          "description": "Maximum light contribution, reducing noise",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        }
+      },
+      "viewSettings": {
+        "use_curve_mapping": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use Curves",
+          "description": "Use RGB curved for pre-display transformation",
+          "default": false
+        },
+        "white_balance_temperature": {
+          "value": 6500.0,
+          "type": "FLOAT",
+          "name": "Temperature",
+          "description": "Color temperature of the scene's white point",
+          "default": 6500.0,
+          "min": 1800.0,
+          "max": 100000.0
+        },
+        "view_transform": {
+          "value": "AgX",
+          "type": "ENUM",
+          "name": "View",
+          "description": "View used when converting image to a display space",
+          "default": "NONE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": "Do not perform any color transform on display, use old non-color managed technique for display"
+            }
+          ]
+        },
+        "use_white_balance": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Use White Balance",
+          "description": "Perform chromatic adaption from a different white point",
+          "default": false
+        },
+        "white_balance_tint": {
+          "value": 10.0,
+          "type": "FLOAT",
+          "name": "Tint",
+          "description": "Color tint of the scene's white point (the default of 10 matches daylight)",
+          "default": 10.0,
+          "min": -500.0,
+          "max": 500.0
+        },
+        "support_emulation": {
+          "value": true,
+          "type": "BOOLEAN",
+          "name": "Support Emulation",
+          "description": "The display and view transform supports automatic emulation for another display device, using the display color spaces mechanism in OpenColorIO v2 configurations",
+          "default": false
+        },
+        "white_balance_whitepoint": {
+          "value": "<Color (r=0.9993, g=1.0003, b=0.9986)>",
+          "type": "FLOAT",
+          "name": "White Point",
+          "description": "The color which gets mapped to white (automatically converted to/from temperature and tint)",
+          "default": 0.0,
+          "min": 0.0,
+          "max": 3.402823466385289e+38
+        },
+        "exposure": {
+          "value": 0.0,
+          "type": "FLOAT",
+          "name": "Exposure",
+          "description": "Exposure (stops) applied before display transform, multiplying by 2^exposure",
+          "default": 0.0,
+          "min": -32.0,
+          "max": 32.0
+        },
+        "curve_mapping": {
+          "value": "<bpy_struct, CurveMapping at 0x7f8775506420>",
+          "type": "POINTER",
+          "name": "Curve",
+          "description": "Color curve mapping applied before display transform"
+        },
+        "gamma": {
+          "value": 1.0,
+          "type": "FLOAT",
+          "name": "Gamma",
+          "description": "Additional gamma encoding after display transform, for output with custom gamma",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 5.0
+        },
+        "is_hdr": {
+          "value": false,
+          "type": "BOOLEAN",
+          "name": "Is HDR",
+          "description": "The display and view transform supports high dynamic range colors",
+          "default": false
+        },
+        "look": {
+          "value": "None",
+          "type": "ENUM",
+          "name": "Look",
+          "description": "Additional transform applied before view transform for artistic needs",
+          "default": "NONE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": "Do not modify image in an artistic manner"
+            }
+          ]
+        }
+      },
+      "displaySettings": {
+        "display_device": {
+          "value": "sRGB",
+          "type": "ENUM",
+          "name": "Display",
+          "description": "Display name. For viewing, this is the display device that will be emulated by limiting the gamut and HDR colors. For image and video output, this is the display space used for writing.",
+          "default": "NONE",
+          "enumItems": [
+            {
+              "identifier": "NONE",
+              "name": "None",
+              "description": ""
+            }
+          ]
+        },
+        "emulation": {
+          "value": "AUTO",
+          "type": "ENUM",
+          "name": "Display Emulation",
+          "description": "Control how images in the chosen display are mapped to the physical display",
+          "default": "AUTO",
+          "enumItems": [
+            {
+              "identifier": "OFF",
+              "name": "Off",
+              "description": "Directly output image as produced by OpenColorIO. This is not correct in general, but may be used when the system configuration and actual display device is known to match the chosen display"
+            },
+            {
+              "identifier": "AUTO",
+              "name": "Automatic",
+              "description": "Display images consistent with most other applications, to preview images and video for export. A best effort is made to emulate the chosen display on the actual display device."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "missingFiles": [],
+  "cyclesDevices": [
+    {
+      "id": "CUDA_Quadro M5000M_0000:01:00_OptiX",
+      "name": "Quadro M5000M",
+      "type": "OPTIX",
+      "use": true
+    },
+    {
+      "id": "CPU",
+      "name": "Intel Core i7-6820HQ CPU @ 2.70GHz",
+      "type": "CPU",
+      "use": false
+    },
+    {
+      "id": "CUDA_Quadro M5000M_0000:01:00",
+      "name": "Quadro M5000M",
+      "type": "CUDA",
+      "use": true
+    }
+  ],
+  "engineItems": [
+    {
+      "identifier": "BLENDER_EEVEE",
+      "name": "EEVEE",
+      "description": ""
+    }
+  ],
+  "formatItems": [
+    {
+      "identifier": "AVIF",
+      "name": "AVIF (.avif)",
+      "description": "Output image in AVIF format"
+    },
+    {
+      "identifier": "JPEG",
+      "name": "JPEG (.jpg)",
+      "description": "Output image in JPEG format"
+    },
+    {
+      "identifier": "OPEN_EXR",
+      "name": "OpenEXR (.exr)",
+      "description": "Output image in OpenEXR format"
+    },
+    {
+      "identifier": "PNG",
+      "name": "PNG (.png)",
+      "description": "Output image in PNG format"
+    },
+    {
+      "identifier": "WEBP",
+      "name": "WebP (.webp)",
+      "description": "Output image in WebP format"
+    },
+    {
+      "identifier": "BMP",
+      "name": "Bitmap (.bmp)",
+      "description": "Output image in bitmap format"
+    },
+    {
+      "identifier": "CINEON",
+      "name": "Cineon (.cin)",
+      "description": "Output image in Cineon format"
+    },
+    {
+      "identifier": "DPX",
+      "name": "DPX (.dpx)",
+      "description": "Output image in DPX format"
+    },
+    {
+      "identifier": "IRIS",
+      "name": "Iris (.rgb)",
+      "description": "Output image in SGI IRIS format"
+    },
+    {
+      "identifier": "JPEG2000",
+      "name": "JPEG 2000 (.jp2)",
+      "description": "Output image in JPEG 2000 format"
+    },
+    {
+      "identifier": "HDR",
+      "name": "Radiance HDR (.hdr)",
+      "description": "Output image in Radiance HDR format"
+    },
+    {
+      "identifier": "TARGA",
+      "name": "Targa (.tga)",
+      "description": "Output image in Targa format"
+    },
+    {
+      "identifier": "TARGA_RAW",
+      "name": "Targa Raw (.tga)",
+      "description": "Output image in uncompressed Targa format"
+    },
+    {
+      "identifier": "TIFF",
+      "name": "TIFF (.tif)",
+      "description": "Output image in TIFF format"
+    },
+    {
+      "identifier": "OPEN_EXR_MULTILAYER",
+      "name": "OpenEXR MultiLayer (.exr)",
+      "description": "Output image in multilayer OpenEXR format"
+    },
+    {
+      "identifier": "FFMPEG",
+      "name": "FFmpeg Video",
+      "description": ""
+    }
+  ],
+  "codecItems": [
+    {
+      "identifier": "NONE",
+      "name": "No Video",
+      "description": "Disables video output, for audio-only renders"
+    },
+    {
+      "identifier": "AV1",
+      "name": "AV1",
+      "description": ""
+    },
+    {
+      "identifier": "H264",
+      "name": "H.264",
+      "description": ""
+    },
+    {
+      "identifier": "H265",
+      "name": "H.265 / HEVC",
+      "description": ""
+    },
+    {
+      "identifier": "WEBM",
+      "name": "WebM / VP9",
+      "description": ""
+    },
+    {
+      "identifier": "DNXHD",
+      "name": "DNxHD",
+      "description": ""
+    },
+    {
+      "identifier": "DV",
+      "name": "DV",
+      "description": ""
+    },
+    {
+      "identifier": "FFV1",
+      "name": "FFmpeg video codec #1",
+      "description": ""
+    },
+    {
+      "identifier": "FLASH",
+      "name": "Flash Video",
+      "description": ""
+    },
+    {
+      "identifier": "HUFFYUV",
+      "name": "HuffYUV",
+      "description": ""
+    },
+    {
+      "identifier": "MPEG1",
+      "name": "MPEG-1",
+      "description": ""
+    },
+    {
+      "identifier": "MPEG2",
+      "name": "MPEG-2",
+      "description": ""
+    },
+    {
+      "identifier": "MPEG4",
+      "name": "MPEG-4 (divx)",
+      "description": ""
+    },
+    {
+      "identifier": "PNG",
+      "name": "PNG",
+      "description": ""
+    },
+    {
+      "identifier": "PRORES",
+      "name": "ProRes",
+      "description": ""
+    },
+    {
+      "identifier": "QTRLE",
+      "name": "QuickTime Animation",
+      "description": ""
+    },
+    {
+      "identifier": "THEORA",
+      "name": "Theora",
+      "description": ""
+    }
+  ],
+  "viewTransformItems": [
+    {
+      "identifier": "NONE",
+      "name": "None",
+      "description": "Do not perform any color transform on display, use old non-color managed technique for display"
+    }
+  ],
+  "lookItems": [
+    {
+      "identifier": "NONE",
+      "name": "None",
+      "description": "Do not modify image in an artistic manner"
+    }
+  ],
+  "deviceItems": [
+    {
+      "identifier": "CPU",
+      "name": "CPU",
+      "description": "Use CPU for rendering"
+    },
+    {
+      "identifier": "GPU",
+      "name": "GPU Compute",
+      "description": "Use GPU compute device for rendering, configured in the system tab in the user preferences"
+    }
+  ],
+  "errors": []
+}

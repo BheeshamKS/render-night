@@ -1,0 +1,4 @@
+=== nextest ===
+        SLOW [> 60.000s] (───────) rn-app::runtime_ui_interaction_test test_all_interactive_buttons_wire_and_dispatch
+        PASS [  26.791s] (164/167) rn-cli::real_blender_e2e_test test_real_blender_e2e_render_pipeline
+        PASS [  27.936s] (165/167) rn-cli::real_blender_e2e_test test_real_blender_preflight_missing_assets_classification

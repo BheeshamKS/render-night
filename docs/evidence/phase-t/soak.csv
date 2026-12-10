@@ -1,0 +1,18 @@
+phase,t_s,rss_kb,cpu_pct
+busy,5,14040,1.80
+busy,10,14228,1.60
+busy,15,14288,1.53
+busy,20,14288,1.50
+busy,25,14292,1.48
+busy,30,14300,1.53
+busy,35,14300,1.54
+busy,40,14300,1.52
+busy,45,14304,1.56
+busy,50,14308,1.56
+headless session ready on :98 (1920x1080)
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/soak/idle/scratch/automation.sock (DISPLAY=:98)
+click btn-start-queue at screen (736,170) rect={'id': 'btn-start-queue', 'found': True, 'x': 358.0, 'y': 12.0, 'w': 115.0, 'h': 20.0}
+idle,5,41836,0.60
+idle,10,41836,0.40
+idle,15,41836,0.40
+idle,20,41836,0.20

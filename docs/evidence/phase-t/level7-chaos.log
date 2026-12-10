@@ -1,0 +1,11 @@
+== chaos ==
+PASS no-display                 renders 2 frames
+PASS missing-blender            rc=2 with a clear message
+PASS unreadable-blend           rc=1
+PASS readonly-out               rc=1, no frames written, failure reported
+PASS queue-500                  dry run rc=0 in 1s
+PASS kill9                      no orphan (no lock file found)
+PASS kill9-resume               resume completed
+PASS gui-chaos                  double start, resize storm and kill -9 handled
+
+CHAOS: 8 passed, 0 failed

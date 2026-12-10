@@ -120,9 +120,182 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test --workspace
 
+  qa-unit:
+    name: Unit + Property + Coverage (level 1)
+    runs-on: ubuntu-latest
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config cmake ninja-build
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install nextest and llvm-cov
+        uses: taiki-e/install-action@v2
+        with:
+          tool: nextest,cargo-llvm-cov
+
+      - name: Run nextest
+        run: cargo nextest run --workspace --no-fail-fast
+
+      - name: Report coverage (no threshold)
+        run: cargo llvm-cov --workspace --summary-only | tee coverage-summary.txt
+
+      - name: Upload Coverage Summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-summary
+          path: coverage-summary.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  cli-e2e:
+    name: CLI E2E (level 3)
+    runs-on: ubuntu-latest
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
+            cmake ninja-build xdotool imagemagick x11-utils openbox
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Workspace
+        run: cargo build --workspace
+
+      - name: Run CLI Scenarios
+        run: tools/e2e/cli-scenarios.sh
+
+      - name: Upload CLI Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-e2e-evidence
+          path: target/e2e/cli/
+          if-no-files-found: warn
+          retention-days: 14
+
+  gui-e2e:
+    name: GUI E2E + Visual Regression (levels 4, 5)
+    runs-on: ubuntu-latest
+    needs: [cli-e2e]
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
+            cmake ninja-build xvfb xdotool imagemagick x11-utils openbox python3-xlib
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Workspace
+        run: cargo build --workspace
+
+      - name: Run GUI E2E (headless X only)
+        run: |
+          tools/e2e/xvfb-session.sh --display :99 -- \
+            tools/e2e/gui-e2e.py --mode e2e --binary target/debug/render-night-gui --out target/e2e/gui
+
+      - name: Verify Visual Baselines
+        run: |
+          tools/e2e/xvfb-session.sh --display :99 -- \
+            tools/e2e/gui-e2e.py --mode verify --binary target/debug/render-night-gui --out target/e2e/gui
+
+      - name: Upload GUI Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-e2e-evidence
+          path: target/e2e/gui/
+          if-no-files-found: warn
+          retention-days: 14
+
+  packaged-e2e:
+    name: Packaged GUI E2E (.deb, level 4)
+    needs: [package-linux, gui-e2e]
+    runs-on: ubuntu-latest
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Download Linux Packages
+        uses: actions/download-artifact@v4
+        with:
+          name: render-night-linux-packages
+          path: dist
+
+      - name: Install Dependencies and the .deb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-6 libgl1 libxext6 libxcursor1 libxinerama1 libxi6 \
+            libxrandr2 libasound2t64 libdbus-1-3 xvfb xdotool imagemagick x11-utils openbox python3-xlib
+          sudo apt-get install -y ./dist/*.deb
+          render-night --version
+          render-night-gui --version
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Mock Blender
+        run: cargo build -p rn-mock-blender
+
+      - name: Drive the Installed GUI
+        run: |
+          tools/e2e/xvfb-session.sh --display :99 -- \
+            tools/e2e/gui-e2e.py --mode e2e --binary /usr/bin/render-night-gui --out target/e2e/packaged
+
+      - name: Upload Packaged Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packaged-e2e-evidence
+          path: target/e2e/packaged/
+          if-no-files-found: warn
+          retention-days: 14
+
   build-app:
     name: Build Application (${{ matrix.os }})
-    needs: [test]
+    needs: [test, qa-unit, gui-e2e, packaged-e2e]
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     strategy:
