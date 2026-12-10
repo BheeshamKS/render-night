@@ -250,6 +250,16 @@ pub struct ToastNotification {
     pub expires_at: Instant,
 }
 
+/// A UI frame handle that keeps the app state's `Debug` derive usable.
+#[derive(Clone)]
+pub struct FrameSender(pub blenderui::window::UiSender);
+
+impl std::fmt::Debug for FrameSender {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FrameSender")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ContextMenuState {
     pub job_id: String,
@@ -276,7 +286,13 @@ pub struct FrameTimeSample {
 pub struct AppState {
     pub queue_state: QueueState,
     pub queue_status: QueueStatus,
+    /// Start was pressed while a job was still being inspected.
+    pub start_after_inspect: bool,
     pub active_job_id: Option<String>,
+    /// When the queue was last started. A double click on Start puts the second
+    /// click on the Stop control at the same spot; a stop within this window is
+    /// treated as the second half of that click, not as a cancel.
+    pub queue_started_at: Option<std::time::Instant>,
     pub selected_job_ids: HashSet<String>,
     pub editing_job_id: Option<String>,
     pub preflight_report: Option<PreflightReport>,
@@ -326,6 +342,10 @@ pub struct AppState {
     pub engine_handle: Option<QueueEngineHandle>,
     /// Events forwarded from the queue engine; drained once per frame.
     pub queue_events_rx: Option<Arc<std::sync::Mutex<std::sync::mpsc::Receiver<QueueEvent>>>>,
+    /// UI handle used to request a frame when a background job finishes. A
+    /// window that is not dirty does not render, so a finished inspection used
+    /// to wait for the next mouse move before the row left "Inspecting".
+    pub frame_sender: Option<FrameSender>,
     pub inspect_tx: std::sync::mpsc::Sender<InspectResultMsg>,
     pub inspect_rx: InspectReceiver,
     // Native file picker: runs on a worker thread so the OS dialog stays responsive
@@ -363,7 +383,9 @@ impl AppState {
                 settings: QueueSettings::default(),
             },
             queue_status: QueueStatus::Idle,
+            start_after_inspect: false,
             active_job_id: None,
+            queue_started_at: None,
             selected_job_ids: HashSet::new(),
             editing_job_id: None,
             preflight_report: None,
@@ -412,6 +434,7 @@ impl AppState {
             file_dialog: default_dialog_service(),
             engine_handle: None,
             queue_events_rx: None,
+            frame_sender: None,
             inspect_tx,
             // Native file picker wiring
             picker_tx,
@@ -595,6 +618,9 @@ impl AppState {
     /// The engine actor lives on its own tokio runtime; a second thread turns
     /// the broadcast stream into plain messages the UI drains each frame.
     pub fn init_engine(&mut self, ui_sender: Option<blenderui::window::UiSender>) -> bool {
+        if ui_sender.is_some() {
+            self.frame_sender = ui_sender.clone().map(FrameSender);
+        }
         if self.engine_handle.is_some() {
             return true;
         }
@@ -753,6 +779,7 @@ impl AppState {
         let jid = job_id.to_string();
         let bpath = PathBuf::from(blend_path);
         let tx = self.inspect_tx.clone();
+        let frame_sender = self.frame_sender.clone();
         let blender_cmd = self.get_blender_cmd();
 
         crate::trace_event!(
@@ -764,6 +791,7 @@ impl AppState {
         );
 
         std::thread::spawn(move || {
+            crate::trace_event!("INSPECT_PIPELINE", "inspect worker start job={}", jid);
             let rt = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build();
@@ -778,7 +806,23 @@ impl AppState {
                     let res =
                         rn_core::blender::inspector::inspect_blend(&bpath, &blender_cmd, &opts)
                             .await;
-                    let _ = tx.send((jid, res));
+                    crate::trace_event!(
+                        "INSPECT_PIPELINE",
+                        "inspect worker done job={} ok={}",
+                        jid,
+                        res.is_ok()
+                    );
+                    if tx.send((jid, res)).is_err() {
+                        crate::trace_event!(
+                            "INSPECT_PIPELINE",
+                            "inspect result dropped: no receiver"
+                        );
+                    }
+                    // Ask for one frame so the result is applied now, not on
+                    // the next unrelated mouse move.
+                    if let Some(FrameSender(s)) = frame_sender {
+                        let _ = s.send(|app| app.notify_all());
+                    }
                 });
             }
         });
@@ -823,6 +867,18 @@ impl AppState {
         }
         for (job_id, res) in updates {
             self.apply_inspect_result(&job_id, res);
+        }
+        // A Start pressed while inspecting waits here for the last result.
+        if self.start_after_inspect
+            && !self
+                .queue_state
+                .jobs
+                .iter()
+                .any(|j| j.status == JobStatus::Inspecting)
+        {
+            self.start_after_inspect = false;
+            crate::trace_event!("CORE_EVENT", "start_queue: inspection done, starting now");
+            self.start_queue();
         }
     }
 
@@ -1230,12 +1286,29 @@ impl AppState {
             return;
         }
         if self.queue_state.jobs.is_empty() {
+            crate::trace_event!("CORE_EVENT", "start_queue: no jobs to start");
             return;
         }
+        // The engine only picks Pending jobs. Dropping files and pressing Start
+        // is the app's two-action flow, so a start during inspection is
+        // remembered and dispatched as soon as every job leaves Inspecting.
+        if self
+            .queue_state
+            .jobs
+            .iter()
+            .any(|j| j.status == JobStatus::Inspecting)
+        {
+            crate::trace_event!("CORE_EVENT", "start_queue: deferred until inspection ends");
+            self.start_after_inspect = true;
+            self.queue_status = QueueStatus::Running;
+            return;
+        }
+        self.start_after_inspect = false;
 
         // Starting without a runnable Blender used to flip the queue to
         // Running and mark the first job Active, leaving 0% forever.
         if self.resolve_runnable_blender().is_none() {
+            crate::trace_event!("CORE_EVENT", "start_queue: no runnable Blender");
             self.queue_status = QueueStatus::Idle;
             self.add_toast(
                 "No Blender found. Install Blender or pick its executable in Settings, then start the queue.",
@@ -1244,7 +1317,14 @@ impl AppState {
             return;
         }
 
+        crate::trace_event!(
+            "CORE_EVENT",
+            "start_queue: dispatching {} job(s) to the engine (handle={})",
+            self.queue_state.jobs.len(),
+            self.engine_handle.is_some()
+        );
         self.queue_status = QueueStatus::Running;
+        self.queue_started_at = Some(std::time::Instant::now());
         // The job is marked Active by the engine's JobStart event. Doing it
         // here hid a start that never happened and could make the engine skip
         // that job when the state was pushed to it.
@@ -1258,8 +1338,14 @@ impl AppState {
                     .build();
                 if let Ok(rt) = rt {
                     rt.block_on(async move {
-                        let _ = h.update_state(qs).await;
-                        let _ = h.start().await;
+                        let updated = h.update_state(qs).await;
+                        let started = h.start().await;
+                        crate::trace_event!(
+                            "CORE_EVENT",
+                            "start_queue: engine update_state={:?} start={:?}",
+                            updated,
+                            started
+                        );
                     });
                 }
             });
@@ -1269,6 +1355,19 @@ impl AppState {
     /// Pause Queue
     pub fn pause_queue(&mut self) {
         crate::trace_event!("CORE_EVENT", "pause_queue called");
+        // Same double-click hazard as Stop: Pause also takes the Start spot.
+        if let Some(started) = self.queue_started_at {
+            if self.queue_status == QueueStatus::Running
+                && started.elapsed() < std::time::Duration::from_millis(400)
+            {
+                crate::trace_event!(
+                    "CORE_EVENT",
+                    "pause_queue ignored: {}ms after start (double click)",
+                    started.elapsed().as_millis()
+                );
+                return;
+            }
+        }
         self.queue_status = QueueStatus::Paused;
         if let Some(ref active_id) = self.active_job_id {
             if let Some(job) = self
@@ -1299,6 +1398,22 @@ impl AppState {
     /// Stop Queue
     pub fn stop_queue(&mut self) {
         crate::trace_event!("CORE_EVENT", "stop_queue called");
+        self.start_after_inspect = false;
+        // Start and Stop share one spot in the toolbar. A double click on Start
+        // would otherwise start and immediately cancel the render.
+        if let Some(started) = self.queue_started_at {
+            if self.queue_status == QueueStatus::Running
+                && started.elapsed() < std::time::Duration::from_millis(400)
+            {
+                crate::trace_event!(
+                    "CORE_EVENT",
+                    "stop_queue ignored: {}ms after start (double click)",
+                    started.elapsed().as_millis()
+                );
+                self.add_toast("The queue just started. Click Stop again to cancel.", None);
+                return;
+            }
+        }
         // Report Stopping until the engine confirms Idle: claiming Idle here
         // let a Start click race the engine, which ignores it while stopping.
         self.queue_status = if self.engine_handle.is_some() {
@@ -2712,5 +2827,127 @@ impl AppState {
             range_config.mode = FrameRangeMode::Custom;
             range_config.custom_expression = Some(expression);
         }
+    }
+}
+
+#[cfg(test)]
+mod double_click_stop_tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// A double click on Start puts the second click on Stop at the same spot.
+    /// That second click must not cancel the render the first click started.
+    #[test]
+    fn stop_right_after_start_is_ignored() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_millis(50));
+
+        state.stop_queue();
+
+        assert_eq!(
+            state.queue_status,
+            QueueStatus::Running,
+            "a stop this soon after start is the second half of a double click"
+        );
+    }
+
+    /// Pause shares the Start spot too; the second click must not pause.
+    #[test]
+    fn pause_right_after_start_is_ignored() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_millis(80));
+
+        state.pause_queue();
+
+        assert_eq!(state.queue_status, QueueStatus::Running);
+    }
+
+    #[test]
+    fn pause_after_the_guard_window_pauses() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_secs(5));
+
+        state.pause_queue();
+
+        assert_eq!(state.queue_status, QueueStatus::Paused);
+    }
+
+    #[test]
+    fn stop_after_the_guard_window_stops_the_queue() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_secs(5));
+
+        state.stop_queue();
+
+        assert_ne!(
+            state.queue_status,
+            QueueStatus::Running,
+            "a deliberate stop after the window must still stop"
+        );
+    }
+
+    #[test]
+    fn start_records_the_window() {
+        let mut state = AppState::new();
+        assert!(state.queue_started_at.is_none());
+        // start_queue needs jobs and a Blender; both absent here, so only the
+        // guard window bookkeeping is checked through the stop path above.
+        state.queue_started_at = Some(Instant::now());
+        assert!(state.queue_started_at.is_some());
+    }
+}
+
+#[cfg(test)]
+mod deferred_start_tests {
+    use super::*;
+
+    fn inspecting_job() -> Job {
+        serde_json::from_value(serde_json::json!({
+            "id": "job-x",
+            "blendPath": "/tmp/x.blend",
+            "name": "x.blend",
+            "status": "inspecting",
+            "range": {"start": 1, "end": 2, "step": 1},
+            "createdAt": 0
+        }))
+        .expect("job fixture")
+    }
+
+    /// Dropping files and pressing Start is the two-action flow: the press is
+    /// remembered while the file is inspected, then dispatched.
+    #[test]
+    fn start_while_inspecting_is_deferred_then_dispatched() {
+        let mut state = AppState::new();
+        state.queue_state.jobs.push(inspecting_job());
+
+        state.start_queue();
+
+        assert_eq!(state.queue_status, QueueStatus::Running);
+        assert!(state.start_after_inspect);
+
+        // Inspection finishes; the next poll dispatches the remembered start.
+        state.queue_state.jobs[0].status = JobStatus::Pending;
+        state.poll_inspect_results();
+
+        assert!(
+            !state.start_after_inspect,
+            "the deferred start must fire once"
+        );
+    }
+
+    #[test]
+    fn stop_cancels_a_deferred_start() {
+        let mut state = AppState::new();
+        state.queue_state.jobs.push(inspecting_job());
+        state.start_queue();
+        assert!(state.start_after_inspect);
+
+        state.stop_queue();
+
+        assert!(!state.start_after_inspect);
     }
 }

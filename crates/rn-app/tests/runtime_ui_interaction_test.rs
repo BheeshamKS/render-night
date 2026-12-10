@@ -304,6 +304,9 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
             assert_eq!(this.state.queue_status, QueueStatus::Running);
         });
 
+        // Start and Pause share one spot: a second click within 400 ms is a
+        // double click and is ignored on purpose (see state::stop_queue).
+        std::thread::sleep(std::time::Duration::from_millis(450));
         let btn_pause = cx
             .element_bounds(win_id, "btn-pause-queue")
             .expect("btn-pause-queue must exist when running");
