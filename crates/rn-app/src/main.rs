@@ -200,6 +200,10 @@ fn main() {
             }
             entity
         }) {
+            // The automation socket reports widget bounds in this window so a
+            // test driver can click real OS input on the exact coordinates the
+            // app drew.
+            cx.set_global(rn_app::automation::AutomationWindowId(win.id));
             cx.set_global(CloseHook {
                 view: win.root().downgrade(),
             });
