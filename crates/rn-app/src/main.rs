@@ -127,6 +127,11 @@ fn main() {
         state.load_acceptance_scenario();
     }
 
+    let automation_socket = args
+        .windows(2)
+        .find(|w| w[0] == "--automation")
+        .map(|w| std::path::PathBuf::from(&w[1]));
+
     let blend_args: Vec<std::path::PathBuf> = args
         .iter()
         .skip(1)
@@ -165,7 +170,10 @@ fn main() {
         let _watchdog = rn_app::start_watchdog(Some(ui_sender.clone()));
         // The queue engine is what actually renders; without attaching it
         // Start Queue only flipped flags in the UI.
-        state.init_engine(Some(ui_sender));
+        state.init_engine(Some(ui_sender.clone()));
+
+        let auto_sock = automation_socket.clone();
+        let auto_sender = ui_sender.clone();
 
         let bounds = Bounds {
             origin: Point {
@@ -185,7 +193,13 @@ fn main() {
             ..Default::default()
         };
 
-        if let Ok(win) = cx.open_window(options, |_window, cx| cx.new(|_ctx| AppView::new(state))) {
+        if let Ok(win) = cx.open_window(options, |_window, cx| {
+            let entity = cx.new(|_ctx| AppView::new(state));
+            if let Some(ref sock) = auto_sock {
+                let _ = rn_app::start_automation_server(sock, auto_sender, entity.downgrade());
+            }
+            entity
+        }) {
             cx.set_global(CloseHook {
                 view: win.root().downgrade(),
             });
