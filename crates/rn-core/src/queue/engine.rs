@@ -143,6 +143,10 @@ pub struct QueueEngine {
     event_tx: broadcast::Sender<QueueEvent>,
     stop_flag: Arc<AtomicBool>,
     pause_flag: Arc<AtomicBool>,
+    /// A queue runner task is alive (it may still be winding down).
+    runner_alive: Arc<AtomicBool>,
+    /// A Start arrived while a runner was winding down; start again after it ends.
+    start_requested: Arc<AtomicBool>,
 }
 
 impl QueueEngine {
@@ -161,6 +165,8 @@ impl QueueEngine {
         let active_supervisor = Arc::new(Mutex::new(None));
         let stop_flag = Arc::new(AtomicBool::new(false));
         let pause_flag = Arc::new(AtomicBool::new(false));
+        let runner_alive = Arc::new(AtomicBool::new(false));
+        let start_requested = Arc::new(AtomicBool::new(false));
 
         let handle = QueueEngineHandle {
             cmd_tx,
@@ -179,6 +185,8 @@ impl QueueEngine {
             event_tx: event_tx.clone(),
             stop_flag: stop_flag.clone(),
             pause_flag: pause_flag.clone(),
+            runner_alive: runner_alive.clone(),
+            start_requested: start_requested.clone(),
         };
 
         // Actor command loop
@@ -187,9 +195,16 @@ impl QueueEngine {
             while let Some(cmd) = cmd_rx.recv().await {
                 match cmd {
                     QueueCommand::Start => {
-                        let cur_status = *engine_runner.status.lock().await;
-                        if cur_status == QueueStatus::Idle {
+                        // Start is accepted whenever no runner is alive. Checking
+                        // only the status lost a Start that arrived while the
+                        // previous run was still winding down: the app showed
+                        // Idle, so the user's click was swallowed and the queue
+                        // could not be started again without a restart.
+                        if !engine_runner.runner_alive.load(Ordering::SeqCst) {
                             engine_runner.spawn_queue_runner();
+                        } else if *engine_runner.status.lock().await == QueueStatus::Idle {
+                            // Runner alive but already Idle: it is in its tail.
+                            engine_runner.start_requested.store(true, Ordering::SeqCst);
                         }
                     }
                     QueueCommand::Pause => {
@@ -261,6 +276,7 @@ impl QueueEngine {
     }
 
     fn spawn_queue_runner(&self) {
+        self.runner_alive.store(true, Ordering::SeqCst);
         let runner = self.clone();
         tokio::spawn(async move {
             runner.run_queue().await;
@@ -332,6 +348,12 @@ impl QueueEngine {
             state: QueueStatus::Idle,
             active_job_id: None,
         });
+
+        // A Start that arrived during this run's tail is served now, not lost.
+        self.runner_alive.store(false, Ordering::SeqCst);
+        if self.start_requested.swap(false, Ordering::SeqCst) {
+            self.spawn_queue_runner();
+        }
     }
 
     async fn execute_job(&self, job: &Job) {
@@ -518,6 +540,8 @@ impl Clone for QueueEngine {
             event_tx: self.event_tx.clone(),
             stop_flag: self.stop_flag.clone(),
             pause_flag: self.pause_flag.clone(),
+            runner_alive: self.runner_alive.clone(),
+            start_requested: self.start_requested.clone(),
         }
     }
 }
