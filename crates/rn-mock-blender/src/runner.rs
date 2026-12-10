@@ -283,6 +283,25 @@ pub fn execute_render_runner(
             })
         );
 
+        // Stress the native stdout parser: a flood of non-metric noise first.
+        if scenario == MockScenario::HugeStdout && idx == 0 {
+            let lines: usize = std::env::var("RN_MOCK_NOISE_LINES")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(100_000);
+            for n in 0..lines {
+                println!("noise {n}: Fra: not a frame | Mem: ? | Time: ?? | Sample ?/?");
+            }
+        }
+        // Invalid UTF-8 must not panic the parser.
+        if scenario == MockScenario::NonUtf8 && idx == 0 {
+            use std::io::Write;
+            let out = std::io::stdout();
+            let mut lock = out.lock();
+            let _ = lock.write_all(b"Fra:1 \xff\xfe invalid \x80 bytes\n");
+            let _ = lock.flush();
+        }
+
         // Native Blender Progress
         println!(
             "Fra:{f} Mem:14.25M (Peak 25.10M) | Time:00:00.05 | Remaining:00:00.10 | Sample 64/128"
@@ -302,6 +321,11 @@ pub fn execute_render_runner(
             payload.output_pattern.as_deref(),
             payload.output_dir.as_deref(),
             f,
+            payload
+                .blend_path
+                .as_deref()
+                .map(std::path::Path::new)
+                .and_then(|p| p.parent()),
         );
 
         if let Some(parent) = saved_path.parent() {
@@ -312,7 +336,12 @@ pub fn execute_render_runner(
         } else {
             b"MOCK_IMAGE_DATA"
         };
-        let _ = fs::write(&saved_path, img_bytes);
+        // A real Blender fails the frame when it cannot write the output.
+        // The mock must do the same or a broken output path looks like success.
+        if let Err(e) = fs::write(&saved_path, img_bytes) {
+            eprintln!("Error: Could not write: {} ({e})", saved_path.display());
+            return Err(1);
+        }
 
         println!("Saved: \"{}\"", saved_path.display());
         println!(
@@ -377,7 +406,15 @@ pub fn execute_direct_render(args: &BlenderArgs, scenario: MockScenario) -> Resu
         }
         println!("Fra:{f} Mem:15.80M (Peak 25.10M) | Time:00:00.10 | Remaining:00:00.00 | Sample 128/128");
 
-        let saved = compute_saved_path(args.output_pattern.as_deref(), None, f);
+        let saved = compute_saved_path(
+            args.output_pattern.as_deref(),
+            None,
+            f,
+            args.blend_file
+                .as_deref()
+                .map(std::path::Path::new)
+                .and_then(|p| p.parent()),
+        );
         if let Some(p) = saved.parent() {
             let _ = fs::create_dir_all(p);
         }
@@ -394,7 +431,12 @@ pub fn execute_direct_render(args: &BlenderArgs, scenario: MockScenario) -> Resu
     Ok(())
 }
 
-fn compute_saved_path(pattern: Option<&str>, output_dir: Option<&str>, frame: i32) -> PathBuf {
+fn compute_saved_path(
+    pattern: Option<&str>,
+    output_dir: Option<&str>,
+    frame: i32,
+    blend_dir: Option<&std::path::Path>,
+) -> PathBuf {
     let default_file = format!("frame_{:04}.png", frame);
     let mut filename = if let Some(pat) = pattern {
         if pat.contains('#') {
@@ -406,8 +448,9 @@ fn compute_saved_path(pattern: Option<&str>, output_dir: Option<&str>, frame: i3
         default_file
     };
 
-    // Blender uses // to denote relative paths
-    if filename.starts_with("//") {
+    // Blender resolves // and plain relative paths against the .blend folder.
+    let relative_to_blend = filename.starts_with("//");
+    if relative_to_blend {
         filename = filename[2..].to_string();
     }
 
@@ -415,7 +458,19 @@ fn compute_saved_path(pattern: Option<&str>, output_dir: Option<&str>, frame: i3
     if p.is_absolute() {
         p
     } else if let Some(dir) = output_dir {
+        let dir = match dir.strip_prefix("//") {
+            Some(rest) => match blend_dir {
+                Some(base) => base.join(rest).to_string_lossy().to_string(),
+                None => rest.to_string(),
+            },
+            None => dir.to_string(),
+        };
         PathBuf::from(dir).join(filename)
+    } else if relative_to_blend {
+        if let Some(dir) = blend_dir {
+            return dir.join(filename);
+        }
+        PathBuf::from(filename)
     } else {
         std::env::current_dir()
             .unwrap_or_else(|_| PathBuf::from("."))

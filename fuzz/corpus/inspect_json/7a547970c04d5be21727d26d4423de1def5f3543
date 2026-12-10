@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "blenderV:rsion": "4.2.0",
+  "savedWithTersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+  {
+  "schemanaReVersivedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "SAcene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+ RerVersion": "4.2o"en.0 

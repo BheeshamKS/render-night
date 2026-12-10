@@ -1,0 +1,14 @@
+{
+   "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+       "frameStep": 1,
+      "fps"         "{alue": "PNG",
+       $  "name":   "value": "PNG",
+      er": "GPU", "napute" }
+  ]
+}

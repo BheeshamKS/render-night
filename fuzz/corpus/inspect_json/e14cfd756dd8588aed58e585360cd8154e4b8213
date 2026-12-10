@@ -1,0 +1,54 @@
+{
+  "schon": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frresolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value":{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVershon": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resoemaVersion": 1,
+  "blenderVersion":{
+  "c$meStart"		 "4.2.0",
+  "ctiveSc%ene": "Scene",
+  "scenes": [		
+    {
+      "name": "Scene",
+      "activeCamera"ersion": 1,
+  "blenderVersion": "4.2.0",
+  "ctiveSc%ene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera"   {
+      "name": "Scene",
+      "activeCamera"      "id": "U Commmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm   {
+      "name": "Scene",
+      "activeCamera"      "id": "U Commmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmpute" }
+  ]
+}

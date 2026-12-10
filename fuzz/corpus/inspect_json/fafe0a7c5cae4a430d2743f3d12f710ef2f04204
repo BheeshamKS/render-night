@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "blenderVer": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayesavecamraseLayer"],
+     }
+       

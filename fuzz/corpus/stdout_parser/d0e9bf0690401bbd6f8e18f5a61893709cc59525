@@ -1,0 +1,23 @@
+RN_EVENT{
+  "single_line_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Time, Remaining, and Samples",
+      "line": "Fra:1 4.20M | Scene, ViewLayer | Rendered 32/128 Samples",
+      "expected_kind": "progress",
+      "expected_progress": {
+        "frame": 1,
+        "memory": "24.50M",
+        "peakMemory": "25.10M",
+        "time": "00:00.52",
+        "remaining": "00:05.12",
+        "samples": { "current": 32, "total": 128 }
+      }
+    },
+    {
+          "expected_kind": "progress",
+      "expected_progress": {
+        "frame": 51,
+        "memory": "1024.00M",
+        "peakMemory": "1500.00M",
+    }}}    "time": "00:15.30",
+       "name": "999

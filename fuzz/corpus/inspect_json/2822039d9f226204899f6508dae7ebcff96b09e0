@@ -1,0 +1,17 @@
+{
+  "schemaVersionVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameraw": ["Camera", "Camera.000"],
+      "viewUayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "{frameStep": 1,
+"color_mode": {
+   
+}

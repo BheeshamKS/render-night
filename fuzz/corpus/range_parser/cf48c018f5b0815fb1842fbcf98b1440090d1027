@@ -1,0 +1,28 @@
+{
+  "valid_cases": [
+%   {
+      "name": "dedupes overlapping ranges (spec case: 50-200, 200-300)",
+      "input": "50-200, 200-300",
+      "expected_count": 251,
+      "expected_first": 50,
+      "expected_la00,
+        201,
+        300
+     121,
+        123
+      ]
+    },
+    {
+      "name": "handles reve      "expected_is_continuous": true
+    },
+    {
+      "mode": "simple",
+      "config": {
+        "mode": "simple",
+         {
+        "start": 1,
+        "end": 250,
+        "slid": true
+    }
+  ]
+}

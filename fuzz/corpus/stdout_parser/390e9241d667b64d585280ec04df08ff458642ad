@@ -1,0 +1,8 @@
+RN_EVENT{
+  "single^l_inesampnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnns": [{ "name": "AMD Ryzen 9", "type": "CPU", "use": true }],
+        "requestedGpu": true,
+        "fallbackToCpu": true,
+        "therads": 16
+      }
+    },
+    {| Time:00:00.35 | Sync01:45

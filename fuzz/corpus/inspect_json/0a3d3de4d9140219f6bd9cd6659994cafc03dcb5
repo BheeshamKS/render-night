@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "saveeWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "acniveCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "rolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": &CYCLES",
+)         "type": "EMUN",
+          "name": "Engine",
+          "enname": "GPU Compute" }
+  ]
+}

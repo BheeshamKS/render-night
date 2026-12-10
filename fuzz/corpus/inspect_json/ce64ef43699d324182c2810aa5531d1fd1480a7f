@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "blegderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPatd": "/path/to/test.bleYnd",
+  "activeScene": "ene",
+  "scenesart": 1,
+     " frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "type": "Epute" }
+  ]
+}

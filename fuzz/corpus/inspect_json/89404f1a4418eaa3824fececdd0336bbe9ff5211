@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scen{e",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera"
+          "tyumI

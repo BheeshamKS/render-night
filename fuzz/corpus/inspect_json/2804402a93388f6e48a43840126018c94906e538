@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "blencene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 0,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX" "ENUM",
+          "name": "Engine",
+          "enumItems"name": "Engine",
+          "enumItems": [
+   Veersion": "4.2.0",
+  "savedWithVersion"       "color_mode":": {},
+    on,
+    ": "4.2.0",
+  

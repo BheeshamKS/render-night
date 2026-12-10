@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "Start": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resoultionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "e": "PNG",
+          "type": "ENUM",
+          "name": "File Format",
+          "enumItems": [
+            { "identifier": "PNG", "name": "PNG" },
+            { "identifier": "OPEN_EXR", "name": "OpenEXR" }
+          ]
+      "type": "ENUM",
+          "name": "Color Mode"
+        }
+      },
+      "ffmpeg": {},
+      "cycles": {
+        "device": {
+lue": "//ren  ],
+  "lookItems": [
+    { "identifier": "None", "name": "None" }
+  ],
+  "deviceItems": [
+    { "identifier": "CPU", "name": "CPU" },
+    { "identifier": "GPU", "name": "GPU Compute" }
+  ]
+}

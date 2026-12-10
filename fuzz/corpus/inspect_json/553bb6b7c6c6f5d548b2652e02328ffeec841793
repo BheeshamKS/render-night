@@ -1,0 +1,15 @@
+{
+  "Items": [
+      																	  									{
+  "schemaVersion": 1,
+  "blenameStep": 1,
+      "fps": 24,
+      "fpsBase": 0.0,
+              "type": "STRING",
+          "name"                               { "identifier": "None", "name": "None" }
+  ],
+  "deviceItems": [
+    { "idempute" }
+  ]
+	}
+		o	o	

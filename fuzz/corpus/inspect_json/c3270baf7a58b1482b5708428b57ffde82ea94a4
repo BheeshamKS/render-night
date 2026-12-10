@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+    "activeCamera": "Camera",
+      "came": 24,
+      "fpsBase": 1.0,
+      "resolutionX": -920,
+      "rtionY": 1080,
+      "resolutionPercentage": 100,
+      "render  "resolutionX": 1920,
+      "resol    { "mdentifier": "CYCLES", "name": "Cy_ng",####.png",
+
+           

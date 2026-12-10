@@ -1,0 +1,13 @@
+{
+  "schemaVeriveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["amera.002"],
+      "viewLa": 100,
+      "render": {
+         "enumItems": [
+            { "identifier": "CYCLES", "type": "Cycles" },
+           A ! "idfier": "BLENDER_EEVEE_NEXion": "4.2.0",
+  "savemd

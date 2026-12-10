@@ -1,0 +1,14 @@
+{
+  "schenAmersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVbbbbbbbbbbbbbbbbbbbbbbbbath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers":77777777777777777777777_77777,
+  "acti" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 0,
+  "blenderVersion": "4.2.0",
+  "savedWhitVersion": "4.2.0",
+  "blend": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": -250,
+      "frameStep": 0,
+    " [],
+  "viewTransformItems": [
+    { "identifie{
+  "schemaVersion": 1,
+  "blenderVersion":",
+  "savedWithVersion": "4.2,0",
+  "s": 24,
+      "fpsBase": 1.0,
+      "resolutionXdard", "name": "Sta

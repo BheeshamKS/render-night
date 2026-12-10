@@ -1,0 +1,23 @@
+{
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 0,
+      "frameEnd": 250,
+      "frp": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPeRcentage": 100,
+      "render": {
+        "engine": {
+          "value":{
+  "schemaVersion": 1,
+  "blendat": {
+          "value"   
+":schemaVersion"h": "/path/to/test.mItems": [
+   ] 

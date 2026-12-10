@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "blenderVer:ion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeSc_ne": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 2ersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVerSion": "4.2ene": "Scene",
+  ffmpegs": [
+    {
+    v": "AeCam

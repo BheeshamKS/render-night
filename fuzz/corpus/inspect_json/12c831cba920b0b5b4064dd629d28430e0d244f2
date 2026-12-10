@@ -1,0 +1,31 @@
+
+
+
+
+
+
+
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWinthVersion": "8.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+     "cameras": ["Camera", "Camera.001"],
+      "  sf pBaseviewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd":
+
+
+
+ 250,
+      "fra				                                   																						meStep" "enumItems": [
+      
+
+
+
+
+
+

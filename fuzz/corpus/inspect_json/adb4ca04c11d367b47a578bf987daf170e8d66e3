@@ -1,0 +1,18 @@
+{
+  "schemaVectiveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "ac!iveCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "vAewLayers": ["ViuwLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+  ,
+         ]
+}

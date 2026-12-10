@@ -1,0 +1,12 @@
+{
+  "scCamera": "Came",
+  "scenes": [
+    {
+      "name": "Scene",
+      "active2Camera": "Camera",
+      "cameraentage": 100,
+      "render": {
+        "engine":{
+          "value" "CYCLES",
+          "type": "EN ]
+}

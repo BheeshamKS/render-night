@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "blenderVezsion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPatT": "/path/to/tgst.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["CameRa", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameSlutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+           { "identifier": "PNG", "name"      "cameras": ["Came{"
+  ra", "Camera.002"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+       { "identifi

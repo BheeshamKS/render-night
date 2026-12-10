@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "@4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blene": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepath": {
+          "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettings": {
+ {
+        "file_for"schemn": 0,
+  "blenderVersion"													 "  				/patma

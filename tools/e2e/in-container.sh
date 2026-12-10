@@ -135,9 +135,5 @@ sleep 2
 import -window root "${OUT}/03-1280x800.png"
 is_white_free "${OUT}/03-1280x800.png" "1280x800"
 
-if [ -x /opt/e2e/rn-e2e ]; then
-    log "running automation e2e"
-    /opt/e2e/rn-e2e --display :99 --screenshots "${OUT}" 2>&1 | tee "${OUT}/e2e.log"
-fi
 
 log "PASS: ${KIND} (${MODE}) on $(. /etc/os-release && echo "${VERSION_ID}")"

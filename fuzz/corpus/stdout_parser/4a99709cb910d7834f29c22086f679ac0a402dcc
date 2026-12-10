@@ -1,0 +1,16 @@
+RN_EVENT{
+  "sinFFFFFFFFFFFFFFFFF222:2222222FFFFFFFFF222202222222222222kind": "progress",      "expected_progress": {
+        "frame": 1,
+        "memory": "24.50M",
+        "peakMemory": "25.10M",
+        "time": "00:00.52",
+        "remaining": "00:05.12",
+        "samples": { "current": 32, "total": 128 }
+      }
+    },
+    {
+      "recated in Blender 4.2" }]
+      }
+ nde   "tim "002 Mem:100.2M | Tim:05.12",
+        "sae:0mple0s_EVENT job_d": 05,
+       eak 24 "failedFrames": 

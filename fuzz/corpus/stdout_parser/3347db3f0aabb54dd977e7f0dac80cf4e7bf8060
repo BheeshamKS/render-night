@@ -1,0 +1,11 @@
+{
+  "single_line_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Time, Remaining, and Samples",
+      "line": "Fra:1 Mem:24.50M (Peak 25.10M) | Time:00:00.5: "prog{
+      "name": "Malformed RN_EVENT JSON error",
+      "line": "RN_EVENT { not valid json }",
+      "a, Mem, Time, Rem,2 | Remaining:00:05.12 | Mem:12.30M, Peak:14.20M | Scene, ViewLa": "prog{
+      "name": "Malformed RN_EVENT JSON error",
+      "line": "RN_EVENT { not valid json }",
+      "a, Mem, Time, Rem,ain"name": "Malformed RN_EVENT JSory"

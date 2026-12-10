@@ -1,0 +1,43 @@
+{
+  "schemaVeice": "/path",
+      "cameras": ["Camer2a", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 0,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentageayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBaseameras": ["Camer2a", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXframeStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentageayers": ["ViewLayer"],
+      "frameSta0rt": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "en: "Engine",
+          "enumItems",
+        G "name": "View Transform",
+          "enuhhhhhhhhhhhhhhhhh    "cameras":fps": 48,
+      maVersion": 1,
+  "blender-ersion": "4.2.0",
+   "ionscX": enes"192: [
+ 0

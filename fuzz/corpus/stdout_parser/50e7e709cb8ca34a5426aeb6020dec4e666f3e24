@@ -1,0 +1,87 @@
+{
+  "single_line_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Ti{
+        "type": "overrides_report",
+        "applied": [{ "rnaPath": "scene.cycles.samples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "RN_EVENT {\"type\":\"job_done\",\"completedFrames\":10,\"failedFrames\":0,\"durationSeconds\":42.5}",
+ >    "expected_kind": "event",
+      "expected_event": {
+        "type": "job_done",
+        "completedFrames": 10,
+        "faith": "scene.cycles.samples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "RN_EVENT {\"type\":\"job_done\",\"completedFrames\":10,\"failedFrames\":0,\"durationSeconds\":42.5}",
+ >    "expected_kind": "event",
+      "expected_event": {
+        "type": "job_done",
+        "completedFrames": 10,
+        "failedFrames": 0,
+        "durationSeconds": 42.5
+      }
+    },
+    {
+      "name": "Malformed RN_EVENT JSON error",
+      "line": "RN_EVENT { not valid json }",
+      "expected_is_error": true,
+      "expected_error": "StdoutParseError"
+    }
+  ],
+  "multi_line_stream_samples": [
+    {
+      "name": "Two-frame full render sequence",
+      "lines": [
+        "RN_EVENT {\"type\":\"device_report\",\"computeDeviceType\":\"OPTIX\",\"engine\":\"CYCLES\",\"mode\":\"GPU\",\"devices\":[{\"name\":\"NVIDIA GeForce RTX 4090\",\"type\":\"OPTIX\",\"use\":true}],\"requestedGpu\":true,\"fallbackToCpu\":false,\"torce RTX 4090\",\"type\":\"OPTIX\",\"use\":true}],\"requhreads\":16}",
+        "RN_EVENT {\"type\":\"overrides_report\",\"applied\":[{\"rnaPath\":\"scene.cycles.samples\",\"value\":128}],\"skipped\":[]}",
+    eakMemory\":\"25.10M\"}",
+        "RN_EVENT {\"type\":\"job_done\",\"completedFrames\":2,\"failedFrames\":0,\"durationSeconds\":0.25}",
+    ledFrames": 0,
+        "durationSeconds": 42.5
+      }
+    },
+    {
+      "name": "Malformed RN_EVENT JSON error",
+      "line": "RN_EVENT {{
+ RN_EV not valid json }",
+      "expected_is_error": true,
+      "expected_error": "StdoutParseError"
+    }
+  ],
+  "multi_line_stream_samples": [
+    {
+      "name": "Two-frame full render sequence",
+      "lines": [
+        "RN_EVENT {\"type\":\"device_report\",\"computeDeviceType\":\"OPTIX\",\"engine\":\"CYCLES\",\"mode\":\"GPU\",\"devices\":[{\"name\":\"NVIDIA GeForce RTX 4090\",\"type\":\"OPTIX\",\"use\":true}],\"requestedGpu\":true,\"fallbackToCpu\":false,\"threads\":16}",
+        "RN_EVENT {\"type\":\"overrides_report\",\"applied\":[{\"rnaPath\":\"scene.cycles.samples\",\"value\":128}],\"skipped\":[]}",
+    eakMemory\":\"25.10M\"}",
+        "RN_EVENT {\"type\":\"job_done\",\"completedFrames\":2,\"failedFrames\":0,\"durationSeconds\":0.25}",
+        "Blender quat"
+      ]
+    },
+    {
+      "name": "Blender 4.2.0 version output block",
+      "lines": [
+        "Blender 4.2.0 LTS (sub 0)",
+        "    build date: 2024-07-16",
+        "    build time: 06:19:15",
+        "    build commit date: 2024-07-16",
+        "    build commit time: 06:19",
+        "    build hash: a51f305417fb",
+        "    build platform: Linux"
+      ],
+      "expected_version": "4.2.0",
+      "expected_major": 4,
+      "expected_minor": 2,
+      "expected_patch": 0
+    }
+  ]
+}

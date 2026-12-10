@@ -1,0 +1,16 @@
+{
+  "scheblendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+         "engine": {
+             "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII
+    {o	
+  "sche    "fimale_f

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWcenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "camer.s": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": &CYCLES",
+          "type": "ENUM",
+          "nam },
+        "filepath": {
+          "value": "//r          "type": "STR
+   
