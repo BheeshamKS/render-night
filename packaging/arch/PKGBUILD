@@ -52,6 +52,12 @@ makedepends=(
     'libgl'
     'alsa-lib'
 )
+# No LTO. makepkg's default OPTIONS add LTOFLAGS="-flto=auto" to CFLAGS and
+# CXXFLAGS. BUI's CMake build then writes LTO objects into libbui_kit.a (5956
+# .gnu.lto_* sections), and rustc's linker does not run LTO on them, so every
+# BK_* symbol is missing at link time ("undefined symbol: BK_scale").
+options=('!lto')
+
 # The tarball is produced from the checkout by build-arch-package.sh.
 source=("render-night-${pkgver}.tar.gz")
 sha256sums=('SKIP')
