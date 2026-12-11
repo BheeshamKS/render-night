@@ -1,6 +1,9 @@
 // Render Night - Phase R2 Integration & UI Verification Suite
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#[path = "it/support.rs"]
+mod support;
+
 use rn_app::screenshots::capture_view;
 use rn_app::state::{AppState, DockTab};
 use rn_core::queue::{QueueEvent, QueueStatus};

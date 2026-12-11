@@ -57,10 +57,11 @@ incremental artifacts, which the current tree does not have.
 - Every crate's integration tests live in one binary:
   `crates/<crate>/tests/it/main.rs` with one `mod` per old file. The test count
   stays the same.
-- One exception: `crates/rn-app/tests/runtime_ui.rs` (a full `Application::run`
-  cycle) is its own binary. In the merged binary it crashed on Windows with
-  `STATUS_ACCESS_VIOLATION` when it started after the headless screenshot
-  tests. 18 binaries became 5, not 4.
+- Exception: the tests that draw through BUI stay in their own binaries:
+  `r2_verification.rs` (screenshots), `r3_verification.rs` (screenshot audit)
+  and `runtime_ui.rs` (a full `Application::run` cycle). In one merged binary
+  they crashed the Windows test process at exit with
+  `STATUS_ACCESS_VIOLATION`. 18 binaries became 7, not 4.
 - `cargo sweep` / `cargo llvm-cov clean` guidance below.
 - CI sets `CARGO_INCREMENTAL=0` and only `main` writes the rust-cache.
 
@@ -72,7 +73,7 @@ Full `cargo nextest run --workspace` from a clean target directory:
 
 | | Before | After |
 | --- | --- | --- |
-| Integration test binaries | 18 | 5 (four `it` binaries + `runtime_ui`) |
+| Integration test binaries | 18 | 7 (four `it` binaries + three rn-app drawing binaries) |
 | Tests run | 167 | 167 |
 | `target/` after the build | 6.1 GB | 1.2 GB |
 

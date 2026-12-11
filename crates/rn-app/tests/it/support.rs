@@ -1,3 +1,7 @@
+// Shared helpers for the rn-app integration test binaries. Each binary uses
+// only some of them, so unused helpers are expected in any single binary.
+#![allow(dead_code)]
+
 // Shared helpers for the rn-app integration test binary.
 // SPDX-License-Identifier: GPL-3.0-or-later
 //

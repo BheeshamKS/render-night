@@ -1,6 +1,9 @@
 // Render Night - Phase R3 Verification Suite
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#[path = "it/support.rs"]
+mod support;
+
 use rn_app::screenshots::run_full_audit_suite;
 use rn_app::state::{AppState, ModalState, NavItem};
 use rn_core::queue::QueueStatus;
