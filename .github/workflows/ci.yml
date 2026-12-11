@@ -551,3 +551,57 @@ jobs:
           path: e2e-output/
           if-no-files-found: warn
           retention-days: 14
+
+  # Throwaway probe (exp/rn-app-teardown only): find out why one rn-app test
+  # binary with every test crashes at exit on Windows. Not part of the product.
+  windows-teardown-probe:
+    name: Windows Teardown Probe (experiment)
+    runs-on: windows-latest
+    env:
+      RUST_BACKTRACE: "1"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
+      - name: Build rn-app tests (one binary)
+        run: cargo test -p rn-app --no-run
+
+      - name: Probe A - cargo test, all threads
+        shell: bash
+        run: |
+          set +e
+          cargo test -p rn-app --test it 2>&1 | tail -40
+          echo "PROBE_A_EXIT=$?"
+
+      - name: Probe B - cargo test, one thread
+        shell: bash
+        run: |
+          set +e
+          cargo test -p rn-app --test it -- --test-threads=1 2>&1 | tail -40
+          echo "PROBE_B_EXIT=$?"
+
+      - name: Probe C - nextest, one process per test
+        shell: bash
+        run: |
+          set +e
+          cargo nextest run -p rn-app 2>&1 | tail -40
+          echo "PROBE_C_EXIT=$?"
+
+      - name: Probe D - close the real window, expect exit code 0
+        shell: pwsh
+        run: |
+          cargo build -p rn-app
+          $exe = "target\debug\render-night-gui.exe"
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { "FAIL: app exited before the close ($($p.ExitCode))"; exit 1 }
+          $p.CloseMainWindow() | Out-Null
+          if (-not $p.WaitForExit(20000)) { "FAIL: no exit after WM_CLOSE"; $p.Kill(); exit 1 }
+          "PROBE_D_EXIT=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { "FAIL: close exited with $($p.ExitCode)"; exit 1 }
