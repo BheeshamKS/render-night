@@ -693,3 +693,31 @@ jobs:
             failed=$(grep -c "^test .* FAILED" /tmp/h.log)
             echo "PROBE_H after $m rc=$rc crash=$crash failed=$failed"
           done
+
+  windows-teardown-pairs:
+    name: Windows Teardown Pairs (experiment)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Probe I - stage_d with one other module at a time
+        shell: bash
+        run: |
+          set +e
+          cargo test -p rn-app --test it --no-run >/dev/null 2>&1
+          for m in r2_verification_test r3_verification_test r4_sequence_player_test \
+                   runtime_ui_interaction_test stage_c_file_selection_test; do
+            cargo test -p rn-app --test it -- stage_d_inspect_pipeline_test:: "$m::" \
+              >/tmp/i.log 2>&1
+            rc=$?
+            crash=no
+            grep -q STATUS_ACCESS_VIOLATION /tmp/i.log && crash=yes
+            echo "PROBE_I stage_d+$m rc=$rc crash=$crash"
+          done
+          # How many tests does the crashing pair run?
+          cargo test -p rn-app --test it -- stage_d_inspect_pipeline_test:: \
+            stage_c_file_selection_test:: 2>&1 | grep -E "^running|test result" | tail -2
