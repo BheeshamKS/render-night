@@ -127,6 +127,8 @@ fn main() {
         state.load_acceptance_scenario();
     }
 
+    // The automation socket is a Unix socket, so it exists only on Unix.
+    #[cfg(unix)]
     let automation_socket = args
         .windows(2)
         .find(|w| w[0] == "--automation")
@@ -172,7 +174,9 @@ fn main() {
         // Start Queue only flipped flags in the UI.
         state.init_engine(Some(ui_sender.clone()));
 
+        #[cfg(unix)]
         let auto_sock = automation_socket.clone();
+        #[cfg(unix)]
         let auto_sender = ui_sender.clone();
 
         let bounds = Bounds {
@@ -195,6 +199,7 @@ fn main() {
 
         if let Ok(win) = cx.open_window(options, |_window, cx| {
             let entity = cx.new(|_ctx| AppView::new(state));
+            #[cfg(unix)]
             if let Some(ref sock) = auto_sock {
                 let _ = rn_app::start_automation_server(sock, auto_sender, entity.downgrade());
             }
@@ -203,6 +208,7 @@ fn main() {
             // The automation socket reports widget bounds in this window so a
             // test driver can click real OS input on the exact coordinates the
             // app drew.
+            #[cfg(unix)]
             cx.set_global(rn_app::automation::AutomationWindowId(win.id));
             cx.set_global(CloseHook {
                 view: win.root().downgrade(),

@@ -1,6 +1,7 @@
 // Render Night - Desktop Application Library
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#[cfg(unix)]
 pub mod automation;
 pub mod file_dialog;
 pub mod panic_hook;
@@ -11,6 +12,7 @@ pub mod tracer;
 pub mod ui;
 pub mod watchdog;
 
+#[cfg(unix)]
 pub use automation::{start_automation_server, stop_automation_server};
 pub use file_dialog::{
     default_dialog_service, FileDialogService, MockFileDialog, NativeFileDialog,
