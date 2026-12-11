@@ -466,11 +466,6 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "e2e-output" / "gui"))
     ap.add_argument("--size", default=None, help="WxH for capture/baseline/verify")
     ap.add_argument("--baseline", default=str(BASELINE_DIR))
-    ap.add_argument(
-        "--mock-blender",
-        default=str(MOCK_BLENDER),
-        help="rn-mock-blender binary the app should use as its Blender",
-    )
     ap.add_argument("--fuzz", default="2%")
     args = ap.parse_args()
 
@@ -479,18 +474,15 @@ def main():
     binary = Path(args.binary).resolve()
     if not binary.exists():
         raise Failure(f"binary not found: {binary} (build it first)")
-    mock_blender = Path(args.mock_blender).resolve()
-    if not mock_blender.exists():
-        raise Failure(
-            f"mock blender not found: {mock_blender} (cargo build -p rn-mock-blender)"
-        )
+    if not MOCK_BLENDER.exists():
+        raise Failure(f"mock blender not found: {MOCK_BLENDER} (cargo build -p rn-mock-blender)")
 
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     report = {"mode": args.mode, "display": args.display, "binary": str(binary)}
 
     if args.mode == "e2e":
-        d = Driver(binary, args.display, out, (1280, 800), mock=mock_blender)
+        d = Driver(binary, args.display, out, (1280, 800), mock=MOCK_BLENDER)
         try:
             d.start()
             report.update(d.flow())
@@ -504,7 +496,7 @@ def main():
     failures = []
     for w, h in sizes:
         size_out = out / f"{w}x{h}"
-        d = Driver(binary, args.display, size_out, (w, h), mock=mock_blender)
+        d = Driver(binary, args.display, size_out, (w, h), mock=MOCK_BLENDER)
         try:
             d.start()
             d.shot("empty-queue")

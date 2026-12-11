@@ -34,8 +34,6 @@ pub struct FilePickerDiagnostic {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AudioDiagnostic {
     pub device_available: bool,
-    /// The audio host the app talks to, for example "alsa via rodio/cpal".
-    pub backend: String,
     pub device_status: String,
     pub todung_synth_ready: bool,
     pub samples_count: usize,
@@ -62,8 +60,6 @@ pub struct StorageDiagnostic {
 pub struct DiagnosticReport {
     pub timestamp: String,
     pub version: String,
-    /// X11, Wayland (XWayland) or headless, as seen by this process.
-    pub session: String,
     pub blenders: Vec<BlenderDiagnostic>,
     pub scripts: ScriptsDiagnostic,
     pub file_picker: FilePickerDiagnostic,
@@ -80,7 +76,6 @@ impl DiagnosticReport {
             self.version
         ));
         md.push_str(&format!("*Generated: {}*\n\n", self.timestamp));
-        md.push_str(&format!("- Session: **{}**\n\n", self.session));
 
         // 1. Blender Section
         md.push_str("## 1. Blender Installations\n");
@@ -164,7 +159,6 @@ impl DiagnosticReport {
 
         // 4. Audio Subsystem
         md.push_str("## 4. Audio Subsystem\n");
-        md.push_str(&format!("- Audio Backend: {}\n", self.audio.backend));
         md.push_str(&format!(
             "- Audio Device Output: {}\n",
             self.audio.device_status
@@ -302,22 +296,18 @@ pub fn run_diagnostics(target_out_dir: Option<&Path>) -> DiagnosticReport {
     // OutputStream. Opening and immediately dropping a WASAPI stream here made
     // the process crash with STATUS_ACCESS_VIOLATION at exit on Windows, and the
     // enumeration answers the same question without touching playback.
-    let (device_available, backend, device_status) = {
+    let (device_available, device_status) = {
         use rodio::cpal::traits::{DeviceTrait, HostTrait};
         let host = rodio::cpal::default_host();
-        // Name the host so a bug report shows whether ALSA, PipeWire (through
-        // pipewire-alsa), PulseAudio or another backend is in use.
-        let backend = format!("{} via rodio/cpal", host.id().name());
         match host.default_output_device() {
             Some(device) => {
                 let name = device
                     .name()
                     .unwrap_or_else(|_| "unnamed device".to_string());
-                (true, backend, format!("✓ Available ({})", name))
+                (true, format!("✓ Available ({})", name))
             }
             None => (
                 false,
-                backend,
                 "Silent Fallback (No audio output device)".to_string(),
             ),
         }
@@ -328,7 +318,6 @@ pub fn run_diagnostics(target_out_dir: Option<&Path>) -> DiagnosticReport {
 
     let audio = AudioDiagnostic {
         device_available,
-        backend,
         device_status,
         todung_synth_ready,
         samples_count,
@@ -378,7 +367,6 @@ pub fn run_diagnostics(target_out_dir: Option<&Path>) -> DiagnosticReport {
     DiagnosticReport {
         timestamp: chrono::Utc::now().to_rfc3339(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        session: current_session(),
         blenders,
         scripts,
         file_picker,
@@ -386,33 +374,6 @@ pub fn run_diagnostics(target_out_dir: Option<&Path>) -> DiagnosticReport {
         gpu,
         storage,
     }
-}
-
-/// Describes the display session the process runs in. On Wayland the GUI runs
-/// through XWayland, so that is reported too.
-pub fn describe_session(wayland_display: Option<&str>, display: Option<&str>) -> String {
-    let has_wayland = wayland_display.is_some_and(|v| !v.is_empty());
-    let has_x11 = display.is_some_and(|v| !v.is_empty());
-    match (has_wayland, has_x11) {
-        (true, true) => "Wayland (XWayland available)".to_string(),
-        (true, false) => "Wayland (no XWayland; the GUI needs xorg-xwayland)".to_string(),
-        (false, true) => "X11".to_string(),
-        (false, false) => "headless (no DISPLAY or WAYLAND_DISPLAY)".to_string(),
-    }
-}
-
-fn current_session() -> String {
-    let wayland = std::env::var("WAYLAND_DISPLAY").ok();
-    let display = std::env::var("DISPLAY").ok();
-    if wayland.is_none() && display.is_none() {
-        if cfg!(windows) {
-            return "Windows desktop".to_string();
-        }
-        if cfg!(target_os = "macos") {
-            return "macOS desktop".to_string();
-        }
-    }
-    describe_session(wayland.as_deref(), display.as_deref())
 }
 
 fn which_check(cmd: &str) -> bool {
@@ -484,29 +445,4 @@ fn get_disk_space_mb(path: &Path) -> Option<(Option<u64>, Option<u64>)> {
 #[cfg(not(unix))]
 fn get_disk_space_mb(_path: &Path) -> Option<(Option<u64>, Option<u64>)> {
     None
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_describe_session() {
-        assert_eq!(
-            describe_session(Some("wayland-0"), Some(":0")),
-            "Wayland (XWayland available)"
-        );
-        assert!(describe_session(Some("wayland-0"), None).contains("xorg-xwayland"));
-        assert_eq!(describe_session(None, Some(":0")), "X11");
-        assert!(describe_session(None, None).starts_with("headless"));
-        assert_eq!(describe_session(Some(""), Some(":0")), "X11");
-    }
-
-    #[test]
-    fn test_audio_backend_is_named() {
-        // The doctor line must always name the host (for example "alsa"),
-        // even when no output device can be opened.
-        let host = rodio::cpal::default_host();
-        assert!(!host.id().name().is_empty());
-    }
 }
