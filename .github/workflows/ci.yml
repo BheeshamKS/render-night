@@ -129,13 +129,24 @@ jobs:
           # Only main writes the cache; every other run restores it read-only.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      - name: Install cargo-nextest
+        if: runner.os == 'Windows'
+        uses: taiki-e/install-action@nextest
+
+      # One process per test. This also keeps the rn-app suite away from the
+      # teardown crash a single test binary with every test hits on Windows
+      # (docs/windows-test-teardown.md).
+      - name: Run Tests (Windows, nextest)
+        if: runner.os == 'Windows'
+        run: |
+          cargo build -p rn-mock-blender
+          cargo nextest run --workspace
+
       - name: Run Tests (Linux with xvfb)
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum cargo test --workspace
-
-      - name: Run Tests (Windows)
-        if: runner.os == 'Windows'
-        run: cargo test --workspace
+        run: |
+          cargo build -p rn-mock-blender
+          xvfb-run --auto-servernum cargo test --workspace
 
   qa-unit:
     name: Unit + Property + Coverage (level 1)

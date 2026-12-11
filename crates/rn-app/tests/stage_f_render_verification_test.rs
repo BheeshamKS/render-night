@@ -27,6 +27,11 @@ fn mock_blender_bin() -> PathBuf {
     path.push("target");
     path.push("debug");
     path.push(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        path.exists(),
+        "missing mock Blender at {}: run `cargo build -p rn-mock-blender` first",
+        path.display()
+    );
     path
 }
 
