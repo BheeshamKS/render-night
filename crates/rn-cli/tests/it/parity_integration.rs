@@ -339,8 +339,11 @@ fn test_kill_9_crash_simulation_orphans_safety_and_resume() {
 
     // 2. Wait until queue engine has acquired session lock and started rendering
     let session_lock_path = base_dir.join("unclean-shutdown.lock");
+    // Other tests in this binary run at the same time (one process since the
+    // test files were merged), so the CLI can take more than 5 s to start on a
+    // loaded machine. Wait up to 30 s; the assertion is unchanged.
     let mut lock_acquired = false;
-    for _ in 0..50 {
+    for _ in 0..300 {
         if session_lock_path.exists() {
             lock_acquired = true;
             break;

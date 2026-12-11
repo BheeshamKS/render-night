@@ -68,9 +68,23 @@ Full `cargo nextest run --workspace` from a clean target directory:
 
 | | Before | After |
 | --- | --- | --- |
-| Test binaries | 18 integration files + unit binaries | 4 integration binaries + unit binaries |
+| Integration test binaries | 18 | 4 (one per crate) |
 | Tests run | 167 | 167 |
-| `target/` after the build | 6.1 GB | _see below_ |
+| `target/` after the build | 6.1 GB | 1.2 GB |
+
+The two measurements use the same crate set on the same machine, from a clean
+target directory. The after build is 4.9 GB (80%) smaller. It still contains
+the full dependency tree, the C build of `blenderui-sys` and all test files.
+
+Expected size of `target/` after a normal development cycle (debug build, one
+test run, no coverage): about **1.5 GB**. A release build adds about 1.8 GB
+(mostly `blenderui-sys`), and a coverage or fuzz run adds several GB until it
+is cleaned.
+
+With the new layout Cargo puts artifacts under `debug/build/<crate>/<hash>/`
+rather than `debug/deps/`. The largest single directory is still
+`debug/build/blenderui-sys-*`, the CMake build of BUI; that cost exists with
+or without this change.
 
 ## 5. Keeping it small
 

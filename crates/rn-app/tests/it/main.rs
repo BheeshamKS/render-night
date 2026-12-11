@@ -3,6 +3,8 @@
 // executable instead of nine. Keeps disk use and link time down.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod support;
+
 mod r2_verification_test;
 mod r3_verification_test;
 mod r4_sequence_player_test;

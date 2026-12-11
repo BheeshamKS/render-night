@@ -241,11 +241,7 @@ fn test_job_row_actions_edit_and_remove() {
 
 /// Start needs a launchable Blender; point the override at the workspace mock.
 fn with_mock_blender(f: impl FnOnce()) {
-    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
-    let _guard = LOCK
-        .get_or_init(|| std::sync::Mutex::new(()))
-        .lock()
-        .unwrap();
+    let _guard = crate::support::lock_env();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
