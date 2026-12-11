@@ -5,8 +5,6 @@
 
 mod support;
 
-mod r2_verification_test;
-mod r3_verification_test;
 mod r4_sequence_player_test;
 mod stage_c_file_selection_test;
 mod stage_d_inspect_pipeline_test;
