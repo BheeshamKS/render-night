@@ -20,6 +20,8 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | Package filename version == binary version == commit SHA | VERIFIED | [CI run 46063992630](https://github.com/BheeshamKS/render-night/actions/runs/46063992630) — `verify-packages: version=0.1.0-alpha.7 sha=2c3ca60 … OK`, artifact 15229309765 |
 | `.deb`/AppImage install and run in clean Ubuntu 22.04 / 24.04 containers | VERIFIED | [CI run 46069712350](https://github.com/BheeshamKS/render-night/actions/runs/46069712350) — all six legs; committed logs in [docs/evidence](docs/evidence/22.04-deb-minimal/install.log) |
 | Real-OS-input e2e against the packaged artifacts | UNVERIFIED | Stage H automation harness not implemented |
+| Arch package builds with `makepkg` and installs in a clean Arch container | UNVERIFIED | CI job `Arch Package` added; the first run is not recorded yet |
+| Installed Arch package passes `render-night --doctor` and the GUI e2e | UNVERIFIED | CI job `Clean Container (Arch)` added; the first run is not recorded yet |
 | Draft release `v0.1.0-alpha.7` | UNVERIFIED | no tag, no release |
 
 ---
@@ -58,16 +60,26 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | Packaged window title is "Render Night" | VERIFIED | [window.txt](docs/evidence/22.04-deb-minimal/window.txt) |
 | No large white/unpainted area at 1280x800, 1100x700 and 1280x800 after a resize | VERIFIED | [launch](docs/evidence/22.04-deb-minimal/01-launch.png), [resized](docs/evidence/22.04-deb-minimal/02-resized.png), [again](docs/evidence/22.04-deb-minimal/03-1280x800.png) |
 | `render-night --doctor` runs inside the installed package | VERIFIED | [doctor.txt](docs/evidence/22.04-deb-minimal/doctor.txt) |
+| `--doctor` names the audio backend and the session (X11 / Wayland) | LOCAL-ONLY — 2026-12-11, CachyOS host; `render-night --doctor` |  |
+| `pkg.tar.zst` filename version == binary version == commit SHA | UNVERIFIED | CI job checks it with `packaging/arch/verify-arch-package.sh` |
+| Arch package installs with `sudo pacman -U` on a clean Arch container | UNVERIFIED | waits for the first CI run |
 | With no portal/zenity/kdialog the app reports the built-in browser tier as active | VERIFIED | [doctor.txt](docs/evidence/22.04-deb-minimal/doctor.txt) |
 | Add `.blend` produces a row in a packaged build | UNVERIFIED | needs the Stage H automation harness |
 | Built-in browser completes a real file selection | UNVERIFIED | tier is active; not exercised yet |
 
 ## 4. Real Blender
 
+The real-hardware evidence so far comes from one machine: **CachyOS, an NVIDIA
+Quadro M5000M and Blender 5.3.0**. Anything seen only there stays LOCAL-ONLY
+until it is reproduced in CI or recorded with evidence in the repository.
+
 | Item | Status | Evidence |
 | --- | --- | --- |
-| 10-frame EEVEE render on 32×32 `eevee-basic` produced valid PNGs | LOCAL-ONLY — 2026-11-23, dev host, Flatpak Blender 5.3; `cargo test -p rn-cli --test real_blender_e2e_test -- --nocapture` |  |
-| GPU telemetry reported a real device (Quadro M5000M) | LOCAL-ONLY — 2026-11-23, dev host |  |
+| 10-frame EEVEE render on 32×32 `eevee-basic` produced valid PNGs | LOCAL-ONLY — 2026-11-23, CachyOS, Flatpak Blender 5.3.0; `cargo test -p rn-cli --test real_blender_e2e_test -- --nocapture` |  |
+| GPU telemetry reported a real device (Quadro M5000M) | LOCAL-ONLY — 2026-11-23, CachyOS, Quadro M5000M |  |
+| GUI device badge shows the real GPU (Quadro M5000M) | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
+| A Cycles render started from the GUI completes | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
+| The completion sound plays through PipeWire | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
 | Real-Blender CI exercises the packaged `.deb` with Cycles-CPU fixtures | UNVERIFIED | not implemented |
 | EEVEE render verified in CI on a GPU | UNVERIFIED | deliberately out of scope for headless CI; needs `tools/manual-verify.sh` output |
 

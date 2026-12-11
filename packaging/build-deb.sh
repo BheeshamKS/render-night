@@ -13,14 +13,16 @@ if [ -z "${VERSION}" ]; then
 fi
 
 ARCH="amd64"
-OUT_DEB="target/release/render-night_${VERSION}_${ARCH}.deb"
+# Honour one shared build directory when CARGO_TARGET_DIR is set.
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+OUT_DEB="${TARGET_DIR}/release/render-night_${VERSION}_${ARCH}.deb"
 TMP_BASE="$(mktemp -d)"
 trap 'rm -rf "${TMP_BASE}"' EXIT
 PKG_DIR="${TMP_BASE}/render-night_${VERSION}_${ARCH}"
 
 for binary in render-night render-night-gui; do
-    if [ ! -x "target/release/${binary}" ]; then
-        echo "build-deb: missing target/release/${binary}; build first" >&2
+    if [ ! -x "${TARGET_DIR}/release/${binary}" ]; then
+        echo "build-deb: missing ${TARGET_DIR}/release/${binary}; build first" >&2
         exit 1
     fi
 done
@@ -31,8 +33,8 @@ mkdir -p "${PKG_DIR}/DEBIAN" \
     "${PKG_DIR}/usr/share/icons/hicolor/256x256/apps" \
     "${PKG_DIR}/usr/share/render-night"
 
-cp target/release/render-night "${PKG_DIR}/usr/bin/"
-cp target/release/render-night-gui "${PKG_DIR}/usr/bin/"
+cp "${TARGET_DIR}/release/render-night" "${PKG_DIR}/usr/bin/"
+cp "${TARGET_DIR}/release/render-night-gui" "${PKG_DIR}/usr/bin/"
 chmod 755 "${PKG_DIR}/usr/bin/render-night" "${PKG_DIR}/usr/bin/render-night-gui"
 
 cp resources/render-night.desktop "${PKG_DIR}/usr/share/applications/"

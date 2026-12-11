@@ -12,12 +12,14 @@ if [ -z "${VERSION}" ]; then
     exit 1
 fi
 
-APP_DIR="${ROOT_DIR}/target/appimage/RenderNight.AppDir"
-OUT_IMG="${ROOT_DIR}/target/release/Render-Night-${VERSION}-x86_64.AppImage"
+# Honour one shared build directory when CARGO_TARGET_DIR is set.
+TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}"
+APP_DIR="${TARGET_DIR}/appimage/RenderNight.AppDir"
+OUT_IMG="${TARGET_DIR}/release/Render-Night-${VERSION}-x86_64.AppImage"
 
 for binary in render-night render-night-gui; do
-    if [ ! -x "target/release/${binary}" ]; then
-        echo "build-appimage: missing target/release/${binary}; build first" >&2
+    if [ ! -x "${TARGET_DIR}/release/${binary}" ]; then
+        echo "build-appimage: missing ${TARGET_DIR}/release/${binary}; build first" >&2
         exit 1
     fi
 done
@@ -27,8 +29,8 @@ mkdir -p "${APP_DIR}/usr/bin" \
     "${APP_DIR}/usr/share/icons/hicolor/256x256/apps" \
     "${APP_DIR}/usr/share/render-night"
 
-cp target/release/render-night "${APP_DIR}/usr/bin/"
-cp target/release/render-night-gui "${APP_DIR}/usr/bin/"
+cp "${TARGET_DIR}/release/render-night" "${APP_DIR}/usr/bin/"
+cp "${TARGET_DIR}/release/render-night-gui" "${APP_DIR}/usr/bin/"
 chmod 755 "${APP_DIR}/usr/bin/render-night" "${APP_DIR}/usr/bin/render-night-gui"
 
 # The AppImage must run on a bare system. libasound is the one non-X library the

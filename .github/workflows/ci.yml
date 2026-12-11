@@ -2,13 +2,18 @@ name: CI
 
 on:
   push:
-    branches: [main, "fix/**", "feat/**", "release/**"]
+    branches: [main, "fix/**", "feat/**", "chore/**", "release/**"]
   pull_request:
     branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+# CI builds are thrown away after the run, so incremental artifacts are pure
+# waste. See docs/disk-usage.md and the build disk budget in CLAUDE.md.
+env:
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   fmt:
@@ -56,6 +61,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings
@@ -111,6 +119,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Tests (Linux with xvfb)
         if: runner.os == 'Linux'
@@ -142,6 +153,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install nextest and llvm-cov
         uses: taiki-e/install-action@v2
@@ -184,6 +198,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Workspace
         run: cargo build --workspace
@@ -222,6 +239,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Workspace
         run: cargo build --workspace
@@ -275,6 +295,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Mock Blender
         run: cargo build -p rn-mock-blender
@@ -330,6 +353,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Release Binaries
         run: cargo build --release --workspace
@@ -359,6 +385,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux Build Dependencies
         run: |
@@ -438,6 +467,76 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: container-${{ matrix.distro }}-${{ matrix.kind }}-${{ matrix.mode }}
+          path: e2e-output/
+          if-no-files-found: warn
+          retention-days: 14
+
+  arch-package:
+    name: Arch Package (makepkg, native)
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build Arch Build Image
+        run: docker build -t rn-arch-build -f tools/e2e/Dockerfile.arch-build tools/e2e
+
+      # makepkg refuses to run as root, so the checkout is copied into the
+      # container and the build runs as an unprivileged user.
+      - name: Build Package as a Non-Root User
+        run: |
+          mkdir -p arch-dist
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -v "$PWD/arch-dist:/out" \
+            rn-arch-build bash -c '
+              cp -a /src/. /work/ && cd /work &&
+              useradd -m builder &&
+              chown -R builder:builder /work &&
+              runuser -u builder -- env HOME=/home/builder \
+                bash -c "cd /work && packaging/arch/build-arch-package.sh" &&
+              pacman -S --noconfirm --needed git libx11 libxext libxcursor libxi \
+                libxrandr libxinerama libgl alsa-lib &&
+              cd /work && bash packaging/arch/verify-arch-package.sh /work/target/arch/*.pkg.tar.zst &&
+              cp /work/target/arch/*.pkg.tar.zst /out/'
+
+      - name: Upload Arch Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-night-arch-package
+          path: arch-dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  arch-e2e:
+    name: Clean Container (Arch · installed package)
+    needs: [arch-package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Download Arch Package
+        uses: actions/download-artifact@v4
+        with:
+          name: render-night-arch-package
+          path: arch-dist
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Mock Blender
+        run: cargo build -p rn-mock-blender
+
+      - name: Install and Drive the Package in a Clean Arch Container
+        run: tools/e2e/run-arch-container.sh
+
+      - name: Upload Arch Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arch-e2e-evidence
           path: e2e-output/
           if-no-files-found: warn
           retention-days: 14

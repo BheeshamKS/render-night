@@ -1,0 +1,18 @@
+# Clean Arch Linux for packaged-artifact e2e.
+# Deliberately does NOT install Render Night or its declared dependencies:
+# pacman -U must resolve them, exactly as a user's install would.
+FROM archlinux:latest
+
+RUN pacman -Syu --noconfirm --needed \
+    imagemagick \
+    xdotool \
+    xorg-server-xvfb \
+    xorg-xauth \
+    openbox \
+    dbus \
+    python \
+    python-xlib \
+    ttf-dejavu \
+    && rm -rf /var/cache/pacman/pkg/*
+
+WORKDIR /work
