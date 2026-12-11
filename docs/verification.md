@@ -89,8 +89,8 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Full-height paint, no white background (headless render) | VERIFIED | [runtime_ui_interaction_test.rs](crates/rn-app/tests/it/runtime_ui_interaction_test.rs) via run 45247578588 |
-| All toolbar/nav/dock buttons dispatch | VERIFIED | [runtime_ui_interaction_test.rs](crates/rn-app/tests/it/runtime_ui_interaction_test.rs) via run 45247578588 |
+| Full-height paint, no white background (headless render) | VERIFIED | [runtime_ui_interaction_test.rs](crates/rn-app/tests/runtime_ui.rs) via run 45247578588 |
+| All toolbar/nav/dock buttons dispatch | VERIFIED | [runtime_ui_interaction_test.rs](crates/rn-app/tests/runtime_ui.rs) via run 45247578588 |
 | File picker fallback chain incl. built-in browser | VERIFIED | [stage_c_file_selection_test.rs](crates/rn-app/tests/it/stage_c_file_selection_test.rs) via run 45247578588 |
 | Instant row insertion and Basic-mode fallback | VERIFIED | [stage_d_inspect_pipeline_test.rs](crates/rn-app/tests/it/stage_d_inspect_pipeline_test.rs) via run 45247578588 |
 | Never-block pre-flight, warnings drawer, Dismiss/Run anyway/Edit wiring | VERIFIED | [stage_e_preflight_test.rs](crates/rn-app/tests/it/stage_e_preflight_test.rs) via run 45247578588 |
