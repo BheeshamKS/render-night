@@ -16,11 +16,13 @@ MIN_FREE_GB="${RN_MIN_FREE_GB:-15}"
 MAX_TARGET_GB="${RN_MAX_TARGET_GB:-12}"
 
 size_bytes() {
+    local bytes=""
     if [ -e "$1" ]; then
-        du -sb "$1" 2>/dev/null | cut -f1
-    else
-        echo 0
+        # A broken or unreadable entry must not abort the guard: du exits
+        # non-zero but still prints the total it could measure.
+        bytes="$({ du -sb "$1" 2>/dev/null || true; } | cut -f1)"
     fi
+    echo "${bytes:-0}"
 }
 
 human() {
@@ -34,7 +36,7 @@ TARGET_BYTES="$(size_bytes "${TARGET_DIR}")"
 echo "target dir:     ${TARGET_DIR} = $(human "${TARGET_BYTES}")"
 
 if [ -d "${TARGET_DIR}" ]; then
-    du -sh "${TARGET_DIR}"/* 2>/dev/null | sort -h | tail -10 | sed 's/^/  /'
+    { du -sh "${TARGET_DIR}"/* 2>/dev/null || true; } | sort -h | tail -10 | sed 's/^/  /'
 fi
 
 FUZZ_BYTES=0
