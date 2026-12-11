@@ -192,7 +192,6 @@ fn test_blank_fixture_inspect_clean_zero_warnings() {
 
 #[test]
 fn test_corrupt_blend_fallback_to_basic_mode() {
-    let _guard = crate::support::lock_env();
     let mut state = AppState::new();
     let corrupt_path = fixtures_dir().join("corrupt.blend");
 
@@ -222,7 +221,6 @@ fn test_corrupt_blend_fallback_to_basic_mode() {
 
 #[test]
 fn test_inspect_crash_blend_fallback_to_basic_mode() {
-    let _guard = crate::support::lock_env();
     let mut state = AppState::new();
     let crash_path = fixtures_dir().join("inspect-crash.blend");
 
@@ -246,7 +244,6 @@ fn test_inspect_crash_blend_fallback_to_basic_mode() {
 
 #[test]
 fn test_basic_mode_drawer_modal_open_and_close() {
-    let _guard = crate::support::lock_env();
     let mut state = AppState::new();
     let corrupt_path = fixtures_dir().join("corrupt.blend");
 
