@@ -664,3 +664,32 @@ jobs:
               -- --nocapture >/dev/null 2>&1
             echo "PROBE_G n=$n exit=$?"
           done
+
+  windows-teardown-cumulative:
+    name: Windows Teardown Cumulative (experiment)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Probe H - add one module at a time
+        shell: bash
+        run: |
+          set +e
+          cargo test -p rn-app --test it --no-run >/dev/null 2>&1
+          acc=""
+          for m in r2_verification_test r3_verification_test r4_sequence_player_test \
+                   runtime_ui_interaction_test stage_c_file_selection_test \
+                   stage_d_inspect_pipeline_test stage_e_preflight_test \
+                   stage_f_render_verification_test stage_g_anti_stuck_test; do
+            acc="$acc $m::"
+            cargo test -p rn-app --test it -- $acc >/tmp/h.log 2>&1
+            rc=$?
+            crash=no
+            grep -q STATUS_ACCESS_VIOLATION /tmp/h.log && crash=yes
+            failed=$(grep -c "^test .* FAILED" /tmp/h.log)
+            echo "PROBE_H after $m rc=$rc crash=$crash failed=$failed"
+          done
