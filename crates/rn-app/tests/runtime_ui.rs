@@ -1,6 +1,12 @@
 // Render Night - Runtime UI Interaction & Full Window Fill Automated Test
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// This file is its own test binary on purpose: a full `Application::run` cycle
+// after the headless screenshot tests crashed the merged binary on Windows
+// with STATUS_ACCESS_VIOLATION. It still shares the support helpers.
+#[path = "it/support.rs"]
+mod support;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
