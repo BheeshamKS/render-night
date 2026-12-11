@@ -17,6 +17,13 @@ QUALITY & RUST GATES
 - State assumptions at the end of each phase.
 - Unit tests for the range parser and stdout parser; use crates/rn-mock-blender for anything that would need a real render.
 
+BUILD DISK BUDGET
+- Run `tools/disk-guard.sh` before and after every long job (full test, fuzz, coverage, packaging). It fails under 15 GB free or when `target/` is over 12 GB.
+- Keep coverage, fuzz and soak builds in CI/nightly. If they must run locally: `cargo llvm-cov clean --workspace` after coverage and `rm -rf fuzz/target` after fuzzing.
+- `cargo sweep --time 3` for stale artifacts; `cargo clean -p <crate>` after a large change.
+- One build directory for all worktrees: `export CARGO_TARGET_DIR="$HOME/.cache/cargo-target/render-night"`. Do not create a second worktree or checkout without saying so.
+- Do not raise the debug level or split integration tests back into one file per test without a measured reason. Details in `docs/disk-usage.md`.
+
 GIT RULES
 - Local repo config: user.name "BheeshamKS", user.email "bheeshamkumarsajnani3@gmail.com". Never use any other author. No Co-authored-by trailers.
 - Branch `rust-rewrite`. After EACH completed feature (not each phase): run tests, then git add, commit with a Conventional Commit message (feat(queue): ..., fix(runner): ...) and git push. Never force-push.

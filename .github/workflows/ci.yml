@@ -10,6 +10,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# CI builds are thrown away after the run, so incremental artifacts are pure
+# waste. See docs/disk-usage.md and the build disk budget in CLAUDE.md.
+env:
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   fmt:
     name: Code Formatting
@@ -56,6 +61,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings
@@ -111,6 +119,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Tests (Linux with xvfb)
         if: runner.os == 'Linux'
@@ -142,6 +153,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install nextest and llvm-cov
         uses: taiki-e/install-action@v2
@@ -184,6 +198,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Workspace
         run: cargo build --workspace
@@ -222,6 +239,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Workspace
         run: cargo build --workspace
@@ -275,6 +295,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Mock Blender
         run: cargo build -p rn-mock-blender
@@ -330,6 +353,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Release Binaries
         run: cargo build --release --workspace
@@ -359,6 +385,9 @@ jobs:
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
+        with:
+          # Only main writes the cache; every other run restores it read-only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux Build Dependencies
         run: |
