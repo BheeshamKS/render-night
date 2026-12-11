@@ -494,6 +494,9 @@ pub fn candidate_executables_for_platform(
                 "org.blender.Blender".into(),
             ]);
             candidates.push(vec!["/usr/bin/blender".into()]);
+            // AUR blender-bin puts a helper in /usr/bin or a tree in /opt.
+            candidates.push(vec!["/usr/bin/blender-bin".into()]);
+            candidates.push(vec!["/opt/blender-bin/blender".into()]);
             candidates.push(vec!["/usr/local/bin/blender".into()]);
             candidates.push(vec!["/snap/bin/blender".into()]);
             candidates.push(vec!["/var/lib/snapd/snap/bin/blender".into()]);
@@ -785,6 +788,97 @@ mod tests {
         assert!(is_compatible_blender(&make_install(4, 2)));
         assert!(is_compatible_blender(&make_install(5, 0)));
         assert!(!is_compatible_blender(&make_install(6, 0)));
+    }
+
+    #[test]
+    fn test_candidate_paths_arch_aur_and_opt() {
+        let mut mock_fs = MockBlenderFs::default();
+        mock_fs
+            .existing_paths
+            .insert(PathBuf::from("/opt/blender-4.2/blender"));
+        mock_fs
+            .existing_paths
+            .insert(PathBuf::from("/opt/blender-bin/blender"));
+        mock_fs.dir_entries.insert(
+            PathBuf::from("/opt"),
+            vec![
+                PathBuf::from("/opt/blender-4.2"),
+                PathBuf::from("/opt/blender-bin"),
+                PathBuf::from("/opt/other-app"),
+            ],
+        );
+        let mock_env = MockEnv::default();
+
+        let candidates = candidate_executables_for_platform(Platform::Linux, &mock_fs, &mock_env);
+        for want in [
+            vec!["/usr/bin/blender".to_string()],
+            vec!["/usr/bin/blender-bin".to_string()],
+            vec!["/opt/blender-bin/blender".to_string()],
+            vec!["/opt/blender-4.2/blender".to_string()],
+        ] {
+            assert!(
+                candidates.contains(&want),
+                "missing Arch candidate {want:?}"
+            );
+        }
+        assert!(!candidates
+            .iter()
+            .any(|c| c.contains(&"/opt/other-app/blender".to_string())));
+    }
+
+    #[test]
+    fn test_arch_home_layouts_discovered() {
+        let mut mock_fs = MockBlenderFs::default();
+        let home = PathBuf::from("/home/archuser");
+        mock_fs
+            .existing_paths
+            .insert(home.join("blender-4.2.0-linux-x64/blender"));
+        mock_fs
+            .existing_paths
+            .insert(home.join(".steam/steam/steamapps/common/Blender/blender"));
+        mock_fs
+            .dir_entries
+            .insert(home.clone(), vec![home.join("blender-4.2.0-linux-x64")]);
+
+        let mut mock_env = MockEnv::default();
+        mock_env
+            .vars
+            .insert("HOME".into(), home.to_string_lossy().into());
+
+        let mut prober = MockBlenderProber::default();
+        for (path, out) in [
+            ("/usr/bin/blender", "Blender 4.5.1 (sub 0)\n"),
+            ("/opt/blender-5.0/blender", "Blender 5.0.0 (sub 0)\n"),
+            ("/opt/blender-bin/blender", "Blender 4.3.0 (sub 0)\n"),
+        ] {
+            prober.canned.insert(path.to_string(), Ok(out.to_string()));
+        }
+        for path in [
+            "/home/archuser/blender-4.2.0-linux-x64/blender".to_string(),
+            "/home/archuser/.steam/steam/steamapps/common/Blender/blender".to_string(),
+        ] {
+            prober
+                .canned
+                .insert(path, Ok("Blender 4.2.0 (sub 0)\n".to_string()));
+        }
+
+        let discovered =
+            discover_all_blenders_with(&[], &mock_fs, &prober, &mock_env, Platform::Linux);
+        let exes: Vec<String> = discovered.iter().map(|b| b.executable.join(" ")).collect();
+
+        assert!(exes.contains(&"/usr/bin/blender".to_string()), "{exes:?}");
+        assert!(
+            exes.contains(&"/opt/blender-bin/blender".to_string()),
+            "{exes:?}"
+        );
+        assert!(
+            exes.contains(&"/home/archuser/blender-4.2.0-linux-x64/blender".to_string()),
+            "{exes:?}"
+        );
+        assert!(
+            discovered.iter().any(|b| b.source == BlenderSource::Steam),
+            "Steam install must be marked as Steam"
+        );
     }
 
     #[test]
