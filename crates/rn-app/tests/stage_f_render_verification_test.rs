@@ -384,7 +384,11 @@ fn test_unclean_shutdown_modal_flow() {
 
 /// Resume starts the queue, which needs a launchable Blender.
 fn with_mock_blender(f: impl FnOnce()) {
-    let _guard = crate::support::lock_env();
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    let _guard = LOCK
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap();
     let mock = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()

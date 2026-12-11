@@ -1,9 +1,6 @@
 // Render Night - Phase R3 Verification Suite
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#[path = "it/support.rs"]
-mod support;
-
 use rn_app::screenshots::run_full_audit_suite;
 use rn_app::state::{AppState, ModalState, NavItem};
 use rn_core::queue::QueueStatus;
@@ -254,7 +251,6 @@ fn test_keyboard_shortcuts_and_undo_toasts() {
 #[test]
 fn test_full_headless_screenshots_audit() {
     let tmp_dir = std::env::temp_dir().join("rn_r3_audit_screenshots");
-    let _gui = crate::support::lock_gui();
     let results = run_full_audit_suite(&tmp_dir);
 
     assert_eq!(
@@ -318,7 +314,11 @@ fn test_native_dialogs_and_reveal_and_confirm_quit_persistence() {
 
 /// Start needs a launchable Blender; point the override at the workspace mock.
 fn with_mock_blender(f: impl FnOnce()) {
-    let _guard = crate::support::lock_env();
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    let _guard = LOCK
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
