@@ -98,7 +98,7 @@ struct TokenContextDto {
 
 #[test]
 fn test_golden_frame_ranges() {
-    let json_str = include_str!("../../../tests/golden/frame_ranges.json");
+    let json_str = include_str!("../../../../tests/golden/frame_ranges.json");
     let fixtures: GoldenRangeFixtures =
         serde_json::from_str(json_str).expect("Valid frame_ranges.json schema");
 
@@ -221,7 +221,7 @@ fn test_golden_frame_ranges() {
 
 #[test]
 fn test_golden_token_expander() {
-    let json_str = include_str!("../../../tests/golden/token_expander.json");
+    let json_str = include_str!("../../../../tests/golden/token_expander.json");
     let cases: Vec<TokenExpanderCase> =
         serde_json::from_str(json_str).expect("Valid token_expander.json schema");
 
@@ -246,14 +246,14 @@ fn test_golden_token_expander() {
 #[test]
 fn test_all_golden_json_fixtures_parse() {
     let files = [
-        include_str!("../../../tests/golden/frame_ranges.json"),
-        include_str!("../../../tests/golden/token_expander.json"),
-        include_str!("../../../tests/golden/stdout_samples.json"),
-        include_str!("../../../tests/golden/inspect_sample.json"),
-        include_str!("../../../tests/golden/override_diff.json"),
-        include_str!("../../../tests/golden/queue_state_v0.json"),
-        include_str!("../../../tests/golden/history_entry.json"),
-        include_str!("../../../tests/golden/preflight_cases.json"),
+        include_str!("../../../../tests/golden/frame_ranges.json"),
+        include_str!("../../../../tests/golden/token_expander.json"),
+        include_str!("../../../../tests/golden/stdout_samples.json"),
+        include_str!("../../../../tests/golden/inspect_sample.json"),
+        include_str!("../../../../tests/golden/override_diff.json"),
+        include_str!("../../../../tests/golden/queue_state_v0.json"),
+        include_str!("../../../../tests/golden/history_entry.json"),
+        include_str!("../../../../tests/golden/preflight_cases.json"),
     ];
 
     for (idx, content) in files.iter().enumerate() {
@@ -301,7 +301,7 @@ struct StdoutStreamCase {
 
 #[test]
 fn test_golden_stdout_samples() {
-    let json_str = include_str!("../../../tests/golden/stdout_samples.json");
+    let json_str = include_str!("../../../../tests/golden/stdout_samples.json");
     let fixtures: GoldenStdoutFixtures =
         serde_json::from_str(json_str).expect("Valid stdout_samples.json");
 
@@ -470,7 +470,7 @@ struct FilterOverridesCase {
 
 #[test]
 fn test_golden_override_diff() {
-    let json_str = include_str!("../../../tests/golden/override_diff.json");
+    let json_str = include_str!("../../../../tests/golden/override_diff.json");
     let fixtures: GoldenOverrideDiffFixtures =
         serde_json::from_str(json_str).expect("Valid override_diff.json");
 
@@ -509,7 +509,7 @@ fn test_golden_override_diff() {
 
 #[test]
 fn test_golden_schema_fixtures() {
-    let json_str = include_str!("../../../tests/golden/schema_fixtures.json");
+    let json_str = include_str!("../../../../tests/golden/schema_fixtures.json");
     let val: serde_json::Value =
         serde_json::from_str(json_str).expect("Valid schema_fixtures.json");
 

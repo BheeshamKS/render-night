@@ -830,6 +830,9 @@ mod tests {
     fn test_arch_home_layouts_discovered() {
         let mut mock_fs = MockBlenderFs::default();
         let home = PathBuf::from("/home/archuser");
+        for path in ["/usr/bin/blender", "/opt/blender-bin/blender"] {
+            mock_fs.existing_paths.insert(PathBuf::from(path));
+        }
         mock_fs
             .existing_paths
             .insert(home.join("blender-4.2.0-linux-x64/blender"));

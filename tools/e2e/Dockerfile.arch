@@ -12,6 +12,7 @@ RUN pacman -Syu --noconfirm --needed \
     dbus \
     python \
     python-xlib \
+    ttf-dejavu \
     && rm -rf /var/cache/pacman/pkg/*
 
 WORKDIR /work

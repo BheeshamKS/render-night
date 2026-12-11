@@ -20,11 +20,6 @@ depends=(
     'glibc'
     'gcc-libs'
     'libx11'
-    'libxext'
-    'libxcursor'
-    'libxi'
-    'libxrandr'
-    'libxinerama'
     'libgl'
     'alsa-lib'
 )

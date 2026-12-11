@@ -16,16 +16,12 @@ pkgdesc="Fast local render queue desktop app for Blender with a Blender-native l
 arch=('x86_64')
 url="https://github.com/BheeshamKS/render-night"
 license=('GPL-3.0-or-later')
-# The libraries the two binaries really load (checked with ldd).
+# The libraries the binaries really load: alsa-lib is linked, libx11 and libgl
+# are loaded at runtime (checked with ldd and the dlopen strings in the binary).
 depends=(
     'glibc'
     'gcc-libs'
     'libx11'
-    'libxext'
-    'libxcursor'
-    'libxi'
-    'libxrandr'
-    'libxinerama'
     'libgl'
     'alsa-lib'
 )
