@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Came2a.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "fraieEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "slreutoionX": 1920,
+      "reslutionY": 1080,
+      "resolution   "devi920,
+      "resolutionY": 1080,
+      "rmsolutionPercec

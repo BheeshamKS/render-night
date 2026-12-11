@@ -1,0 +1,28 @@
+{
+  "ses": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "vieercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BL`NDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepith": {
+          "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettings": {
+        "file_format": {
+          "value": "PNG",
+          "type"   %M",
+          "    ] 

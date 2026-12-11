@@ -1,0 +1,28 @@
+{
+  "snderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+   "frameEnd": 250,
+      "frameStep": 1,
+      "fPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCL-ES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXTDevice"
+        }
+      }
+    }
+  ],
+  "missingFiles": [
+ ,
+ Standard" },
+    { "identifier": "AgX",e" }
+  ]
+}

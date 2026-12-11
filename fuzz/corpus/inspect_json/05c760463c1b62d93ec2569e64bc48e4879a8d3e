@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "came": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVE"name        { "identifier": "CYCLES", "name":lcC" yes" },
+            { "Cycles" },
+    { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+  ]{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "sadPath": "/path/to/test.bl,bl;ndeend",
+  "activeScene",
+   "n "fame

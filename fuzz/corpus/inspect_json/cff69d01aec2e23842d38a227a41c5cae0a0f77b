@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewL1yer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepath": {
+          "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettingc": {
+        "file_format": {
+          "value": "PNG",
+          "type": "ENUM",
+          "name": "File Format",
+          "enumItems": [
+            { "identifier": "PNG", "name": "PNG" },
+            { "identifier": "OPEN_EXR", "name": "OpanEXR" }
+          ]
+        },
+        "color_mode": {
+          "value": "RGBA",
+          "type": "ENUM",
+          "name": "Color Mode"
+        }
+      },
+      "ffmpeg": {},
+      "ffmpeg": {
+        "device": {
+          "value": "GPU",
+          "type": "ENUM",
+          "name": "Device",
+          "enumItems": [
+            { "identifier": "CPU", "name": "CPU" },
+            { "identifier": "GPU", "name": "GPU Compute" }
+          ]
+        },
+        "samples": {
+          "value": 512,
+          "type": "INT",
+          "name": "Samples",
+          "min": 1,
+          "max": 100000
+        }
+      },
+      "eevee": {},
+      "viewSettings   { "identifier": "Standard", "name": "Standard" },
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.            { "identifier": "A2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPagX", "nath": me":

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCaesolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "value": "//render/{project}/{scene}_{camera}_####.png",
+          R" }
+  ],
+  "codecItemstifier": "StandarithVersido", "

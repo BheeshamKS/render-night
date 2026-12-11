@@ -1,0 +1,536 @@
+#!/usr/bin/env python3
+# Render Night - GUI end-to-end driver
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Drive the real Render Night GUI with real X11 input on a headless display.
+
+The app draws its own widgets, so an accessibility tree cannot see them. This
+driver asks the app for the bounds of each test id over the --automation socket,
+then clicks those coordinates with xdotool. Screenshots come from ImageMagick.
+
+Safety: the driver refuses to run unless DISPLAY is owned by an Xvfb process.
+It never touches a real user session.
+
+Modes:
+  e2e        functional flow: add job, click Start Queue, wait, resize, quit
+  baseline   capture the canonical screens into tests/visual/baseline
+  verify     capture the canonical screens and compare them to the baselines
+  capture    capture the canonical screens into --out only
+
+Examples:
+  tools/e2e/gui-e2e.py --mode e2e --binary target/debug/render-night-gui
+  tools/e2e/gui-e2e.py --mode verify --out target/e2e/visual
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SIZES = [(1100, 700), (1280, 800), (1920, 1080)]
+BASELINE_DIR = ROOT / "tests" / "visual" / "baseline"
+FIXTURE_BLEND = ROOT / "tests" / "fixtures" / "eevee-basic.blend"
+MOCK_BLENDER = ROOT / "target" / "debug" / "rn-mock-blender"
+
+SCREENS = [
+    # (name, click target from the previous screen, or None)
+    ("empty-queue", None),
+    ("queued-jobs", None),
+    ("job-editor", "btn-edit-first"),
+    ("history", "nav-history"),
+    ("tools", "nav-tools"),
+    ("settings", "nav-settings"),
+]
+
+
+class Failure(Exception):
+    pass
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def xvfb_displays():
+    """Display names currently owned by an Xvfb process."""
+    try:
+        out = subprocess.run(
+            ["pgrep", "-a", "Xvfb"], capture_output=True, text=True, check=False
+        ).stdout
+    except FileNotFoundError:
+        return set()
+    found = set()
+    for line in out.splitlines():
+        for m in re.finditer(r"(:\d+)(?:\.\d+)?", line):
+            found.add(m.group(1))
+    return found
+
+
+def assert_headless(display):
+    if not display or not display.startswith(":"):
+        raise Failure(f"DISPLAY {display!r} is not a local X display")
+    base = display.split(".")[0]
+    if base not in xvfb_displays():
+        raise Failure(
+            f"Refusing to drive DISPLAY {display}: it is not owned by Xvfb. "
+            "Start Xvfb (e.g. Xvfb :99) or use tools/e2e/xvfb-session.sh."
+        )
+
+
+def run(cmd, env=None, check=True, capture=False, timeout=60):
+    return subprocess.run(
+        cmd,
+        env=env,
+        check=check,
+        capture_output=capture,
+        text=True,
+        timeout=timeout,
+    )
+
+
+class Driver:
+    def __init__(self, binary, display, out_dir, size, mock=None):
+        self.binary = Path(binary).resolve()
+        self.display = display
+        self.out = Path(out_dir).resolve()
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.width, self.height = size
+        self.mock = Path(mock).resolve() if mock else None
+        self._fixture = None
+        self.proc = None
+        self.log_file = None
+        self.window = None
+        self.scratch = self.out / "scratch"
+        self.sock_path = self.scratch / "automation.sock"
+        self.transcript = []
+
+    # ---- process -----------------------------------------------------------
+    def env(self):
+        env = dict(os.environ)
+        env["DISPLAY"] = self.display
+        env.pop("WAYLAND_DISPLAY", None)
+        # Keep the app's config, queue state and logs inside the artifact dir.
+        env["XDG_CONFIG_HOME"] = str(self.scratch / "config")
+        env["XDG_DATA_HOME"] = str(self.scratch / "data")
+        env["XDG_CACHE_HOME"] = str(self.scratch / "cache")
+        env["HOME"] = str(self.scratch / "home")
+        env["RN_E2E"] = "1"
+        if self.mock:
+            env["RN_BLENDER_BIN"] = str(self.mock)
+        return env
+
+    def start(self):
+        self.scratch.mkdir(parents=True, exist_ok=True)
+        for sub in ("config", "data", "cache", "home"):
+            (self.scratch / sub).mkdir(parents=True, exist_ok=True)
+        self.log_file = open(self.out / "gui.log", "w")
+        cmd = [str(self.binary)]
+        if str(self.binary).endswith(".AppImage"):
+            cmd.append("--appimage-extract-and-run")
+        cmd += ["--automation", str(self.sock_path)]
+        log(f"launch: {' '.join(cmd)} (DISPLAY={self.display})")
+        self.proc = subprocess.Popen(
+            cmd,
+            env=self.env(),
+            stdout=self.log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        # xdotool needs the window; the socket tells us the app is alive.
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise Failure(f"app exited early with {self.proc.returncode}; see gui.log")
+            if self.sock_path.exists():
+                try:
+                    if self.rpc({"action": "ping"}).get("ok"):
+                        break
+                except (ConnectionRefusedError, FileNotFoundError, OSError):
+                    pass
+            time.sleep(0.2)
+        else:
+            raise Failure("automation socket did not answer a ping within 20s")
+        self.wait_window()
+        time.sleep(0.8)  # one settled frame after mapping
+
+    def wait_window(self, timeout=20):
+        xenv = dict(os.environ, DISPLAY=self.display)
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            res = subprocess.run(
+                ["xdotool", "search", "--name", "^Render Night$"],
+                env=xenv,
+                capture_output=True,
+                text=True,
+            )
+            ids = [i for i in res.stdout.split() if i.strip()]
+            if ids:
+                self.window = ids[-1]
+                return
+            time.sleep(0.25)
+        raise Failure("no window titled 'Render Night' appeared")
+
+    def stop(self, graceful=True):
+        if self.proc is None:
+            return
+        if graceful and self.proc.poll() is None:
+            try:
+                self.rpc({"action": "quit"})
+            except OSError:
+                pass
+        try:
+            self.proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            self.proc.send_signal(signal.SIGKILL)
+            self.proc.wait(timeout=10)
+        if self.log_file:
+            self.log_file.close()
+            self.log_file = None
+
+    # ---- automation socket -------------------------------------------------
+    def rpc(self, payload, timeout=5.0):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(timeout)
+            s.connect(str(self.sock_path))
+            s.sendall((json.dumps(payload) + "\n").encode())
+            data = b""
+            while b"\n" not in data:
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+        text = data.decode("utf-8", "replace").strip()
+        if not text:
+            raise Failure(f"empty response to {payload}")
+        return json.loads(text)
+
+    def state(self):
+        return self.rpc({"action": "get_state"})
+
+    def layout(self, ids):
+        return self.rpc({"action": "get_layout", "ids": ids})
+
+    # ---- real input and evidence ------------------------------------------
+    def geometry(self):
+        """Window origin on screen, for logging only (clicks are window-relative)."""
+        res = run(
+            ["xwininfo", "-id", self.window],
+            env=dict(os.environ, DISPLAY=self.display),
+            capture=True,
+        )
+        ax = ay = 0
+        for line in res.stdout.splitlines():
+            if "Absolute upper-left X" in line:
+                ax = int(line.split(":")[1])
+            elif "Absolute upper-left Y" in line:
+                ay = int(line.split(":")[1])
+        return ax, ay
+
+    def click(self, test_id):
+        """Click the on-screen centre of a test id, using the app's own bounds."""
+        res = self.layout([test_id])
+        rects = res.get("layout") or []
+        if not rects or not rects[0].get("found"):
+            raise Failure(f"test id {test_id!r} has no bounds on this screen")
+        rect = rects[0]
+        scale = (res.get("window") or {}).get("scale", 1.0) or 1.0
+        # Absolute coordinates from the window origin: xdotool's --window
+        # coordinates are relative to the WM frame, which shifts the click by
+        # the titlebar height.
+        wx, wy = self.geometry()
+        x = wx + round((rect["x"] + rect["w"] / 2.0) * scale)
+        y = wy + round((rect["y"] + rect["h"] / 2.0) * scale)
+        log(f"click {test_id} at screen ({x},{y}) rect={rect}")
+        run(
+            ["xdotool", "mousemove", "--sync", str(x), str(y), "click", "1"],
+            env=dict(os.environ, DISPLAY=self.display),
+        )
+        self.transcript.append({"click": test_id, "x": x, "y": y, "rect": rect})
+        time.sleep(0.4)
+
+    def resize(self, w, h):
+        run(
+            ["xdotool", "windowsize", self.window, str(w), str(h)],
+            env=dict(os.environ, DISPLAY=self.display),
+        )
+        time.sleep(0.8)
+        self.width, self.height = w, h
+
+    def shot(self, name):
+        path = self.out / f"{name}.png"
+        run(
+            ["import", "-display", self.display, "-window", self.window, str(path)],
+            timeout=60,
+        )
+        self.assert_painted(path)
+        return path
+
+    def assert_painted(self, path):
+        """Fail on a blank or unpainted screenshot."""
+        res = run(
+            ["identify", "-format", "%[fx:mean] %[fx:standard_deviation]", str(path)],
+            capture=True,
+        )
+        mean, sd = (float(v) for v in res.stdout.split())
+        if mean < 0.01 or sd < 0.01:
+            raise Failure(f"{path.name} looks blank (mean={mean:.4f}, sd={sd:.4f})")
+        log(f"shot {path.name} mean={mean:.3f} sd={sd:.3f}")
+
+    # ---- canonical screens -------------------------------------------------
+    def capture_screens(self, dest):
+        dest = Path(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        shot = self.shot
+        w, h = self.width, self.height
+        shutil.copyfile(self.out / "empty-queue.png", dest / f"empty-queue-{w}x{h}.png")
+        # queued jobs
+        self.add_blend()
+        shot("queued-jobs")
+        shutil.copyfile(self.out / "queued-jobs.png", dest / f"queued-jobs-{w}x{h}.png")
+        # job editor (first job)
+        job = self.state()["jobs"][0]
+        self.click(f"btn-edit-job-{job['id']}")
+        time.sleep(0.6)
+        shot("job-editor")
+        shutil.copyfile(self.out / "job-editor.png", dest / f"job-editor-{w}x{h}.png")
+        run(
+            ["xdotool", "key", "--window", self.window, "Escape"],
+            env=dict(os.environ, DISPLAY=self.display),
+        )
+        time.sleep(0.5)
+        for name, target in (("history", "nav-history"), ("tools", "nav-tools"), ("settings", "nav-settings")):
+            self.click(target)
+            time.sleep(0.5)
+            shot(name)
+            shutil.copyfile(self.out / f"{name}.png", dest / f"{name}-{w}x{h}.png")
+        self.click("nav-queue")
+        time.sleep(0.4)
+
+    # ---- flows -------------------------------------------------------------
+    def fixture_copy(self):
+        # Add a scratch copy: the mock resolves // output paths against the
+        # .blend folder, and the test must not write into tests/fixtures.
+        if self._fixture is None:
+            dest = self.out / "fixtures"
+            dest.mkdir(parents=True, exist_ok=True)
+            self._fixture = dest / FIXTURE_BLEND.name
+            shutil.copy2(FIXTURE_BLEND, self._fixture)
+        return self._fixture
+
+    def add_blend(self, expected=1):
+        res = self.rpc({"action": "add_blend", "path": str(self.fixture_copy())})
+        if not res.get("ok"):
+            raise Failure(f"add_blend failed: {res.get('error')}")
+        if res.get("jobs_count") != expected:
+            raise Failure(f"expected {expected} job(s) after add, got {res.get('jobs_count')}")
+        # Inspection runs in the background; the engine only starts Pending jobs.
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            jobs = self.state().get("jobs") or []
+            if jobs and all(j.get("status") not in ("Inspecting",) for j in jobs):
+                return res
+            time.sleep(0.2)
+        raise Failure("inspection did not finish within 15s: " + str([(j.get("name"), j.get("status")) for j in (self.state().get("jobs") or [])]))
+
+    def wait_status(self, want, timeout=90):
+        deadline = time.time() + timeout
+        last = None
+        while time.time() < deadline:
+            st = self.state()
+            last = st.get("queue_status")
+            if last == want:
+                return st
+            time.sleep(0.25)
+        raise Failure(f"queue_status did not become {want!r} within {timeout}s (last {last!r})")
+
+    def flow(self):
+        report = {"display": self.display, "binary": str(self.binary), "checks": []}
+
+        def check(name, ok, detail=""):
+            if not ok:
+                raise Failure(f"{name}: {detail}")
+            report["checks"].append({"name": name, "ok": True, "detail": detail})
+            log(f"PASS {name} {detail}")
+
+        st = self.state()
+        check("initial queue empty", st.get("jobs_count") == 0, f"jobs={st.get('jobs_count')}")
+        check("initial status idle", st.get("queue_status") == "Idle", st.get("queue_status"))
+
+        lay = self.layout([])
+        found = {r["id"]: r["found"] for r in lay.get("layout") or []}
+        # Pause/resume/stop only exist while a queue is active.
+        always = [
+            "btn-start-queue",
+            "btn-add-blend",
+            "btn-browse-blend",
+            "btn-toggle-dock",
+            "nav-queue",
+            "nav-history",
+            "nav-tools",
+            "nav-settings",
+        ]
+        missing = [k for k in always if not found.get(k)]
+        check("default test ids visible", not missing, f"missing={missing}")
+        win = lay.get("window") or {}
+        check(
+            "window size matches",
+            abs(win.get("width", 0) - self.width) <= 2
+            and abs(win.get("height", 0) - self.height) <= 2,
+            f"reported={win}",
+        )
+
+        self.shot("01-empty")
+        self.add_blend()
+        st = self.state()
+        check("job added over socket", st.get("jobs_count") == 1, f"jobs={st.get('jobs_count')}")
+        self.shot("02-queued")
+
+        # Real OS input: click the Start Queue button at its reported bounds.
+        self.click("btn-start-queue")
+        self.wait_status("Running", timeout=20)
+        check("start queue via real click", True, "status=Running")
+        running = {r["id"]: r["found"] for r in self.layout([])["layout"]}
+        check("stop control appears while running", running.get("btn-stop-queue", False), str(running))
+        self.shot("03-running")
+
+        st = self.wait_status("Idle", timeout=120)
+        check("queue finished", True, "status=Idle")
+        check("post-action disarmed", st.get("when_finished") == "None", st.get("when_finished"))
+        self.shot("04-done")
+
+        jobs = st.get("jobs") or []
+        check("job completed", bool(jobs) and jobs[0].get("status") in ("Done", "Completed"), str(jobs[:1]))
+
+        # A finished queue must start again: add a job and press Start once.
+        self.add_blend(expected=2)
+        self.click("btn-start-queue")
+        self.wait_status("Running", timeout=20)
+        st = self.wait_status("Idle", timeout=120)
+        done = [j for j in (st.get("jobs") or []) if j.get("status") == "Done"]
+        check("queue restarts after completion", len(done) == 2, f"done={len(done)}")
+
+        for w, h in SIZES:
+            self.resize(w, h)
+            lay = self.layout([])
+            win = lay.get("window") or {}
+            check(
+                f"resize {w}x{h}",
+                abs(win.get("width", 0) - w) <= 2 and abs(win.get("height", 0) - h) <= 2,
+                f"reported={win.get('width')}x{win.get('height')}",
+            )
+            self.shot(f"05-{w}x{h}")
+
+        self.stop()
+        check("quit via socket", self.proc.returncode is not None, f"code={self.proc.returncode}")
+        return report
+
+
+def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
+    failures, comparisons = [], []
+    for name, _ in SCREENS:
+        fname = f"{name}-{size_label}.png"
+        a = Path(actual_dir) / fname
+        b = Path(baseline_dir) / fname
+        if not b.exists():
+            failures.append(f"{fname}: no baseline")
+            continue
+        res = subprocess.run(
+            ["compare", "-metric", "AE", "-fuzz", fuzz, str(a), str(b), "null:"],
+            capture_output=True,
+            text=True,
+        )
+        try:
+            diff = int(float((res.stderr or "0").strip().split()[0]))
+        except (ValueError, IndexError):
+            failures.append(f"{fname}: compare failed: {res.stderr.strip()}")
+            continue
+        comparisons.append({"screen": fname, "diff_pixels": diff})
+        log(f"compare {fname}: {diff} pixels differ")
+        if diff != 0:
+            failures.append(f"{fname}: {diff} pixels differ")
+    return failures, comparisons
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--mode", choices=["e2e", "baseline", "verify", "capture"], default="e2e")
+    ap.add_argument("--binary", default=str(ROOT / "target" / "debug" / "render-night-gui"))
+    ap.add_argument("--display", default=os.environ.get("RN_E2E_DISPLAY", ":99"))
+    ap.add_argument("--out", default=str(ROOT / "e2e-output" / "gui"))
+    ap.add_argument("--size", default=None, help="WxH for capture/baseline/verify")
+    ap.add_argument("--baseline", default=str(BASELINE_DIR))
+    ap.add_argument("--fuzz", default="2%")
+    args = ap.parse_args()
+
+    assert_headless(args.display)
+
+    binary = Path(args.binary).resolve()
+    if not binary.exists():
+        raise Failure(f"binary not found: {binary} (build it first)")
+    if not MOCK_BLENDER.exists():
+        raise Failure(f"mock blender not found: {MOCK_BLENDER} (cargo build -p rn-mock-blender)")
+
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    report = {"mode": args.mode, "display": args.display, "binary": str(binary)}
+
+    if args.mode == "e2e":
+        d = Driver(binary, args.display, out, (1280, 800), mock=MOCK_BLENDER)
+        try:
+            d.start()
+            report.update(d.flow())
+        finally:
+            d.stop(graceful=False)
+        (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        log(f"GUI E2E PASSED ({out})")
+        return 0
+
+    sizes = [tuple(map(int, args.size.lower().split("x")))] if args.size else SIZES
+    failures = []
+    for w, h in sizes:
+        size_out = out / f"{w}x{h}"
+        d = Driver(binary, args.display, size_out, (w, h), mock=MOCK_BLENDER)
+        try:
+            d.start()
+            d.shot("empty-queue")
+            d.capture_screens(size_out)
+        finally:
+            d.stop(graceful=False)
+        label = f"{w}x{h}"
+        if args.mode == "baseline":
+            dest = Path(args.baseline)
+            dest.mkdir(parents=True, exist_ok=True)
+            for name, _ in SCREENS:
+                src = size_out / f"{name}-{label}.png"
+                shutil.copyfile(src, dest / src.name)
+            log(f"baseline updated for {label} -> {dest}")
+        elif args.mode == "verify":
+            fails, comps = compare_dirs(size_out, Path(args.baseline), label, args.fuzz)
+            failures.extend(fails)
+            report[f"compare-{label}"] = comps
+        else:
+            failures.extend([])
+
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    if failures:
+        for f in failures:
+            print(f"VISUAL DIFF: {f}", file=sys.stderr)
+        return 1
+    if args.mode == "verify":
+        log("VISUAL REGRESSION PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Failure as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        sys.exit(1)

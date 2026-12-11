@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "belnderVerqion": "4.2.0",
+  "savedWishterVion": "4.2.path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "acps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY"          },
+        "color_mode":

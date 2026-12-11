@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.20.",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+  {
+  "schemaVersion":															{
+  "schemaVersioesolutionY": 1080,
+      "resolutionPerce=ntage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type"																												,  {
+     dentifier": "GPU"blenderVers n, "name": "GPU Compute" }
+  ]
+}

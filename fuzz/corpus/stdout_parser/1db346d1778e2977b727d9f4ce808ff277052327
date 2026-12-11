@@ -1,0 +1,80 @@
+{
+  "single_line_samples": [
+    {
+      "name": "Cycles render line  "line": "Saved: \"/path/to/render_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0005.exr",
+      "expected_kind": "saved",
+      "expected_saved_path": "/var/renders/shot_0005.exr"
+    },
+    {
+      "name": "Real recorded Blender 4.2 Cycles OptiX output sample",
+      "line": "Fra:10 Mem:312.45M (Peak 450.80M  {
+      "name": "RN_EVENT overrides_report",
+      "line": "RN_EVENT {\"type\":\"overrides_report\",\"applied\":[{\"rnaPath\":\"scene.cycles.samples\",\"value\":256}],\"skipped\":[{\"rnaPath\":\"scene.eevee.bloom\",\"reason\":\"Deprecated in Blender 4.2\"}]}",
+      "expected_kind": "event",
+      "expected_event": {
+        "type": "overrides_report",
+        "applied": [{ "rnaPath": "scene.cycles.samples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      ,
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0005.exr",
+      "expected_kind": "saved",
+      "expected_saved_path": "/var/renders/shot_0005.exr"
+    },
+    {
+      "name": "Real recorded Blender 4.2 Cycles OptiX output sample",
+      "line": "Fra:10 Mem:312.45M (Peak 450.80M  {
+      "name": "RN_EVENT overrides_report",
+      "line": "RN_EVENT {\"type\":\"overrides_report\",\"applied\":[{\"rnaPath\":\"scene.cycles.samples\",\"value\":256}],\"skipped\":[{\"rnaPath\":\"scene.eevee.bloom\",\"reason\":\"Deprecated in Blender 4.2\"}]}",
+      "expected_kind": "event",
+      "expected_event": {
+        "type": "overrides_report",
+        "applied": [{ "rnaPath": "scene.cycles.samples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {\"type\":\"job_done\",\"completedFrames\":10,\"failedFrames\":0,\"durationSeconds\":42.5}",
+      "expected_kind": "event",
+      "expected_event": {
+        "type": "job_done",
+        "completedFrames": 10,
+        "failedFrames": 0,
+        "durationSeconds": 42.5
+      }
+    },
+    {
+      "name": "Malformed RN_EVENT JSON error",
+      "line": "RN_EVENT { not valid json }",
+      "expected_is_   "Blender 4.2.0 LTS (sub 0)",
+        "    build date: 2024-07-16",
+        "    build time: 06:19:15",
+        "    build commit date: 2024-07-16",
+        "    build commit time: 06:19",
+        "    build hash: a51f305417fb",
+        "    build platform: Linux"
+      ],
+      "expected_version": "4.2.0",
+      "expected_major": 4,
+      "expected_minor": 2,
+      "expected_patch": 0
+    }
+  ]
+}

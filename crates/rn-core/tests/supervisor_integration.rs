@@ -263,3 +263,121 @@ async fn test_supervisor_stop_cancellation() {
     let status = supervisor_task.await.unwrap().expect("run should return");
     assert_eq!(status, HistoryResult::Canceled);
 }
+
+/// Regression: invalid UTF-8 on stdout used to stop the reader, so every later
+/// frame event was lost and a finished render was reported as a crash.
+#[tokio::test]
+async fn test_supervisor_non_utf8_stdout_still_completes() {
+    let mock_bin = mock_blender_bin();
+    let temp = tempdir().expect("tempdir");
+    let out_dir = temp.path().join("output");
+    let blend_path = temp.path().join("test.blend");
+    std::fs::write(&blend_path, b"BLENDER_v402").unwrap();
+
+    let config = SupervisorJobConfig {
+        job_id: "job-non-utf8".to_string(),
+        blend_path,
+        executable: vec![
+            mock_bin.to_string_lossy().to_string(),
+            "--mock-scenario".to_string(),
+            "non_utf8".to_string(),
+        ],
+        runner_script: python_runner_script(),
+        scene: Some("Scene".to_string()),
+        camera: Some("Camera".to_string()),
+        view_layers: None,
+        overrides: HashMap::new(),
+        frames: vec![1, 2, 3],
+        output_pattern: "frame_####.png".to_string(),
+        output_dir: out_dir.clone(),
+        device_preferences: None,
+        threads: None,
+        priority: None,
+        isolated_mode: false,
+        auto_exec: false,
+        is_video: false,
+        crash_policy: None,
+        render_missing_only: false,
+        pre_render_hook: None,
+        path_remaps: None,
+        make_paths_absolute: None,
+        runtime_dir: temp.path().join("runtime"),
+        logs_dir: temp.path().join("logs"),
+    };
+
+    let (event_tx, mut event_rx) = mpsc::unbounded_channel();
+    let (supervisor, _handle) = RunnerSupervisor::new(config, event_tx);
+    let supervisor_task = tokio::spawn(async move { supervisor.run().await });
+    let mut frames = Vec::new();
+    while let Some(ev) = event_rx.recv().await {
+        if let SupervisorEvent::FrameDone { frame, .. } = ev {
+            frames.push(frame);
+        }
+    }
+
+    let status = supervisor_task.await.unwrap().expect("run should succeed");
+    assert_eq!(status, HistoryResult::Completed);
+    assert_eq!(frames, vec![1, 2, 3]);
+    for f in 1..=3 {
+        assert!(
+            out_dir.join(format!("frame_{f:04}.png")).exists(),
+            "frame {f} must exist"
+        );
+    }
+}
+
+/// Regression: a large stdout flood must not cost frame events. The supervisor
+/// reads every line, so all three frames still complete and get reported.
+#[tokio::test]
+async fn test_supervisor_huge_stdout_still_reports_every_frame() {
+    let mock_bin = mock_blender_bin();
+    let temp = tempdir().expect("tempdir");
+    let out_dir = temp.path().join("output");
+    let blend_path = temp.path().join("test.blend");
+    std::fs::write(&blend_path, b"BLENDER_v402").unwrap();
+
+    let config = SupervisorJobConfig {
+        job_id: "job-huge-stdout".to_string(),
+        blend_path,
+        executable: vec![
+            mock_bin.to_string_lossy().to_string(),
+            "--mock-scenario".to_string(),
+            "huge_stdout".to_string(),
+        ],
+        runner_script: python_runner_script(),
+        scene: Some("Scene".to_string()),
+        camera: Some("Camera".to_string()),
+        view_layers: None,
+        overrides: HashMap::new(),
+        frames: vec![1, 2, 3],
+        output_pattern: "frame_####.png".to_string(),
+        output_dir: out_dir.clone(),
+        device_preferences: None,
+        threads: None,
+        priority: None,
+        isolated_mode: false,
+        auto_exec: false,
+        is_video: false,
+        crash_policy: None,
+        render_missing_only: false,
+        pre_render_hook: None,
+        path_remaps: None,
+        make_paths_absolute: None,
+        runtime_dir: temp.path().join("runtime"),
+        logs_dir: temp.path().join("logs"),
+    };
+
+    let (event_tx, mut event_rx) = mpsc::unbounded_channel();
+    let (supervisor, _handle) = RunnerSupervisor::new(config, event_tx);
+    let supervisor_task = tokio::spawn(async move { supervisor.run().await });
+    let mut frames = Vec::new();
+    while let Some(ev) = event_rx.recv().await {
+        if let SupervisorEvent::FrameDone { frame, .. } = ev {
+            frames.push(frame);
+        }
+    }
+
+    let status = supervisor_task.await.unwrap().expect("run should succeed");
+    assert_eq!(status, HistoryResult::Completed);
+    assert_eq!(frames, vec![1, 2, 3]);
+}

@@ -1,0 +1,11 @@
+{
+  "schsion": 1,
+  "blenderVersion": "4.2.04.2.0",
+  "blendPath": "/path/to/test.blend",
+  "ac6iveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "acpiveCamera": "Camesa",
+      "cameras": ["Camera"     "imaure_Diffus: "4.2.0",
+  "savedWithVersion": "4.2.0",r

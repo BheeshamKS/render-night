@@ -59,3 +59,23 @@ This document comprehensively records all known technical limitations, design bo
 ## 8. Pre-Render Hook Execution Scope
 - **Limitation**: Pre-render Python hooks run arbitrary Python code within Blender's runtime environment.
 - **Behavior**: Marked explicitly in the UI as **Advanced / Trusted Code Only**. Render Night executes the hook before starting the render range; any runtime exceptions raised by the hook immediately halt the job and report the error.
+
+---
+
+## 9. No Enforced Minimum Window Size
+- **Limitation**: The layout is designed for ≥1100×700, but the window cannot enforce that floor.
+- **Why**: `WindowOptions.window_min_size` in BUI 0.5.1 breaks the platform resize path on Windows — the window grows while the render surface keeps its old size, leaving an unpainted band. The field was tried and reverted.
+- **Behaviour**: The toolbar keeps one line and file names keep their space at narrow widths, so the layout degrades instead of collapsing, but below ~980×700 secondary chips and actions are clipped.
+
+## 10. List Rows Are Only Hit-Tested Through Buttons
+- **Limitation**: Inside `uniform_list`, only `Button` widgets receive clicks. A `div` with an `id` and an `on_click`, and BUI's `Checkbox` (which paints its own state and consumes the press), never fire.
+- **Behaviour**: Every interactive element inside a queue row — including the selection tick, which is a text `Button` — must be a Button. Nested non-button hit areas should be assumed dead until this is fixed upstream.
+
+## 11. Resuming a Paused Render Is Unverified
+- **Limitation**: Pausing a live render works (the row turns Paused and the frame counter stops), and a resume restores the row to Rendering, but the child render did not continue under `rn-mock-blender`: the frame stayed at 88/250 while the toolbar showed Resume.
+- **Why unknown**: Pause/resume is applied by the runner through `control.json`; the mock does not read that file, so the resume path cannot be exercised against it. Needs a real Blender render to confirm the child process actually continues.
+
+## 12. No Text Shaping or Bidi for Non-Latin File Names
+- **Limitation**: Urdu/Arabic scene names render with the correct glyphs but as isolated letters, left to right.
+- **Why**: The bundled text renderer has no HarfBuzz-style shaping or bidi pass; only glyph fallback is available (`init_fonts` now loads a platform Arabic face).
+- **Behaviour**: Names are readable and no longer tofu boxes, but joining and direction are wrong until the renderer gains shaping.

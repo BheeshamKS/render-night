@@ -1,0 +1,19 @@
+{
+  "single_l{
+  "single_line_ine_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem,Time, Remaining, and Samples",
+      "line": "Fra:1 Mem:24.50M (": "progress",
+      "expected_samples": [
+    {
+      Peak 25.10M) | Time:00:00.52 | Remaining:00:05.12 | Mem:12.30M, Peak:14.20M | Scene, ViewLayer | Rendered 32/12:8 Samples",
+      "expected_kind": "progress",
+      "expected_samples": [
+    {
+      "name": "Cycles render line with Fning, and Samples",
+      "line": "Fra:1 Mem:24.50M (P00:00.52 | Remaaining, and Samplgress",
+      "expected_progress": {
+        "frame": 1,
+        "memory": "24.50M",
+        "p
+        "sae:0mple0s

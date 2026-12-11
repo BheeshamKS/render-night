@@ -93,6 +93,17 @@ fn test_window_full_height_and_no_white_background() {
 fn test_all_interactive_buttons_wire_and_dispatch() {
     init_fonts();
 
+    // Starting the queue requires a launchable Blender; use the workspace mock.
+    let mock = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("target")
+        .join("debug")
+        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+    std::env::set_var("RN_BLENDER_BIN", mock);
+
     let mock_dialog = Arc::new(MockFileDialog::new());
     mock_dialog.push_blend_files(vec![
         PathBuf::from("/mock/render_scene_1.blend"),
@@ -181,6 +192,12 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         cx.draw(win_id);
         assert_eq!(mock_dialog.pick_blend_calls(), 1);
 
+        // The native picker runs on a worker thread; wait for it so the result is
+        // applied before the next assertion.
+        view_handle.update(cx, |this, _window, _cx| {
+            this.state.wait_for_file_picker();
+        });
+
         // 3. Toolbar "+ Add .blend" button
         let btn_add = cx
             .element_bounds(win_id, "btn-add-blend")
@@ -188,6 +205,10 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         cx.simulate_click(win_id, btn_add.origin.x + 5.0, btn_add.origin.y + 5.0);
         cx.draw(win_id);
         assert_eq!(mock_dialog.pick_blend_calls(), 2);
+
+        view_handle.update(cx, |this, _window, _cx| {
+            this.state.wait_for_file_picker();
+        });
 
         // 4. Expand / Collapse Monitor Dock and Tabs
         let btn_toggle_dock = cx
@@ -283,6 +304,9 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
             assert_eq!(this.state.queue_status, QueueStatus::Running);
         });
 
+        // Start and Pause share one spot: a second click within 400 ms is a
+        // double click and is ignored on purpose (see state::stop_queue).
+        std::thread::sleep(std::time::Duration::from_millis(450));
         let btn_pause = cx
             .element_bounds(win_id, "btn-pause-queue")
             .expect("btn-pause-queue must exist when running");

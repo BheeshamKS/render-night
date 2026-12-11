@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "s": ["Camera", "Cameryer"],
+      "frameStart": 0,
+      "frameEnd": 250,
+      "frameStep"    "value": "/       "typ  { "identifier": "PNG", "name"

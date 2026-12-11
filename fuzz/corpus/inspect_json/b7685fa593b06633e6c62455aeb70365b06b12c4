@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "veScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frmSeatart": 1,
+      "frameEnd"
+  "b": "/path/{scene}_{camt-o/tes  t

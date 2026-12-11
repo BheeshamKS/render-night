@@ -53,13 +53,17 @@ impl Render for AppView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
+        crate::watchdog::record_ui_tick();
+        self.state.poll_file_picker();
+        self.state.poll_inspect_results();
+        self.state.poll_queue_events();
         html()
             .styled()
             .child(
                 head()
                     .child(title().child("Render Night"))
                     .child(style().child(
-                        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #181818; overflow: hidden; }"
+                        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #181818; overflow: hidden; }",
                     )),
             )
             .child(
@@ -95,9 +99,9 @@ impl Render for AppView {
                             .child(render_nav_rail(&self.state, cx))
                             .child(match self.state.active_nav_item {
                                 NavItem::Queue => render_queue_view(&self.state, cx),
-                                NavItem::History => render_history_view(&self.state),
+                                NavItem::History => render_history_view(&self.state, cx),
                                 NavItem::Tools => render_tools_view(&self.state),
-                                NavItem::Settings => render_settings_view(&self.state),
+                                NavItem::Settings => render_settings_view(&self.state, cx),
                             })
                     })
                     // Bottom Slim Monitor Bar or Full Dock

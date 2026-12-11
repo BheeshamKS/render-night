@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4..0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart"   :e" }
+  ]
+}

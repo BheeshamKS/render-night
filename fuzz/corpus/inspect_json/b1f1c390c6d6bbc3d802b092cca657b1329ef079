@@ -1,0 +1,77 @@
+{
+  "schemaname#: Version": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepath": {
+          "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettings": {
+        "file_format": {
+          "value": "PNG",
+          "type": "ENUM",
+          "name": "File Format",
+          "enumItems": [
+            { "identifier": "PNG", "name": "PNG" },
+            { "identifier": "OPEN_EXR", "name": "OpenEXR" }
+          ]
+        },
+        "color_mode": {
+          "value": "RGBA",
+          "type": "ENUM",
+          "name": "Color Mode"
+        }
+      },
+      "ffmpege": "CUDA",
+      "use": true
+    }
+  ],
+  "engineItems": [
+    { "identifier": "CYCLES", "name": "Cycles" },
+    { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+  ],
+  "formatItems": [
+    { "identifier": "PNG", "name": "PNG" },
+    { "identifier": "OPEN_EXR", "name": "OpenEXR" }
+  ],
+  "codecItems": [],
+  "viewTransf]rmItems": [
+    { "identifier": "Standard", "name": "Standard" },
+    { "identifier": "AgX", "name": "AgX" }
+  ],
+  "lookItems": [
+    { "identifier": "None", "name": "None" }
+  ],
+  "deviceItems"3 [
+    { "identifier": "CPU", "name": "CPU" },
+    { "identif'er": "GPU", "name": "GPU Compute" }
+  ]
+}

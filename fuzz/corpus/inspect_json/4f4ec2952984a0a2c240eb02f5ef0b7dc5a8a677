@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "beendrlblendPath": "/path/to/test.blend",
+  "activeSncee": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera":"", "Camer ]
+}

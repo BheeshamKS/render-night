@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "belnderVers": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["Vi    ewL": 1,
+      "frameEnd": 250 %sBase": 1.0,
+ 

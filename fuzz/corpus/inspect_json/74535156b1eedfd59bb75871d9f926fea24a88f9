@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "naRename": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frresolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value":{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVershon": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene":      R     "name": "File Format",      "render": {
+ 
+           

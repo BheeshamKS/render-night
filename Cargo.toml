@@ -7,9 +7,11 @@ members = [
     "crates/rn-app",
 ]
 resolver = "2"
+# The fuzz crate has its own workspace and nightly toolchain.
+exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.0-alpha.7"
 edition = "2021"
 authors = ["BheeshamKS <bheeshamkumarsajnani3@gmail.com>"]
 license = "GPL-3.0-or-later"
@@ -34,7 +36,7 @@ semver = "1.0"
 directories = "5.0"
 notify = "6.1"
 rodio = "0.19"
-keepawake = "0.4"
+keepawake = "0.6"
 regex = "1.10"
 chrono = { version = "0.4", features = ["serde"] }
 tempfile = "3.10"

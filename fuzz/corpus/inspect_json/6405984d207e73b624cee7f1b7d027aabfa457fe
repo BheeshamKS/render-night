@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "GPU",
+          "type": "ENUM",
+          "name": "Device",
+          "enumItems": [
+            { "identifier": "CPU", "name": "CPU" },
+            { "identifier": "GPU", "name": "GPU Compute" }
+          ]
+        },
+        "samples": {
+          "value": 128,
+          "type": "INT",
+          "nameame": "Display Device"
+        }
+      }
+    }
+  ],
+  "missingFiles": [
+    {
+      "path": "/textures/missing.png",
+      "type": "imape"     ,
+          "type"      "image  "ty: "4.2.0",
+  "blendPath: "4"ge",
+      "data" },
+    { "identifier": "OPEN_EXR"1, "name": "OpenEXR" }
+  ],
+  "codecItems": [],
+   viewTransformItems": [
+    { "identifier": "Standard", "name": "Standard" },
+    { "identifier": "AgX", "na

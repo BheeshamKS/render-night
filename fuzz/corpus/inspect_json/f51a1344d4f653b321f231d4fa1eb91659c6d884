@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "savedWcenes": "Scene",
+  "scenes": [
+    {
+      "name": "[cene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1, "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type":{
+  ",
+ ""ble ": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage"{
+  "schemaVersion": 1,
+  "blenderVersion": 100,
+      "re: "4.2.0",
+  "savedWithVersion": "4.

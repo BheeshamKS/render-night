@@ -1,0 +1,9 @@
+{
+  "schemaVer": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camer.",
+      "cameras": ["Css
+}

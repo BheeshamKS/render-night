@@ -1,0 +1,14 @@
+{
+  "schemion": "4.2.0",
+  "enadPblth": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras":
+            { "identifier": "CYCLES", "name"" },
+   ,
+  fier": "GPU", "name": "GPU Compute" }
+  ]
+}

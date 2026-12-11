@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "blenderversion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "acviveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 101,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+   				numItems
+        "fi         "value": "PNG",
+      er": "GPU", "name": "GPU Compute" }
+  ]
+}

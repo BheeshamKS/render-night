@@ -1,0 +1,42 @@
+[package]
+name = "rn-fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Own workspace so the fuzz crate never leaks into the main build.
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rn-core = { path = "../crates/rn-core" }
+serde_json = "1.0"
+
+[[bin]]
+name = "stdout_parser"
+path = "fuzz_targets/stdout_parser.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "range_parser"
+path = "fuzz_targets/range_parser.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "queue_state_loader"
+path = "fuzz_targets/queue_state_loader.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "inspect_json"
+path = "fuzz_targets/inspect_json.rs"
+test = false
+doc = false

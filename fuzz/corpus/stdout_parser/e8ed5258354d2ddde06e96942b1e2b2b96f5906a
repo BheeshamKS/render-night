@@ -1,0 +1,9 @@
+{
+  "single_le_line_ine_samples": [
+    {
+      IIIIIIIIIIIIIIIIIIIIIIIIIII"name"peRN_EVENTd": "progress",
+      "expected_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Time, Rene with Fra, Mem, Time, Remaining, and Samples",
+      "line": "Fra:1 Mem:24.50M (Peak 25.10M) | Time:0les sample a00.2M | Tim:05.12",
+        "sae:0mple0s

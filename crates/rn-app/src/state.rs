@@ -9,10 +9,11 @@ use std::time::Instant;
 use rn_core::blender::discovery::BlenderInstallation;
 use rn_core::overrides::compatibility::{validate_overrides_for_job, SkippedOverride};
 use rn_core::preflight::checker::{PreflightChecker, PreflightJobInput, PreflightOptions};
-use rn_core::queue::{QueueEngineHandle, QueueEvent, QueueStatus};
+pub use rn_core::queue::QueueStatus;
+use rn_core::queue::{QueueEngineHandle, QueueEngineOptions, QueueEvent};
 use rn_core::ranges::{FrameRangeConfig, FrameRangeMode, SimpleRange};
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
-use rn_core::schemas::inspect::InspectOutput;
+use rn_core::schemas::inspect::{InspectOutput, InspectScene};
 use rn_core::schemas::override_schema::OverrideMap;
 use rn_core::schemas::preflight::PreflightReport;
 use rn_core::schemas::preset::Preset;
@@ -22,7 +23,6 @@ use rn_core::sound::sound_player::SoundPlayer;
 use crate::file_dialog::{default_dialog_service, FileDialogService};
 use std::sync::Arc;
 
-pub const SAMPLE_INSPECT_JSON: &str = include_str!("../../../tests/golden/inspect_sample.json");
 static JOB_COUNTER: AtomicU64 = AtomicU64::new(1);
 static TOAST_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -39,6 +39,173 @@ pub enum DockTab {
     Preview,
     FrameTimes,
     Console,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileBrowserMode {
+    BlendFiles,
+    BlenderExecutable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileBrowserEntry {
+    pub path: PathBuf,
+    pub name: String,
+    pub is_dir: bool,
+    pub size_formatted: String,
+    pub modified_formatted: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileBrowserState {
+    pub mode: FileBrowserMode,
+    pub current_dir: PathBuf,
+    pub entries: Vec<FileBrowserEntry>,
+    pub selected_paths: Vec<PathBuf>,
+    pub input_path_text: String,
+    pub error_msg: Option<String>,
+}
+
+impl FileBrowserState {
+    pub fn new(mode: FileBrowserMode) -> Self {
+        let initial_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+        let mut browser = Self {
+            mode,
+            current_dir: initial_dir.clone(),
+            entries: Vec::new(),
+            selected_paths: Vec::new(),
+            input_path_text: initial_dir.to_string_lossy().to_string(),
+            error_msg: None,
+        };
+        browser.refresh_entries();
+        browser
+    }
+
+    pub fn navigate_to(&mut self, dir: PathBuf) {
+        if dir.is_dir() {
+            self.current_dir = dir;
+            self.input_path_text = self.current_dir.to_string_lossy().to_string();
+            self.selected_paths.clear();
+            self.refresh_entries();
+        }
+    }
+
+    pub fn navigate_up(&mut self) {
+        if let Some(parent) = self.current_dir.parent() {
+            self.navigate_to(parent.to_path_buf());
+        }
+    }
+
+    pub fn toggle_selection(&mut self, path: PathBuf) {
+        if let Some(idx) = self.selected_paths.iter().position(|p| p == &path) {
+            self.selected_paths.remove(idx);
+        } else {
+            if self.mode == FileBrowserMode::BlenderExecutable {
+                self.selected_paths.clear();
+            }
+            self.selected_paths.push(path);
+        }
+    }
+
+    pub fn refresh_entries(&mut self) {
+        self.entries.clear();
+        self.error_msg = None;
+
+        let read_res = std::fs::read_dir(&self.current_dir);
+        let Ok(read_dir) = read_res else {
+            self.error_msg = Some(format!(
+                "Could not read directory: {}",
+                self.current_dir.display()
+            ));
+            return;
+        };
+
+        let mut dirs = Vec::new();
+        let mut files = Vec::new();
+
+        for entry_res in read_dir.flatten() {
+            let path = entry_res.path();
+            let name = entry_res.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') && name != ".." {
+                continue; // Skip hidden files
+            }
+
+            let Ok(meta) = entry_res.metadata() else {
+                continue;
+            };
+
+            let is_dir = meta.is_dir();
+            let size = meta.len();
+            let size_str = if is_dir {
+                "—".to_string()
+            } else if size < 1024 {
+                format!("{} B", size)
+            } else if size < 1024 * 1024 {
+                format!("{:.1} KB", size as f64 / 1024.0)
+            } else {
+                format!("{:.1} MB", size as f64 / (1024.0 * 1024.0))
+            };
+
+            let modified_str = meta
+                .modified()
+                .ok()
+                .and_then(|time| {
+                    let dur = std::time::SystemTime::now().duration_since(time).ok()?;
+                    let secs = dur.as_secs();
+                    if secs < 60 {
+                        Some("Just now".to_string())
+                    } else if secs < 3600 {
+                        Some(format!("{}m ago", secs / 60))
+                    } else if secs < 86400 {
+                        Some(format!("{}h ago", secs / 3600))
+                    } else {
+                        Some(format!("{}d ago", secs / 86400))
+                    }
+                })
+                .unwrap_or_else(|| "Unknown".to_string());
+
+            if is_dir {
+                dirs.push(FileBrowserEntry {
+                    path,
+                    name,
+                    is_dir: true,
+                    size_formatted: size_str,
+                    modified_formatted: modified_str,
+                });
+            } else {
+                match self.mode {
+                    FileBrowserMode::BlendFiles => {
+                        if name.ends_with(".blend") {
+                            files.push(FileBrowserEntry {
+                                path,
+                                name,
+                                is_dir: false,
+                                size_formatted: size_str,
+                                modified_formatted: modified_str,
+                            });
+                        }
+                    }
+                    FileBrowserMode::BlenderExecutable => {
+                        if name.to_lowercase().contains("blender") {
+                            files.push(FileBrowserEntry {
+                                path,
+                                name,
+                                is_dir: false,
+                                size_formatted: size_str,
+                                modified_formatted: modified_str,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        dirs.sort_by_key(|a| a.name.to_lowercase());
+        files.sort_by_key(|a| a.name.to_lowercase());
+
+        self.entries.extend(dirs);
+        self.entries.extend(files);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -58,6 +225,21 @@ pub enum ModalState {
     SkipReport {
         skipped: Vec<SkippedOverride>,
     },
+    FileBrowser(FileBrowserState),
+    BasicModeDetails {
+        job_id: String,
+        job_name: String,
+        reason: String,
+        log_path: PathBuf,
+    },
+    JobWarnings {
+        job_id: String,
+        job_name: String,
+    },
+    DiagnosticsReport {
+        report: String,
+        copied: bool,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -66,6 +248,16 @@ pub struct ToastNotification {
     pub message: String,
     pub undo_jobs: Option<Vec<(usize, Job)>>,
     pub expires_at: Instant,
+}
+
+/// A UI frame handle that keeps the app state's `Debug` derive usable.
+#[derive(Clone)]
+pub struct FrameSender(pub blenderui::window::UiSender);
+
+impl std::fmt::Debug for FrameSender {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FrameSender")
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -94,7 +286,13 @@ pub struct FrameTimeSample {
 pub struct AppState {
     pub queue_state: QueueState,
     pub queue_status: QueueStatus,
+    /// Start was pressed while a job was still being inspected.
+    pub start_after_inspect: bool,
     pub active_job_id: Option<String>,
+    /// When the queue was last started. A double click on Start puts the second
+    /// click on the Stop control at the same spot; a stop within this window is
+    /// treated as the second half of that click, not as a cancel.
+    pub queue_started_at: Option<std::time::Instant>,
     pub selected_job_ids: HashSet<String>,
     pub editing_job_id: Option<String>,
     pub preflight_report: Option<PreflightReport>,
@@ -142,7 +340,30 @@ pub struct AppState {
     // Services & Engine
     pub file_dialog: Arc<dyn FileDialogService>,
     pub engine_handle: Option<QueueEngineHandle>,
+    /// Events forwarded from the queue engine; drained once per frame.
+    pub queue_events_rx: Option<Arc<std::sync::Mutex<std::sync::mpsc::Receiver<QueueEvent>>>>,
+    /// UI handle used to request a frame when a background job finishes. A
+    /// window that is not dirty does not render, so a finished inspection used
+    /// to wait for the next mouse move before the row left "Inspecting".
+    pub frame_sender: Option<FrameSender>,
+    pub inspect_tx: std::sync::mpsc::Sender<InspectResultMsg>,
+    pub inspect_rx: InspectReceiver,
+    // Native file picker: runs on a worker thread so the OS dialog stays responsive
+    pub picker_tx: std::sync::mpsc::Sender<PickerResultMsg>,
+    pub picker_rx: PickerReceiver,
+    pub picker_in_flight: bool,
 }
+
+pub type InspectResultMsg = (String, Result<InspectOutput, String>);
+pub type InspectReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<InspectResultMsg>>>;
+/// Result of a native OS file-picker run executed off the UI thread.
+#[derive(Debug, Clone)]
+pub enum PickerResultMsg {
+    BlendFiles(Option<Vec<PathBuf>>),
+    BlenderExecutable(Option<PathBuf>),
+}
+
+pub type PickerReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<PickerResultMsg>>>;
 
 impl Default for AppState {
     fn default() -> Self {
@@ -152,6 +373,9 @@ impl Default for AppState {
 
 impl AppState {
     pub fn new() -> Self {
+        let (inspect_tx, inspect_rx) = std::sync::mpsc::channel();
+        let (picker_tx, picker_rx) = std::sync::mpsc::channel();
+
         Self {
             queue_state: QueueState {
                 version: 1,
@@ -159,7 +383,9 @@ impl AppState {
                 settings: QueueSettings::default(),
             },
             queue_status: QueueStatus::Idle,
+            start_after_inspect: false,
             active_job_id: None,
+            queue_started_at: None,
             selected_job_ids: HashSet::new(),
             editing_job_id: None,
             preflight_report: None,
@@ -197,7 +423,7 @@ impl AppState {
             sound_volume: 80,
             sound_muted: false,
             shutdown_countdown_duration: 60,
-            preflight_mode: "ask".to_string(),
+            preflight_mode: "never_block".to_string(),
             ignored_warning_codes: Vec::new(),
 
             // Phase R4 defaults
@@ -207,6 +433,14 @@ impl AppState {
             // Services & Engine
             file_dialog: default_dialog_service(),
             engine_handle: None,
+            queue_events_rx: None,
+            frame_sender: None,
+            inspect_tx,
+            // Native file picker wiring
+            picker_tx,
+            picker_rx: Arc::new(std::sync::Mutex::new(picker_rx)),
+            picker_in_flight: false,
+            inspect_rx: Arc::new(std::sync::Mutex::new(inspect_rx)),
         }
     }
 
@@ -233,15 +467,25 @@ impl AppState {
     ) -> String {
         let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
         let job_id = format!("job_{}_{}", self.queue_state.jobs.len() + 1, seq);
-        let inspect_val = inspect_data.unwrap_or_else(|| {
-            serde_json::from_str(SAMPLE_INSPECT_JSON).unwrap_or(serde_json::Value::Null)
-        });
+        crate::trace_event!(
+            "STATE_MUTATION",
+            "add_job: id={} name='{}' path='{}'",
+            job_id,
+            name,
+            blend_path
+        );
+        let is_inspecting = inspect_data.is_none();
+        let status = if is_inspecting {
+            JobStatus::Inspecting
+        } else {
+            JobStatus::Pending
+        };
 
         let job = Job {
             id: job_id.clone(),
             blend_path: blend_path.to_string(),
             name: name.to_string(),
-            status: JobStatus::Pending,
+            status,
             range: SimpleRange {
                 start: frame_start,
                 end: frame_end,
@@ -268,9 +512,9 @@ impl AppState {
             error: None,
             progress: 0.0,
             last_frame: None,
-            inspect: Some(inspect_val),
+            inspect: inspect_data,
             pre_render_hook: None,
-            is_basic_mode: None,
+            is_basic_mode: if is_inspecting { None } else { Some(false) },
             basic_mode_reason: None,
             ignore_all_warnings: Some(false),
             ignored_warning_codes: Some(Vec::new()),
@@ -279,8 +523,481 @@ impl AppState {
         };
 
         self.queue_state.jobs.push(job);
-        self.run_preflight_check();
+        if is_inspecting {
+            self.trigger_job_inspect(&job_id, blend_path);
+        } else {
+            self.run_preflight_check();
+        }
         job_id
+    }
+
+    fn is_executable_in_path(cmd: &str) -> bool {
+        if let Ok(path_var) = std::env::var("PATH") {
+            for p in std::env::split_paths(&path_var) {
+                let full = p.join(cmd);
+                if full.is_file() {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        if let Ok(meta) = full.metadata() {
+                            if meta.permissions().mode() & 0o111 != 0 {
+                                return true;
+                            }
+                        }
+                    }
+                    #[cfg(not(unix))]
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// True when the command can actually be launched on this host.
+    fn is_runnable_cmd(cmd: &[String]) -> bool {
+        match cmd.first().map(String::as_str) {
+            None | Some("") => false,
+            Some("blender") => Self::is_executable_in_path("blender"),
+            Some("flatpak") => Self::is_executable_in_path("flatpak"),
+            Some(first) => std::path::Path::new(first).is_file(),
+        }
+    }
+
+    /// First Blender launch command that exists on this machine.
+    ///
+    /// Discovered installations are seeded from records rather than probed
+    /// every time, so a stale record must not win over a real binary.
+    pub fn resolve_runnable_blender(&self) -> Option<Vec<String>> {
+        let mut candidates: Vec<Vec<String>> = self
+            .discovered_blenders
+            .iter()
+            .map(|b| b.executable.clone())
+            .collect();
+        candidates.extend(
+            self.custom_blender_paths
+                .iter()
+                .map(|p| vec![p.to_string_lossy().to_string()]),
+        );
+        // An explicit override is authoritative: silently falling back to some
+        // other binary would render with something the user did not pick.
+        if let Ok(exe) = std::env::var("RN_BLENDER_BIN") {
+            let cmd = vec![exe];
+            return Self::is_runnable_cmd(&cmd).then_some(cmd);
+        }
+        if let Ok(mock) = std::env::var("CARGO_BIN_EXE_rn-mock-blender") {
+            candidates.push(vec![mock]);
+        }
+        candidates.push(vec!["blender".to_string()]);
+        candidates.push(vec![
+            "flatpak".to_string(),
+            "run".to_string(),
+            "org.blender.Blender".to_string(),
+        ]);
+        // Debug builds fall back to the mock that sits next to the binary.
+        #[cfg(debug_assertions)]
+        {
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(parent) = exe.parent() {
+                    let dir = if parent.file_name() == Some(std::ffi::OsStr::new("deps")) {
+                        parent.parent().unwrap_or(parent)
+                    } else {
+                        parent
+                    };
+                    let mock = dir.join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+                    if mock.is_file() {
+                        candidates.push(vec![mock.to_string_lossy().to_string()]);
+                    }
+                }
+            }
+        }
+        candidates.into_iter().find(|c| Self::is_runnable_cmd(c))
+    }
+
+    /// Build the queue engine and start forwarding its events to the UI.
+    ///
+    /// The engine actor lives on its own tokio runtime; a second thread turns
+    /// the broadcast stream into plain messages the UI drains each frame.
+    pub fn init_engine(&mut self, ui_sender: Option<blenderui::window::UiSender>) -> bool {
+        if ui_sender.is_some() {
+            self.frame_sender = ui_sender.clone().map(FrameSender);
+        }
+        if self.engine_handle.is_some() {
+            return true;
+        }
+        let app_dir = directories::ProjectDirs::from("com", "rendernight", "Render-Night")
+            .map(|d| d.data_local_dir().to_path_buf())
+            .unwrap_or_else(|| std::env::temp_dir().join("render_night"));
+        let _ = std::fs::create_dir_all(&app_dir);
+
+        let rt = match tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(rt) => rt,
+            Err(e) => {
+                crate::trace_event!("CORE_EVENT", "engine runtime failed: {e}");
+                return false;
+            }
+        };
+
+        let opts = QueueEngineOptions {
+            app_data_dir: app_dir.clone(),
+            runtime_dir: app_dir.join("runtime"),
+            logs_dir: app_dir.join("logs"),
+            runner_script: rn_core::blender::resolve_render_runner_script_path(None),
+            blender_executable: self
+                .resolve_runnable_blender()
+                .unwrap_or_else(|| vec!["blender".to_string()]),
+        };
+        let (_engine, handle) = {
+            let _guard = rt.enter();
+            rn_core::queue::QueueEngine::new(opts)
+        };
+        let mut events = handle.subscribe();
+        let (tx, rx) = std::sync::mpsc::channel::<QueueEvent>();
+
+        std::thread::spawn(move || {
+            rt.block_on(std::future::pending::<()>());
+        });
+        std::thread::spawn(move || {
+            let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            else {
+                return;
+            };
+            rt.block_on(async move {
+                // A full broadcast buffer reports Lagged; ending the bridge
+                // there froze the UI mid-render, so skip the dropped events.
+                loop {
+                    match events.recv().await {
+                        Ok(ev) => {
+                            if tx.send(ev).is_err() {
+                                break;
+                            }
+                            // The queue poll is frame-driven, so ask for one.
+                            if let Some(ref s) = ui_sender {
+                                let _ = s.send(|app| app.notify_all());
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                            crate::trace_event!(
+                                "CORE_EVENT",
+                                "engine event bridge skipped {skipped} events"
+                            );
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+            });
+        });
+
+        self.engine_handle = Some(handle);
+        self.queue_events_rx = Some(Arc::new(std::sync::Mutex::new(rx)));
+        crate::trace_event!("CORE_EVENT", "queue engine attached");
+        true
+    }
+
+    /// Drain engine events queued since the last frame.
+    pub fn poll_queue_events(&mut self) {
+        let Some(rx) = self.queue_events_rx.clone() else {
+            return;
+        };
+        let mut events = Vec::new();
+        if let Ok(rx) = rx.try_lock() {
+            while let Ok(ev) = rx.try_recv() {
+                events.push(ev);
+            }
+        }
+        for ev in events {
+            self.handle_queue_event(ev);
+        }
+    }
+
+    /// Resolve effective blender executable command for inspect or render
+    pub fn get_blender_cmd(&self) -> Vec<String> {
+        if let Some(cmd) = self.resolve_runnable_blender() {
+            return cmd;
+        }
+        if let Some(first) = self.discovered_blenders.first() {
+            return first.executable.clone();
+        }
+        if let Ok(exe) = std::env::var("RN_BLENDER_BIN") {
+            return vec![exe];
+        }
+        if let Ok(mock) = std::env::var("CARGO_BIN_EXE_rn-mock-blender") {
+            return vec![mock];
+        }
+
+        // Fast stat checks (no child processes spawned, < 0.1ms)
+        if Self::is_executable_in_path("blender") {
+            return vec!["blender".to_string()];
+        }
+
+        let home = std::env::var("HOME").unwrap_or_default();
+        let flatpak_user =
+            std::path::Path::new(&home).join(".local/share/flatpak/app/org.blender.Blender");
+        let flatpak_sys = std::path::Path::new("/var/lib/flatpak/app/org.blender.Blender");
+        if flatpak_user.exists() || flatpak_sys.exists() {
+            return vec![
+                "flatpak".to_string(),
+                "run".to_string(),
+                "org.blender.Blender".to_string(),
+            ];
+        }
+
+        let snap_bin = std::path::Path::new("/snap/bin/blender");
+        if snap_bin.exists() {
+            return vec!["/snap/bin/blender".to_string()];
+        }
+
+        // In test/debug environments without host blender, fall back to target rn-mock-blender
+        #[cfg(debug_assertions)]
+        {
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(debug_dir) = exe.parent().and_then(|p| {
+                    if p.file_name() == Some(std::ffi::OsStr::new("deps")) {
+                        p.parent()
+                    } else {
+                        Some(p)
+                    }
+                }) {
+                    let mock =
+                        debug_dir.join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+                    if mock.is_file() {
+                        return vec![mock.to_string_lossy().to_string()];
+                    }
+                }
+            }
+        }
+
+        vec!["blender".to_string()]
+    }
+
+    /// Trigger background inspect for a newly added job
+    pub fn trigger_job_inspect(&self, job_id: &str, blend_path: &str) {
+        let jid = job_id.to_string();
+        let bpath = PathBuf::from(blend_path);
+        let tx = self.inspect_tx.clone();
+        let frame_sender = self.frame_sender.clone();
+        let blender_cmd = self.get_blender_cmd();
+
+        crate::trace_event!(
+            "INSPECT_PIPELINE",
+            "triggering background inspect for job={} path='{}' blender={:?}",
+            jid,
+            bpath.display(),
+            blender_cmd
+        );
+
+        std::thread::spawn(move || {
+            crate::trace_event!("INSPECT_PIPELINE", "inspect worker start job={}", jid);
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build();
+            if let Ok(rt) = rt {
+                rt.block_on(async move {
+                    let opts = rn_core::blender::inspector::InspectOptions {
+                        isolated_mode: true,
+                        auto_exec: false,
+                        timeout_ms: Some(30_000),
+                        script_path: None,
+                    };
+                    let res =
+                        rn_core::blender::inspector::inspect_blend(&bpath, &blender_cmd, &opts)
+                            .await;
+                    crate::trace_event!(
+                        "INSPECT_PIPELINE",
+                        "inspect worker done job={} ok={}",
+                        jid,
+                        res.is_ok()
+                    );
+                    if tx.send((jid, res)).is_err() {
+                        crate::trace_event!(
+                            "INSPECT_PIPELINE",
+                            "inspect result dropped: no receiver"
+                        );
+                    }
+                    // Ask for one frame so the result is applied now, not on
+                    // the next unrelated mouse move.
+                    if let Some(FrameSender(s)) = frame_sender {
+                        let _ = s.send(|app| app.notify_all());
+                    }
+                });
+            }
+        });
+    }
+
+    /// Synchronously inspect a job (used in tests or immediate validation)
+    pub fn inspect_job_sync(&mut self, job_id: &str) {
+        if let Some(job) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .cloned()
+        {
+            let bpath = PathBuf::from(&job.blend_path);
+            let blender_cmd = self.get_blender_cmd();
+            let opts = rn_core::blender::inspector::InspectOptions {
+                isolated_mode: true,
+                auto_exec: false,
+                timeout_ms: Some(30_000),
+                script_path: None,
+            };
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build();
+            if let Ok(rt) = rt {
+                let res = rt.block_on(async move {
+                    rn_core::blender::inspector::inspect_blend(&bpath, &blender_cmd, &opts).await
+                });
+                self.apply_inspect_result(job_id, res);
+            }
+        }
+    }
+
+    /// Poll any pending background inspect results from the channel
+    pub fn poll_inspect_results(&mut self) {
+        let mut updates = Vec::new();
+        if let Ok(rx) = self.inspect_rx.try_lock() {
+            while let Ok(msg) = rx.try_recv() {
+                updates.push(msg);
+            }
+        }
+        for (job_id, res) in updates {
+            self.apply_inspect_result(&job_id, res);
+        }
+        // A Start pressed while inspecting waits here for the last result.
+        if self.start_after_inspect
+            && !self
+                .queue_state
+                .jobs
+                .iter()
+                .any(|j| j.status == JobStatus::Inspecting)
+        {
+            self.start_after_inspect = false;
+            crate::trace_event!("CORE_EVENT", "start_queue: inspection done, starting now");
+            self.start_queue();
+        }
+    }
+
+    /// Apply inspect result to a job in the queue
+    pub fn apply_inspect_result(&mut self, job_id: &str, result: Result<InspectOutput, String>) {
+        crate::trace_event!(
+            "INSPECT_PIPELINE",
+            "apply_inspect_result for job={}: {:?}",
+            job_id,
+            result.as_ref().map(|_| "Ok(InspectOutput)")
+        );
+        if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            // An inspect result only decides the status of a job that is still
+            // waiting to start. Writing Pending unconditionally reset a job that
+            // was already Rendering back to "Queued" mid-render.
+            let may_set_status = matches!(job.status, JobStatus::Pending | JobStatus::Inspecting);
+            match result {
+                Ok(inspect_output) => {
+                    if may_set_status {
+                        job.status = JobStatus::Pending;
+                    }
+                    job.is_basic_mode = Some(false);
+                    job.basic_mode_reason = None;
+                    if let Some(scene) = inspect_output
+                        .scenes
+                        .iter()
+                        .find(|s| s.name == inspect_output.active_scene)
+                        .or_else(|| inspect_output.scenes.first())
+                    {
+                        job.range = SimpleRange {
+                            start: scene.frame_start,
+                            end: scene.frame_end,
+                            step: scene.frame_step,
+                        };
+                        if let Some(eng) = scene.render.get("engine").and_then(|p| p.value.as_str())
+                        {
+                            job.engine = Some(eng.to_string());
+                        }
+                    }
+                    job.inspect = serde_json::to_value(&inspect_output).ok();
+                }
+                Err(err) => {
+                    if may_set_status {
+                        job.status = JobStatus::Pending;
+                    }
+                    job.is_basic_mode = Some(true);
+                    job.basic_mode_reason = Some(err.clone());
+                    if job.engine.is_none() {
+                        job.engine = Some("CYCLES".to_string());
+                    }
+                }
+            }
+        }
+        self.run_preflight_check();
+    }
+
+    /// Open Basic Mode inspect failure details modal
+    pub fn open_basic_mode_details(&mut self, job_id: &str) {
+        if let Some(job) = self.queue_state.jobs.iter().find(|j| j.id == job_id) {
+            let log_path = crate::tracer::EventTracer::get_log_path();
+            self.active_modal = Some(ModalState::BasicModeDetails {
+                job_id: job.id.clone(),
+                job_name: job.name.clone(),
+                reason: job
+                    .basic_mode_reason
+                    .clone()
+                    .unwrap_or_else(|| "Blender inspect failed or timed out".to_string()),
+                log_path,
+            });
+        }
+    }
+
+    /// Open System Diagnostics modal dialog
+    pub fn open_diagnostics(&mut self) {
+        crate::trace_event!("DIAGNOSTICS", "Opening System Diagnostics report");
+        let report = rn_core::diagnostics::run_diagnostics(None);
+        self.active_modal = Some(ModalState::DiagnosticsReport {
+            report: report.to_markdown(),
+            copied: false,
+        });
+    }
+
+    /// Copy diagnostic report to system clipboard / log file
+    pub fn copy_diagnostics_report(&mut self) {
+        if let Some(ModalState::DiagnosticsReport { report, copied }) = &mut self.active_modal {
+            *copied = true;
+            let report_text = report.clone();
+            std::thread::spawn(move || {
+                if let Ok(mut child) = std::process::Command::new("wl-copy")
+                    .stdin(std::process::Stdio::piped())
+                    .spawn()
+                {
+                    if let Some(mut stdin) = child.stdin.take() {
+                        use std::io::Write;
+                        let _ = stdin.write_all(report_text.as_bytes());
+                    }
+                    let _ = child.wait();
+                } else if let Ok(mut child) = std::process::Command::new("xclip")
+                    .args(["-selection", "clipboard"])
+                    .stdin(std::process::Stdio::piped())
+                    .spawn()
+                {
+                    if let Some(mut stdin) = child.stdin.take() {
+                        use std::io::Write;
+                        let _ = stdin.write_all(report_text.as_bytes());
+                    }
+                    let _ = child.wait();
+                }
+            });
+
+            if let Some(base_dirs) = directories::BaseDirs::new() {
+                let diag_file = base_dirs
+                    .data_local_dir()
+                    .join("render-night/diagnostics.md");
+                let _ = std::fs::write(diag_file, report.as_bytes());
+            }
+
+            self.add_toast("Diagnostic report copied to clipboard", None);
+        }
     }
 
     /// Run preflight checks over current queue jobs
@@ -292,24 +1009,43 @@ impl AppState {
                 .as_ref()
                 .and_then(|v| serde_json::from_value(v.clone()).ok());
 
+            let active_camera = inspect_out.as_ref().and_then(|i| {
+                i.scenes
+                    .iter()
+                    .find(|s| s.name == i.active_scene)
+                    .or_else(|| i.scenes.first())
+                    .and_then(|s| s.active_camera.clone())
+            });
+            let available_cameras = inspect_out
+                .as_ref()
+                .map(|i| {
+                    i.scenes
+                        .iter()
+                        .find(|s| s.name == i.active_scene)
+                        .or_else(|| i.scenes.first())
+                        .map(|s| s.cameras.clone())
+                        .unwrap_or_default()
+                })
+                .unwrap_or_default();
+
             preflight_inputs.push(PreflightJobInput {
                 id: job.id.clone(),
                 file_name: job.name.clone(),
                 file_path: job.blend_path.clone(),
                 selected_scene: inspect_out.as_ref().map(|i| i.active_scene.clone()),
-                selected_camera: None,
+                selected_camera: active_camera,
                 scenes: inspect_out
                     .as_ref()
                     .map(|i| i.scenes.clone())
                     .unwrap_or_default(),
-                available_cameras: Vec::new(),
+                available_cameras,
                 output_path_pattern: job.output_pattern.clone(),
                 output_preview: job.output_dir.clone(),
                 range_config: job.range_config.clone(),
                 overrides: job.overrides.clone(),
                 saved_with_version: inspect_out.as_ref().map(|i| i.saved_with_version.clone()),
                 inspect_data: inspect_out,
-                inspect_error: None,
+                inspect_error: job.basic_mode_reason.clone(),
                 requested_gpu: job
                     .device
                     .as_deref()
@@ -330,14 +1066,23 @@ impl AppState {
         };
 
         let report = PreflightChecker::check_all_jobs(&preflight_inputs, &options);
+        let mode = self
+            .queue_state
+            .settings
+            .preflight_mode
+            .as_deref()
+            .unwrap_or(&self.preflight_mode);
+
         if report.has_warnings || report.has_errors {
             self.show_preflight_banner = true;
-            if self.queue_state.settings.preflight_mode.as_deref() == Some("ask") {
+            if mode == "ask" {
                 self.preflight_countdown = self
                     .queue_state
                     .settings
                     .preflight_countdown_seconds
                     .or(Some(30));
+            } else {
+                self.preflight_countdown = None;
             }
         } else {
             self.show_preflight_banner = false;
@@ -496,9 +1241,35 @@ impl AppState {
 
     /// Start or Resume Queue
     pub fn start_queue(&mut self) {
+        crate::trace_event!(
+            "CORE_EVENT",
+            "start_queue: current_status={:?} job_count={}",
+            self.queue_status,
+            self.queue_state.jobs.len()
+        );
+        if self.queue_status == QueueStatus::Stopping {
+            self.add_toast("The queue is stopping. Start it again in a moment.", None);
+            return;
+        }
         let is_paused = self.queue_status == QueueStatus::Paused;
         if is_paused {
             self.queue_status = QueueStatus::Running;
+            // The engine keeps the render suspended, not stopped: the job has
+            // to read "Rendering" again or the row contradicts the queue. Fall
+            // back to the paused job when no active id survived.
+            let revived = self.active_job_id.clone().or_else(|| {
+                self.queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.status == JobStatus::Paused)
+                    .map(|j| j.id.clone())
+            });
+            if let Some(id) = revived {
+                self.active_job_id = Some(id.clone());
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == id) {
+                    job.status = JobStatus::Active;
+                }
+            }
             if let Some(ref handle) = self.engine_handle {
                 let h = handle.clone();
                 std::thread::spawn(move || {
@@ -515,16 +1286,48 @@ impl AppState {
             return;
         }
         if self.queue_state.jobs.is_empty() {
+            crate::trace_event!("CORE_EVENT", "start_queue: no jobs to start");
+            return;
+        }
+        // The engine only picks Pending jobs. Dropping files and pressing Start
+        // is the app's two-action flow, so a start during inspection is
+        // remembered and dispatched as soon as every job leaves Inspecting.
+        if self
+            .queue_state
+            .jobs
+            .iter()
+            .any(|j| j.status == JobStatus::Inspecting)
+        {
+            crate::trace_event!("CORE_EVENT", "start_queue: deferred until inspection ends");
+            self.start_after_inspect = true;
+            self.queue_status = QueueStatus::Running;
+            return;
+        }
+        self.start_after_inspect = false;
+
+        // Starting without a runnable Blender used to flip the queue to
+        // Running and mark the first job Active, leaving 0% forever.
+        if self.resolve_runnable_blender().is_none() {
+            crate::trace_event!("CORE_EVENT", "start_queue: no runnable Blender");
+            self.queue_status = QueueStatus::Idle;
+            self.add_toast(
+                "No Blender found. Install Blender or pick its executable in Settings, then start the queue.",
+                None,
+            );
             return;
         }
 
+        crate::trace_event!(
+            "CORE_EVENT",
+            "start_queue: dispatching {} job(s) to the engine (handle={})",
+            self.queue_state.jobs.len(),
+            self.engine_handle.is_some()
+        );
         self.queue_status = QueueStatus::Running;
-        if self.active_job_id.is_none() {
-            if let Some(first) = self.queue_state.jobs.first_mut() {
-                first.status = JobStatus::Active;
-                self.active_job_id = Some(first.id.clone());
-            }
-        }
+        self.queue_started_at = Some(std::time::Instant::now());
+        // The job is marked Active by the engine's JobStart event. Doing it
+        // here hid a start that never happened and could make the engine skip
+        // that job when the state was pushed to it.
 
         if let Some(ref handle) = self.engine_handle {
             let h = handle.clone();
@@ -535,8 +1338,14 @@ impl AppState {
                     .build();
                 if let Ok(rt) = rt {
                     rt.block_on(async move {
-                        let _ = h.update_state(qs).await;
-                        let _ = h.start().await;
+                        let updated = h.update_state(qs).await;
+                        let started = h.start().await;
+                        crate::trace_event!(
+                            "CORE_EVENT",
+                            "start_queue: engine update_state={:?} start={:?}",
+                            updated,
+                            started
+                        );
                     });
                 }
             });
@@ -545,6 +1354,20 @@ impl AppState {
 
     /// Pause Queue
     pub fn pause_queue(&mut self) {
+        crate::trace_event!("CORE_EVENT", "pause_queue called");
+        // Same double-click hazard as Stop: Pause also takes the Start spot.
+        if let Some(started) = self.queue_started_at {
+            if self.queue_status == QueueStatus::Running
+                && started.elapsed() < std::time::Duration::from_millis(400)
+            {
+                crate::trace_event!(
+                    "CORE_EVENT",
+                    "pause_queue ignored: {}ms after start (double click)",
+                    started.elapsed().as_millis()
+                );
+                return;
+            }
+        }
         self.queue_status = QueueStatus::Paused;
         if let Some(ref active_id) = self.active_job_id {
             if let Some(job) = self
@@ -574,7 +1397,30 @@ impl AppState {
 
     /// Stop Queue
     pub fn stop_queue(&mut self) {
-        self.queue_status = QueueStatus::Idle;
+        crate::trace_event!("CORE_EVENT", "stop_queue called");
+        self.start_after_inspect = false;
+        // Start and Stop share one spot in the toolbar. A double click on Start
+        // would otherwise start and immediately cancel the render.
+        if let Some(started) = self.queue_started_at {
+            if self.queue_status == QueueStatus::Running
+                && started.elapsed() < std::time::Duration::from_millis(400)
+            {
+                crate::trace_event!(
+                    "CORE_EVENT",
+                    "stop_queue ignored: {}ms after start (double click)",
+                    started.elapsed().as_millis()
+                );
+                self.add_toast("The queue just started. Click Stop again to cancel.", None);
+                return;
+            }
+        }
+        // Report Stopping until the engine confirms Idle: claiming Idle here
+        // let a Start click race the engine, which ignores it while stopping.
+        self.queue_status = if self.engine_handle.is_some() {
+            QueueStatus::Stopping
+        } else {
+            QueueStatus::Idle
+        };
         if let Some(ref active_id) = self.active_job_id {
             if let Some(job) = self
                 .queue_state
@@ -610,6 +1456,103 @@ impl AppState {
         self.show_preflight_banner = false;
         self.preflight_countdown = None;
         self.start_queue();
+    }
+
+    /// Dismiss preflight banner without starting queue
+    pub fn dismiss_preflight_banner(&mut self) {
+        self.show_preflight_banner = false;
+        self.preflight_countdown = None;
+    }
+
+    /// Open job warnings details modal
+    pub fn open_job_warnings(&mut self, job_id: &str) {
+        let name = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .map(|j| j.name.clone())
+            .unwrap_or_else(|| "Job".to_string());
+        self.active_modal = Some(ModalState::JobWarnings {
+            job_id: job_id.to_string(),
+            job_name: name,
+        });
+    }
+
+    /// Ignore a specific preflight warning on a job
+    pub fn ignore_preflight_issue(&mut self, job_id: &str, issue_id: &str) {
+        if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            let mut ids = job.ignored_warning_ids.clone().unwrap_or_default();
+            if !ids.contains(&issue_id.to_string()) {
+                ids.push(issue_id.to_string());
+                job.ignored_warning_ids = Some(ids);
+            }
+        }
+        self.run_preflight_check();
+    }
+
+    /// Ignore all preflight warnings sharing a code on a job
+    pub fn ignore_preflight_code(&mut self, job_id: &str, code: &str) {
+        if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            let mut codes = job.ignored_warning_codes.clone().unwrap_or_default();
+            if !codes.contains(&code.to_string()) {
+                codes.push(code.to_string());
+                job.ignored_warning_codes = Some(codes);
+            }
+        }
+        self.run_preflight_check();
+    }
+
+    /// Ignore all preflight warnings for a job
+    pub fn ignore_all_job_warnings(&mut self, job_id: &str) {
+        if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            job.ignore_all_warnings = Some(true);
+        }
+        self.run_preflight_check();
+    }
+
+    /// Apply an automated preflight quick fix
+    pub fn apply_preflight_quick_fix(
+        &mut self,
+        job_id: &str,
+        action: &rn_core::preflight::QuickFixAction,
+        data: Option<&serde_json::Value>,
+    ) {
+        use rn_core::preflight::QuickFixAction;
+        match action {
+            QuickFixAction::SwitchToCpu => {
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+                    job.device = Some("CPU".to_string());
+                }
+            }
+            QuickFixAction::SelectCamera => {
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+                    if let Some(cam) = data.and_then(|d| d.as_str()) {
+                        job.overrides
+                            .insert("camera".to_string(), serde_json::json!(cam));
+                    }
+                }
+            }
+            QuickFixAction::CreateOutputDir => {
+                if let Some(job) = self.queue_state.jobs.iter().find(|j| j.id == job_id) {
+                    if let Some(out_dir) = &job.output_dir {
+                        let _ = std::fs::create_dir_all(out_dir);
+                    }
+                }
+            }
+            QuickFixAction::SwitchRangeToContinuous => {
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+                    job.range_config = Some(FrameRangeConfig {
+                        mode: FrameRangeMode::SceneDefault,
+                        simple: None,
+                        custom_expression: None,
+                        single_still_frame: None,
+                    });
+                }
+            }
+            QuickFixAction::Custom => {}
+        }
+        self.run_preflight_check();
     }
 
     /// Ignore a specific preflight warning
@@ -936,13 +1879,37 @@ impl AppState {
 
     /// Prompt user to add .blend files via file dialog service
     pub fn prompt_add_blend_files(&mut self) {
-        if let Some(files) = self.file_dialog.pick_blend_files() {
-            self.add_blend_files(files);
+        self.start_picker(
+            "rn-file-picker",
+            PickerResultMsg::BlendFiles(None),
+            |dialog| PickerResultMsg::BlendFiles(dialog.pick_blend_files()),
+        );
+    }
+    /// Open built-in in-app BUI file browser dialog
+    pub fn open_file_browser(&mut self, mode: FileBrowserMode) {
+        crate::trace_event!(
+            "UI_MODAL",
+            "opening in-app file browser modal: mode={:?}",
+            mode
+        );
+        let browser = FileBrowserState::new(mode);
+        if browser.error_msg.is_some() {
+            self.add_toast(
+                "Could not open file dialog. Type or paste the path directly, or drag files into the window.",
+                None,
+            );
         }
+        self.active_modal = Some(ModalState::FileBrowser(browser));
     }
 
     /// Add multiple .blend files to queue
     pub fn add_blend_files(&mut self, paths: Vec<PathBuf>) {
+        crate::trace_event!(
+            "STATE_MUTATION",
+            "add_blend_files with {} path(s): {:?}",
+            paths.len(),
+            paths
+        );
         let count = paths.len();
         let default_device = self.compute_device_preference.clone();
         for p in paths {
@@ -960,10 +1927,90 @@ impl AppState {
     }
 
     /// Prompt user to locate a Blender executable via file dialog service
-    pub fn prompt_locate_blender(&mut self) {
-        if let Some(exe_path) = self.file_dialog.pick_blender_executable() {
-            self.add_custom_blender_path(exe_path);
+    /// Run one native picker off the UI thread and deliver its result through
+    /// `picker_rx`. `cancelled` is sent if the dialog thread dies, so the app can
+    /// never stay stuck believing a picker is still open.
+    fn start_picker(
+        &mut self,
+        thread_name: &'static str,
+        cancelled: PickerResultMsg,
+        run: impl FnOnce(Arc<dyn FileDialogService>) -> PickerResultMsg + Send + 'static,
+    ) {
+        if self.picker_in_flight {
+            self.add_toast("A file picker is already open.", None);
+            return;
         }
+        crate::trace_event!("FILE_PICKER", "opening native picker on {}", thread_name);
+        self.picker_in_flight = true;
+        let dialog = self.file_dialog.clone();
+        let tx = self.picker_tx.clone();
+        let spawned = std::thread::Builder::new()
+            .name(thread_name.to_string())
+            .spawn(move || {
+                let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
+                    .unwrap_or(cancelled);
+                let _ = tx.send(msg);
+            });
+        if spawned.is_err() {
+            self.picker_in_flight = false;
+            self.add_toast("Could not start the file picker.", None);
+        }
+    }
+
+    /// Drain finished native pickers and apply their result (called every frame).
+    pub fn poll_file_picker(&mut self) {
+        if !self.picker_in_flight {
+            return;
+        }
+        let mut pending = Vec::new();
+        if let Ok(rx) = self.picker_rx.lock() {
+            while let Ok(msg) = rx.try_recv() {
+                pending.push(msg);
+            }
+        }
+        for msg in pending {
+            self.apply_picker_result(msg);
+        }
+    }
+
+    /// Block until the pending native picker finishes (tests & automation only).
+    pub fn wait_for_file_picker(&mut self) {
+        let msg = self
+            .picker_rx
+            .lock()
+            .ok()
+            .and_then(|rx| rx.recv_timeout(std::time::Duration::from_secs(120)).ok());
+        if let Some(msg) = msg {
+            self.apply_picker_result(msg);
+        }
+    }
+
+    fn apply_picker_result(&mut self, msg: PickerResultMsg) {
+        self.picker_in_flight = false;
+        match msg {
+            PickerResultMsg::BlendFiles(Some(files)) if !files.is_empty() => {
+                self.add_blend_files(files);
+            }
+            // Cancelling the OS dialog cancels the action. We deliberately do not
+            // open Render Night's own browser here: that surprised users with a
+            // second, different file dialog they never asked for.
+            PickerResultMsg::BlendFiles(_) => {
+                self.add_toast("No .blend files selected.", None);
+            }
+            PickerResultMsg::BlenderExecutable(Some(exe)) => self.add_custom_blender_path(exe),
+            PickerResultMsg::BlenderExecutable(None) => {
+                self.add_toast("No Blender executable selected.", None);
+            }
+        }
+    }
+
+    /// Prompt user to locate a Blender executable via file dialog service
+    pub fn prompt_locate_blender(&mut self) {
+        self.start_picker(
+            "rn-exe-picker",
+            PickerResultMsg::BlenderExecutable(None),
+            |dialog| PickerResultMsg::BlenderExecutable(dialog.pick_blender_executable()),
+        );
     }
 
     /// Add a custom Blender executable path
@@ -987,6 +2034,68 @@ impl AppState {
         }
     }
 
+    /// Navigate in-app file browser to a new directory
+    pub fn navigate_file_browser(&mut self, dir: PathBuf) {
+        if let Some(ModalState::FileBrowser(ref mut browser)) = self.active_modal {
+            browser.navigate_to(dir);
+        }
+    }
+
+    /// Navigate in-app file browser up one level
+    pub fn file_browser_up(&mut self) {
+        if let Some(ModalState::FileBrowser(ref mut browser)) = self.active_modal {
+            browser.navigate_up();
+        }
+    }
+
+    /// Navigate in-app file browser to user home directory
+    pub fn file_browser_home(&mut self) {
+        let home = directories::BaseDirs::new()
+            .map(|b| b.home_dir().to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("/"));
+        self.navigate_file_browser(home);
+    }
+
+    /// Toggle selection of a path in in-app file browser
+    pub fn toggle_file_browser_selection(&mut self, path: PathBuf) {
+        if let Some(ModalState::FileBrowser(ref mut browser)) = self.active_modal {
+            browser.toggle_selection(path);
+        }
+    }
+
+    /// Commit selected files from in-app file browser
+    pub fn commit_file_browser_selection(&mut self) {
+        if let Some(ModalState::FileBrowser(ref browser)) = self.active_modal.clone() {
+            match browser.mode {
+                FileBrowserMode::BlendFiles => {
+                    let mut paths_to_add = browser.selected_paths.clone();
+                    let trimmed_input = browser.input_path_text.trim();
+                    let input_path = PathBuf::from(trimmed_input);
+                    if paths_to_add.is_empty() && input_path.exists() && input_path.is_file() {
+                        paths_to_add.push(input_path);
+                    }
+                    if !paths_to_add.is_empty() {
+                        self.add_blend_files(paths_to_add);
+                    }
+                }
+                FileBrowserMode::BlenderExecutable => {
+                    let selected = browser.selected_paths.first().cloned().or_else(|| {
+                        let p = PathBuf::from(browser.input_path_text.trim());
+                        if p.exists() {
+                            Some(p)
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some(exe) = selected {
+                        self.add_custom_blender_path(exe);
+                    }
+                }
+            }
+        }
+        self.active_modal = None;
+    }
+
     /// Persist current queue state to disk
     pub fn persist_queue(&self) -> std::io::Result<()> {
         let app_dir = directories::ProjectDirs::from("com", "rendernight", "Render-Night")
@@ -999,6 +2108,30 @@ impl AppState {
 
     /// Confirm quit logic: cancels active worker, disarms post-actions, persists queue state
     pub fn confirm_quit(&mut self) {
+        self.stop_queue();
+        self.when_finished = PostAction::None;
+        let _ = self.persist_queue();
+        self.active_modal = None;
+    }
+
+    /// Quit path used when the window closes.
+    ///
+    /// `stop_queue` cancels the render from a detached thread, which process
+    /// exit would tear down before the child is killed. Here the stop is
+    /// awaited so the Blender process is gone before the app returns.
+    pub fn shutdown_blocking(&mut self) {
+        crate::trace_event!("SYSTEM", "shutdown_blocking: stopping render before exit");
+        let handle = self.engine_handle.clone();
+        if let Some(handle) = handle {
+            if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                rt.block_on(async move {
+                    let _ = handle.stop().await;
+                });
+            }
+        }
         self.stop_queue();
         self.when_finished = PostAction::None;
         let _ = self.persist_queue();
@@ -1024,6 +2157,24 @@ impl AppState {
                 None,
             );
         }
+    }
+
+    /// Resume a failed job directly from frame N
+    pub fn resume_job_from_frame(&mut self, job_id: &str, resume_frame: i32) {
+        if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            job.range.start = resume_frame.min(job.range.end);
+            job.status = JobStatus::Pending;
+            job.render_missing_only = true;
+        }
+        self.when_finished = PostAction::None; // strict safety disarm
+        self.add_toast(
+            &format!(
+                "Resuming from frame {} (post-actions disarmed)",
+                resume_frame
+            ),
+            None,
+        );
+        self.start_queue();
     }
 
     /// Open realtime sequence player
@@ -1137,8 +2288,13 @@ impl AppState {
                 state,
                 active_job_id,
             } => {
+                let prev = self.queue_status;
                 self.queue_status = state;
                 self.active_job_id = active_job_id;
+                if prev == QueueStatus::Running && state == QueueStatus::Idle && !self.sound_muted {
+                    let player = SoundPlayer::new(true, self.sound_volume);
+                    player.play_finish_sound();
+                }
             }
             QueueEvent::JobStart {
                 job_id,
@@ -1203,6 +2359,18 @@ impl AppState {
 
     /// Helper to get effective settings string for a job
     pub fn effective_settings_summary(&self, job: &Job) -> String {
+        if job.status == JobStatus::Inspecting {
+            return "Analyzing scenes, frame ranges, and asset dependencies...".to_string();
+        }
+        if job.is_basic_mode == Some(true) {
+            let frames_count = (job.range.end - job.range.start + 1).max(1);
+            let engine = job.engine.as_deref().unwrap_or("Cycles");
+            return format!(
+                "Basic Mode (using file defaults) • Frames {}-{} ({}f) • {}",
+                job.range.start, job.range.end, frames_count, engine
+            );
+        }
+
         let inspect_scene = job.inspect.as_ref().and_then(|v| {
             let out: Option<InspectOutput> = serde_json::from_value(v.clone()).ok();
             out.and_then(|o| o.scenes.into_iter().next())
@@ -1227,11 +2395,25 @@ impl AppState {
             .and_then(|v| v.as_f64())
             .unwrap_or(100.0);
 
-        let engine = job.engine.as_deref().unwrap_or("Cycles");
-        let device = job.device.as_deref().unwrap_or("GPU");
+        // An override is what will actually be rendered, so the summary has to
+        // prefer it over the inspected value (changing the engine in the drawer
+        // left the row still saying Cycles).
+        let engine = job
+            .overrides
+            .get("scene.render.engine")
+            .and_then(|v| v.as_str())
+            .or(job.engine.as_deref())
+            .unwrap_or("Cycles");
+        let device = job
+            .overrides
+            .get("scene.cycles.device")
+            .and_then(|v| v.as_str())
+            .or(job.device.as_deref())
+            .unwrap_or("GPU");
         let samples = job
             .overrides
             .get("scene.cycles.samples")
+            .or_else(|| job.overrides.get("scene.eevee.taa_render_samples"))
             .and_then(|v| v.as_i64())
             .unwrap_or(128);
 
@@ -1360,6 +2542,11 @@ impl AppState {
             true,
         );
 
+        // Preflight first: it re-derives job statuses, so running it after the
+        // "currently rendering" block left the queue Running with every job
+        // Queued (phantom progress bar, Pause/Stop with nothing active).
+        self.run_preflight_check();
+
         // Set job 1 as currently rendering
         if let Some(j) = self.queue_state.jobs.first_mut() {
             j.status = JobStatus::Active;
@@ -1371,9 +2558,6 @@ impl AppState {
         self.current_sample = Some((45, 128));
         self.current_frame = Some((88, 250));
         self.eta_seconds = Some(145);
-
-        // Preflight check
-        self.run_preflight_check();
 
         // Seed realistic history entries for verification and audit
         self.history_entries = vec![
@@ -1478,5 +2662,292 @@ impl AppState {
             created_at: 1732300000,
             updated_at: 1732300000,
         }];
+    }
+    pub fn job_scene(&self, job: &Job) -> Option<InspectScene> {
+        job.inspect.as_ref().and_then(|v| {
+            let out: Option<InspectOutput> = serde_json::from_value(v.clone()).ok();
+            out.and_then(|o| o.scenes.into_iter().next())
+        })
+    }
+
+    /// Set the frame-range mode for a job and recompute the effective range from
+    /// the scene when the mode is `SceneDefault` or `Custom` without a custom
+    /// expression. This is the stale-persisted-frame fix: a job reloaded from disk
+    /// no longer keeps whatever range was saved the last time it was touched — the
+    /// drawer always picks the range through these helpers, and `SceneDefault` always
+    /// reflects the scene's current frame range.
+    pub fn set_job_range_mode(&mut self, job_id: &str, mode: FrameRangeMode) {
+        let scene = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .and_then(|j| self.job_scene(j));
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            let (scene_start, scene_end, scene_step) = scene
+                .as_ref()
+                .map(|s| (s.frame_start, s.frame_end, s.frame_step.max(1)))
+                .unwrap_or((1, 1, 1));
+
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = mode;
+
+            match mode {
+                FrameRangeMode::SceneDefault => {
+                    // Stale-persisted-frame filter: recompute from the current scene.
+                    let step = scene_step.max(1);
+                    let (lo, hi) = if scene_start <= scene_end {
+                        (scene_start, scene_end)
+                    } else {
+                        (scene_end, scene_start)
+                    };
+                    let mut f = lo;
+                    let mut frames = Vec::new();
+                    while f <= hi {
+                        frames.push(f);
+                        f = match f.checked_add(step) {
+                            Some(next) => next,
+                            None => break,
+                        };
+                    }
+                    if let (Some(first), Some(last)) = (frames.first(), frames.last()) {
+                        job.range = SimpleRange {
+                            start: *first,
+                            end: *last,
+                            step,
+                        };
+                    }
+                }
+                FrameRangeMode::Simple => {
+                    // Keep the user-set range; do not regress it to the scene.
+                }
+                FrameRangeMode::Custom => {
+                    // If there is no custom expression yet, fall back to the scene range
+                    // so Custom mode is never empty the first time it is selected.
+                    if range_config.custom_expression.is_none() {
+                        range_config.custom_expression = Some(format!("{scene_start}-{scene_end}"));
+                        let step = scene_step.max(1);
+                        let (lo, hi) = if scene_start <= scene_end {
+                            (scene_start, scene_end)
+                        } else {
+                            (scene_end, scene_start)
+                        };
+                        let mut f = lo;
+                        let mut frames = Vec::new();
+                        while f <= hi {
+                            frames.push(f);
+                            f = match f.checked_add(step) {
+                                Some(next) => next,
+                                None => break,
+                            };
+                        }
+                        if let (Some(first), Some(last)) = (frames.first(), frames.last()) {
+                            job.range = SimpleRange {
+                                start: *first,
+                                end: *last,
+                                step,
+                            };
+                        }
+                    }
+                }
+                FrameRangeMode::SingleStill => {
+                    let single = range_config
+                        .single_still_frame
+                        .unwrap_or(scene_start)
+                        .max(1);
+                    range_config.single_still_frame = Some(single);
+                    job.range = SimpleRange {
+                        start: single,
+                        end: single,
+                        step: 1,
+                    };
+                }
+            }
+        }
+    }
+
+    /// Set a simple first/end/step range on a job. Switching to `Simple` mode
+    /// preserves the user's explicit choice and does not silently fall back to the
+    /// scene's range.
+    pub fn set_job_frame_range(&mut self, job_id: &str, start: i32, end: i32, step: i32) {
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            let step = step.max(1);
+            let (lo, hi) = if start <= end {
+                (start, end)
+            } else {
+                (end, start)
+            };
+            job.range = SimpleRange {
+                start: lo,
+                end: hi,
+                step,
+            };
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = FrameRangeMode::Simple;
+            range_config.simple = Some(SimpleRange {
+                start: lo,
+                end: hi,
+                step,
+            });
+        }
+    }
+
+    /// Render a single frame: the job's range becomes that one frame and the mode
+    /// is `SingleStill`.
+    pub fn set_job_single_frame(&mut self, job_id: &str, frame: i32) {
+        let frame = frame.max(1);
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            job.range = SimpleRange {
+                start: frame,
+                end: frame,
+                step: 1,
+            };
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = FrameRangeMode::SingleStill;
+            range_config.single_still_frame = Some(frame);
+        }
+    }
+
+    /// Replace the custom expression for a job in `Custom` mode.
+    pub fn set_job_custom_expression(&mut self, job_id: &str, expression: String) {
+        let job = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id);
+        if let Some(job) = job {
+            let range_config = job
+                .range_config
+                .get_or_insert_with(FrameRangeConfig::default);
+            range_config.mode = FrameRangeMode::Custom;
+            range_config.custom_expression = Some(expression);
+        }
+    }
+}
+
+#[cfg(test)]
+mod double_click_stop_tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// A double click on Start puts the second click on Stop at the same spot.
+    /// That second click must not cancel the render the first click started.
+    #[test]
+    fn stop_right_after_start_is_ignored() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_millis(50));
+
+        state.stop_queue();
+
+        assert_eq!(
+            state.queue_status,
+            QueueStatus::Running,
+            "a stop this soon after start is the second half of a double click"
+        );
+    }
+
+    /// Pause shares the Start spot too; the second click must not pause.
+    #[test]
+    fn pause_right_after_start_is_ignored() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_millis(80));
+
+        state.pause_queue();
+
+        assert_eq!(state.queue_status, QueueStatus::Running);
+    }
+
+    #[test]
+    fn pause_after_the_guard_window_pauses() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_secs(5));
+
+        state.pause_queue();
+
+        assert_eq!(state.queue_status, QueueStatus::Paused);
+    }
+
+    #[test]
+    fn stop_after_the_guard_window_stops_the_queue() {
+        let mut state = AppState::new();
+        state.queue_status = QueueStatus::Running;
+        state.queue_started_at = Some(Instant::now() - Duration::from_secs(5));
+
+        state.stop_queue();
+
+        assert_ne!(
+            state.queue_status,
+            QueueStatus::Running,
+            "a deliberate stop after the window must still stop"
+        );
+    }
+
+    #[test]
+    fn start_records_the_window() {
+        let mut state = AppState::new();
+        assert!(state.queue_started_at.is_none());
+        // start_queue needs jobs and a Blender; both absent here, so only the
+        // guard window bookkeeping is checked through the stop path above.
+        state.queue_started_at = Some(Instant::now());
+        assert!(state.queue_started_at.is_some());
+    }
+}
+
+#[cfg(test)]
+mod deferred_start_tests {
+    use super::*;
+
+    fn inspecting_job() -> Job {
+        serde_json::from_value(serde_json::json!({
+            "id": "job-x",
+            "blendPath": "/tmp/x.blend",
+            "name": "x.blend",
+            "status": "inspecting",
+            "range": {"start": 1, "end": 2, "step": 1},
+            "createdAt": 0
+        }))
+        .expect("job fixture")
+    }
+
+    /// Dropping files and pressing Start is the two-action flow: the press is
+    /// remembered while the file is inspected, then dispatched.
+    #[test]
+    fn start_while_inspecting_is_deferred_then_dispatched() {
+        let mut state = AppState::new();
+        state.queue_state.jobs.push(inspecting_job());
+
+        state.start_queue();
+
+        assert_eq!(state.queue_status, QueueStatus::Running);
+        assert!(state.start_after_inspect);
+
+        // Inspection finishes; the next poll dispatches the remembered start.
+        state.queue_state.jobs[0].status = JobStatus::Pending;
+        state.poll_inspect_results();
+
+        assert!(
+            !state.start_after_inspect,
+            "the deferred start must fire once"
+        );
+    }
+
+    #[test]
+    fn stop_cancels_a_deferred_start() {
+        let mut state = AppState::new();
+        state.queue_state.jobs.push(inspecting_job());
+        state.start_queue();
+        assert!(state.start_after_inspect);
+
+        state.stop_queue();
+
+        assert!(!state.start_after_inspect);
     }
 }

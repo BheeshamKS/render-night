@@ -1,0 +1,11 @@
+{
+  "sbb": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers":7777777777777777777777777777777777": [
+            { "identifier": "CYCLme": "GPU Compute" }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "activeCameri": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayerw":R80"

@@ -1,0 +1,10 @@
+{
+  "scenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "Scene",
+  "scenes": [
+    {
+      "namenu": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["Vie

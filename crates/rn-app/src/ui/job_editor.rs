@@ -4,14 +4,15 @@
 use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
+use blenderui::window::{Context, WeakEntity};
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
-use crate::state::AppState;
+use crate::AppView;
 use rn_core::schemas::inspect::{InspectOutput, RnaPropertyMeta};
 use rn_core::schemas::queue_state::Job;
 
-pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Div {
+pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element::Div {
     let inspect_scene = job.inspect.as_ref().and_then(|v| {
         let out: Option<InspectOutput> = serde_json::from_value(v.clone()).ok();
         out.and_then(|o| o.scenes.into_iter().next())
@@ -26,6 +27,11 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
         .to_string();
 
     let is_cycles = current_engine.to_uppercase().contains("CYCLES");
+    let job_id = job.id.clone();
+    let weak = cx.weak_entity();
+    let range_start = job.range.start;
+    let range_end = job.range.end;
+    let range_step = job.range.step;
 
     let current_device = job
         .overrides
@@ -86,7 +92,6 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
         .border_color(theme::BORDER)
         .flex()
         .flex_col()
-        .overflow_y_scroll()
         // Header
         .child(
             div()
@@ -109,12 +114,24 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
                             .child("Job Settings"),
                     ),
                 )
-                .child(Button().child("Close")),
+                .child(
+                    Button()
+                        .id("btn-close-editor")
+                        .child("Close")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.close_editor();
+                            cx.notify();
+                        })),
+                ),
         )
-        // Scrollable settings body
+        // Scrollable settings body. `flex_1` + `min_h(0)` keeps the scroller
+        // bounded by the panel; without it the content grows past the window
+        // and the bottom of ALL SETTINGS is unreachable.
         .child(
             div()
                 .flex_1()
+                .min_h(px(0.0))
+                .overflow_y_scroll()
                 .p(px(14.0))
                 .flex()
                 .flex_col()
@@ -152,9 +169,26 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
                         )
                         // Render Engine
                         .child(render_setting_row(
+                            weak,
+                            &job_id,
+                            "scene.render.engine",
                             "Render Engine",
                             job.overrides.contains_key("scene.render.engine"),
                             Dropdown()
+                                .id("dd-job-engine")
+                                .on_change({
+                                    let j = job_id.clone();
+                                    cx.listener(
+                                        move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            this.state.set_job_override(
+                                                &j,
+                                                "scene.render.engine",
+                                                serde_json::json!(e.value),
+                                            );
+                                            cx.notify();
+                                        },
+                                    )
+                                })
                                 .child(option().value("CYCLES").selected(is_cycles).child("Cycles"))
                                 .child(
                                     option()
@@ -166,9 +200,26 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
                         ))
                         // Compute Device
                         .child(render_setting_row(
+                            weak,
+                            &job_id,
+                            "scene.cycles.device",
                             "Compute Device",
                             job.overrides.contains_key("scene.cycles.device"),
                             Dropdown()
+                                .id("dd-job-device")
+                                .on_change({
+                                    let j = job_id.clone();
+                                    cx.listener(
+                                        move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            this.state.set_job_override(
+                                                &j,
+                                                "scene.cycles.device",
+                                                serde_json::json!(e.value),
+                                            );
+                                            cx.notify();
+                                        },
+                                    )
+                                })
                                 .child(
                                     option()
                                         .value("GPU")
@@ -224,25 +275,86 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
                                         .flex_row()
                                         .items_center()
                                         .gap(px(6.0))
-                                        .child(NumberField().value(res_x.to_string()))
+                                        .child({
+                                            let j = job_id.clone();
+                                            NumberField()
+                                                .id("num-res-x")
+                                                .value(res_x.to_string())
+                                                .on_change(cx.listener(
+                                                    move |this,
+                                                          e: &blenderui::events::ChangeEvent,
+                                                          _w,
+                                                          cx| {
+                                                        if let Ok(v) = e.value.trim().parse::<u64>()
+                                                        {
+                                                            this.state.set_job_override(
+                                                                &j,
+                                                                "scene.render.resolution_x",
+                                                                serde_json::json!(v),
+                                                            );
+                                                            cx.notify();
+                                                        }
+                                                    },
+                                                ))
+                                        })
                                         .child(
                                             span()
                                                 .text_xs()
                                                 .text_color(theme::TEXT_MUTED)
                                                 .child("×"),
                                         )
-                                        .child(NumberField().value(res_y.to_string())),
+                                        .child({
+                                            let j = job_id.clone();
+                                            NumberField()
+                                                .id("num-res-y")
+                                                .value(res_y.to_string())
+                                                .on_change(cx.listener(
+                                                    move |this,
+                                                          e: &blenderui::events::ChangeEvent,
+                                                          _w,
+                                                          cx| {
+                                                        if let Ok(v) = e.value.trim().parse::<u64>()
+                                                        {
+                                                            this.state.set_job_override(
+                                                                &j,
+                                                                "scene.render.resolution_y",
+                                                                serde_json::json!(v),
+                                                            );
+                                                            cx.notify();
+                                                        }
+                                                    },
+                                                ))
+                                        }),
                                 ),
                         )
                         // Resolution Percentage
                         .child(render_setting_row(
+                            weak,
+                            &job_id,
+                            "scene.render.resolution_percentage",
                             "Resolution Scale %",
                             job.overrides
                                 .contains_key("scene.render.resolution_percentage"),
-                            NumberSlider()
-                                .min(25.0)
-                                .max(200.0)
-                                .value(res_pct.to_string()),
+                            {
+                                let j = job_id.clone();
+                                NumberSlider()
+                                    .id("slider-res-pct")
+                                    .min(25.0)
+                                    .max(200.0)
+                                    .value(res_pct.to_string())
+                                    .on_change(cx.listener(
+                                        move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            if let Ok(v) = e.value.trim().parse::<f64>() {
+                                                this.state.set_job_override(
+                                                    &j,
+                                                    "scene.render.resolution_percentage",
+                                                    serde_json::json!(v.round() as i64),
+                                                );
+                                                cx.notify();
+                                            }
+                                        },
+                                    ))
+                            },
                         ))
                         // Frame Range (Start, End, Step)
                         .child(
@@ -263,38 +375,151 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
                                         .flex_row()
                                         .items_center()
                                         .gap(px(6.0))
-                                        .child(NumberField().value(job.range.start.to_string()))
+                                        .child({
+                                            let j = job_id.clone();
+                                            NumberField()
+                                                .id("num-range-start")
+                                                .value(range_start.to_string())
+                                                .on_change(cx.listener(
+                                                    move |this,
+                                                          e: &blenderui::events::ChangeEvent,
+                                                          _w,
+                                                          cx| {
+                                                        if let Ok(v) = e.value.trim().parse::<i32>()
+                                                        {
+                                                            this.state.set_job_frame_range(
+                                                                &j,
+                                                                v,
+                                                                range_end,
+                                                                range_step,
+                                                            );
+                                                            cx.notify();
+                                                        }
+                                                    },
+                                                ))
+                                        })
                                         .child(
                                             span()
                                                 .text_xs()
                                                 .text_color(theme::TEXT_MUTED)
                                                 .child(".."),
                                         )
-                                        .child(NumberField().value(job.range.end.to_string()))
+                                        .child({
+                                            let j = job_id.clone();
+                                            NumberField()
+                                                .id("num-range-end")
+                                                .value(range_end.to_string())
+                                                .on_change(cx.listener(
+                                                    move |this,
+                                                          e: &blenderui::events::ChangeEvent,
+                                                          _w,
+                                                          cx| {
+                                                        if let Ok(v) = e.value.trim().parse::<i32>()
+                                                        {
+                                                            this.state.set_job_frame_range(
+                                                                &j,
+                                                                range_start,
+                                                                v,
+                                                                range_step,
+                                                            );
+                                                            cx.notify();
+                                                        }
+                                                    },
+                                                ))
+                                        })
                                         .child(
                                             span()
                                                 .text_xs()
                                                 .text_color(theme::TEXT_MUTED)
                                                 .child("+"),
                                         )
-                                        .child(NumberField().value("1")),
+                                        .child({
+                                            let j = job_id.clone();
+                                            NumberField()
+                                                .id("num-range-step")
+                                                .value(range_step.to_string())
+                                                .on_change(cx.listener(
+                                                    move |this,
+                                                          e: &blenderui::events::ChangeEvent,
+                                                          _w,
+                                                          cx| {
+                                                        if let Ok(v) = e.value.trim().parse::<i32>()
+                                                        {
+                                                            this.state.set_job_frame_range(
+                                                                &j,
+                                                                range_start,
+                                                                range_end,
+                                                                v,
+                                                            );
+                                                            cx.notify();
+                                                        }
+                                                    },
+                                                ))
+                                        }),
                                 ),
                         )
                         // Samples (Engine-specific)
                         .child(render_setting_row(
+                            weak,
+                            &job_id,
+                            if is_cycles {
+                                "scene.cycles.samples"
+                            } else {
+                                "scene.eevee.taa_render_samples"
+                            },
                             if is_cycles {
                                 "Cycles Render Samples"
                             } else {
                                 "EEVEE TAA Samples"
                             },
                             job.overrides.contains_key("scene.cycles.samples"),
-                            NumberField().value(samples.to_string()),
+                            {
+                                let j = job_id.clone();
+                                let key = if is_cycles {
+                                    "scene.cycles.samples"
+                                } else {
+                                    "scene.eevee.taa_render_samples"
+                                };
+                                NumberField()
+                                    .id("num-samples")
+                                    .value(samples.to_string())
+                                    .on_change(cx.listener(
+                                        move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            if let Ok(v) = e.value.trim().parse::<i64>() {
+                                                this.state.set_job_override(
+                                                    &j,
+                                                    key,
+                                                    serde_json::json!(v),
+                                                );
+                                                cx.notify();
+                                            }
+                                        },
+                                    ))
+                            },
                         ))
                         // Output Path
                         .child(render_setting_row(
+                            weak,
+                            &job_id,
+                            "scene.render.filepath",
                             "Output Directory & Pattern",
                             job.overrides.contains_key("scene.render.filepath"),
-                            TextField().value(output_path),
+                            {
+                                let j = job_id.clone();
+                                TextField()
+                                    .id("txt-output-pattern")
+                                    .value(output_path)
+                                    .on_change(cx.listener(
+                                        move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            this.state.set_job_override(
+                                                &j,
+                                                "scene.render.filepath",
+                                                serde_json::json!(e.value),
+                                            );
+                                            cx.notify();
+                                        },
+                                    ))
+                            },
                         )),
                 )
                 // SECTION 2: ALL SETTINGS (SCHEMA-DRIVEN RNA METADATA - COLLAPSED)
@@ -314,13 +539,16 @@ pub fn render_job_editor(job: &Job, _state: &AppState) -> blenderui::element::Di
                                 .flex()
                                 .flex_col()
                                 .gap(px(8.0))
-                                .children(render_schema_properties(job, is_cycles)),
+                                .children(render_schema_properties(job, is_cycles, weak)),
                         ),
                 ),
         )
 }
 
 fn render_setting_row(
+    weak: WeakEntity<AppView>,
+    job_id: &str,
+    reset_key: &str,
     label: &str,
     is_modified: bool,
     widget: blenderui::element::Div,
@@ -357,7 +585,19 @@ fn render_setting_row(
                             span()
                         })
                         .child(if is_modified {
-                            Button().child("Reset")
+                            let j = job_id.to_string();
+                            let k = reset_key.to_string();
+                            Button()
+                                .id(format!("btn-reset-{}", k))
+                                .child("Reset")
+                                .on_click(move |_e, _window, app| {
+                                    let j = j.clone();
+                                    let k = k.clone();
+                                    weak.update(app, |view, cx| {
+                                        view.state.reset_job_override(&j, &k);
+                                        cx.notify();
+                                    });
+                                })
                         } else {
                             div()
                         }),
@@ -366,7 +606,11 @@ fn render_setting_row(
         .child(widget)
 }
 
-fn render_schema_properties(job: &Job, is_cycles: bool) -> Vec<blenderui::element::Div> {
+fn render_schema_properties(
+    job: &Job,
+    is_cycles: bool,
+    weak: WeakEntity<AppView>,
+) -> Vec<blenderui::element::Div> {
     let inspect_out: Option<InspectOutput> = job
         .inspect
         .as_ref()
@@ -379,28 +623,38 @@ fn render_schema_properties(job: &Job, is_cycles: bool) -> Vec<blenderui::elemen
 
     let mut rows = Vec::new();
 
+    // Iterate every map in sorted key order: HashMap order is not stable
+    // between renders, which made ALL SETTINGS reshuffle on each frame.
     // 1. General Render RNA struct
-    for (prop_name, meta) in &scene.render {
+    let mut render_props: Vec<_> = scene.render.iter().collect();
+    render_props.sort_by(|a, b| a.0.cmp(b.0));
+    for (prop_name, meta) in render_props {
         let key = format!("scene.render.{}", prop_name);
-        rows.push(render_rna_field(&key, prop_name, meta, job));
+        rows.push(render_rna_field(&key, prop_name, meta, job, weak));
     }
 
     // 2. Image Settings RNA struct
-    for (prop_name, meta) in &scene.image_settings {
+    let mut image_props: Vec<_> = scene.image_settings.iter().collect();
+    image_props.sort_by(|a, b| a.0.cmp(b.0));
+    for (prop_name, meta) in image_props {
         let key = format!("scene.image_settings.{}", prop_name);
-        rows.push(render_rna_field(&key, prop_name, meta, job));
+        rows.push(render_rna_field(&key, prop_name, meta, job, weak));
     }
 
     // 3. Engine-Aware RNA Struct: Cycles vs EEVEE
     if is_cycles {
-        for (prop_name, meta) in &scene.cycles {
+        let mut cycles_props: Vec<_> = scene.cycles.iter().collect();
+        cycles_props.sort_by(|a, b| a.0.cmp(b.0));
+        for (prop_name, meta) in cycles_props {
             let key = format!("scene.cycles.{}", prop_name);
-            rows.push(render_rna_field(&key, prop_name, meta, job));
+            rows.push(render_rna_field(&key, prop_name, meta, job, weak));
         }
     } else {
-        for (prop_name, meta) in &scene.eevee {
+        let mut eevee_props: Vec<_> = scene.eevee.iter().collect();
+        eevee_props.sort_by(|a, b| a.0.cmp(b.0));
+        for (prop_name, meta) in eevee_props {
             let key = format!("scene.eevee.{}", prop_name);
-            rows.push(render_rna_field(&key, prop_name, meta, job));
+            rows.push(render_rna_field(&key, prop_name, meta, job, weak));
         }
     }
 
@@ -412,6 +666,7 @@ fn render_rna_field(
     prop_name: &str,
     meta: &RnaPropertyMeta,
     job: &Job,
+    weak: WeakEntity<AppView>,
 ) -> blenderui::element::Div {
     let is_modified = job.overrides.contains_key(full_key);
     let label = meta.name.as_deref().unwrap_or(prop_name);
@@ -490,5 +745,5 @@ fn render_rna_field(
         }
     };
 
-    render_setting_row(label, is_modified, widget)
+    render_setting_row(weak, job.id.as_str(), full_key, label, is_modified, widget)
 }

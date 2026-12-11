@@ -1,0 +1,16 @@
+{
+  "schecmaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "5.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",    
+  "activeCamera": "Camera",
+      "frameStart": 1,
+      "frameEnngine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "XXXXXXXXXXXXifier": "CYC?LESchemaVersio\blluti","schemaVer     }
+cameras   on  Yx

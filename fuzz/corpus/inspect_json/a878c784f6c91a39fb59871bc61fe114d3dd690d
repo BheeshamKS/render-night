@@ -1,0 +1,26 @@
+{
+  "scedWi'hVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameSteprcentage": 100,
+      "render": {
+        "engine": {
+          "value":{
+  "shemaVersion": 1,
+  "blenderVechemaVersion":																												  "frameSt\rt": 1,
+      "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettings": {  "schemaVersion": 1,
+  "blenderVerfps": 24,
+      "fpsBase": 1.0,
+      "re         ] 

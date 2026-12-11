@@ -1,0 +1,100 @@
+{
+  "single_line_samples": [
+    {
+      "name": "Cycles render line  "line": "Saved: \"/path/to/render_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "nsamples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      ,
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0005.exr",
+      "expected_kind": "saved",
+     " expected_saved_path": "/var/renders/shot_0005.exr"
+    },
+    ſaM    "name": "Real recorded Blender 4.2 Cycles OptiX output sample",
+      "line": "Fra:10 Mem:312, "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {\"type\":\"job_done\",\"completedFrames\":10,\"flue": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      ,
+    {
+      "name": "Uath": "/var/renders/shot_0005.exr"
+    },
+    ſaM    "name": "R": "/path/to/render_0002.png"
+    },
+    {
+      "nsamples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      ,
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0005.exr",
+      "expected_kind": "saved",
+     " expected_saved_path": "/var/renders/shot_0005.exr"
+    },
+    ſaM    "name": "Real recorded Blender 4.2 Cycles OptiX output sample",
+      "line": "Fra:10 Mem:312,"reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {\"type\":\"job_done\",\"completedFrames\":10,\"flue": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      ,
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0004.exr",
+      "expected_kind": "saved",
+     " expected_saved_path": "/var/renders/shot_0005.exr"
+    },
+    ſaM    "name": "Real recorded Blender 4.2 Cycles OptiX output sample",
+      "line": "Fra:10 Mem:312, "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {\"type\":\"job_done\",\"completedFrames\":10,\"failedFrames\":0,\"durationSeconds "progress",
+      "expected_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Time, Remaining, and Samples",
+      "line": "Fra:1 Mem:24.50M (Peak 25.10M) | Time:0les sample alternative format (Sample x/y)",
+    777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777  "line{
+  "si ": "Fra:4  \":42.5}",
+      "expected_k.45M (Peak 450.80M  {
+      "name": "RN_EVENT overrides_report",
+     lender 4.2\"}]}",
+      "eledFrames\":0,\"durationSeconds "progress",
+      "expected_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Time, Re{
+ RN_EVmaining, and Samples",
+      "line": "Fra:1 Mem:24.50M (Peak 25.10M) | Time:0les sample ae:0lternative format (Sample x/y)",
+    77777777777777777777777777777777777777 "line": "Fra:1 Mem:24.pected_patch": 0
+    }
+ .]
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVerwion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep"  :1,
+  {
+          "value": "PNG",
+          "type": "ENUM",
+           "name": "View TransfgX", "name": "AgX" }
+          ]
+     : "GPU", "typename   }
+      },
+      "displaySettings": {
+        "display_device": {
+          "value": "sRGB",
+          "typ": "GPU Compute" }
+  ]
+}
+e": "ENUM",
+          "name": "Display Device"
+        }
+      }
+    }
+  ],
+  "missingFiles": [
+    {
+      "path": "/

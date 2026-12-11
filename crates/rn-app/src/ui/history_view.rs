@@ -5,13 +5,16 @@ use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::list::uniform_list;
+use blenderui::window::{Context, WeakEntity};
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::AppView;
 use crate::state::AppState;
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
 
-pub fn render_history_view(state: &AppState) -> blenderui::element::Div {
+pub fn render_history_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+    let weak = cx.weak_entity();
     let search_lower = state.history_search.to_lowercase();
     let filtered_entries: Vec<HistoryEntry> = state
         .history_entries
@@ -134,7 +137,15 @@ pub fn render_history_view(state: &AppState) -> blenderui::element::Div {
                                 .text_color(theme::TEXT_MUTED)
                                 .child(format!("{}/{} runs", entry_count, total_count)),
                         )
-                        .child(Button().child("Clear History")),
+                        .child(
+                            Button()
+                                .id("btn-clear-history")
+                                .child("Clear History")
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    this.state.clear_history();
+                                    cx.notify();
+                                })),
+                        ),
                 ),
         )
         // Main List or Empty State
@@ -145,7 +156,7 @@ pub fn render_history_view(state: &AppState) -> blenderui::element::Div {
                 uniform_list("history_list", entry_count, move |range, _window, _cx| {
                     range
                         .filter_map(|i| filtered_entries.get(i))
-                        .map(render_history_row)
+                        .map(|entry| render_history_row(entry, weak))
                         .collect::<Vec<_>>()
                 })
                 .item_height(px(72.0))
@@ -205,7 +216,7 @@ fn render_empty_history(is_completely_empty: bool) -> blenderui::element::Div {
         )
 }
 
-fn render_history_row(entry: &HistoryEntry) -> blenderui::element::Div {
+fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blenderui::element::Div {
     let (status_bg, status_fg, status_label) = match entry.result {
         HistoryResult::Completed => (theme::STATUS_DONE_BG, theme::STATUS_DONE_TEXT, "COMPLETED"),
         HistoryResult::CompletedWithWarnings => {
@@ -305,7 +316,32 @@ fn render_history_row(entry: &HistoryEntry) -> blenderui::element::Div {
                 .flex_row()
                 .items_center()
                 .gap(px(8.0))
-                .child(Button().child("+ Re-add to Queue"))
-                .child(Button().child("Reveal")),
+                .child({
+                    let id = entry.id.clone();
+                    Button()
+                        .id(format!("btn-readd-{}", entry.id))
+                        .child("+ Re-add to Queue")
+                        .on_click(move |_e, _w, app| {
+                            let id = id.clone();
+                            weak.update(app, |view, cx| {
+                                view.state.readd_history_entry(&id);
+                                cx.notify();
+                            });
+                            app.notify_all();
+                        })
+                })
+                .child({
+                    let path = entry.file_path.clone();
+                    Button()
+                        .id(format!("btn-reveal-{}", entry.id))
+                        .child("Reveal")
+                        .on_click(move |_e, _w, app| {
+                            let path = path.clone();
+                            weak.update(app, |view, _cx| {
+                                view.state.reveal_in_file_manager(&path);
+                            });
+                            app.notify_all();
+                        })
+                }),
         )
 }

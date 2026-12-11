@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "resolutblendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+     "resolutionPeRcentage": 100,
+      "render": {
+         "cameras": ["Camera", "Case": 1.0,
+      "resolutionX": 1920,
+           "cameraw": ["Camera", "Camera.000"],
+      "viewUayers": : {
+ lchemaVersio   ] 

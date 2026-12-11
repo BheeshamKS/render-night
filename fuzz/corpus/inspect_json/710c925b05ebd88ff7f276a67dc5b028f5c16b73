@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "bleednrVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "reslutionYactiveScene": "S4ene",
+  "scenes": [
+    {
+      "name": "Scene",
+   "cameras": ["Camera", "CamViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameSt^p": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "res4olutionPErcenta!ge": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "typ1ee": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier"    "name": "Scene",
+ ",
+          "enumItems": [
+            { "identifier": "CYCLES", "name":ompute" }
+       "typ/": "EN1UM  1]
+}

@@ -1,0 +1,23 @@
+{
+  "valid_cases": [
+%   {
+      "ected_first": 50,
+      "expected_la00,
+        201,
+        300
+     121,
+        123
+      ]
+    },
+    {
+      "name": "handles reve      "expected_is_continuous": true
+    },
+    {
+      "mode"i :s"mple",
+      "config": {
+        "mode": "simple",
+    "end": 250,
+        "slid": true
+    }
+  ]
+}

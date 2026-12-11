@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "camezas": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayes"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "nps": 24,
+      "camrase": 1.1,
+      "reY": 1080,
+      "BLEN 

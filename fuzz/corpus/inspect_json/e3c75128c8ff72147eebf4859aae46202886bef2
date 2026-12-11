@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "nanX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render" 
+:{        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "ting",
+          "name": "View Transform",
+          "enumItems": [
+            { "identifier":; "Standard", "name": "Standard" },
+            { "identifier":GPU Compute" }
+  ]
+}

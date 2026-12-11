@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "Scene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "ca": 1,
+  "blenderVers]ion": "4.2.0",
+  "savedWithVersion": "8.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayem"],
+      "frame\tanderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "Scene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "ca": 1,
+  "blenderVers]ion": "4.2.0",
+  "savedWithVersion": "8.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayem"],
+      "frame\tart": 1,
+ {
+  "schemaVersion": 0,
+  "blenderVersion": "4.2.0",
+  "sa2.0",
+  "blendPath": "/path/to/test.blend",
+  "active24,
+     "frameEnd": 250,
+      "frameStep": 1,
+       " 

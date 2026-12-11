@@ -14,7 +14,7 @@ use super::job_row::render_job_row;
 use super::preflight_banner::render_preflight_banner;
 use super::theme;
 use super::AppView;
-use crate::state::AppState;
+use crate::state::{AppState, FileBrowserMode};
 
 pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let has_jobs = !state.queue_state.jobs.is_empty();
@@ -42,16 +42,17 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .flex()
                 .flex_col()
                 .overflow_hidden()
-                .child(render_preflight_banner(state))
-                .child(render_bulk_bar(state))
+                .child(render_preflight_banner(state, cx))
+                .child(render_bulk_bar(state, cx))
                 .child(if !has_jobs {
                     div().w_full().child(render_empty_drop_zone(cx))
                 } else {
+                    let weak = cx.weak_entity();
                     div().w_full().flex_1().overflow_y_scroll().child(
-                        uniform_list("queue_jobs", job_count, move |range, _window, _cx| {
+                        uniform_list("queue_jobs", job_count, move |range, _window, _app| {
                             range
                                 .filter_map(|i| state_for_list.queue_state.jobs.get(i))
-                                .map(|job| render_job_row(job, &state_for_list))
+                                .map(|job| render_job_row(job, &state_for_list, weak))
                                 .collect::<Vec<_>>()
                         })
                         .item_height(px(68.0))
@@ -62,7 +63,7 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         )
         // Slide-Over Job Editor Drawer (when a job is being edited)
         .child(if let Some(job) = editing_job {
-            render_job_editor(job, state)
+            render_job_editor(job, cx)
         } else {
             div()
         })
@@ -110,29 +111,46 @@ fn render_empty_drop_zone(cx: &Context<AppView>) -> blenderui::element::Div {
                 .text_base()
                 .font_semibold()
                 .text_color(theme::TEXT_PRIMARY)
-                .child("Click '+ Add .blend' or Browse to select projects"),
+                .child("Add Blender projects to render"),
         )
         .child(
             span()
                 .text_xs()
                 .text_color(theme::TEXT_MUTED)
-                .child("Add Blender files to queue for background batch rendering"),
+                .child("Opens your system's file browser to pick .blend files"),
         )
         .child(
-            div().mt(px(8.0)).child(
-                Button()
-                    .id("btn-browse-blend")
-                    .child("+ Browse .blend Files")
-                    .on_click(cx.listener(|this, _event, _window, cx| {
-                        this.state.prompt_add_blend_files();
-                        cx.notify();
-                    })),
-            ),
-        )
-        .child(
-            span()
-                .text_xs()
-                .text_color(theme::TEXT_DIM)
-                .child("Tested on Blender 3.6 LTS, 4.2 LTS, 5.x · Automatic GPU/CPU detection"),
+            div()
+                .mt(px(8.0))
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(8.0))
+                .child(
+                    Button()
+                        .id("btn-browse-blend")
+                        .child("Choose .blend files…")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-browse-blend -> handler: prompt_add_blend_files [HANDLED]",
+                            );
+                            this.state.prompt_add_blend_files();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("btn-browse-manual")
+                        .child("Browse inside Render Night")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-browse-manual -> handler: open_file_browser [HANDLED]",
+                            );
+                            this.state.open_file_browser(FileBrowserMode::BlendFiles);
+                            cx.notify();
+                        })),
+                ),
         )
 }
