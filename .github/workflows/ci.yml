@@ -605,3 +605,42 @@ jobs:
           if (-not $p.WaitForExit(20000)) { "FAIL: no exit after WM_CLOSE"; $p.Kill(); exit 1 }
           "PROBE_D_EXIT=$($p.ExitCode)"
           if ($p.ExitCode -ne 0) { "FAIL: close exited with $($p.ExitCode)"; exit 1 }
+
+  windows-teardown-bisect:
+    name: Windows Teardown Bisect (experiment)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build rn-app tests (one binary)
+        run: cargo test -p rn-app --no-run
+
+      # Run one module at a time in a fresh process, then a few single tests.
+      # The exit code shows which group makes the process die at teardown.
+      - name: Probe E - one module per process
+        shell: bash
+        run: |
+          set +e
+          for mod in r2_verification_test r3_verification_test r4_sequence_player_test \
+                     runtime_ui_interaction_test stage_c_file_selection_test \
+                     stage_d_inspect_pipeline_test stage_e_preflight_test \
+                     stage_f_render_verification_test stage_g_anti_stuck_test; do
+            cargo test -p rn-app --test it -- "$mod::" >/dev/null 2>&1
+            echo "PROBE_E ${mod} exit=$?"
+          done
+
+      - name: Probe F - single GUI tests
+        shell: bash
+        run: |
+          set +e
+          for t in \
+            r2_verification_test::test_preflight_non_modal_behavior \
+            stage_g_anti_stuck_test::test_queue_does_not_stick_after_mock_failure \
+            runtime_ui_interaction_test::test_ui_state_transitions; do
+            cargo test -p rn-app --test it -- "$t" --exact >/dev/null 2>&1
+            echo "PROBE_F ${t} exit=$?"
+          done
