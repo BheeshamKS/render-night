@@ -391,6 +391,49 @@ class Driver:
             raise Failure(f"{path.name} looks blank (mean={mean:.4f}, sd={sd:.4f})")
         log(f"shot {path.name} mean={mean:.3f} sd={sd:.3f}")
 
+    def close_window_and_wait(self, timeout=15):
+        """Close the window the way a user does, and return the exit code.
+
+        `xdotool windowclose` destroys the X window without sending
+        WM_DELETE_WINDOW, so the app never sees a close request and keeps
+        running (checked locally). This sends the real ClientMessage, the same
+        thing the title-bar X sends.
+        """
+        win_id = int(self.window)
+        script = (
+            "import os\n"
+            "from Xlib import X, display as D\n"
+            "from Xlib.protocol import event\n"
+            "d = D.Display()\n"
+            "w = d.create_resource_object('window', int(os.environ['RN_CLOSE_WIN']))\n"
+            "p = d.intern_atom('WM_PROTOCOLS')\n"
+            "t = d.intern_atom('WM_DELETE_WINDOW')\n"
+            "w.send_event(event.ClientMessage(window=w, client_type=p,\n"
+            "    data=(32, [t, X.CurrentTime, 0, 0, 0])))\n"
+            "d.flush()\n"
+            "d.sync()\n"
+        )
+        env = dict(os.environ, DISPLAY=self.display, RN_CLOSE_WIN=str(win_id))
+        res = subprocess.run(
+            [sys.executable, "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.shot_log(
+            f"WM_DELETE sent to window {win_id} rc={res.returncode} "
+            f"stderr={(res.stderr or '').strip()[:120]!r}"
+        )
+        if res.returncode != 0:
+            raise Failure(f"could not send WM_DELETE to window {win_id}: {res.stderr.strip()[:200]}")
+        try:
+            return self.proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise Failure(
+                f"app did not exit {timeout}s after WM_DELETE (window {win_id})"
+            )
+
     # ---- canonical screens -------------------------------------------------
     def capture_screens(self, dest):
         dest = Path(dest)
@@ -535,8 +578,9 @@ class Driver:
             )
             self.shot(f"05-{w}x{h}")
 
-        self.stop()
-        check("quit via socket", self.proc.returncode is not None, f"code={self.proc.returncode}")
+        # A real window close must exit cleanly, not only the socket quit.
+        code = self.close_window_and_wait()
+        check("window close exits 0", code == 0, f"code={code}")
         return report
 
 
