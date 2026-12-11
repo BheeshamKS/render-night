@@ -314,11 +314,7 @@ fn test_native_dialogs_and_reveal_and_confirm_quit_persistence() {
 
 /// Start needs a launchable Blender; point the override at the workspace mock.
 fn with_mock_blender(f: impl FnOnce()) {
-    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
-    let _guard = LOCK
-        .get_or_init(|| std::sync::Mutex::new(()))
-        .lock()
-        .unwrap();
+    let _guard = crate::support::lock_env();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()

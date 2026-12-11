@@ -102,7 +102,9 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         .join("target")
         .join("debug")
         .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
-    std::env::set_var("RN_BLENDER_BIN", mock);
+    // Sets the process-wide override and restores it when the test ends, so a
+    // later test in this binary cannot inherit a mock Blender.
+    let _blender = crate::support::BlenderBinGuard::set(mock);
 
     let mock_dialog = Arc::new(MockFileDialog::new());
     mock_dialog.push_blend_files(vec![

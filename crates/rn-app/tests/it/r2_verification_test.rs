@@ -503,11 +503,7 @@ fn test_start_refuses_without_a_runnable_blender() {
     std::env::remove_var("RN_BLENDER_BIN");
 }
 
-/// `RN_BLENDER_BIN` is process-wide, so the tests that set it take turns.
-fn env_lock() -> &'static std::sync::Mutex<()> {
-    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
-    LOCK.get_or_init(|| std::sync::Mutex::new(()))
-}
+use crate::support::env_lock;
 
 fn mock_blender_path() -> String {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
