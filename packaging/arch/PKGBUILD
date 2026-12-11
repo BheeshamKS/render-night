@@ -63,7 +63,9 @@ build() {
     # build-arch-package.sh passes the short SHA; a manual build can do the
     # same: RN_GIT_SHA=$(git rev-parse --short HEAD) makepkg -si
     export RN_GIT_SHA="${RN_GIT_SHA:-unknown}"
-    cargo build --release --locked
+    # Only the two shipped binaries. rn-spike links a build-local BUI static
+    # library and is not part of the package.
+    cargo build --release --locked -p rn-cli -p rn-app
 }
 
 package() {
