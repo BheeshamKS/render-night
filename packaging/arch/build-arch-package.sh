@@ -39,6 +39,11 @@ rm -f "${ARCH_DIR}/${TARBALL}"
 git archive --format=tar.gz --prefix="render-night-${PKGVER}/" \
     -o "${ARCH_DIR}/${TARBALL}" HEAD
 trap 'rm -f "${ARCH_DIR}/${TARBALL}"' EXIT
+# git archive only adds the current directory when run from a subdirectory.
+if ! tar tzf "${ARCH_DIR}/${TARBALL}" | grep -qx "render-night-${PKGVER}/Cargo.toml"; then
+    echo "build-arch-package: the source tarball has no Cargo.toml (run from the repo root)" >&2
+    exit 1
+fi
 
 # The tarball has no .git, so tell build.rs which commit it is building.
 SHA="$(git rev-parse --short HEAD)"
