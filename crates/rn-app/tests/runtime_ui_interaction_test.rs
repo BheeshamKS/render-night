@@ -1,40 +1,6 @@
 // Render Night - Runtime UI Interaction & Full Window Fill Automated Test
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// This file is its own test binary on purpose: a full `Application::run` cycle
-// after the headless screenshot tests crashed the merged binary on Windows
-// with STATUS_ACCESS_VIOLATION. It still shares the support helpers.
-#[path = "it/support.rs"]
-mod support;
-
-/// Sets `RN_BLENDER_BIN` for as long as the guard lives. This binary is one
-/// process, so it also holds the shared lock until the test ends.
-struct BlenderBinGuard {
-    _lock: std::sync::MutexGuard<'static, ()>,
-    previous: Option<String>,
-}
-
-impl BlenderBinGuard {
-    fn set(path: impl AsRef<std::ffi::OsStr>) -> Self {
-        let lock = support::lock_env();
-        let previous = std::env::var("RN_BLENDER_BIN").ok();
-        std::env::set_var("RN_BLENDER_BIN", path);
-        Self {
-            _lock: lock,
-            previous,
-        }
-    }
-}
-
-impl Drop for BlenderBinGuard {
-    fn drop(&mut self) {
-        match self.previous.take() {
-            Some(value) => std::env::set_var("RN_BLENDER_BIN", value),
-            None => std::env::remove_var("RN_BLENDER_BIN"),
-        }
-    }
-}
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -49,7 +15,6 @@ use rn_core::queue::QueueStatus;
 
 #[test]
 fn test_window_full_height_and_no_white_background() {
-    let _gui = crate::support::lock_gui();
     init_fonts();
 
     let resolutions = [(1280, 800), (1920, 1080), (1100, 700)];
@@ -126,7 +91,6 @@ fn test_window_full_height_and_no_white_background() {
 
 #[test]
 fn test_all_interactive_buttons_wire_and_dispatch() {
-    let _gui = crate::support::lock_gui();
     init_fonts();
 
     // Starting the queue requires a launchable Blender; use the workspace mock.
@@ -138,9 +102,7 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         .join("target")
         .join("debug")
         .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
-    // Sets the process-wide override and restores it when the test ends, so a
-    // later test in this binary cannot inherit a mock Blender.
-    let _blender = BlenderBinGuard::set(mock);
+    std::env::set_var("RN_BLENDER_BIN", mock);
 
     let mock_dialog = Arc::new(MockFileDialog::new());
     mock_dialog.push_blend_files(vec![

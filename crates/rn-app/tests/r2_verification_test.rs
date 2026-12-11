@@ -1,9 +1,6 @@
 // Render Night - Phase R2 Integration & UI Verification Suite
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#[path = "it/support.rs"]
-mod support;
-
 use rn_app::screenshots::capture_view;
 use rn_app::state::{AppState, DockTab};
 use rn_core::queue::{QueueEvent, QueueStatus};
@@ -420,7 +417,6 @@ fn test_long_and_non_latin_filenames() {
 
 #[test]
 fn test_headless_screenshots_1100x700_1280x800_1920x1080() {
-    let _gui = crate::support::lock_gui();
     let mut state = AppState::new();
     state.load_acceptance_scenario();
 
@@ -507,7 +503,11 @@ fn test_start_refuses_without_a_runnable_blender() {
     std::env::remove_var("RN_BLENDER_BIN");
 }
 
-use crate::support::env_lock;
+/// `RN_BLENDER_BIN` is process-wide, so the tests that set it take turns.
+fn env_lock() -> &'static std::sync::Mutex<()> {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+}
 
 fn mock_blender_path() -> String {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
