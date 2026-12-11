@@ -644,3 +644,23 @@ jobs:
             cargo test -p rn-app --test it -- "$t" --exact >/dev/null 2>&1
             echo "PROBE_F ${t} exit=$?"
           done
+
+  windows-teardown-minimal:
+    name: Windows Teardown Minimal Repro (experiment)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Probe G - N headless windows, then exit
+        shell: bash
+        run: |
+          set +e
+          for n in 1 4 8 18 36; do
+            RN_TEARDOWN_WINDOWS=$n cargo test -p rn-app --test teardown_probe \
+              -- --nocapture >/dev/null 2>&1
+            echo "PROBE_G n=$n exit=$?"
+          done
