@@ -190,7 +190,18 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         assert_eq!(mock_dialog.pick_blend_calls(), 0);
         cx.simulate_click(win_id, btn_browse.origin.x + 5.0, btn_browse.origin.y + 5.0);
         cx.draw(win_id);
-        assert_eq!(mock_dialog.pick_blend_calls(), 1);
+        // The picker call is dispatched to a worker thread, so counting it in
+        // the same frame is a race (it failed on a loaded Windows runner with
+        // "left: 0, right: 1"). Wait for the worker, bounded.
+        let mut calls = 0;
+        for _ in 0..100 {
+            calls = mock_dialog.pick_blend_calls();
+            if calls >= 1 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(calls, 1, "browse click must reach the picker");
 
         // The native picker runs on a worker thread; wait for it so the result is
         // applied before the next assertion.

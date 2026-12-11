@@ -140,7 +140,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           cargo build -p rn-mock-blender
-          cargo nextest run --workspace
+          cargo nextest run --workspace --no-fail-fast
 
       - name: Run Tests (Linux with xvfb)
         if: runner.os == 'Linux'
