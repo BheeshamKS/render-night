@@ -790,6 +790,8 @@ mod tests {
         assert!(!is_compatible_blender(&make_install(6, 0)));
     }
 
+    // Linux path layout: on Windows `PathBuf::join` writes backslashes.
+    #[cfg(unix)]
     #[test]
     fn test_candidate_paths_arch_aur_and_opt() {
         let mut mock_fs = MockBlenderFs::default();
@@ -826,6 +828,7 @@ mod tests {
             .any(|c| c.contains(&"/opt/other-app/blender".to_string())));
     }
 
+    #[cfg(unix)]
     #[test]
     fn test_arch_home_layouts_discovered() {
         let mut mock_fs = MockBlenderFs::default();
