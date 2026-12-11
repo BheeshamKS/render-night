@@ -15,6 +15,7 @@ use rn_core::queue::QueueStatus;
 
 #[test]
 fn test_window_full_height_and_no_white_background() {
+    let _gui = crate::support::lock_gui();
     init_fonts();
 
     let resolutions = [(1280, 800), (1920, 1080), (1100, 700)];
@@ -91,6 +92,7 @@ fn test_window_full_height_and_no_white_background() {
 
 #[test]
 fn test_all_interactive_buttons_wire_and_dispatch() {
+    let _gui = crate::support::lock_gui();
     init_fonts();
 
     // Starting the queue requires a launchable Blender; use the workspace mock.

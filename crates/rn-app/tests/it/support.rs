@@ -12,6 +12,17 @@ pub fn env_lock() -> &'static Mutex<()> {
     LOCK.get_or_init(|| Mutex::new(()))
 }
 
+/// Tests that draw through BUI (`Application::headless`, `capture_view`, the
+/// screenshot audit) take this lock. BUI keeps process-wide drawing state, and
+/// two headless applications drawing at once crashed the test binary on
+/// Windows with STATUS_ACCESS_VIOLATION.
+pub fn lock_gui() -> MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 pub fn lock_env() -> MutexGuard<'static, ()> {
     env_lock()
         .lock()

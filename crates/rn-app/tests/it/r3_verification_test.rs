@@ -251,6 +251,7 @@ fn test_keyboard_shortcuts_and_undo_toasts() {
 #[test]
 fn test_full_headless_screenshots_audit() {
     let tmp_dir = std::env::temp_dir().join("rn_r3_audit_screenshots");
+    let _gui = crate::support::lock_gui();
     let results = run_full_audit_suite(&tmp_dir);
 
     assert_eq!(

@@ -417,6 +417,7 @@ fn test_long_and_non_latin_filenames() {
 
 #[test]
 fn test_headless_screenshots_1100x700_1280x800_1920x1080() {
+    let _gui = crate::support::lock_gui();
     let mut state = AppState::new();
     state.load_acceptance_scenario();
 
