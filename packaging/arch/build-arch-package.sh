@@ -40,11 +40,16 @@ git archive --format=tar.gz --prefix="render-night-${PKGVER}/" \
     -o "${ARCH_DIR}/${TARBALL}" HEAD
 trap 'rm -f "${ARCH_DIR}/${TARBALL}"' EXIT
 
+# The tarball has no .git, so tell build.rs which commit it is building.
+SHA="$(git rev-parse --short HEAD)"
+echo "build-arch-package: building ${VERSION} at commit ${SHA}"
+
 # Keep srcdir/pkgdir and the Cargo build under target/ so the checkout stays clean.
 (
     cd "${ARCH_DIR}"
     PKGDEST="${ROOT_DIR}/target/arch" \
         BUILDDIR="${ROOT_DIR}/target/arch-build" \
+        RN_GIT_SHA="${SHA}" \
         makepkg --noconfirm --cleanbuild
 )
 

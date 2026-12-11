@@ -7,6 +7,10 @@
 #   arch-dist/render-night-*.pkg.tar.zst   (from build-arch-package.sh)
 #   target/debug/rn-mock-blender           (cargo build -p rn-mock-blender)
 #
+# Environment:
+#   E2E_REPEAT     how many GUI e2e runs to do in a row (default 1)
+#   EXPECTED_SHA   the commit the package must report (default: not checked)
+#
 # Writes logs and screenshots to ./e2e-output. Nothing is installed on the host.
 set -euo pipefail
 
@@ -27,6 +31,8 @@ docker build -t rn-e2e:arch -f tools/e2e/Dockerfile.arch tools/e2e
 docker run --rm --init \
     --user "$(id -u):$(id -g)" \
     -e HOME=/tmp \
+    -e E2E_REPEAT="${E2E_REPEAT:-1}" \
+    -e EXPECTED_SHA="${EXPECTED_SHA:-}" \
     -v "${DIST_ABS}:/dist:ro" \
     -v "${ROOT_DIR}:/src:ro" \
     -v "${MOCK}:/mock/rn-mock-blender:ro" \

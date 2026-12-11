@@ -10,6 +10,7 @@ RUN pacman -Syu --noconfirm --needed \
     xorg-xauth \
     openbox \
     dbus \
+    namcap \
     python \
     python-xlib \
     ttf-dejavu \

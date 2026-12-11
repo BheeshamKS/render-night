@@ -110,6 +110,7 @@ class Driver:
         self.scratch = self.out / "scratch"
         self.sock_path = self.scratch / "automation.sock"
         self.transcript = []
+        self.shot_log_path = self.out / "shot-log.txt"
 
     # ---- process -----------------------------------------------------------
     def env(self):
@@ -160,22 +161,85 @@ class Driver:
         self.wait_window()
         time.sleep(0.8)  # one settled frame after mapping
 
+    def shot_log(self, msg):
+        """Append to shot-log.txt so the artifact shows every capture attempt."""
+        line = f"{time.time():.3f} {msg}"
+        log(msg)
+        with open(self.shot_log_path, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    def window_info(self):
+        """xwininfo for the current window: map state and raw geometry."""
+        res = subprocess.run(
+            ["xwininfo", "-id", self.window],
+            env=dict(os.environ, DISPLAY=self.display),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        info = {"exit": res.returncode, "map_state": None, "raw": res.stdout.strip()}
+        for line in res.stdout.splitlines():
+            if "Map State" in line:
+                info["map_state"] = line.split(":", 1)[1].strip()
+        return info
+
     def wait_window(self, timeout=20):
+        """Wait for the app window and, importantly, for it to be mapped.
+
+        `xdotool search --sync` returns as soon as a matching window exists, but
+        ImageMagick's `import -window <id>` fails with "missing an image
+        filename" when that id is not viewable yet (observed in CI: id 4194305.
+        exit 1, about 1s after launch). So the driver picks only a visible
+        window and then waits for Map State: IsViewable before any capture.
+        """
         xenv = dict(os.environ, DISPLAY=self.display)
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            res = subprocess.run(
-                ["xdotool", "search", "--name", "^Render Night$"],
-                env=xenv,
-                capture_output=True,
-                text=True,
+        t0 = time.time()
+        res = subprocess.run(
+            [
+                "xdotool",
+                "search",
+                "--sync",
+                "--onlyvisible",
+                "--name",
+                "^Render Night$",
+            ],
+            env=xenv,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout + 5,
+        )
+        ids = [i for i in res.stdout.split() if i.strip()]
+        if not ids:
+            raise Failure(
+                f"no visible window titled 'Render Night' after {timeout}s "
+                f"(xdotool exit {res.returncode})"
             )
-            ids = [i for i in res.stdout.split() if i.strip()]
-            if ids:
-                self.window = ids[-1]
+        self.window = ids[-1]
+        self.shot_log(
+            f"window {self.window} appeared after {time.time() - t0:.2f}s "
+            f"(candidates={ids})"
+        )
+        self.wait_mapped()
+
+    def wait_mapped(self, timeout=10):
+        deadline = time.time() + timeout
+        seen = None
+        while time.time() < deadline:
+            seen = self.window_info()
+            if seen["map_state"] == "IsViewable":
+                self.shot_log(
+                    f"window {self.window} mapped (Map State: IsViewable) "
+                    f"after {timeout - max(0.0, deadline - time.time()):.2f}s"
+                )
+                time.sleep(0.5)
                 return
-            time.sleep(0.25)
-        raise Failure("no window titled 'Render Night' appeared")
+            time.sleep(0.1)
+        raise Failure(
+            f"window {self.window} never became viewable "
+            f"(xwininfo exit {seen['exit'] if seen else 'n/a'}, "
+            f"Map State {seen['map_state'] if seen else 'n/a'})"
+        )
 
     def stop(self, graceful=True):
         if self.proc is None:
@@ -263,14 +327,58 @@ class Driver:
         time.sleep(0.8)
         self.width, self.height = w, h
 
-    def shot(self, name):
+    def shot(self, name, attempts=5):
+        """Capture the window, retrying while it settles.
+
+        The app has no BUI API to read its own window pixels, so the capture is
+        X11 (ImageMagick). Every attempt is logged with the window id, its map
+        state and the command result, so a failure shows what the driver saw.
+        """
         path = self.out / f"{name}.png"
-        run(
-            ["import", "-display", self.display, "-window", self.window, str(path)],
-            timeout=60,
+        if self.window_info()["map_state"] != "IsViewable":
+            self.shot_log(f"shot {name}: window not viewable, waiting")
+            self.wait_mapped()
+        last = None
+        for attempt in range(1, attempts + 1):
+            if path.exists():
+                path.unlink()
+            res = subprocess.run(
+                [
+                    "import",
+                    "-display",
+                    self.display,
+                    "-window",
+                    self.window,
+                    str(path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+            )
+            if res.returncode == 0 and path.exists() and path.stat().st_size > 0:
+                if attempt > 1:
+                    self.shot_log(f"shot {name}: captured on attempt {attempt}")
+                else:
+                    self.shot_log(f"shot {name}: captured on attempt 1")
+                self.assert_painted(path)
+                return path
+            last = res
+            info = self.window_info()
+            self.shot_log(
+                f"shot {name}: attempt {attempt}/{attempts} failed "
+                f"rc={res.returncode} window={self.window} "
+                f"map_state={info['map_state']} xwininfo_exit={info['exit']} "
+                f"file={path.exists()} stderr={(res.stderr or '').strip()[:200]!r}"
+            )
+            time.sleep(0.5 * attempt)
+        info = self.window_info()
+        raise Failure(
+            f"could not capture {name} after {attempts} attempts "
+            f"(window={self.window} map_state={info['map_state']} "
+            f"xwininfo_exit={info['exit']} rc={last.returncode} "
+            f"stderr={(last.stderr or '').strip()[:300]!r})"
         )
-        self.assert_painted(path)
-        return path
 
     def assert_painted(self, path):
         """Fail on a blank or unpainted screenshot."""

@@ -5,6 +5,12 @@ on:
     branches: [main, "fix/**", "feat/**", "chore/**", "release/**"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      e2e_repeat:
+        description: How many GUI e2e runs in the Arch container in a row
+        required: false
+        default: "1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -495,7 +501,7 @@ jobs:
               useradd -m builder &&
               chown -R builder:builder /work &&
               runuser -u builder -- env HOME=/home/builder \
-                bash -c "cd /work && packaging/arch/build-arch-package.sh" &&
+                bash -c "cd /work && bash packaging/arch/build-arch-package.sh" &&
               pacman -S --noconfirm --needed git libx11 libxext libxcursor libxi \
                 libxrandr libxinerama libgl alsa-lib &&
               cd /work && bash packaging/arch/verify-arch-package.sh /work/target/arch/*.pkg.tar.zst &&
@@ -530,7 +536,12 @@ jobs:
         run: cargo build -p rn-mock-blender
 
       - name: Install and Drive the Package in a Clean Arch Container
-        run: tools/e2e/run-arch-container.sh
+        env:
+          E2E_REPEAT: ${{ inputs.e2e_repeat || '1' }}
+        run: |
+          # --version reports the short SHA, so pass the short SHA.
+          export EXPECTED_SHA="$(git rev-parse --short HEAD)"
+          bash tools/e2e/run-arch-container.sh
 
       - name: Upload Arch Evidence
         if: always()

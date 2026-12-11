@@ -5,7 +5,7 @@
 #   packaging/arch/build-arch-package.sh
 # or manually:
 #   git archive --prefix=render-night-<pkgver>/ -o packaging/arch/render-night-<pkgver>.tar.gz HEAD
-#   cd packaging/arch && makepkg -si
+#   cd packaging/arch && RN_GIT_SHA=$(git rev-parse --short HEAD) makepkg -si
 #
 # The "-" in the Cargo version (0.1.0-alpha.7) becomes "_" because pacman
 # versions may not contain a hyphen: pkgver is 0.1.0_alpha.7.
@@ -59,6 +59,10 @@ sha256sums=('SKIP')
 build() {
     cd "render-night-${pkgver}"
     export CARGO_TARGET_DIR="${srcdir}/target"
+    # The tarball has no .git, so cargo build cannot find the commit itself.
+    # build-arch-package.sh passes the short SHA; a manual build can do the
+    # same: RN_GIT_SHA=$(git rev-parse --short HEAD) makepkg -si
+    export RN_GIT_SHA="${RN_GIT_SHA:-unknown}"
     cargo build --release --locked
 }
 
