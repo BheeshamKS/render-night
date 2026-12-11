@@ -28,30 +28,3 @@ pub fn lock_env() -> MutexGuard<'static, ()> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
-
-/// Sets `RN_BLENDER_BIN` for as long as the guard lives.
-pub struct BlenderBinGuard {
-    _lock: MutexGuard<'static, ()>,
-    previous: Option<String>,
-}
-
-impl BlenderBinGuard {
-    pub fn set(path: impl AsRef<std::ffi::OsStr>) -> Self {
-        let lock = lock_env();
-        let previous = std::env::var("RN_BLENDER_BIN").ok();
-        std::env::set_var("RN_BLENDER_BIN", path);
-        Self {
-            _lock: lock,
-            previous,
-        }
-    }
-}
-
-impl Drop for BlenderBinGuard {
-    fn drop(&mut self) {
-        match self.previous.take() {
-            Some(value) => std::env::set_var("RN_BLENDER_BIN", value),
-            None => std::env::remove_var("RN_BLENDER_BIN"),
-        }
-    }
-}
