@@ -75,14 +75,14 @@ Full `cargo nextest run --workspace` from a clean target directory:
 | --- | --- | --- |
 | Integration test binaries | 18 | 12 (3 merged + 9 rn-app) |
 | Tests run | 167 | 167 |
-| `target/` after the build | 6.1 GB | 1.2 GB |
+| `target/` after the build | 6.1 GB | 1.5 GB |
 
 The two measurements use the same crate set on the same machine, from a clean
-target directory. The after build is 4.9 GB (80%) smaller. It still contains
-the full dependency tree, the C build of `blenderui-sys` and all test files.
+target directory. The after build is 4.6 GB (75%) smaller. It still contains
+the full dependency tree, the C build of `blenderui-sys` and all 167 tests.
 
 Expected size of `target/` after a normal development cycle (debug build, one
-test run, no coverage): about **1.5 GB**. A release build adds about 1.8 GB
+test run, no coverage): about **1.7 GB**. A release build adds about 1.8 GB
 (mostly `blenderui-sys`), and a coverage or fuzz run adds several GB until it
 is cleaned.
 
