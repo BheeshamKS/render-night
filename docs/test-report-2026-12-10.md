@@ -12,12 +12,30 @@ evidence is `UNVERIFIED`, never "tested".
 | 2 fuzz | `cargo +nightly fuzz run <target> -- -max_total_time=60` ×4 | 4 targets, 1 crash found and fixed, re-run clean (126k execs) | [level2-fuzz.log](evidence/phase-t/level2-fuzz.log), [crash repro](evidence/phase-t/level2-fuzz-crash-range_parser.bin) | VERIFIED (60 s per target here, 300 s nightly) |
 | 3 CLI black-box | `tools/e2e/cli-scenarios.sh` | 11 / 11 scenarios | [level3-cli-scenarios.log](evidence/phase-t/level3-cli-scenarios.log) | VERIFIED |
 | 4 GUI e2e (headless X) | `tools/e2e/xvfb-session.sh --display :99 -- tools/e2e/gui-e2e.py --mode e2e` | 15 checks incl. restart after completion | [level4-gui-e2e.log](evidence/phase-t/level4-gui-e2e.log), [queued](evidence/phase-t/02-queued.png), [running](evidence/phase-t/03-running.png), [done](evidence/phase-t/04-done.png) | VERIFIED |
-| 4 GUI e2e (packaged .deb) | `tools/e2e/gui-e2e.py --binary /usr/bin/render-night-gui` after `apt install ./dist/*.deb` | CI job `packaged-e2e` | `.github/workflows/ci.yml` | UNVERIFIED locally (no packaged build on this machine) |
+| 4 GUI e2e (packaged .deb) | `tools/e2e/gui-e2e.py --binary /usr/bin/render-night-gui` after `apt install ./dist/*.deb` | CI job `Packaged GUI E2E (.deb, level 4)`: pass | [CI run 48750945353](https://github.com/BheeshamKS/render-night/actions/runs/48750945353) | VERIFIED in CI, not run on this machine |
 | 5 visual regression | `... --mode verify` | 0 pixel differences at 1100x700, 1280x800, 1920x1080 | [level5-visual-verify.log](evidence/phase-t/level5-visual-verify.log), baselines in `tests/visual/baseline/` | VERIFIED |
-| 6 clean containers | `tools/e2e/in-container.sh` in ubuntu:22.04 / 24.04 | CI `container-e2e` matrix | `.github/workflows/ci.yml` | UNVERIFIED locally (no docker or podman on this machine) |
+| 6 clean containers | `tools/e2e/in-container.sh` in ubuntu:22.04 / 24.04 | CI `Clean Container` matrix: 6 / 6 pass | [CI run 48750956562](https://github.com/BheeshamKS/render-night/actions/runs/48750956562) | VERIFIED in CI, not run on this machine |
 | 7 chaos | `tools/e2e/chaos.sh` | 8 / 8 cases | [level7-chaos.log](evidence/phase-t/level7-chaos.log) | VERIFIED |
 | 8 soak | `SOAK_SECONDS=60 IDLE_SECONDS=20 tools/e2e/soak.sh` | 544 frames, RSS 14.0→14.3 MB, idle CPU max 0.6% | [soak.csv](evidence/phase-t/soak.csv), [summary](evidence/phase-t/summary.txt) | VERIFIED (60 s here, 30 min nightly) |
 | 9 real hardware | `tools/manual-verify.sh` with Blender 5.3.0 on a Quadro M5000M | `--doctor`, real inspect and one real EEVEE frame | [report](evidence/phase-t/report-2026-12-11.md), [EEVEE log](evidence/phase-t/real_blender_EEVEE_1_frame.log), [frame](evidence/phase-t/eevee/frame_0001.png) | VERIFIED for CLI/EEVEE; GUI device badge + sound UNVERIFIED (needs a human) |
+
+## CI runs
+
+The first push failed two jobs. Both causes were real and are fixed:
+
+| Run | Result | What it covers |
+| --- | --- | --- |
+| [48749436294](https://github.com/BheeshamKS/render-night/actions/runs/48749436294) | failure | First push. `Test Workspace (windows-latest)` stopped on `cannot find unix in os`; `CLI E2E` stopped with exit 126. |
+| [48750945353](https://github.com/BheeshamKS/render-night/actions/runs/48750945353) | success | Push run of `fix/ship-working-app`. All jobs green, including the six clean containers, the packaged `.deb` e2e and the Windows build. |
+| [48750956562](https://github.com/BheeshamKS/render-night/actions/runs/48750956562) | success | Pull request #7. All jobs green, including macOS. |
+
+The two causes:
+
+- The automation socket is a Unix socket, and its module was compiled on
+  Windows. `crates/rn-app/src/lib.rs` and `main.rs` now gate it with
+  `#[cfg(unix)]`.
+- The harness scripts were committed with mode 644, so `./tools/e2e/…` gave exit
+  126 on a fresh checkout. The index now stores mode 755.
 
 ## Bugs found and fixed
 
@@ -79,8 +97,11 @@ Nothing was skipped or weakened.
 
 ## Gaps
 
-- Level 6 containers and the packaged `.deb` e2e are wired into CI but were not
-  run on this machine: docker and podman are not installed.
+- Level 6 containers and the packaged `.deb` e2e ran in CI only: docker and
+  podman are not installed on this machine.
+- `Nightly QA` runs on a schedule, but GitHub only lists a workflow after its
+  file is on the default branch (`main`). It becomes active when this branch
+  merges.
 - The soak here ran 60 s, not 30 min. The 30-minute run is the nightly workflow.
 - Fuzzing ran 60 s per target. The nightly workflow uses 300 s per target.
 - GUI device badge, completion sound and a real EEVEE + Cycles GUI queue need a
