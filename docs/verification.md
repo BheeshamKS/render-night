@@ -15,13 +15,14 @@ using a developer-host log or an absolute developer-host path has been downgrade
 
 | Gate | Status | Evidence |
 | --- | --- | --- |
+| Phase F3 full CI (fmt, clippy, tests, CLI e2e, GUI e2e, packages, Arch container, Windows nextest) | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — 19/19 jobs success |
 | fmt, clippy `-D warnings`, workspace tests, release build, `--smoke-test` on Linux + Windows | VERIFIED | [CI run 45247578588](https://github.com/BheeshamKS/render-night/actions/runs/45247578588) |
 | CI builds the `.deb` and AppImage from the commit under test | VERIFIED | [CI run 46063992630](https://github.com/BheeshamKS/render-night/actions/runs/46063992630) `Package Linux` job |
 | Package filename version == binary version == commit SHA | VERIFIED | [CI run 46063992630](https://github.com/BheeshamKS/render-night/actions/runs/46063992630) — `verify-packages: version=0.1.0-alpha.7 sha=2c3ca60 … OK`, artifact 15229309765 |
 | `.deb`/AppImage install and run in clean Ubuntu 22.04 / 24.04 containers | VERIFIED | [CI run 46069712350](https://github.com/BheeshamKS/render-night/actions/runs/46069712350) — all six legs; committed logs in [docs/evidence](docs/evidence/22.04-deb-minimal/install.log) |
 | Real-OS-input e2e against the packaged artifacts | UNVERIFIED | Stage H automation harness not implemented |
-| Arch package builds with `makepkg` and installs in a clean Arch container | UNVERIFIED | CI job `Arch Package` added; the first run is not recorded yet |
-| Installed Arch package passes `render-night --doctor` and the GUI e2e | UNVERIFIED | CI job `Clean Container (Arch)` added; the first run is not recorded yet |
+| Arch package builds with `makepkg` and installs in a clean Arch container | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — `Arch Package (makepkg, native)` and `Clean Container (Arch · installed package)` |
+| Installed Arch package passes `render-night --doctor` and the GUI e2e | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — container installs the built package and runs the GUI e2e |
 | Draft release `v0.1.0-alpha.7` | UNVERIFIED | no tag, no release |
 
 ---
@@ -61,7 +62,7 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | No large white/unpainted area at 1280x800, 1100x700 and 1280x800 after a resize | VERIFIED | [launch](docs/evidence/22.04-deb-minimal/01-launch.png), [resized](docs/evidence/22.04-deb-minimal/02-resized.png), [again](docs/evidence/22.04-deb-minimal/03-1280x800.png) |
 | `render-night --doctor` runs inside the installed package | VERIFIED | [doctor.txt](docs/evidence/22.04-deb-minimal/doctor.txt) |
 | `--doctor` names the audio backend and the session (X11 / Wayland) | LOCAL-ONLY — 2026-12-11, CachyOS host; `render-night --doctor` |  |
-| `pkg.tar.zst` filename version == binary version == commit SHA | UNVERIFIED | CI job checks it with `packaging/arch/verify-arch-package.sh` |
+| `pkg.tar.zst` filename version == binary version == commit SHA | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218), `packaging/arch/verify-arch-package.sh` |
 | Arch package installs with `sudo pacman -U` on a clean Arch container | UNVERIFIED | waits for the first CI run |
 | The in-app file browser no longer exists (UI, state, renderer, tests) | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) `test_no_in_app_file_browser_exists`, CI `cargo test` |
 | Add `.blend` produces a row in a packaged build | UNVERIFIED | needs the Stage H automation harness |
