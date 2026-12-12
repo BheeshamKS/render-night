@@ -455,7 +455,6 @@ impl RunnerSupervisor {
             // frame error (bad path, bad setting) and still exits 0: that is not
             // a crash and must not be retried or retried on the CPU.
             let mut runner_frame_errors: Vec<(i32, String)> = Vec::new();
-            let mut runner_finished = false;
 
             while !stdout_done || !stderr_done {
                 tokio::select! {
@@ -555,9 +554,6 @@ impl RunnerSupervisor {
                                                     stderr_tail: String::new(),
                                                 });
                                             }
-                                            RunnerEvent::JobDone { .. } => {
-                                                runner_finished = true;
-                                            }
                                             _ => {}
                                         }
                                     }
@@ -638,7 +634,7 @@ impl RunnerSupervisor {
             // (b) Frame error / (c) deterministic config error: Blender exited 0
             // and the runner finished the job. Do not retry, do not fall back to
             // the CPU, and never call this a crash.
-            if exit_code == 0 && runner_finished {
+            if exit_code == 0 && !runner_frame_errors.is_empty() {
                 let cause = runner_frame_errors
                     .first()
                     .map(|(_, m)| m.clone())
