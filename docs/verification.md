@@ -106,6 +106,11 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | Render completion, sound fallback, crash recovery disarm | VERIFIED | [stage_f_render_verification_test.rs](crates/rn-app/tests/stage_f_render_verification_test.rs) via run 45247578588 |
 | Panic hook, UI watchdog, `--doctor` report | VERIFIED | [stage_g_anti_stuck_test.rs](crates/rn-app/tests/stage_g_anti_stuck_test.rs) via run 45247578588 |
 | Sequence player scrub benchmarks | LOCAL-ONLY — 2026-11-23, dev host; `cargo test -p rn-app --test r4_sequence_player_test -- --nocapture` |  |
+| History records every finished job (including failed) newest first | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) `a_finished_job_reaches_the_history_view` |
+| History survives a restart and Clear empties the store | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) |
+| A job with 0 frames produced shows `Failed (no frames produced)` | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) `a_job_that_produced_nothing_is_marked_failed_not_done` |
+| Tools tab ships only tools with a working handler | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
+| Menus, dropdowns and tooltips are never clipped at the window edges | UNVERIFIED | Stage 4 (clipping audit) not done; no screenshots |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
 
 ## 6. Corrections made in this reset
