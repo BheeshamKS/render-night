@@ -1,0 +1,6 @@
+
+Pre-flight blocking error(s) for job "eevee.blend":
+  - [OUTPUT_TOKEN_UNKNOWN] Unknown token {oops} will make Blender fail. Remove it from the output path.
+
+Pre-flight warning(s) for job "eevee.blend":
+  ⚠️ [NO_ACTIVE_CAMERA] No active camera selected for rendering in scene "Scene".

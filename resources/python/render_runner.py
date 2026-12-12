@@ -108,6 +108,34 @@ def resolve_foreign_windows_path(raw_pattern, blend_filepath=None):
     return cleaned
 
 
+RN_TOKENS = ("{project}", "{scene}", "{camera}")
+
+
+def expand_output_tokens(raw, blend_filepath, scene_name, camera_name):
+    """Expand Render Night's path tokens.
+
+    Blender 5 reads `{...}` in an output path as its own template expression and
+    fails the frame with "Unknown variable referenced in template expression".
+    Render Night expands these in Rust before launch; this keeps the runner
+    correct on its own too.
+    """
+    if not raw:
+        return raw
+    project = os.path.splitext(os.path.basename(blend_filepath))[0] if blend_filepath else "project"
+    out = raw.replace("{project}", project)
+    out = out.replace("{scene}", scene_name or "Scene")
+    out = out.replace("{camera}", camera_name or "Camera")
+    return out
+
+
+def unknown_output_token(text):
+    """Return the first `{...}` token left in a path, or None."""
+    if not text:
+        return None
+    match = re.search(r"\{[^{}]*\}|[{}]", text)
+    return match.group(0) if match else None
+
+
 def compute_frame_filepath(pattern, frame):
     """Expand #### tokens to zero-padded frame numbers."""
     if "#" in pattern:
@@ -326,17 +354,18 @@ def main():
         for layer in scene.view_layers:
             layer.use = (layer.name in view_layers)
 
-    # 4. Device Configuration
+    # 4. Overrides first: an engine override (EEVEE -> CYCLES) decides which
+    # device path setup_devices must configure.
+    overrides_report = apply_overrides(scene, payload.get("overrides", {}))
+    emit_event(overrides_report)
+
+    # 5. Device Configuration
     device_report = setup_devices(
         scene,
         payload.get("devicePreferences", {}),
         payload.get("threads")
     )
     emit_event(device_report)
-
-    # 5. Overrides
-    overrides_report = apply_overrides(scene, payload.get("overrides", {}))
-    emit_event(overrides_report)
 
     # 5b. In-memory path remapping (Locate missing files & Make paths absolute)
     path_remaps = payload.get("pathRemaps")
@@ -370,10 +399,33 @@ def main():
     )
 
     blend_filepath = payload.get("blendPath") or getattr(bpy.data, "filepath", "")
-    resolved_pattern = resolve_foreign_windows_path(
+    resolved_pattern = expand_output_tokens(
         payload.get("outputPattern", scene.render.filepath),
         blend_filepath,
+        scene.name,
+        scene.camera.name if scene.camera else None,
     )
+    resolved_pattern = resolve_foreign_windows_path(resolved_pattern, blend_filepath)
+
+    # Fail fast with the real cause instead of letting Blender 5 print an
+    # "Unknown variable" error and exit 0: that used to be reported as a crash.
+    bad_token = unknown_output_token(resolved_pattern)
+    if bad_token:
+        message = (
+            f"Unknown variable referenced in template expression '{bad_token}': "
+            f"output path '{resolved_pattern}'. Remove the token from the output path."
+        )
+        print(f"Error: Parse errors in path '{resolved_pattern}': {message}", file=sys.stderr, flush=True)
+        for failed_frame in frames:
+            emit_event({"type": "frame_error", "frame": failed_frame, "message": message})
+            failed_count += 1
+        emit_event({
+            "type": "job_done",
+            "completedFrames": 0,
+            "failedFrames": failed_count,
+            "durationSeconds": round(time.time() - t_job_start, 2),
+        })
+        return
 
     if is_video:
         # Video animation rendering - atomic render without frame-by-frame pause

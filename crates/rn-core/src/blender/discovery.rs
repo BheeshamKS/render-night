@@ -76,6 +76,23 @@ pub trait BlenderFs: Send + Sync {
         }
         Ok(paths)
     }
+
+    /// Resolve symlinks and `..` so two spellings of one binary compare equal.
+    fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
+        std::fs::canonicalize(path).ok()
+    }
+
+    /// Resolve a bare command through PATH.
+    fn which(&self, cmd: &str) -> Option<PathBuf> {
+        let path_var = std::env::var_os("PATH")?;
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join(cmd);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        None
+    }
 }
 
 /// Process execution abstraction trait for mockable version probing.
@@ -323,6 +340,28 @@ pub fn sort_blenders_desc(installs: &mut [BlenderInstallation]) {
             .then_with(|| b.minor.cmp(&a.minor))
             .then_with(|| b.patch.cmp(&a.patch))
     });
+}
+
+/// One identity per real binary: `/usr/bin/blender` and `blender` from PATH are
+/// the same install and must not be listed twice.
+pub fn canonical_identity(install: &BlenderInstallation, fs: &dyn BlenderFs) -> String {
+    if let Some(first) = install.executable.first() {
+        let path = Path::new(first);
+        if path.is_absolute() {
+            if let Some(canonical) = fs.canonicalize(path) {
+                return canonical.to_string_lossy().to_string();
+            }
+        } else if !first.contains('\\') {
+            if let Some(found) = fs.which(first) {
+                return fs
+                    .canonicalize(&found)
+                    .unwrap_or(found)
+                    .to_string_lossy()
+                    .to_string();
+            }
+        }
+    }
+    install.id.clone()
 }
 
 /// Check whether a discovered Blender installation is compatible with Render Night.
@@ -632,7 +671,9 @@ pub fn discover_all_blenders_with(
 
         let source = determine_source(&candidate, custom_paths);
         if let Ok(installation) = probe_blender(&candidate, source, fs, prober) {
-            if seen_ids.insert(installation.id.clone()) {
+            let identity = canonical_identity(&installation, fs);
+            if seen_ids.insert(identity) {
+                seen_ids.insert(installation.id.clone());
                 seen_ids.insert(installation.display_path.clone());
                 results.push(installation);
             }

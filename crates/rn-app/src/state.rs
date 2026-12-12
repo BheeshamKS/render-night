@@ -1550,6 +1550,20 @@ impl AppState {
                     });
                 }
             }
+            QuickFixAction::RemoveUnknownOutputToken => {
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+                    let token = data
+                        .and_then(|d| d.get("token"))
+                        .and_then(|t| t.as_str())
+                        .map(|t| t.to_string());
+                    if let Some(pattern) = job.output_pattern.clone() {
+                        job.output_pattern = Some(match token {
+                            Some(tok) => pattern.replace(&tok, ""),
+                            None => rn_core::ranges::remove_unknown_tokens(&pattern),
+                        });
+                    }
+                }
+            }
             QuickFixAction::Custom => {}
         }
         self.run_preflight_check();

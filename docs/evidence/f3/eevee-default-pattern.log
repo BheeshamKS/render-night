@@ -1,0 +1,19 @@
+
+Pre-flight warning(s) for job "eevee.blend":
+  ⚠️ [NO_ACTIVE_CAMERA] No active camera selected for rendering in scene "Scene".
+[KRendering Job f3-eevee - Total frames: 3[KJob f3-eevee - Frame 1 - ETA: 4s[KJob f3-eevee - Frame 2 - ETA: 1s[KJob f3-eevee - Frame 3 - ETA: 0s
+Job f3-eevee completed (3 rendered, 0 failed).
+
+==================================================
+NIGHT RENDER SUMMARY             
+==================================================
+Status:            ALL JOBS COMPLETED SUCCESSFULLY
+Total Jobs:        1
+Completed Jobs:    1
+Failed Jobs:       0
+Total Frames:      3
+Completed Frames:  3
+Failed Frames:     0
+Duration:          5.4s
+==================================================
+

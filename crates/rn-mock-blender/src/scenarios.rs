@@ -19,6 +19,9 @@ pub enum MockScenario {
     PartialInspect,
     /// Stall inspection past the 30 s inspect timeout.
     InspectHang,
+    /// Blender prints an Error:, writes no output and exits 0: a frame error,
+    /// not a crash. Used to test failure classification.
+    FrameError,
 }
 
 impl FromStr for MockScenario {
@@ -39,6 +42,7 @@ impl FromStr for MockScenario {
             "non_utf8" | "nonutf8" => Ok(MockScenario::NonUtf8),
             "partial_inspect" | "partialinspect" => Ok(MockScenario::PartialInspect),
             "inspect_hang" | "inspecthang" | "inspect_timeout" => Ok(MockScenario::InspectHang),
+            "frame_error" | "frameerror" => Ok(MockScenario::FrameError),
             other => Err(format!("Unknown mock scenario: '{other}'")),
         }
     }
@@ -57,6 +61,7 @@ impl std::fmt::Display for MockScenario {
             MockScenario::NonUtf8 => write!(f, "non_utf8"),
             MockScenario::PartialInspect => write!(f, "partial_inspect"),
             MockScenario::InspectHang => write!(f, "inspect_hang"),
+            MockScenario::FrameError => write!(f, "frame_error"),
         }
     }
 }
@@ -128,6 +133,9 @@ pub fn resolve_scenario(
     // 4. Blend file path heuristics
     if let Some(path) = blend_path {
         let path_str = path.to_string_lossy().to_lowercase();
+        if path_str.contains("frame_error") {
+            return MockScenario::FrameError;
+        }
         if path_str.contains("corrupt") || path_str.contains("fail") {
             return MockScenario::InspectFailure;
         }
@@ -192,6 +200,7 @@ mod tests {
             MockScenario::NonUtf8,
             MockScenario::PartialInspect,
             MockScenario::InspectHang,
+            MockScenario::FrameError,
         ] {
             let text = scenario.to_string();
             assert_eq!(MockScenario::from_str(&text).unwrap(), scenario);

@@ -381,3 +381,109 @@ async fn test_supervisor_huge_stdout_still_reports_every_frame() {
     assert_eq!(status, HistoryResult::Completed);
     assert_eq!(frames, vec![1, 2, 3]);
 }
+
+fn config_with_pattern(
+    temp: &tempfile::TempDir,
+    blend_name: &str,
+    pattern: &str,
+) -> SupervisorJobConfig {
+    let blend_path = temp.path().join(blend_name);
+    std::fs::write(&blend_path, b"BLENDER_v503").unwrap();
+    SupervisorJobConfig {
+        job_id: "job-pattern".to_string(),
+        blend_path,
+        executable: vec![mock_blender_bin().to_string_lossy().to_string()],
+        runner_script: python_runner_script(),
+        scene: Some("Scene".to_string()),
+        camera: Some("Camera".to_string()),
+        view_layers: None,
+        overrides: HashMap::new(),
+        frames: vec![1, 2, 3],
+        output_pattern: pattern.to_string(),
+        output_dir: temp.path().join("out"),
+        device_preferences: None,
+        threads: Some(2),
+        priority: None,
+        isolated_mode: false,
+        auto_exec: false,
+        is_video: false,
+        crash_policy: None,
+        render_missing_only: false,
+        pre_render_hook: None,
+        path_remaps: None,
+        make_paths_absolute: None,
+        runtime_dir: temp.path().join("runtime"),
+        logs_dir: temp.path().join("logs"),
+    }
+}
+
+#[tokio::test]
+async fn test_supervisor_expands_tokens_before_blender() {
+    let temp = tempdir().unwrap();
+    let config = config_with_pattern(
+        &temp,
+        "my_project.blend",
+        "{project}_{scene}_{camera}_####.png",
+    );
+    let out_dir = config.output_dir.clone();
+
+    let (event_tx, mut event_rx) = mpsc::unbounded_channel();
+    let (supervisor, _handle) = RunnerSupervisor::new(config, event_tx);
+    let task = tokio::spawn(async move { supervisor.run().await });
+    while event_rx.recv().await.is_some() {}
+
+    let status = task.await.unwrap().expect("run should succeed");
+    assert_eq!(status, HistoryResult::Completed);
+    // The default pattern produced real files with the expected names.
+    assert!(out_dir.join("my_project_Scene_Camera_0001.png").exists());
+    assert!(out_dir.join("my_project_Scene_Camera_0003.png").exists());
+}
+
+#[tokio::test]
+async fn test_supervisor_rejects_unknown_token_before_blender() {
+    let temp = tempdir().unwrap();
+    let config = config_with_pattern(&temp, "shot.blend", "{scene}_{oops}_####.png");
+    let out_dir = config.output_dir.clone();
+
+    let (event_tx, _event_rx) = mpsc::unbounded_channel();
+    let (supervisor, _handle) = RunnerSupervisor::new(config, event_tx);
+    let err = supervisor.run().await.unwrap_err();
+    assert!(err.contains("{oops}"), "error names the token: {err}");
+    assert!(!out_dir.exists() || std::fs::read_dir(&out_dir).unwrap().next().is_none());
+}
+
+#[tokio::test]
+async fn test_supervisor_frame_error_is_not_a_crash() {
+    let temp = tempdir().unwrap();
+    // The mock picks the frame_error scenario from the file name.
+    let config = config_with_pattern(&temp, "frame_error.blend", "frame_####.png");
+
+    let (event_tx, mut event_rx) = mpsc::unbounded_channel();
+    let (supervisor, _handle) = RunnerSupervisor::new(config, event_tx);
+    let task = tokio::spawn(async move { supervisor.run().await });
+
+    let mut logs = Vec::new();
+    let mut failed = Vec::new();
+    while let Some(ev) = event_rx.recv().await {
+        match ev {
+            SupervisorEvent::Log { line, .. } => logs.push(line),
+            SupervisorEvent::FrameFailed { error, .. } => failed.push(error),
+            _ => {}
+        }
+    }
+
+    let status = task.await.unwrap().expect("run returns a status");
+    assert_eq!(status, HistoryResult::Failed);
+    assert_eq!(failed.len(), 3, "every frame is reported as failed");
+    assert!(
+        logs.iter().any(|l| l.contains("[Frame error]")),
+        "the cause is a frame error: {logs:?}"
+    );
+    assert!(
+        !logs
+            .iter()
+            .any(|l| l.contains("crashed") || l.contains("[Recovery]")),
+        "no crash label and no retry for a deterministic error: {logs:?}"
+    );
+    assert!(failed.iter().all(|e| !e.contains("crashed")));
+}

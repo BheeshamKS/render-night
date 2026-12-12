@@ -222,11 +222,48 @@ impl RunnerSupervisor {
         let log_file_path =
             logs_job_dir.join(format!("{}.log", chrono::Utc::now().timestamp_millis()));
 
+        // 0. Expand every Render Night token in Rust before Blender sees the
+        // path. Blender 5 parses `{...}` itself and fails the frame with
+        // "Unknown variable referenced in template expression"; a brace that
+        // survives expansion is a config error, so fail here with the token.
+        let token_ctx = crate::ranges::context_for(
+            &job.blend_path,
+            job.scene.as_deref(),
+            job.camera.as_deref(),
+        );
+        let output_pattern = match crate::ranges::expand_output_pattern(
+            &job.output_pattern,
+            &token_ctx,
+        ) {
+            // Blender resolves `//` against the .blend folder, and an absolute
+            // path stands on its own. Anything else is ours: make it absolute
+            // so the frame lands in the job's output folder, not in whatever
+            // directory Render Night happens to run from.
+            Ok(p) if !p.is_empty() && !p.starts_with("//") && !Path::new(&p).is_absolute() => {
+                job.output_dir.join(&p).to_string_lossy().to_string()
+            }
+            Ok(p) => p,
+            Err(tokens) => {
+                let msg = format!(
+                    "Output path \"{}\" contains unknown token {} that makes Blender fail. Remove it from the output path.",
+                    job.output_pattern,
+                    tokens.join(", ")
+                );
+                let _ = self.event_tx.send(SupervisorEvent::Log {
+                    stream: "stderr".to_string(),
+                    line: msg.clone(),
+                    is_error: true,
+                });
+                append_log_line(&log_file_path, "stderr", &msg);
+                return Err(msg);
+            }
+        };
+
         // 1. Missing frames check
         let mut remaining_frames = job.frames.clone();
         if job.render_missing_only {
             let (missing_frames, existing_frames) =
-                filter_missing_frames(&job.frames, &job.output_pattern, &job.output_dir, None);
+                filter_missing_frames(&job.frames, &output_pattern, &job.output_dir, None);
             if !existing_frames.is_empty() {
                 let _ = self.event_tx.send(SupervisorEvent::Log {
                     stream: "stdout".to_string(),
@@ -337,7 +374,7 @@ impl RunnerSupervisor {
                 view_layers: job.view_layers.clone(),
                 overrides: job.overrides.clone(),
                 frames: frames_for_process,
-                output_pattern: job.output_pattern.clone(),
+                output_pattern: output_pattern.clone(),
                 output_dir: job.output_dir.to_string_lossy().to_string(),
                 control_file: self.control_file.to_string_lossy().to_string(),
                 device_preferences: effective_device_prefs,
@@ -414,6 +451,11 @@ impl RunnerSupervisor {
             let mut last_completed_frame = None;
             let mut stdout_done = false;
             let mut stderr_done = false;
+            // What the runner itself said about this process. Blender reports a
+            // frame error (bad path, bad setting) and still exits 0: that is not
+            // a crash and must not be retried or retried on the CPU.
+            let mut runner_frame_errors: Vec<(i32, String)> = Vec::new();
+            let mut runner_finished = false;
 
             while !stdout_done || !stderr_done {
                 tokio::select! {
@@ -505,6 +547,17 @@ impl RunnerSupervisor {
                                                     eta_seconds,
                                                 });
                                             }
+                                            RunnerEvent::FrameError { frame, message } => {
+                                                runner_frame_errors.push((frame, message.clone()));
+                                                let _ = self.event_tx.send(SupervisorEvent::FrameFailed {
+                                                    frame,
+                                                    error: message,
+                                                    stderr_tail: String::new(),
+                                                });
+                                            }
+                                            RunnerEvent::JobDone { .. } => {
+                                                runner_finished = true;
+                                            }
                                             _ => {}
                                         }
                                     }
@@ -582,7 +635,42 @@ impl RunnerSupervisor {
                 break; // All frames completed!
             }
 
-            // If non-zero exit or premature exit before completing remaining frames
+            // (b) Frame error / (c) deterministic config error: Blender exited 0
+            // and the runner finished the job. Do not retry, do not fall back to
+            // the CPU, and never call this a crash.
+            if exit_code == 0 && runner_finished {
+                let cause = runner_frame_errors
+                    .first()
+                    .map(|(_, m)| m.clone())
+                    .unwrap_or_else(|| {
+                        "Blender finished without producing the expected frames".to_string()
+                    });
+                let _ = self.event_tx.send(SupervisorEvent::Log {
+                    stream: "stderr".to_string(),
+                    line: format!("[Frame error] {}", cause),
+                    is_error: true,
+                });
+
+                for frame in remaining_frames.clone() {
+                    let message = runner_frame_errors
+                        .iter()
+                        .find(|(f, _)| *f == frame)
+                        .map(|(_, m)| m.clone())
+                        .unwrap_or_else(|| cause.clone());
+                    failed_frames_list.push(FailedFrame {
+                        frame,
+                        error: message,
+                        stderr_tail: None,
+                        timestamp: chrono::Utc::now().timestamp_millis() as u64,
+                        attempt_count: 1,
+                    });
+                }
+                remaining_frames.clear();
+                break;
+            }
+
+            // (a) Crash: non-zero exit or a premature exit before the frames
+            // were produced.
             if exit_code != 0 || last_completed_frame.is_none() {
                 let crashed_frame = remaining_frames[0];
                 let attempts = *frame_retry_counts.get(&crashed_frame).unwrap_or(&0);

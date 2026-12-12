@@ -57,3 +57,6 @@ arch-dist/
 packaging/arch/*.tar.gz
 
 crates/rn-mock-blender/*.png
+
+# graphify knowledge graph output
+graphify-out/

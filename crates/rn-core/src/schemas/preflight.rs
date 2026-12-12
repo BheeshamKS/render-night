@@ -27,6 +27,8 @@ pub enum QuickFixAction {
     CreateOutputDir,
     SelectCamera,
     SwitchToCpu,
+    /// Remove a `{token}` that Blender cannot parse from the output path.
+    RemoveUnknownOutputToken,
     Custom,
 }
 

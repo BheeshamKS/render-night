@@ -81,6 +81,13 @@ until it is reproduced in CI or recorded with evidence in the repository.
 | A Cycles render started from the GUI completes | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
 | The completion sound plays through PipeWire | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
 | Real-Blender CI exercises the packaged `.deb` with Cycles-CPU fixtures | UNVERIFIED | not implemented |
+| Blender 5.3.0 rejects an unexpanded `{scene}`/`{camera}` output path (root cause) | VERIFIED | [blender5-brace-error.log](evidence/f3/blender5-brace-error.log), root cause in [f3-repro.md](f3-repro.md) |
+| EEVEE, 3 frames, default `{scene}_{camera}_####.png` renders on Blender 5.3.0 | LOCAL-ONLY — 2026-12-12, CachyOS, Blender 5.3.0; CLI queue run | [eevee-default-pattern.log](evidence/f3/eevee-default-pattern.log) |
+| Cycles, 3 frames, default pattern renders on Blender 5.3.0 (Quadro M5000M, CUDA) | LOCAL-ONLY — 2026-12-12, CachyOS, Blender 5.3.0 | [cycles-default-pattern.log](evidence/f3/cycles-default-pattern.log), [cycles-runner-log.txt](evidence/f3/cycles-runner-log.txt), [frame](evidence/f3/cycles-frame-0001.png) |
+| Unknown output token blocks pre-flight and Blender never starts | LOCAL-ONLY — 2026-12-12, CachyOS; CLI queue run | [unknown-token-preflight.log](evidence/f3/unknown-token-preflight.log) |
+| Output tokens expand identically under Blender 3.6 / 4.2 / 5.x rules | VERIFIED | [output_template.rs](../crates/rn-core/src/ranges/output_template.rs) unit tests, CI `cargo test` |
+| A frame error (exit 0, no file) is not labelled "crashed" and is not retried | VERIFIED | [supervisor_integration.rs](../crates/rn-core/tests/supervisor_integration.rs) `test_supervisor_frame_error_is_not_a_crash` |
+| Blender installs are deduped by canonical path | VERIFIED | [discovery.rs](../crates/rn-core/src/blender/discovery.rs) `canonical_identity`, unit tests |
 | EEVEE render verified in CI on a GPU | UNVERIFIED | deliberately out of scope for headless CI; needs `tools/manual-verify.sh` output |
 
 ## 5. UI, queue and pre-flight behaviour (automated suites)

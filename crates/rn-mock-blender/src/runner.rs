@@ -197,6 +197,62 @@ pub fn execute_render_runner(
         })
     );
 
+    // A frame error: Blender prints "Error:", writes no file and exits 0.
+    if scenario == MockScenario::FrameError {
+        let message = "Error: Cannot write file (simulated frame error)".to_string();
+        eprintln!("{message}");
+        for f in &frames {
+            println!(
+                "RN_EVENT {}",
+                json!({"type": "frame_error", "frame": f, "message": message})
+            );
+        }
+        println!(
+            "RN_EVENT {}",
+            json!({
+                "type": "job_done",
+                "completedFrames": 0,
+                "failedFrames": frames.len(),
+                "durationSeconds": 0.0
+            })
+        );
+        println!("Blender quit");
+        return Ok(());
+    }
+
+    // Blender 5 parses `{...}` in an output path as its own template expression
+    // and fails every frame with "Unknown variable referenced in template
+    // expression", then exits 0. Reproduce that so CI catches a brace that
+    // reaches Blender unexpanded.
+    if let Some(token) = payload
+        .output_pattern
+        .as_deref()
+        .and_then(unknown_brace_token)
+    {
+        let pattern = payload.output_pattern.clone().unwrap_or_default();
+        let message = format!("Unknown variable referenced in template expression '{token}'");
+        eprintln!("Error: Parse errors in path '{pattern}': {message}");
+        println!(
+            "RN_EVENT {}",
+            json!({
+                "type": "frame_error",
+                "frame": frames[0],
+                "message": message
+            })
+        );
+        println!(
+            "RN_EVENT {}",
+            json!({
+                "type": "job_done",
+                "completedFrames": 0,
+                "failedFrames": frames.len(),
+                "durationSeconds": 0.0
+            })
+        );
+        println!("Blender quit");
+        return Ok(());
+    }
+
     let t_start = Instant::now();
     let mut completed_count = 0;
     let failed_count = 0;
@@ -431,6 +487,15 @@ pub fn execute_direct_render(args: &BlenderArgs, scenario: MockScenario) -> Resu
     Ok(())
 }
 
+/// The first `{...}` (or stray brace) left in a path, as Blender 5 reports it.
+fn unknown_brace_token(text: &str) -> Option<String> {
+    let start = text.find('{')?;
+    match text[start..].find('}') {
+        Some(rel) => Some(text[start..start + rel + 1].to_string()),
+        None => Some(text[start..].to_string()),
+    }
+}
+
 fn compute_saved_path(
     pattern: Option<&str>,
     output_dir: Option<&str>,
@@ -586,6 +651,33 @@ mod tests {
 
         let res_cpu = execute_render_runner(&payload_path_cpu, Some(MockScenario::GpuOom));
         assert!(res_cpu.is_ok());
+    }
+
+    #[test]
+    fn test_unexpanded_token_fails_like_blender_5() {
+        let dir = tempdir().unwrap();
+        let payload_path = dir.path().join("payload.json");
+        let payload = json!({
+            "frames": [1, 2, 3],
+            "scene": "Scene",
+            "camera": "Camera",
+            "outputPattern": "//{scene}_{camera}_####.png",
+        });
+        fs::write(&payload_path, payload.to_string()).unwrap();
+
+        // Blender 5 prints the error and exits 0, so the mock must succeed.
+        let res = execute_render_runner(&payload_path, Some(MockScenario::Normal));
+        assert!(res.is_ok());
+        assert!(!dir.path().join("Scene_Camera_0001.png").exists());
+    }
+
+    #[test]
+    fn test_unknown_brace_token() {
+        assert_eq!(
+            unknown_brace_token("//{scene}_####.png"),
+            Some("{scene}".to_string())
+        );
+        assert_eq!(unknown_brace_token("//shot_####.png"), None);
     }
 
     #[test]

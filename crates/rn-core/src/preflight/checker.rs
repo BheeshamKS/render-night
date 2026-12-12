@@ -215,6 +215,36 @@ impl PreflightChecker {
             .or(job.output_path_pattern.as_deref())
             .unwrap_or("");
 
+        // 2a. A `{token}` we cannot expand makes Blender 5 fail every frame
+        // with "Unknown variable referenced in template expression". Catch it
+        // here, before Blender is launched.
+        if !preview.is_empty() {
+            let unknown = crate::ranges::unknown_tokens(preview);
+            if let Some(token) = unknown.first() {
+                errors.push(PreflightIssue {
+                    id: format!("pf-{}-output-token", job.id),
+                    job_id: job.id.clone(),
+                    job_name: job.file_name.clone(),
+                    code: "OUTPUT_TOKEN_UNKNOWN".to_string(),
+                    severity: PreflightSeverity::Error,
+                    is_blocking: true,
+                    relevance: None,
+                    message: format!(
+                        "Unknown token {token} will make Blender fail. Remove it from the output path."
+                    ),
+                    details: Some(format!(
+                        "Unknown tokens: {}. Blender 5 reads {{...}} in an output path as its own template expression and fails the frame.",
+                        unknown.join(", ")
+                    )),
+                    quick_fix: Some(PreflightQuickFix {
+                        label: format!("Remove {token}"),
+                        action: QuickFixAction::RemoveUnknownOutputToken,
+                        data: Some(serde_json::json!({ "token": token })),
+                    }),
+                });
+            }
+        }
+
         if !preview.is_empty() && options.check_disk_access {
             let out_dir = if let Some(stripped) = preview.strip_prefix("//") {
                 let parent_blend = Path::new(&job.file_path)

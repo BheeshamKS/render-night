@@ -1,0 +1,20 @@
+
+Pre-flight warning(s) for job "eevee.blend":
+  ⚠️ [NO_ACTIVE_CAMERA] No active camera selected for rendering in scene "Scene".
+00:01.989  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+[KRendering Job f3-cycles - Total frames: 3[KJob f3-cycles - Frame 1 - ETA: 1s[KJob f3-cycles - Frame 2 - ETA: 0s[KJob f3-cycles - Frame 3 - ETA: 0s
+Job f3-cycles completed (3 rendered, 0 failed).
+
+==================================================
+NIGHT RENDER SUMMARY             
+==================================================
+Status:            ALL JOBS COMPLETED SUCCESSFULLY
+Total Jobs:        1
+Completed Jobs:    1
+Failed Jobs:       0
+Total Frames:      3
+Completed Frames:  3
+Failed Frames:     0
+Duration:          3.2s
+==================================================
+
