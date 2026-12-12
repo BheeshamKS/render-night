@@ -23,7 +23,7 @@ pacman -U --noconfirm --needed "${PKG}" 2>&1 | tee /out/install.log
 
 log "package metadata"
 pacman -Qip "${PKG}" | tee /out/pkg-info.txt
-pacman -Qip render-night | tee /out/pkg-info-installed.txt
+pacman -Qi render-night | tee /out/pkg-info-installed.txt
 pacman -Qlp "${PKG}" | tee /out/pkg-files.txt
 
 log "namcap"
