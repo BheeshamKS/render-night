@@ -6,6 +6,7 @@ FROM archlinux:latest
 RUN pacman -Syu --noconfirm --needed \
     imagemagick \
     xdotool \
+    xorg-xwininfo \
     xorg-server-xvfb \
     xorg-xauth \
     openbox \
