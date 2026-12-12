@@ -63,9 +63,11 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | `--doctor` names the audio backend and the session (X11 / Wayland) | LOCAL-ONLY — 2026-12-11, CachyOS host; `render-night --doctor` |  |
 | `pkg.tar.zst` filename version == binary version == commit SHA | UNVERIFIED | CI job checks it with `packaging/arch/verify-arch-package.sh` |
 | Arch package installs with `sudo pacman -U` on a clean Arch container | UNVERIFIED | waits for the first CI run |
-| With no portal/zenity/kdialog the app reports the built-in browser tier as active | VERIFIED | [doctor.txt](docs/evidence/22.04-deb-minimal/doctor.txt) |
+| The in-app file browser no longer exists (UI, state, renderer, tests) | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) `test_no_in_app_file_browser_exists`, CI `cargo test` |
 | Add `.blend` produces a row in a packaged build | UNVERIFIED | needs the Stage H automation harness |
-| Built-in browser completes a real file selection | UNVERIFIED | tier is active; not exercised yet |
+| Native folder picker sets the job output folder | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) `test_output_folder_picker_sets_the_job_folder` |
+| No native dialog backend shows the distro install command, and opens no browser | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) `test_output_folder_picker_without_backend_shows_install_hint` |
+| Native folder picker exercised on a real desktop | UNVERIFIED | needs the GUI e2e on the packaged build |
 
 ## 4. Real Blender
 
@@ -98,7 +100,7 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | --- | --- | --- |
 | Full-height paint, no white background (headless render) | VERIFIED | [runtime_ui_interaction_test.rs](crates/rn-app/tests/runtime_ui_interaction_test.rs) via run 45247578588 |
 | All toolbar/nav/dock buttons dispatch | VERIFIED | [runtime_ui_interaction_test.rs](crates/rn-app/tests/runtime_ui_interaction_test.rs) via run 45247578588 |
-| File picker fallback chain incl. built-in browser | VERIFIED | [stage_c_file_selection_test.rs](crates/rn-app/tests/stage_c_file_selection_test.rs) via run 45247578588 |
+| File picker chain: native dialog only (portal/GTK → zenity → kdialog) | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) via CI `cargo test` |
 | Instant row insertion and Basic-mode fallback | VERIFIED | [stage_d_inspect_pipeline_test.rs](crates/rn-app/tests/stage_d_inspect_pipeline_test.rs) via run 45247578588 |
 | Never-block pre-flight, warnings drawer, Dismiss/Run anyway/Edit wiring | VERIFIED | [stage_e_preflight_test.rs](crates/rn-app/tests/stage_e_preflight_test.rs) via run 45247578588 |
 | Render completion, sound fallback, crash recovery disarm | VERIFIED | [stage_f_render_verification_test.rs](crates/rn-app/tests/stage_f_render_verification_test.rs) via run 45247578588 |

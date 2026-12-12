@@ -195,10 +195,11 @@ missing, install `xorg-xwayland`.
 
 You can also use the AppImage on Arch (see the FUSE 2 note above).
 
-**File chooser:** Render Night tries the desktop portal, then `zenity`, then `kdialog`, and
-finally its own in-app browser, and says so in a toast. If no native chooser is installed,
-`+ Add .blend` opens the built-in browser instead of doing nothing. Installing
-`xdg-desktop-portal-gtk` restores the native dialog.
+**File chooser:** Render Night uses the native dialog only: the desktop portal, then
+`zenity`, then `kdialog`. There is no in-app browser. If no native chooser is installed, a
+toast names the command for your distro (for example
+`sudo pacman -S xdg-desktop-portal xdg-desktop-portal-gtk zenity`). The output folder has
+its own native folder picker, and the field still accepts a typed path.
 
 **Diagnostics:**
 

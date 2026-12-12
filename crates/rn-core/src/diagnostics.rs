@@ -286,14 +286,14 @@ pub fn run_diagnostics(target_out_dir: Option<&Path>) -> DiagnosticReport {
     } else if kdialog_available {
         "Kdialog CLI Picker".to_string()
     } else {
-        "Built-in In-App BUI Browser".to_string()
+        "None (install xdg-desktop-portal, a portal backend, or zenity)".to_string()
     };
 
     let file_picker = FilePickerDiagnostic {
         native_portal_available,
         zenity_available,
         kdialog_available,
-        in_app_browser_available: true,
+        in_app_browser_available: false,
         active_tier,
     };
 

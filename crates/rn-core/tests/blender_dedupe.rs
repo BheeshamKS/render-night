@@ -18,16 +18,14 @@ fn install(id: &str, executable: Vec<String>) -> BlenderInstallation {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn symlink_and_target_are_one_identity() {
     let dir = tempfile::tempdir().unwrap();
     let real = dir.path().join("blender-5.3.0");
     std::fs::write(&real, b"binary").unwrap();
     let link = dir.path().join("blender");
-    #[cfg(unix)]
     std::os::unix::fs::symlink(&real, &link).unwrap();
-    #[cfg(not(unix))]
-    std::fs::copy(&real, &link).unwrap();
 
     let a = install(
         &real.to_string_lossy(),

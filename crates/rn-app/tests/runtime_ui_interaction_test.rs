@@ -215,7 +215,16 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
             .expect("btn-add-blend must exist");
         cx.simulate_click(win_id, btn_add.origin.x + 5.0, btn_add.origin.y + 5.0);
         cx.draw(win_id);
-        assert_eq!(mock_dialog.pick_blend_calls(), 2);
+        // Same worker-thread race as the empty-state button above.
+        let mut add_calls = 0;
+        for _ in 0..100 {
+            add_calls = mock_dialog.pick_blend_calls();
+            if add_calls >= 2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(add_calls, 2, "toolbar Add .blend must reach the picker");
 
         view_handle.update(cx, |this, _window, _cx| {
             this.state.wait_for_file_picker();

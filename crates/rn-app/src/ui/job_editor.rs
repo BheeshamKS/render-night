@@ -83,6 +83,26 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
         .unwrap_or("//render/")
         .to_string();
 
+    // Live preview of the final per-frame path, expanded the same way the
+    // runner expands it.
+    let preview_ctx = rn_core::ranges::context_for(
+        std::path::Path::new(&job.blend_path),
+        job.overrides.get("scene.name").and_then(|v| v.as_str()),
+        job.overrides.get("camera").and_then(|v| v.as_str()),
+    );
+    let is_file_pattern = output_path.contains('#') || output_path.contains('.');
+    let output_preview = match rn_core::ranges::expand_frame_path(&output_path, &preview_ctx, 1) {
+        Ok(p) if is_file_pattern => p,
+        Ok(p) => std::path::Path::new(&p)
+            .join(format!("{}_0001.png", preview_ctx.scene))
+            .to_string_lossy()
+            .to_string(),
+        Err(tokens) => format!(
+            "Unknown token {} will make Blender fail. Remove it from the path.",
+            tokens.join(", ")
+        ),
+    };
+
     div()
         .styled()
         .w(px(380.0))
@@ -497,6 +517,35 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                                     ))
                             },
                         ))
+                        // Output folder: native picker, never an in-app browser.
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(px(6.0))
+                                .py(px(4.0))
+                                .child({
+                                    let j_folder = job_id.clone();
+                                    Button()
+                                        .id("btn-choose-output-folder")
+                                        .child("Choose folder…")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.state.prompt_output_folder(&j_folder);
+                                            cx.notify();
+                                        }))
+                                })
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(if output_preview.contains("Unknown token") {
+                                            theme::STATUS_FAILED_TEXT
+                                        } else {
+                                            theme::TEXT_MUTED
+                                        })
+                                        .child(output_preview.clone()),
+                                ),
+                        )
                         // Output Path
                         .child(render_setting_row(
                             weak,
