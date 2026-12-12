@@ -27,10 +27,12 @@ DIST_ABS="$(cd arch-dist && pwd)"
 
 docker build -t rn-e2e:arch -f tools/e2e/Dockerfile.arch tools/e2e
 
-# --user keeps files in e2e-output owned by the caller.
+# pacman -U needs root inside the container. The script chowns /out back to
+# the caller at the end, so the uploaded evidence is still readable.
 docker run --rm --init \
-    --user "$(id -u):$(id -g)" \
     -e HOME=/tmp \
+    -e HOST_UID="$(id -u)" \
+    -e HOST_GID="$(id -g)" \
     -e E2E_REPEAT="${E2E_REPEAT:-1}" \
     -e EXPECTED_SHA="${EXPECTED_SHA:-}" \
     -v "${DIST_ABS}:/dist:ro" \

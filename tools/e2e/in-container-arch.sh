@@ -68,7 +68,7 @@ sleep 1
 openbox >/out/openbox.log 2>&1 &
 OB_PID=$!
 sleep 1
-trap 'kill "${OB_PID}" "${XVFB_PID}" 2>/dev/null || true' EXIT
+trap 'kill "${OB_PID}" "${XVFB_PID}" 2>/dev/null || true; chown -R "${HOST_UID:-0}:${HOST_GID:-0}" /out 2>/dev/null || true' EXIT
 
 REPEAT="${E2E_REPEAT:-1}"
 PASSED=0
