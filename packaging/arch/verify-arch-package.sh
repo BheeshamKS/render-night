@@ -11,7 +11,11 @@ cd "$ROOT_DIR"
 PKG="${1:?usage: verify-arch-package.sh <render-night-*.pkg.tar.zst>}"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 PKGVER="${VERSION//-/_}"
-SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+SHA="${RN_EXPECTED_SHA:-$(git rev-parse --short HEAD 2>/dev/null || true)}"
+if [ -z "${SHA}" ]; then
+    echo "verify-arch-package: cannot read the commit SHA (git says no; pass RN_EXPECTED_SHA)" >&2
+    exit 1
+fi
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT

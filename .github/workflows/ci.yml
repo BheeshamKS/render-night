@@ -515,8 +515,10 @@ jobs:
                 bash -c "cd /work && bash packaging/arch/build-arch-package.sh" &&
               pacman -S --noconfirm --needed git libx11 libxext libxcursor libxi \
                 libxrandr libxinerama libgl alsa-lib &&
-              cd /work && bash packaging/arch/verify-arch-package.sh /work/target/arch/*.pkg.tar.zst &&
-              cp /work/target/arch/*.pkg.tar.zst /out/'
+              PKG="$(ls /work/target/arch/render-night-[0-9]*.pkg.tar.zst | head -1)" &&
+              runuser -u builder -- env HOME=/home/builder \
+                bash -c "cd /work && bash packaging/arch/verify-arch-package.sh $PKG" &&
+              cp "$PKG" /out/'
 
       - name: Upload Arch Package
         uses: actions/upload-artifact@v4
