@@ -190,7 +190,18 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         assert_eq!(mock_dialog.pick_blend_calls(), 0);
         cx.simulate_click(win_id, btn_browse.origin.x + 5.0, btn_browse.origin.y + 5.0);
         cx.draw(win_id);
-        assert_eq!(mock_dialog.pick_blend_calls(), 1);
+        // The picker call is dispatched to a worker thread, so counting it in
+        // the same frame is a race (it failed on a loaded Windows runner with
+        // "left: 0, right: 1"). Wait for the worker, bounded.
+        let mut calls = 0;
+        for _ in 0..100 {
+            calls = mock_dialog.pick_blend_calls();
+            if calls >= 1 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(calls, 1, "browse click must reach the picker");
 
         // The native picker runs on a worker thread; wait for it so the result is
         // applied before the next assertion.
@@ -204,7 +215,16 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
             .expect("btn-add-blend must exist");
         cx.simulate_click(win_id, btn_add.origin.x + 5.0, btn_add.origin.y + 5.0);
         cx.draw(win_id);
-        assert_eq!(mock_dialog.pick_blend_calls(), 2);
+        // Same worker-thread race as the empty-state button above.
+        let mut add_calls = 0;
+        for _ in 0..100 {
+            add_calls = mock_dialog.pick_blend_calls();
+            if add_calls >= 2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(add_calls, 2, "toolbar Add .blend must reach the picker");
 
         view_handle.update(cx, |this, _window, _cx| {
             this.state.wait_for_file_picker();
@@ -305,16 +325,29 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         });
 
         // Start and Pause share one spot: a second click within 400 ms is a
-        // double click and is ignored on purpose (see state::stop_queue).
-        std::thread::sleep(std::time::Duration::from_millis(450));
+        // double click and is ignored on purpose (see state::stop_queue). Wait
+        // well past that window: on a loaded Windows runner 450 ms was not
+        // enough and the pause click was swallowed.
+        std::thread::sleep(std::time::Duration::from_millis(800));
         let btn_pause = cx
             .element_bounds(win_id, "btn-pause-queue")
             .expect("btn-pause-queue must exist when running");
         cx.simulate_click(win_id, btn_pause.origin.x + 5.0, btn_pause.origin.y + 5.0);
         cx.draw(win_id);
-        view_handle.update(cx, |this, _window, _cx| {
-            assert_eq!(this.state.queue_status, QueueStatus::Paused);
-        });
+        // The click handler can be delivered on the next event cycle on a
+        // loaded Windows runner, so wait for the state instead of reading it
+        // in the same frame (same class as the picker race above).
+        let mut paused = false;
+        for _ in 0..100 {
+            view_handle.update(cx, |this, _window, _cx| {
+                paused = this.state.queue_status == QueueStatus::Paused;
+            });
+            if paused {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(paused, "pause click must put the queue in Paused");
 
         let btn_resume = cx
             .element_bounds(win_id, "btn-resume-queue")

@@ -9,6 +9,15 @@ use std::sync::{Arc, Mutex};
 pub trait FileDialogService: Send + Sync + Debug {
     fn pick_blend_files(&self) -> Option<Vec<PathBuf>>;
     fn pick_blender_executable(&self) -> Option<PathBuf>;
+    /// Native folder picker for an output directory. There is no in-app
+    /// replacement: when no backend works this returns None and the caller
+    /// shows the install command.
+    fn pick_output_folder(&self) -> Option<PathBuf>;
+}
+
+/// True in `--automation` runs, where a picker is never shown.
+fn automation_mode() -> bool {
+    std::env::var("RN_AUTOMATION").is_ok() || std::env::args().any(|a| a == "--automation")
 }
 
 /// Real native dialog implementation using `rfd` with CLI fallback chain (zenity / kdialog)
@@ -117,6 +126,61 @@ impl FileDialogService for NativeFileDialog {
             "FILE_PICKER",
             "all native/CLI pickers for blender executable returned None"
         );
+        None
+    }
+
+    fn pick_output_folder(&self) -> Option<PathBuf> {
+        if automation_mode() {
+            if let Ok(dir) = std::env::var("RN_TEST_FOLDER") {
+                if !dir.is_empty() {
+                    return Some(PathBuf::from(dir));
+                }
+            }
+        }
+
+        crate::trace_event!("FILE_PICKER", "trying tier 1: rfd folder dialog");
+        if let Some(dir) = rfd::FileDialog::new()
+            .set_title("Choose output folder")
+            .pick_folder()
+        {
+            return Some(dir);
+        }
+
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            crate::trace_event!("FILE_PICKER", "trying tier 2a: zenity folder picker");
+            let mut cmd = std::process::Command::new("zenity");
+            sanitize_child_env(&mut cmd);
+            cmd.arg("--file-selection")
+                .arg("--directory")
+                .arg("--title=Choose output folder");
+            if let Ok(out) = cmd.output() {
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    if !text.is_empty() {
+                        return Some(PathBuf::from(text));
+                    }
+                }
+            }
+
+            crate::trace_event!("FILE_PICKER", "trying tier 2b: kdialog folder picker");
+            let mut cmd = std::process::Command::new("kdialog");
+            sanitize_child_env(&mut cmd);
+            cmd.arg("--getexistingdirectory")
+                .arg(".")
+                .arg("--title")
+                .arg("Choose output folder");
+            if let Ok(out) = cmd.output() {
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    if !text.is_empty() {
+                        return Some(PathBuf::from(text));
+                    }
+                }
+            }
+        }
+
+        crate::trace_event!("FILE_PICKER", "no native folder picker backend available");
         None
     }
 }
@@ -231,8 +295,10 @@ pub fn pick_single_file_with_kdialog(title: &str) -> Option<PathBuf> {
 pub struct MockFileDialog {
     pub blend_files_queue: Mutex<Vec<Vec<PathBuf>>>,
     pub blender_executable: Mutex<Option<PathBuf>>,
+    pub output_folder: Mutex<Option<PathBuf>>,
     pub pick_blend_called: Mutex<usize>,
     pub pick_blender_called: Mutex<usize>,
+    pub pick_folder_called: Mutex<usize>,
 }
 
 impl MockFileDialog {
@@ -263,6 +329,14 @@ impl MockFileDialog {
     pub fn pick_blender_calls(&self) -> usize {
         *self.pick_blender_called.lock().unwrap()
     }
+
+    pub fn set_output_folder(&self, dir: Option<PathBuf>) {
+        *self.output_folder.lock().unwrap() = dir;
+    }
+
+    pub fn pick_folder_calls(&self) -> usize {
+        *self.pick_folder_called.lock().unwrap()
+    }
 }
 
 impl FileDialogService for MockFileDialog {
@@ -281,6 +355,12 @@ impl FileDialogService for MockFileDialog {
         let mut count = self.pick_blender_called.lock().unwrap();
         *count += 1;
         self.blender_executable.lock().unwrap().clone()
+    }
+
+    fn pick_output_folder(&self) -> Option<PathBuf> {
+        let mut count = self.pick_folder_called.lock().unwrap();
+        *count += 1;
+        self.output_folder.lock().unwrap().clone()
     }
 }
 

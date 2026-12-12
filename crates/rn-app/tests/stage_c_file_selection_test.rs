@@ -1,8 +1,8 @@
-// Render Night - Stage C: File Selection Fallback Chain Tests
+// Render Night - Stage C / F3-3: native pickers only
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use rn_app::file_dialog::MockFileDialog;
-use rn_app::state::{AppState, FileBrowserMode, ModalState};
+use rn_app::state::AppState;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -47,143 +47,70 @@ fn test_cancelling_native_dialog_does_not_open_a_second_dialog() {
 }
 
 #[test]
-fn test_in_app_browser_navigation_and_selection() {
+fn test_output_folder_picker_sets_the_job_folder() {
     let mut state = AppState::new();
-    state.open_file_browser(FileBrowserMode::BlendFiles);
+    let mock_dialog = Arc::new(MockFileDialog::new());
+    state.file_dialog = mock_dialog.clone();
+    state.add_blend_files(vec![PathBuf::from("tests/fixtures/eevee-basic.blend")]);
+    let job_id = state.queue_state.jobs[0].id.clone();
 
-    // Initial state check
-    let Some(ModalState::FileBrowser(ref browser)) = state.active_modal else {
-        panic!("File browser modal was not opened");
-    };
-    let initial_dir = browser.current_dir.clone();
+    let folder = PathBuf::from("/tmp/rn-out-folder");
+    mock_dialog.set_output_folder(Some(folder.clone()));
 
-    // 1. Up navigation
-    state.file_browser_up();
-    let Some(ModalState::FileBrowser(ref browser)) = state.active_modal else {
-        panic!("File browser modal closed unexpectedly");
-    };
-    if let Some(parent) = initial_dir.parent() {
-        assert_eq!(browser.current_dir, parent);
-    }
+    state.prompt_output_folder(&job_id);
+    state.wait_for_file_picker();
 
-    // 2. Navigate into tests/fixtures
-    let fixtures_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("tests")
-        .join("fixtures");
-    state.navigate_file_browser(fixtures_dir.clone());
-
-    let Some(ModalState::FileBrowser(ref browser)) = state.active_modal else {
-        panic!("File browser modal closed unexpectedly");
-    };
-    assert_eq!(browser.current_dir, fixtures_dir);
-    assert!(
-        !browser.entries.is_empty(),
-        "Fixtures directory should have entries"
-    );
-
-    // Verify .blend files are listed
-    let has_blend = browser
-        .entries
-        .iter()
-        .any(|e| e.name == "eevee-basic.blend");
-    assert!(
-        has_blend,
-        "eevee-basic.blend must be listed in file browser"
-    );
-
-    // 3. Toggle selection
-    let target_blend = fixtures_dir.join("eevee-basic.blend");
-    state.toggle_file_browser_selection(target_blend.clone());
-
-    let Some(ModalState::FileBrowser(ref browser)) = state.active_modal else {
-        panic!("File browser modal closed unexpectedly");
-    };
-    assert!(browser.selected_paths.contains(&target_blend));
-
-    // 4. Commit selection
-    state.commit_file_browser_selection();
-
-    assert_eq!(state.active_modal, None, "Modal should close on commit");
+    assert_eq!(mock_dialog.pick_folder_calls(), 1);
     assert_eq!(
-        state.queue_state.jobs.len(),
-        1,
-        "Job should be added from in-app browser"
+        state.queue_state.jobs[0].output_dir.as_deref(),
+        Some(folder.to_string_lossy().as_ref())
     );
-    assert!(state.queue_state.jobs[0]
-        .blend_path
-        .contains("eevee-basic.blend"));
+    assert_eq!(state.active_modal, None, "no browser window opened");
 }
 
 #[test]
-fn test_in_app_browser_direct_path_input() {
+fn test_output_folder_picker_without_backend_shows_install_hint() {
     let mut state = AppState::new();
-    state.open_file_browser(FileBrowserMode::BlendFiles);
+    let mock_dialog = Arc::new(MockFileDialog::new());
+    state.file_dialog = mock_dialog.clone();
+    state.add_blend_files(vec![PathBuf::from("tests/fixtures/eevee-basic.blend")]);
+    let job_id = state.queue_state.jobs[0].id.clone();
 
-    let target_blend = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("tests/fixtures/eevee-basic.blend");
+    state.prompt_output_folder(&job_id);
+    state.wait_for_file_picker();
 
-    // Set path directly via text box
-    if let Some(ModalState::FileBrowser(ref mut browser)) = state.active_modal {
-        browser.input_path_text = target_blend.to_string_lossy().to_string();
-    }
-
-    state.commit_file_browser_selection();
-
-    assert_eq!(state.active_modal, None);
-    assert_eq!(state.queue_state.jobs.len(), 1);
-    assert!(state.queue_state.jobs[0]
-        .blend_path
-        .contains("eevee-basic.blend"));
+    assert_eq!(state.active_modal, None, "no browser window opened");
+    let hint = AppState::native_dialog_install_hint();
+    assert!(
+        hint.contains("xdg-desktop-portal") || hint.contains("portal"),
+        "hint names an install: {hint}"
+    );
 }
 
 #[test]
-fn test_in_app_browser_blender_executable_mode() {
+fn test_no_in_app_file_browser_exists() {
+    // The in-app browser was deleted: no entry point, no renderer, no state.
+    let queue_view = include_str!("../src/ui/queue_view.rs");
+    assert!(!queue_view.contains("Browse inside"));
+    assert!(!queue_view.contains("open_file_browser"));
+
+    let modals = include_str!("../src/ui/modals.rs");
+    assert!(!modals.contains("render_file_browser"));
+
+    let state = include_str!("../src/state.rs");
+    assert!(!state.contains("FileBrowserState"));
+    assert!(!state.contains("open_file_browser"));
+}
+
+#[test]
+fn test_locating_blender_uses_the_native_picker_only() {
     let mut state = AppState::new();
     let mock_dialog = Arc::new(MockFileDialog::new());
     state.file_dialog = mock_dialog.clone();
 
-    // Cancelling the native picker does not force the in-app browser open
     state.prompt_locate_blender();
     state.wait_for_file_picker();
 
     assert_eq!(mock_dialog.pick_blender_calls(), 1);
     assert_eq!(state.active_modal, None);
-
-    // ...but the in-app browser stays reachable on demand
-    state.open_file_browser(FileBrowserMode::BlenderExecutable);
-
-    assert!(matches!(
-        state.active_modal,
-        Some(ModalState::FileBrowser(ref b)) if b.mode == FileBrowserMode::BlenderExecutable
-    ));
-
-    // Select custom blender path
-    let fake_blender = PathBuf::from("/opt/blender/blender");
-    if let Some(ModalState::FileBrowser(ref mut browser)) = state.active_modal {
-        browser.selected_paths.push(fake_blender.clone());
-    }
-
-    state.commit_file_browser_selection();
-
-    assert_eq!(state.active_modal, None);
-    assert!(state.custom_blender_paths.contains(&fake_blender));
-}
-
-#[test]
-fn test_in_app_browser_cancel() {
-    let mut state = AppState::new();
-    state.open_file_browser(FileBrowserMode::BlendFiles);
-    assert!(state.active_modal.is_some());
-
-    state.active_modal = None;
-    assert_eq!(state.active_modal, None);
-    assert_eq!(state.queue_state.jobs.len(), 0);
 }

@@ -41,173 +41,6 @@ pub enum DockTab {
     Console,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FileBrowserMode {
-    BlendFiles,
-    BlenderExecutable,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileBrowserEntry {
-    pub path: PathBuf,
-    pub name: String,
-    pub is_dir: bool,
-    pub size_formatted: String,
-    pub modified_formatted: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileBrowserState {
-    pub mode: FileBrowserMode,
-    pub current_dir: PathBuf,
-    pub entries: Vec<FileBrowserEntry>,
-    pub selected_paths: Vec<PathBuf>,
-    pub input_path_text: String,
-    pub error_msg: Option<String>,
-}
-
-impl FileBrowserState {
-    pub fn new(mode: FileBrowserMode) -> Self {
-        let initial_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
-        let mut browser = Self {
-            mode,
-            current_dir: initial_dir.clone(),
-            entries: Vec::new(),
-            selected_paths: Vec::new(),
-            input_path_text: initial_dir.to_string_lossy().to_string(),
-            error_msg: None,
-        };
-        browser.refresh_entries();
-        browser
-    }
-
-    pub fn navigate_to(&mut self, dir: PathBuf) {
-        if dir.is_dir() {
-            self.current_dir = dir;
-            self.input_path_text = self.current_dir.to_string_lossy().to_string();
-            self.selected_paths.clear();
-            self.refresh_entries();
-        }
-    }
-
-    pub fn navigate_up(&mut self) {
-        if let Some(parent) = self.current_dir.parent() {
-            self.navigate_to(parent.to_path_buf());
-        }
-    }
-
-    pub fn toggle_selection(&mut self, path: PathBuf) {
-        if let Some(idx) = self.selected_paths.iter().position(|p| p == &path) {
-            self.selected_paths.remove(idx);
-        } else {
-            if self.mode == FileBrowserMode::BlenderExecutable {
-                self.selected_paths.clear();
-            }
-            self.selected_paths.push(path);
-        }
-    }
-
-    pub fn refresh_entries(&mut self) {
-        self.entries.clear();
-        self.error_msg = None;
-
-        let read_res = std::fs::read_dir(&self.current_dir);
-        let Ok(read_dir) = read_res else {
-            self.error_msg = Some(format!(
-                "Could not read directory: {}",
-                self.current_dir.display()
-            ));
-            return;
-        };
-
-        let mut dirs = Vec::new();
-        let mut files = Vec::new();
-
-        for entry_res in read_dir.flatten() {
-            let path = entry_res.path();
-            let name = entry_res.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') && name != ".." {
-                continue; // Skip hidden files
-            }
-
-            let Ok(meta) = entry_res.metadata() else {
-                continue;
-            };
-
-            let is_dir = meta.is_dir();
-            let size = meta.len();
-            let size_str = if is_dir {
-                "—".to_string()
-            } else if size < 1024 {
-                format!("{} B", size)
-            } else if size < 1024 * 1024 {
-                format!("{:.1} KB", size as f64 / 1024.0)
-            } else {
-                format!("{:.1} MB", size as f64 / (1024.0 * 1024.0))
-            };
-
-            let modified_str = meta
-                .modified()
-                .ok()
-                .and_then(|time| {
-                    let dur = std::time::SystemTime::now().duration_since(time).ok()?;
-                    let secs = dur.as_secs();
-                    if secs < 60 {
-                        Some("Just now".to_string())
-                    } else if secs < 3600 {
-                        Some(format!("{}m ago", secs / 60))
-                    } else if secs < 86400 {
-                        Some(format!("{}h ago", secs / 3600))
-                    } else {
-                        Some(format!("{}d ago", secs / 86400))
-                    }
-                })
-                .unwrap_or_else(|| "Unknown".to_string());
-
-            if is_dir {
-                dirs.push(FileBrowserEntry {
-                    path,
-                    name,
-                    is_dir: true,
-                    size_formatted: size_str,
-                    modified_formatted: modified_str,
-                });
-            } else {
-                match self.mode {
-                    FileBrowserMode::BlendFiles => {
-                        if name.ends_with(".blend") {
-                            files.push(FileBrowserEntry {
-                                path,
-                                name,
-                                is_dir: false,
-                                size_formatted: size_str,
-                                modified_formatted: modified_str,
-                            });
-                        }
-                    }
-                    FileBrowserMode::BlenderExecutable => {
-                        if name.to_lowercase().contains("blender") {
-                            files.push(FileBrowserEntry {
-                                path,
-                                name,
-                                is_dir: false,
-                                size_formatted: size_str,
-                                modified_formatted: modified_str,
-                            });
-                        }
-                    }
-                }
-            }
-        }
-
-        dirs.sort_by_key(|a| a.name.to_lowercase());
-        files.sort_by_key(|a| a.name.to_lowercase());
-
-        self.entries.extend(dirs);
-        self.entries.extend(files);
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum ModalState {
     ResumeAfterCrash {
@@ -225,7 +58,6 @@ pub enum ModalState {
     SkipReport {
         skipped: Vec<SkippedOverride>,
     },
-    FileBrowser(FileBrowserState),
     BasicModeDetails {
         job_id: String,
         job_name: String,
@@ -338,6 +170,8 @@ pub struct AppState {
     pub is_sequence_player_open: bool,
 
     // Services & Engine
+    /// Where queue state, logs and history live. Injectable for tests.
+    pub app_data_dir: PathBuf,
     pub file_dialog: Arc<dyn FileDialogService>,
     pub engine_handle: Option<QueueEngineHandle>,
     /// Events forwarded from the queue engine; drained once per frame.
@@ -361,6 +195,10 @@ pub type InspectReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Inspec
 pub enum PickerResultMsg {
     BlendFiles(Option<Vec<PathBuf>>),
     BlenderExecutable(Option<PathBuf>),
+    OutputFolder {
+        job_id: Option<String>,
+        path: Option<PathBuf>,
+    },
 }
 
 pub type PickerReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<PickerResultMsg>>>;
@@ -371,10 +209,21 @@ impl Default for AppState {
     }
 }
 
+/// The one place that decides where queue state, logs and history live.
+pub fn default_app_data_dir() -> PathBuf {
+    directories::ProjectDirs::from("com", "rendernight", "Render-Night")
+        .map(|d| d.data_local_dir().to_path_buf())
+        .unwrap_or_else(|| std::env::temp_dir().join("render_night"))
+}
+
 impl AppState {
     pub fn new() -> Self {
         let (inspect_tx, inspect_rx) = std::sync::mpsc::channel();
         let (picker_tx, picker_rx) = std::sync::mpsc::channel();
+        let app_data_dir = default_app_data_dir();
+        let history_entries = rn_core::history::HistoryStore::new(&app_data_dir)
+            .get_entries()
+            .unwrap_or_default();
 
         Self {
             queue_state: QueueState {
@@ -408,7 +257,7 @@ impl AppState {
             toasts: Vec::new(),
             context_menu: None,
             copied_overrides: None,
-            history_entries: Vec::new(),
+            history_entries,
             history_search: String::new(),
             history_filter: None,
             presets: Vec::new(),
@@ -431,6 +280,7 @@ impl AppState {
             is_sequence_player_open: false,
 
             // Services & Engine
+            app_data_dir,
             file_dialog: default_dialog_service(),
             engine_handle: None,
             queue_events_rx: None,
@@ -447,6 +297,27 @@ impl AppState {
     pub fn with_file_dialog(mut self, file_dialog: Arc<dyn FileDialogService>) -> Self {
         self.file_dialog = file_dialog;
         self
+    }
+
+    /// Point the state at a scratch data folder (tests and automation).
+    pub fn with_app_data_dir(mut self, dir: PathBuf) -> Self {
+        self.app_data_dir = dir;
+        self.history_entries.clear();
+        self.load_history();
+        self
+    }
+
+    /// Read the persisted history, newest first. Called at startup so the
+    /// History view survives a restart.
+    pub fn load_history(&mut self) {
+        let store = rn_core::history::HistoryStore::new(&self.app_data_dir);
+        match store.get_entries() {
+            Ok(entries) => self.history_entries = entries,
+            Err(e) => {
+                crate::trace_event!("CORE_EVENT", "history load failed: {e}");
+                self.history_entries.clear();
+            }
+        }
     }
 
     pub fn attach_engine(&mut self, handle: QueueEngineHandle) {
@@ -624,9 +495,7 @@ impl AppState {
         if self.engine_handle.is_some() {
             return true;
         }
-        let app_dir = directories::ProjectDirs::from("com", "rendernight", "Render-Night")
-            .map(|d| d.data_local_dir().to_path_buf())
-            .unwrap_or_else(|| std::env::temp_dir().join("render_night"));
+        let app_dir = self.app_data_dir.clone();
         let _ = std::fs::create_dir_all(&app_dir);
 
         let rt = match tokio::runtime::Builder::new_multi_thread()
@@ -1550,6 +1419,20 @@ impl AppState {
                     });
                 }
             }
+            QuickFixAction::RemoveUnknownOutputToken => {
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+                    let token = data
+                        .and_then(|d| d.get("token"))
+                        .and_then(|t| t.as_str())
+                        .map(|t| t.to_string());
+                    if let Some(pattern) = job.output_pattern.clone() {
+                        job.output_pattern = Some(match token {
+                            Some(tok) => pattern.replace(&tok, ""),
+                            None => rn_core::ranges::remove_unknown_tokens(&pattern),
+                        });
+                    }
+                }
+            }
             QuickFixAction::Custom => {}
         }
         self.run_preflight_check();
@@ -1819,9 +1702,11 @@ impl AppState {
         }
     }
 
-    /// Clear all history entries
+    /// Clear all history entries, on disk too so a restart stays empty.
     pub fn clear_history(&mut self) {
         self.history_entries.clear();
+        let store = rn_core::history::HistoryStore::new(&self.app_data_dir);
+        let _ = store.clear();
         self.add_toast("Render history cleared", None);
     }
 
@@ -1885,23 +1770,45 @@ impl AppState {
             |dialog| PickerResultMsg::BlendFiles(dialog.pick_blend_files()),
         );
     }
-    /// Open built-in in-app BUI file browser dialog
-    pub fn open_file_browser(&mut self, mode: FileBrowserMode) {
-        crate::trace_event!(
-            "UI_MODAL",
-            "opening in-app file browser modal: mode={:?}",
-            mode
+
+    /// Pick the job's output folder with the native folder dialog.
+    pub fn prompt_output_folder(&mut self, job_id: &str) {
+        let id = job_id.to_string();
+        let result_id = id.clone();
+        self.start_picker(
+            "rn-folder-picker",
+            PickerResultMsg::OutputFolder {
+                job_id: Some(result_id.clone()),
+                path: None,
+            },
+            move |dialog| PickerResultMsg::OutputFolder {
+                job_id: Some(result_id),
+                path: dialog.pick_output_folder(),
+            },
         );
-        let browser = FileBrowserState::new(mode);
-        if browser.error_msg.is_some() {
-            self.add_toast(
-                "Could not open file dialog. Type or paste the path directly, or drag files into the window.",
-                None,
-            );
-        }
-        self.active_modal = Some(ModalState::FileBrowser(browser));
     }
 
+    /// The exact command that installs a native dialog on this distro.
+    pub fn native_dialog_install_hint() -> String {
+        let ids = std::fs::read_to_string("/etc/os-release")
+            .unwrap_or_default()
+            .to_lowercase();
+        let id_like = ids
+            .lines()
+            .find(|l| l.starts_with("id_like=") || l.starts_with("id="))
+            .unwrap_or("")
+            .to_string();
+        let family = format!("{ids}{id_like}");
+        if family.contains("arch") || family.contains("cachyos") || family.contains("manjaro") {
+            "sudo pacman -S xdg-desktop-portal xdg-desktop-portal-gtk zenity".to_string()
+        } else if family.contains("debian") || family.contains("ubuntu") {
+            "sudo apt install xdg-desktop-portal xdg-desktop-portal-gtk zenity".to_string()
+        } else if family.contains("fedora") || family.contains("rhel") {
+            "sudo dnf install xdg-desktop-portal xdg-desktop-portal-gtk zenity".to_string()
+        } else {
+            "install xdg-desktop-portal, a portal backend and zenity".to_string()
+        }
+    }
     /// Add multiple .blend files to queue
     pub fn add_blend_files(&mut self, paths: Vec<PathBuf>) {
         crate::trace_event!(
@@ -1975,6 +1882,11 @@ impl AppState {
 
     /// Block until the pending native picker finishes (tests & automation only).
     pub fn wait_for_file_picker(&mut self) {
+        // A picker that already delivered its result (drained by a frame) must
+        // not block here: there is nothing left to receive.
+        if !self.picker_in_flight {
+            return;
+        }
         let msg = self
             .picker_rx
             .lock()
@@ -2001,6 +1913,27 @@ impl AppState {
             PickerResultMsg::BlenderExecutable(None) => {
                 self.add_toast("No Blender executable selected.", None);
             }
+            PickerResultMsg::OutputFolder {
+                job_id: Some(id),
+                path: Some(dir),
+            } => {
+                let dir_str = dir.to_string_lossy().to_string();
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == id) {
+                    job.output_dir = Some(dir_str.clone());
+                }
+                self.add_toast(&format!("Output folder set to {dir_str}"), None);
+                self.run_preflight_check();
+            }
+            PickerResultMsg::OutputFolder { path: None, .. } => {
+                // No native dialog backend: say what to install, and do not
+                // open a browser of our own.
+                let hint = Self::native_dialog_install_hint();
+                self.add_toast(
+                    &format!("No native folder dialog found. Install one: {hint}"),
+                    None,
+                );
+            }
+            PickerResultMsg::OutputFolder { .. } => {}
         }
     }
 
@@ -2034,73 +1967,9 @@ impl AppState {
         }
     }
 
-    /// Navigate in-app file browser to a new directory
-    pub fn navigate_file_browser(&mut self, dir: PathBuf) {
-        if let Some(ModalState::FileBrowser(ref mut browser)) = self.active_modal {
-            browser.navigate_to(dir);
-        }
-    }
-
-    /// Navigate in-app file browser up one level
-    pub fn file_browser_up(&mut self) {
-        if let Some(ModalState::FileBrowser(ref mut browser)) = self.active_modal {
-            browser.navigate_up();
-        }
-    }
-
-    /// Navigate in-app file browser to user home directory
-    pub fn file_browser_home(&mut self) {
-        let home = directories::BaseDirs::new()
-            .map(|b| b.home_dir().to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("/"));
-        self.navigate_file_browser(home);
-    }
-
-    /// Toggle selection of a path in in-app file browser
-    pub fn toggle_file_browser_selection(&mut self, path: PathBuf) {
-        if let Some(ModalState::FileBrowser(ref mut browser)) = self.active_modal {
-            browser.toggle_selection(path);
-        }
-    }
-
-    /// Commit selected files from in-app file browser
-    pub fn commit_file_browser_selection(&mut self) {
-        if let Some(ModalState::FileBrowser(ref browser)) = self.active_modal.clone() {
-            match browser.mode {
-                FileBrowserMode::BlendFiles => {
-                    let mut paths_to_add = browser.selected_paths.clone();
-                    let trimmed_input = browser.input_path_text.trim();
-                    let input_path = PathBuf::from(trimmed_input);
-                    if paths_to_add.is_empty() && input_path.exists() && input_path.is_file() {
-                        paths_to_add.push(input_path);
-                    }
-                    if !paths_to_add.is_empty() {
-                        self.add_blend_files(paths_to_add);
-                    }
-                }
-                FileBrowserMode::BlenderExecutable => {
-                    let selected = browser.selected_paths.first().cloned().or_else(|| {
-                        let p = PathBuf::from(browser.input_path_text.trim());
-                        if p.exists() {
-                            Some(p)
-                        } else {
-                            None
-                        }
-                    });
-                    if let Some(exe) = selected {
-                        self.add_custom_blender_path(exe);
-                    }
-                }
-            }
-        }
-        self.active_modal = None;
-    }
-
     /// Persist current queue state to disk
     pub fn persist_queue(&self) -> std::io::Result<()> {
-        let app_dir = directories::ProjectDirs::from("com", "rendernight", "Render-Night")
-            .map(|dirs| dirs.data_local_dir().to_path_buf())
-            .unwrap_or_else(|| std::env::temp_dir().join("render_night"));
+        let app_dir = self.app_data_dir.clone();
         std::fs::create_dir_all(&app_dir)?;
         let persistence = rn_core::persistence::QueuePersistence::new(&app_dir);
         persistence.save_state(&self.queue_state)
@@ -2175,6 +2044,11 @@ impl AppState {
             None,
         );
         self.start_queue();
+    }
+
+    /// Open the presets manager modal from the Tools tab.
+    pub fn open_presets_manager(&mut self) {
+        self.active_modal = Some(ModalState::PresetsManager);
     }
 
     /// Open realtime sequence player
@@ -2289,7 +2163,12 @@ impl AppState {
                 active_job_id,
             } => {
                 let prev = self.queue_status;
-                self.queue_status = state;
+                // A stale "Running" from the engine must not undo the user's
+                // pause: the pause stays until Resume or Stop.
+                let keep_pause = prev == QueueStatus::Paused && state == QueueStatus::Running;
+                if !keep_pause {
+                    self.queue_status = state;
+                }
                 self.active_job_id = active_job_id;
                 if prev == QueueStatus::Running && state == QueueStatus::Idle && !self.sound_muted {
                     let player = SoundPlayer::new(true, self.sound_volume);
@@ -2341,7 +2220,9 @@ impl AppState {
                     } else {
                         JobStatus::Failed
                     };
-                    job.progress = 1.0;
+                    // Progress is frames produced, so a job that produced
+                    // nothing shows "Failed (no frames produced)".
+                    job.progress = if completed_frames == 0 { 0.0 } else { 1.0 };
                 }
                 self.current_sample = None;
             }
@@ -2353,7 +2234,15 @@ impl AppState {
             } => {
                 self.append_log(&stream, &line, is_error);
             }
-            QueueEvent::JobHistory(_) => {}
+            QueueEvent::JobHistory(entry) => {
+                // Every finished job lands here (completed, warnings, errors,
+                // failed, stopped). Newest first, capped like the store.
+                self.history_entries.insert(0, *entry);
+                if self.history_entries.len() > rn_core::history::MAX_HISTORY_LINES {
+                    self.history_entries
+                        .truncate(rn_core::history::MAX_HISTORY_LINES);
+                }
+            }
         }
     }
 

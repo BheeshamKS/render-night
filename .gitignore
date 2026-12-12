@@ -53,5 +53,10 @@ target/
 
 # Packaged-artifact e2e output
 e2e-output/
+arch-dist/
+packaging/arch/*.tar.gz
 
 crates/rn-mock-blender/*.png
+
+# graphify knowledge graph output
+graphify-out/

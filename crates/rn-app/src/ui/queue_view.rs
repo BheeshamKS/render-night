@@ -14,7 +14,7 @@ use super::job_row::render_job_row;
 use super::preflight_banner::render_preflight_banner;
 use super::theme;
 use super::AppView;
-use crate::state::{AppState, FileBrowserMode};
+use crate::state::AppState;
 
 pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let has_jobs = !state.queue_state.jobs.is_empty();
@@ -139,18 +139,6 @@ fn render_empty_drop_zone(cx: &Context<AppView>) -> blenderui::element::Div {
                             cx.notify();
                         })),
                 )
-                .child(
-                    Button()
-                        .id("btn-browse-manual")
-                        .child("Browse inside Render Night")
-                        .on_click(cx.listener(|this, _event, _window, cx| {
-                            crate::trace_event!(
-                                "UI_EVENT",
-                                "click -> node: btn-browse-manual -> handler: open_file_browser [HANDLED]",
-                            );
-                            this.state.open_file_browser(FileBrowserMode::BlendFiles);
-                            cx.notify();
-                        })),
-                ),
+
         )
 }

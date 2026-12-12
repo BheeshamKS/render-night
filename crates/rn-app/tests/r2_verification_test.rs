@@ -511,14 +511,20 @@ fn env_lock() -> &'static std::sync::Mutex<()> {
 
 fn mock_blender_path() -> String {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    manifest
+    let path = manifest
         .parent()
         .unwrap()
         .parent()
         .unwrap()
         .join("target")
         .join("debug")
-        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX))
-        .to_string_lossy()
-        .to_string()
+        .join(format!("rn-mock-blender{}", std::env::consts::EXE_SUFFIX));
+    // The mock is a binary of another crate, so `cargo test -p rn-app` does
+    // not build it. Say so instead of failing on a later assertion.
+    assert!(
+        path.exists(),
+        "missing mock Blender at {}: run `cargo build -p rn-mock-blender` first",
+        path.display()
+    );
+    path.to_string_lossy().to_string()
 }

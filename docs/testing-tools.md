@@ -22,6 +22,34 @@ Installed at project scope:
 .claude/skills/render-night-testing/SKILL.md   (our own, not third-party)
 ```
 
+## graphify (Stage 0 of Phase F3) — installed, pinned
+
+Vetting before install (2026-12-12):
+
+- The original is `github.com/SafiShamsi/graphify` (now `Graphify-Labs/graphify`),
+  Apache-2.0, maintained by Safi Shamsi. The PyPI package is `graphifyy`
+  (double y); every other `graphify*` package on PyPI and the look-alike
+  domains `graphify.net` / `getgraphify.com` are not affiliated.
+- Installed from PyPI with `uv tool install graphifyy==0.9.128` (pinned). No
+  `curl | bash`. Local tree-sitter parsing, no model call, no network at query
+  time.
+- Read what it writes: `.claude/skills/graphify/SKILL.md`, `.claude/settings.json`
+  and `graphify/hooks.py`, `graphify/install.py`. The project-scoped install adds
+  two `PreToolUse` hooks (`Bash|Grep` → `graphify hook-guard search`, `Read|Glob`
+  → `graphify hook-guard read`) plus a `SessionStart` `compact` hook, each with a
+  10 s timeout, and appends a graphify section to `CLAUDE.md`. The guard is
+  advisory (no `--strict`); it reads no secrets and runs no network call. No git
+  hooks were installed.
+- Project scope: `graphify install --project`; `graphify update .` built the
+  graph (2353 nodes, 4749 edges, 153 communities). `graphify-out/` is in
+  `.gitignore`.
+- `.claude/` is already gitignored in this repo, so the skill and settings stay
+  local; `CLAUDE.md` carries the committed rules.
+
+Verdict: **installed, pinned, project scope**. Used to find callers before a
+change (`graphify query`, `graphify callers`, `graphify explain`) and refreshed
+with `graphify update .` after a stage.
+
 ## Skipped, with the reason
 
 | Candidate | Where it lives | Why it was skipped |

@@ -20,23 +20,48 @@ pub fn render_job_row(
     let is_selected = state.selected_job_ids.contains(&job.id);
     let is_editing = state.editing_job_id.as_deref() == Some(&job.id);
 
-    let (status_text, status_bg, status_color) = match job.status {
-        JobStatus::Pending => ("Queued", theme::STATUS_QUEUED_BG, theme::STATUS_QUEUED_TEXT),
+    let (status_text, status_bg, status_color): (String, _, _) = match job.status {
+        JobStatus::Pending => (
+            "Queued".to_string(),
+            theme::STATUS_QUEUED_BG,
+            theme::STATUS_QUEUED_TEXT,
+        ),
         JobStatus::Inspecting => (
-            "⟳ Inspecting",
+            "⟳ Inspecting".to_string(),
             theme::STATUS_QUEUED_BG,
             theme::STATUS_QUEUED_TEXT,
         ),
         JobStatus::Active => (
-            "Rendering",
+            "Rendering".to_string(),
             theme::STATUS_ACTIVE_BG,
             theme::STATUS_ACTIVE_TEXT,
         ),
-        JobStatus::Paused => ("Paused", theme::STATUS_PAUSED_BG, theme::STATUS_PAUSED_TEXT),
-        JobStatus::Done => ("Completed", theme::STATUS_DONE_BG, theme::STATUS_DONE_TEXT),
-        JobStatus::Failed => ("Failed", theme::STATUS_FAILED_BG, theme::STATUS_FAILED_TEXT),
+        JobStatus::Paused => (
+            "Paused".to_string(),
+            theme::STATUS_PAUSED_BG,
+            theme::STATUS_PAUSED_TEXT,
+        ),
+        JobStatus::Done => (
+            "Completed".to_string(),
+            theme::STATUS_DONE_BG,
+            theme::STATUS_DONE_TEXT,
+        ),
+        JobStatus::Failed => {
+            // A job that produced nothing says so, and the category of failure
+            // (crash, frame error, config error) comes from the cause details.
+            let label = if job.progress <= 0.0 {
+                "Failed (no frames produced)"
+            } else {
+                "Failed"
+            };
+            (
+                label.to_string(),
+                theme::STATUS_FAILED_BG,
+                theme::STATUS_FAILED_TEXT,
+            )
+        }
         JobStatus::Canceled => (
-            "Canceled",
+            "Canceled".to_string(),
             theme::STATUS_QUEUED_BG,
             theme::STATUS_QUEUED_TEXT,
         ),
