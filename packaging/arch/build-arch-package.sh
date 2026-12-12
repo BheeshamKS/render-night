@@ -40,7 +40,10 @@ git archive --format=tar.gz --prefix="render-night-${PKGVER}/" \
     -o "${ARCH_DIR}/${TARBALL}" HEAD
 trap 'rm -f "${ARCH_DIR}/${TARBALL}"' EXIT
 # git archive only adds the current directory when run from a subdirectory.
-if ! tar tzf "${ARCH_DIR}/${TARBALL}" | grep -qx "render-night-${PKGVER}/Cargo.toml"; then
+# Read the listing first: `grep -q` closes the pipe early, and with pipefail tar
+# then fails with SIGPIPE even when the file is there.
+LISTING="$(tar tzf "${ARCH_DIR}/${TARBALL}")"
+if ! grep -qxF "render-night-${PKGVER}/Cargo.toml" <<<"${LISTING}"; then
     echo "build-arch-package: the source tarball has no Cargo.toml (run from the repo root)" >&2
     exit 1
 fi
