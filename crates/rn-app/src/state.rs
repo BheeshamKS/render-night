@@ -170,6 +170,8 @@ pub struct AppState {
     pub is_sequence_player_open: bool,
 
     // Services & Engine
+    /// Where queue state, logs and history live. Injectable for tests.
+    pub app_data_dir: PathBuf,
     pub file_dialog: Arc<dyn FileDialogService>,
     pub engine_handle: Option<QueueEngineHandle>,
     /// Events forwarded from the queue engine; drained once per frame.
@@ -207,10 +209,21 @@ impl Default for AppState {
     }
 }
 
+/// The one place that decides where queue state, logs and history live.
+pub fn default_app_data_dir() -> PathBuf {
+    directories::ProjectDirs::from("com", "rendernight", "Render-Night")
+        .map(|d| d.data_local_dir().to_path_buf())
+        .unwrap_or_else(|| std::env::temp_dir().join("render_night"))
+}
+
 impl AppState {
     pub fn new() -> Self {
         let (inspect_tx, inspect_rx) = std::sync::mpsc::channel();
         let (picker_tx, picker_rx) = std::sync::mpsc::channel();
+        let app_data_dir = default_app_data_dir();
+        let history_entries = rn_core::history::HistoryStore::new(&app_data_dir)
+            .get_entries()
+            .unwrap_or_default();
 
         Self {
             queue_state: QueueState {
@@ -244,7 +257,7 @@ impl AppState {
             toasts: Vec::new(),
             context_menu: None,
             copied_overrides: None,
-            history_entries: Vec::new(),
+            history_entries,
             history_search: String::new(),
             history_filter: None,
             presets: Vec::new(),
@@ -267,6 +280,7 @@ impl AppState {
             is_sequence_player_open: false,
 
             // Services & Engine
+            app_data_dir,
             file_dialog: default_dialog_service(),
             engine_handle: None,
             queue_events_rx: None,
@@ -283,6 +297,27 @@ impl AppState {
     pub fn with_file_dialog(mut self, file_dialog: Arc<dyn FileDialogService>) -> Self {
         self.file_dialog = file_dialog;
         self
+    }
+
+    /// Point the state at a scratch data folder (tests and automation).
+    pub fn with_app_data_dir(mut self, dir: PathBuf) -> Self {
+        self.app_data_dir = dir;
+        self.history_entries.clear();
+        self.load_history();
+        self
+    }
+
+    /// Read the persisted history, newest first. Called at startup so the
+    /// History view survives a restart.
+    pub fn load_history(&mut self) {
+        let store = rn_core::history::HistoryStore::new(&self.app_data_dir);
+        match store.get_entries() {
+            Ok(entries) => self.history_entries = entries,
+            Err(e) => {
+                crate::trace_event!("CORE_EVENT", "history load failed: {e}");
+                self.history_entries.clear();
+            }
+        }
     }
 
     pub fn attach_engine(&mut self, handle: QueueEngineHandle) {
@@ -460,9 +495,7 @@ impl AppState {
         if self.engine_handle.is_some() {
             return true;
         }
-        let app_dir = directories::ProjectDirs::from("com", "rendernight", "Render-Night")
-            .map(|d| d.data_local_dir().to_path_buf())
-            .unwrap_or_else(|| std::env::temp_dir().join("render_night"));
+        let app_dir = self.app_data_dir.clone();
         let _ = std::fs::create_dir_all(&app_dir);
 
         let rt = match tokio::runtime::Builder::new_multi_thread()
@@ -1669,9 +1702,11 @@ impl AppState {
         }
     }
 
-    /// Clear all history entries
+    /// Clear all history entries, on disk too so a restart stays empty.
     pub fn clear_history(&mut self) {
         self.history_entries.clear();
+        let store = rn_core::history::HistoryStore::new(&self.app_data_dir);
+        let _ = store.clear();
         self.add_toast("Render history cleared", None);
     }
 
@@ -1934,9 +1969,7 @@ impl AppState {
 
     /// Persist current queue state to disk
     pub fn persist_queue(&self) -> std::io::Result<()> {
-        let app_dir = directories::ProjectDirs::from("com", "rendernight", "Render-Night")
-            .map(|dirs| dirs.data_local_dir().to_path_buf())
-            .unwrap_or_else(|| std::env::temp_dir().join("render_night"));
+        let app_dir = self.app_data_dir.clone();
         std::fs::create_dir_all(&app_dir)?;
         let persistence = rn_core::persistence::QueuePersistence::new(&app_dir);
         persistence.save_state(&self.queue_state)
@@ -2177,7 +2210,9 @@ impl AppState {
                     } else {
                         JobStatus::Failed
                     };
-                    job.progress = 1.0;
+                    // Progress is frames produced, so a job that produced
+                    // nothing shows "Failed (no frames produced)".
+                    job.progress = if completed_frames == 0 { 0.0 } else { 1.0 };
                 }
                 self.current_sample = None;
             }
@@ -2189,7 +2224,15 @@ impl AppState {
             } => {
                 self.append_log(&stream, &line, is_error);
             }
-            QueueEvent::JobHistory(_) => {}
+            QueueEvent::JobHistory(entry) => {
+                // Every finished job lands here (completed, warnings, errors,
+                // failed, stopped). Newest first, capped like the store.
+                self.history_entries.insert(0, *entry);
+                if self.history_entries.len() > rn_core::history::MAX_HISTORY_LINES {
+                    self.history_entries
+                        .truncate(rn_core::history::MAX_HISTORY_LINES);
+                }
+            }
         }
     }
 
