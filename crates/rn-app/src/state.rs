@@ -2163,7 +2163,12 @@ impl AppState {
                 active_job_id,
             } => {
                 let prev = self.queue_status;
-                self.queue_status = state;
+                // A stale "Running" from the engine must not undo the user's
+                // pause: the pause stays until Resume or Stop.
+                let keep_pause = prev == QueueStatus::Paused && state == QueueStatus::Running;
+                if !keep_pause {
+                    self.queue_status = state;
+                }
                 self.active_job_id = active_job_id;
                 if prev == QueueStatus::Running && state == QueueStatus::Idle && !self.sound_muted {
                     let player = SoundPlayer::new(true, self.sound_volume);
