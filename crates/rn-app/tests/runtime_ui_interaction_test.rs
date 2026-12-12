@@ -334,9 +334,20 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
             .expect("btn-pause-queue must exist when running");
         cx.simulate_click(win_id, btn_pause.origin.x + 5.0, btn_pause.origin.y + 5.0);
         cx.draw(win_id);
-        view_handle.update(cx, |this, _window, _cx| {
-            assert_eq!(this.state.queue_status, QueueStatus::Paused);
-        });
+        // The click handler can be delivered on the next event cycle on a
+        // loaded Windows runner, so wait for the state instead of reading it
+        // in the same frame (same class as the picker race above).
+        let mut paused = false;
+        for _ in 0..100 {
+            view_handle.update(cx, |this, _window, _cx| {
+                paused = this.state.queue_status == QueueStatus::Paused;
+            });
+            if paused {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(paused, "pause click must put the queue in Paused");
 
         let btn_resume = cx
             .element_bounds(win_id, "btn-resume-queue")
