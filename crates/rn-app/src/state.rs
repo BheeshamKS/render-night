@@ -2046,6 +2046,11 @@ impl AppState {
         self.start_queue();
     }
 
+    /// Open the presets manager modal from the Tools tab.
+    pub fn open_presets_manager(&mut self) {
+        self.active_modal = Some(ModalState::PresetsManager);
+    }
+
     /// Open realtime sequence player
     pub fn open_sequence_player(&mut self, start: i32, end: i32, fps: f64) {
         let player = crate::player::SequencePlayer::new(start, end, fps);

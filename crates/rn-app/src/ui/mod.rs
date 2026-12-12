@@ -100,7 +100,7 @@ impl Render for AppView {
                             .child(match self.state.active_nav_item {
                                 NavItem::Queue => render_queue_view(&self.state, cx),
                                 NavItem::History => render_history_view(&self.state, cx),
-                                NavItem::Tools => render_tools_view(&self.state),
+                                NavItem::Tools => render_tools_view(&self.state, cx),
                                 NavItem::Settings => render_settings_view(&self.state, cx),
                             })
                     })
