@@ -1,0 +1,27 @@
+# Decisions
+
+- 2026-11-11: Legacy TypeScript/Electron app launched as `0.1.0-alpha.1` through `alpha.6`; superseded by the Rust rewrite.
+- 2026-11-22: Go with Rust + BUI (`blenderui` 0.5.1) after Phase R0 spike; direct RGBA blit measured ~1465 FPS at 1080p; idle CPU 0.0%. (Phase R0)
+- 2026-11-22: Port all non-UI core logic to `rn-core`; keep CLI (`rn-cli`) and GUI (`rn-app` via BUI) thin consumers of typed events. (Phase R1)
+- 2026-11-22: No Node.js or Electron; tests use native `rn-mock-blender`. (Phase R1)
+- 2026-11-23: License is GPL-3.0-or-later because BUI is GPL and contains Blender code.
+- 2026-11-23: Overrides stay a diff against file defaults (`{rnaPath: value}`); Reset removes the key.
+- 2026-11-23: Blender stdout is parsed natively; runner emits only `RN_EVENT <json>` structured lines.
+- 2026-11-23: Pre-flight is never-block by default with only 3 hard blocks (missing Blender, missing blend, zero frames).
+- 2026-11-23: Post-actions are disarmed on crash, restore, resume or cancellation; 60 s cancel countdown.
+- 2026-11-23: GUI never opens Blender's UI and never modifies or saves `.blend` files.
+- 2026-11-27: Verification registry honesty reset: VERIFIED needs a committed artifact or CI URL; otherwise LOCAL-ONLY or UNVERIFIED. (Phase H)
+- 2026-11-29: No enforced window minimum size: BUI 0.5.1 breaks Windows resize; layout made resilient instead.
+- 2026-11-29: Drawer summary prefers overrides over inspected values; `apply_inspect_result` may only set Pending before a job starts.
+- 2026-12-10: Error log kept at `line-tables-only` and auto-deps at `debug = false`; integration tests merged into one binary per crate to save disk (`docs/disk-usage.md`).
+- 2026-12-10: One build directory for all worktrees: `CARGO_TARGET_DIR="$HOME/.cache/cargo-target/render-night"`; `tools/disk-guard.sh` before/after long jobs.
+- 2026-12-10: Custom ranges over `MAX_CUSTOM_FRAMES` (100 000) are rejected (fuzz finding).
+- 2026-12-10: Automation socket is Unix-only (`#[cfg(unix)]`); harness scripts are mode 755.
+- 2026-12-11: Huge/soak/fuzz runs stay in CI or nightly; local coverage/fuzz cleaned after use.
+- 2026-12-12: Output tokens `{project}`, `{scene}`, `{camera}` are expanded by one function before Blender; unknown `{...}` tokens block pre-flight (`OUTPUT_TOKEN_UNKNOWN`). (Phase F3)
+- 2026-12-12: Exit code 0 with no file is a frame error, not a crash; it is not retried.
+- 2026-12-12: Native file pickers only (portal → zenity → kdialog); no in-app file browser.
+- 2026-12-12: Tools tab shows only tools with a working handler; removed tools are documented in `docs/KNOWN_LIMITATIONS.md`.
+- 2026-12-12: History records every finished job including failed, survives restart, and Clear empties it.
+- 2026-12-12: Arch package builds without LTO because BUI's C library fails to link; build runs with bash and ships only the two binaries.
+- Git rules: author `BheeshamKS <bheeshamkumarsajnani3@gmail.com>`, no Co-authored-by; commit each completed feature on branch `rust-rewrite`; tag `v0.1.0-alpha.N` only on request.
