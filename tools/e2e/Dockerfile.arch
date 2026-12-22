@@ -7,6 +7,8 @@ RUN pacman -Syu --noconfirm --needed \
     imagemagick \
     xdotool \
     xorg-xwininfo \
+    xorg-xrandr \
+    libxcvt \
     xorg-server-xvfb \
     xorg-xauth \
     openbox \

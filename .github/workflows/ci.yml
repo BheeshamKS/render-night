@@ -208,7 +208,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
             libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
-            cmake ninja-build xdotool imagemagick x11-utils openbox
+            cmake ninja-build xdotool imagemagick x11-utils x11-xserver-utils openbox
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -249,7 +249,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
             libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
-            cmake ninja-build xvfb xdotool imagemagick x11-utils openbox python3-xlib
+            cmake ninja-build xvfb xdotool imagemagick x11-utils x11-xserver-utils openbox python3-xlib
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -302,7 +302,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libx11-6 libgl1 libxext6 libxcursor1 libxinerama1 libxi6 \
-            libxrandr2 libasound2t64 libdbus-1-3 xvfb xdotool imagemagick x11-utils openbox python3-xlib
+            libxrandr2 libasound2t64 libdbus-1-3 xvfb xdotool imagemagick x11-utils x11-xserver-utils openbox python3-xlib
           sudo apt-get install -y ./dist/*.deb
           render-night --version
           render-night-gui --version
@@ -323,6 +323,11 @@ jobs:
         run: |
           tools/e2e/xvfb-session.sh --display :99 -- \
             tools/e2e/gui-e2e.py --mode e2e --binary /usr/bin/render-night-gui --out target/e2e/packaged
+
+      - name: Run Stage H Packaged-Artifact Harness
+        run: |
+          python3 tools/test-packaged-app.py --artifact dist/render-night_*.deb \
+            --out target/e2e/packaged/stage-h --display :98
 
       - name: Upload Packaged Evidence
         if: always()
