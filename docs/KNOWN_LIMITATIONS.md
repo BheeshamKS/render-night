@@ -34,3 +34,50 @@ rows; job rows ellipsize long text and preflight warnings wrap. See
 There are no tooltip widgets in the current UI. The right-click context menu is
 still not reachable in BUI (BUG-11), so tooltip and context-menu clipping stay
 UNVERIFIED.
+
+## Known issues from 0.1.0 manual test (2026-12-22)
+
+The user ran the 0.1.0 GUI from `main` (commit `6c97ac3`) on a CachyOS Linux
+desktop. These issues are recorded for a later fix. The UI code is not changed
+in this pass.
+
+Screenshots:
+[Queue screen with Job Settings open](evidence/manual-ui-2026-12-22/01-queue-ui-clipping-job-settings.png),
+[Settings screen with Keyboard Shortcuts sheet open](evidence/manual-ui-2026-12-22/02-settings-keyboard-shortcuts-clipping.png).
+
+### Heavy UI clipping and overlapping on Linux
+
+At about 1280x800 and 1100x700 the UI draws buttons, labels and panels on top of
+each other. Seen in the 0.1.0 GUI:
+
+- The Queue toolbar row (**Set Cycles**, **Set EEVEE**, **Samples**, **Res**,
+  **Reset Overrides**, **Remove Selected**, **Deselect**) overlaps the job card
+  below it.
+- The selected job card's toolbar row collides with the next row.
+- The job card's left buttons overlap each other.
+- On Settings, the Keyboard Shortcuts sheet sits over the settings rows, and its
+  buttons collide with the text.
+- In the Render Metrics box, the text `Resolution 1920 x 1080 (100%) Engine:
+  Cycles · OptiX Memory...` is cut off at the bottom.
+- The Preview dock title bar overlaps the bottom of the Settings content.
+
+This contradicts the 2026-12-22 clipping audit above, which checked only
+reachable dropdown popups and job rows on Xvfb. The manual test shows the
+layout breaks at these sizes on the live desktop.
+
+### Notification toast does not close
+
+The "Added 1 .blend file(s) to queue" toast stays on screen and does not go away.
+It stays over the Preview area and covers the Render Metrics box.
+
+### Tools screen discoverability
+
+The user could not find the Tools page or the grading page from the main
+screen. Grading should be easy to reach inside Tools, and there should be an
+easy way to go to the grading page after a render.
+
+### Preview dock shows a placeholder, not the frame
+
+The live render buffer shows a placeholder box and the text
+`Live Render Buffer (1920x1080 · RGBA 32-bit float) Frame 1 of 1 Sample 45/128`
+instead of the actual rendered frame. No preview image appears at the bottom.
