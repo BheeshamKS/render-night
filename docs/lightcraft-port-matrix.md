@@ -1,4 +1,4 @@
-# LightCraft → Quick Grade port matrix (G0)
+# LightCraft → Quick Grade port matrix (G0, G2 UI status)
 
 Upstream: `storytold/lightcraft` @ `6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025`
 (0.23.0). Control data: `docs/lightcraft-controls.json` (generated from
@@ -193,6 +193,45 @@ Engine commands behind the panel (usable by the adapter, not the UI):
 | Library/catalog/import/RAW decode/XMP sidecars/faces/maps/print/slideshow/merge/XMP/metadata editing | NOT-APPLICABLE | Photo library features; Render Night has its own queue |
 | Soft proof (`S`), grid (`G`), detail (`D`), filmstrip (`/`) views | NOT-APPLICABLE | Photo-app navigation; Render Night has its own viewer/timeline |
 | MCP server / control protocol | NOT-APPLICABLE | Development automation, not shipped UI |
+
+## 2.1 G2 UI implementation status (2026-12-22)
+
+The BUI Edit panel is built in `crates/rn-app/src/ui/grade_edit.rs` and
+`crates/rn-app/src/grade/`:
+
+- **Layout:** left presets column (41 built-in presets in 10 groups, Amount
+  0-200 %, favourites, Save/Delete user presets, import/export via native
+  pickers, profile dropdown with 22 profiles); centre viewer with zoom, pan,
+  Fit, 100 %, Original, Side-by-Side (Y), Split (Shift+Y), Clipping (J) and
+  histogram; right Edit panel with Light, Color, Effects, Tone Curve, Detail
+  and B&W sections; bottom strip reserved for the G3 timeline.
+- **Generated controls:** all 86 PORT-V1 controls are rendered from
+  `rn_grade::controls::CONTROLS` and `docs/lightcraft-controls.json` data;
+  ranges, defaults, steps, decimals, labels and strings are not typed in the
+  UI. Render files use the relative Temp/Tint scale with a 1-unit Temp step.
+- **Custom widgets:** point curve editor with RGB/R/G/B channels (click adds,
+  drag moves, double-click deletes, right-click or double-click channel resets
+  the channel); three color wheels with drag-anywhere hue/sat and per-wheel
+  eye toggle; 8-band Color Mixer rows; WB eyedropper (click the image); Auto
+  light/colour button and Auto WB preset; per-slider typed value, Shift fine
+  drag, double-click reset; section and reset-all buttons.
+- **Session:** off-UI-thread proxy preview (640 px max, latest-wins, CPU or
+  GPU per Auto/GPU/CPU device setting; `Applying...` only past 100 ms), one
+  undo step per drag, undo/redo, copy/paste chosen groups, named versions and
+  A/B slots, per-user presets file, `.rn-grade/` sidecar, and restart
+  restore. Source frames are read-only. Keys implemented: `\`, `Y`,
+  `Shift+Y`, `J`, `V`, `W`, `Shift+A`, `Z`, Ctrl+Z, Ctrl+Shift+Z/Ctrl+Y,
+  Ctrl+Shift+C/V, Ctrl+Shift+R, Ctrl+0, Ctrl+Alt+0.
+- **Not implemented in G2 (tracked for later phases):** targeted adjustment
+  tools on the image for the mixer; Alt+Y/Alt+Shift+Y top-bottom compare;
+  preset rename/move/new-group management (save goes to User Presets);
+  Auto Fix and Auto B&W buttons; point-curve presets; verified profile look
+  application (the dropdown stores the profile id and re-renders, but the 22
+  profile looks are not reviewed until G6); live desktop picker clicks.
+- **Evidence:** [G2 UI evidence](evidence/grade-g2/ui.md),
+  [e2e log](evidence/grade-g2/ui-e2e.log),
+  [three-size verify](evidence/grade-g2/visual-verify.log), and
+  [gates](evidence/grade-g2/checks-ui.txt).
 
 ## 3. Scope for phases
 

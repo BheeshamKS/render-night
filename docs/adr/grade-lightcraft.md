@@ -445,3 +445,39 @@ Findings and decisions:
   the flicker test; dehaze/hs/extras still per-frame); golden images; real
   EEVEE/Cycles fixtures; 16-bit PNG/TIFF export; Auto benchmark is not
   persisted and does not re-time when settings change; UI not viewed.
+
+## 14. G2 UI status (2026-12-22)
+
+- **Panel:** `crates/rn-app/src/ui/grade_edit.rs` renders the Edit view from
+  `rn_grade::controls::CONTROLS` and the generated `builtin_presets.json` /
+  `profiles.json` (41 presets in 10 groups, 22 profiles). No ranges, defaults
+  or preset lists are typed in the panel. `crates/rn-app/src/grade/mod.rs`
+  owns `GradeSession` (settings, preview state, undo/redo, clipboard,
+  versions, A/B, user presets, sidecar, keys) and
+  `crates/rn-app/src/grade/preview.rs` runs the proxy preview worker
+  (640 px max, latest-wins, `Applying...` only past 100 ms, device from the
+  Auto/GPU/CPU dropdown). Sidecar writes remain under `<sequence>/.rn-grade/`;
+  source frames are untouched.
+- **Widgets:** custom BUI canvases for sliders' tracks, point curves
+  (RGB/R/G/B), three color wheels and the viewer. Because BUI runs listeners
+  while the frame is lent out (`window.bounds_of` returns `None`), each
+  canvas records its painted `Bounds` into a shared map in `GradeSession`;
+  listeners read that map. Slider resets are double-click or the section /
+  reset-all buttons; an inline reset button was removed because it shifted
+  the slider width after the first edit.
+- **Session behaviour:** one undo step per drag, typed values, Shift fine
+  drag, double-click reset, group copy/paste, named versions and A/B slots,
+  Auto light/colour, Auto WB preset, WB eyedropper, B&W treatment/mix,
+  clipping overlay, histogram, Original, Y side-by-side, Shift+Y split,
+  zoom/pan/fit and the shortcut subset listed in the port matrix. The
+  relative Temp control snaps in 1-unit steps (not upstream's 50 K step).
+- **G2 limits:** mixer targeted pickers, Alt+Y top/bottom compare, preset
+  rename/move/new-group management, Auto Fix/Auto B&W, point-curve presets,
+  and verified profile looks are not built or reviewed in G2 (G5/G6 or
+  later). The headless e2e uses native-picker test seams for folder and
+  preset paths; live desktop dialog clicks are not verified. GPU preview in
+  the GUI was not exercised in the headless run.
+- **Evidence:** `docs/evidence/grade-g2/ui.md`, `ui-e2e.log` (90 checks),
+  `visual-verify.log` (3 sizes), `checks-ui.txt`, `workspace-tests.log`.
+  Baselines are in `tests/visual/baseline/` for Tools, Quick Grade and Copy
+  Settings at 1100x700, 1280x800 and 1920x1080.

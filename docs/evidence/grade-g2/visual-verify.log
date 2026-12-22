@@ -1,0 +1,118 @@
+headless session ready on :97 (2000x1240)
+launch: ~/.cache/cargo-target/render-night/debug/render-night-gui --automation /tmp/rn_grade_test/verify/1100x700/scratch/automation.sock (DISPLAY=:97)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot empty-queue: captured on attempt 1
+shot empty-queue.png mean=0.186 sd=0.054
+shot queued-jobs: captured on attempt 1
+shot queued-jobs.png mean=0.189 sd=0.053
+click btn-edit-job-job_1_1 at screen (980,97) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 949.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+shot job-editor: captured on attempt 1
+shot job-editor.png mean=0.194 sd=0.076
+click nav-history at screen (40,169) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history: captured on attempt 1
+shot history.png mean=0.186 sd=0.048
+click nav-tools at screen (40,233) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools: captured on attempt 1
+shot tools.png mean=0.195 sd=0.076
+click nav-settings at screen (40,297) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings: captured on attempt 1
+shot settings.png mean=0.198 sd=0.090
+click nav-tools at screen (40,233) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (1001,201) rect={'id': 'btn-open-grade', 'found': True, 'x': 943.0, 'y': 169.0, 'w': 114.0, 'h': 20.0}
+shot grade-edit: captured on attempt 1
+shot grade-edit.png mean=0.263 sd=0.189
+click grade-copy-open at screen (965,104) rect={'id': 'grade-copy-open', 'found': True, 'x': 926.0, 'y': 72.0, 'w': 77.0, 'h': 20.0}
+shot grade-popup: captured on attempt 1
+shot grade-popup.png mean=0.136 sd=0.127
+click grade-group-cancel at screen (589,493) rect={'id': 'grade-group-cancel', 'found': True, 'x': 550.0, 'y': 461.0, 'w': 76.0, 'h': 20.0}
+click grade-close at screen (44,80) rect={'id': 'grade-close', 'found': True, 'x': 10.0, 'y': 48.0, 'w': 66.0, 'h': 20.0}
+click nav-queue at screen (40,105) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1100x700.png: 0 pixels differ
+compare queued-jobs-1100x700.png: 0 pixels differ
+compare job-editor-1100x700.png: 0 pixels differ
+compare history-1100x700.png: 0 pixels differ
+compare tools-1100x700.png: 0 pixels differ
+compare settings-1100x700.png: 0 pixels differ
+compare grade-edit-1100x700.png: 0 pixels differ
+compare grade-popup-1100x700.png: 0 pixels differ
+VISUAL REGRESSION PASSED
+headless session ready on :97 (2000x1240)
+launch: ~/.cache/cargo-target/render-night/debug/render-night-gui --automation /tmp/rn_grade_test/verify/1280x800/scratch/automation.sock (DISPLAY=:97)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot empty-queue: captured on attempt 1
+shot empty-queue.png mean=0.186 sd=0.047
+shot queued-jobs: captured on attempt 1
+shot queued-jobs.png mean=0.188 sd=0.047
+click btn-edit-job-job_1_1 at screen (1160,97) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1129.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+shot job-editor: captured on attempt 1
+shot job-editor.png mean=0.191 sd=0.067
+click nav-history at screen (40,169) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history: captured on attempt 1
+shot history.png mean=0.185 sd=0.042
+click nav-tools at screen (40,233) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools: captured on attempt 1
+shot tools.png mean=0.192 sd=0.067
+click nav-settings at screen (40,297) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings: captured on attempt 1
+shot settings.png mean=0.194 sd=0.083
+click nav-tools at screen (40,233) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (1181,201) rect={'id': 'btn-open-grade', 'found': True, 'x': 1123.0, 'y': 169.0, 'w': 114.0, 'h': 20.0}
+shot grade-edit: captured on attempt 1
+shot grade-edit.png mean=0.283 sd=0.204
+click grade-copy-open at screen (1145,104) rect={'id': 'grade-copy-open', 'found': True, 'x': 1106.0, 'y': 72.0, 'w': 77.0, 'h': 20.0}
+shot grade-popup: captured on attempt 1
+shot grade-popup.png mean=0.135 sd=0.121
+click grade-group-cancel at screen (679,543) rect={'id': 'grade-group-cancel', 'found': True, 'x': 640.0, 'y': 511.0, 'w': 76.0, 'h': 20.0}
+click grade-close at screen (44,80) rect={'id': 'grade-close', 'found': True, 'x': 10.0, 'y': 48.0, 'w': 66.0, 'h': 20.0}
+click nav-queue at screen (40,105) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1280x800.png: 0 pixels differ
+compare queued-jobs-1280x800.png: 0 pixels differ
+compare job-editor-1280x800.png: 0 pixels differ
+compare history-1280x800.png: 0 pixels differ
+compare tools-1280x800.png: 0 pixels differ
+compare settings-1280x800.png: 0 pixels differ
+compare grade-edit-1280x800.png: 0 pixels differ
+compare grade-popup-1280x800.png: 0 pixels differ
+VISUAL REGRESSION PASSED
+headless session ready on :97 (2000x1240)
+launch: ~/.cache/cargo-target/render-night/debug/render-night-gui --automation /tmp/rn_grade_test/verify/1920x1080/scratch/automation.sock (DISPLAY=:97)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot empty-queue: captured on attempt 1
+shot empty-queue.png mean=0.185 sd=0.034
+shot queued-jobs: captured on attempt 1
+shot queued-jobs.png mean=0.187 sd=0.034
+click btn-edit-job-job_1_1 at screen (1800,97) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1769.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+shot job-editor: captured on attempt 1
+shot job-editor.png mean=0.187 sd=0.034
+click nav-history at screen (40,169) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history: captured on attempt 1
+shot history.png mean=0.185 sd=0.031
+click nav-tools at screen (40,233) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools: captured on attempt 1
+shot tools.png mean=0.188 sd=0.048
+click nav-settings at screen (40,297) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings: captured on attempt 1
+shot settings.png mean=0.189 sd=0.066
+click nav-tools at screen (40,233) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (1821,201) rect={'id': 'btn-open-grade', 'found': True, 'x': 1763.0, 'y': 169.0, 'w': 114.0, 'h': 20.0}
+btn-open-grade click did not open the panel; opening via automation
+shot grade-edit: captured on attempt 1
+shot grade-edit.png mean=0.353 sd=0.227
+click grade-copy-open at screen (1145,104) rect={'id': 'grade-copy-open', 'found': True, 'x': 1106.0, 'y': 72.0, 'w': 77.0, 'h': 20.0}
+shot grade-popup: captured on attempt 1
+shot grade-popup.png mean=0.149 sd=0.110
+click grade-group-cancel at screen (999,683) rect={'id': 'grade-group-cancel', 'found': True, 'x': 960.0, 'y': 651.0, 'w': 76.0, 'h': 20.0}
+click grade-close at screen (44,80) rect={'id': 'grade-close', 'found': True, 'x': 10.0, 'y': 48.0, 'w': 66.0, 'h': 20.0}
+click nav-queue at screen (40,105) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1920x1080.png: 0 pixels differ
+compare queued-jobs-1920x1080.png: 0 pixels differ
+compare job-editor-1920x1080.png: 0 pixels differ
+compare history-1920x1080.png: 0 pixels differ
+compare tools-1920x1080.png: 0 pixels differ
+compare settings-1920x1080.png: 0 pixels differ
+compare grade-edit-1920x1080.png: 0 pixels differ
+compare grade-popup-1920x1080.png: 0 pixels differ
+VISUAL REGRESSION PASSED

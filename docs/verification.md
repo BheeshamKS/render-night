@@ -113,6 +113,11 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | Tools tab ships only tools with a working handler | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
 | Menus, dropdowns and tooltips are never clipped at the window edges | UNVERIFIED | Stage 4 (clipping audit) not done; no screenshots |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
+| Quick Grade Edit panel real-input e2e (90 checks: presets, curve, wheels, effects, detail, B&W, copy/paste, undo/redo, A/B, sidecar, restart) | VERIFIED | [G2 UI evidence](evidence/grade-g2/ui.md), [e2e log](evidence/grade-g2/ui-e2e.log) |
+| Quick Grade visual baselines and verify at 1100x700, 1280x800, 1920x1080 (Tools, Edit, Copy Settings) | VERIFIED | [verify log](evidence/grade-g2/visual-verify.log), [G2 UI evidence](evidence/grade-g2/ui.md), `tests/visual/baseline/` |
+| G2 gates: `cargo fmt --check`, clippy `-D warnings`, `cargo test --workspace`, `tools/check-docs.sh`, disk guard | VERIFIED | [G2 gates](evidence/grade-g2/checks-ui.txt), [workspace tests](evidence/grade-g2/workspace-tests.log) |
+| Quick Grade live desktop folder/preset picker clicks | UNVERIFIED | headless e2e uses native-picker test seams |
+| Quick Grade GPU preview in the GUI | UNVERIFIED | headless preview ran on CPU; GPU covered by `rn-grade` tests |
 
 ## 6. Corrections made in this reset
 
