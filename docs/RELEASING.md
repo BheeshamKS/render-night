@@ -3,7 +3,7 @@
 This document describes the release workflow, the artifacts each platform
 produces, and the smoke tests for the current Rust workspace.
 
-Current workspace version: `0.1.0-alpha.7` ([Cargo.toml](../Cargo.toml)).
+Current workspace version: `0.1.0` ([Cargo.toml](../Cargo.toml)).
 Packaging is done by shell scripts in `packaging/`; there is no npm or
 electron-builder step.
 
@@ -30,8 +30,8 @@ when the build ends.
 Notes:
 
 - `<version>` is the workspace version from `Cargo.toml` (for example
-  `0.1.0-alpha.7`). The Arch `pkgver` replaces `-` with `_` because pacman
-  versions cannot contain a hyphen (`0.1.0_alpha.7`).
+  `0.1.0`). The Arch `pkgver` replaces `-` with `_` because pacman versions
+  cannot contain a hyphen (`0.1.0` has no hyphen).
 - The macOS jobs use `continue-on-error: true` and are marked
   `[Experimental]` in the workflow. They are best-effort, not a release gate.
 - The Linux and Windows binaries are built from source in the same job that
@@ -42,11 +42,8 @@ Notes:
   unprivileged user inside `tools/e2e/Dockerfile.arch-build`, then checked by
   `packaging/arch/verify-arch-package.sh`.
 - The AUR candidate `packaging/arch/aur/render-night-bin/PKGBUILD` installs the
-  prebuilt release AppImage. It is **not published**. Its `sha256sums` is still
-  `SKIP` because the release asset it points to does not exist until a real
-  `v0.1.0-alpha.7` release is published; a local build cannot give the checksum
-  of the CI-built release asset. Fill it from the published asset before
-  submitting to the AUR.
+  prebuilt release AppImage. It is **not published** to the AUR. Its
+  `sha256sums` uses the checksum of the published `v0.1.0` AppImage asset.
 
 ---
 
@@ -59,9 +56,10 @@ Notes:
 2. Run the local gates: `cargo fmt --check`,
    `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`,
    `./tools/check-docs.sh`.
-3. Push a tag `v<version>` (for example `git push origin v0.1.0-alpha.7`).
-   The release workflow also has `workflow_dispatch`; a manual run uses the
-   version from `Cargo.toml` for filenames and the draft tag.
+3. Merge the release branch into `main`, push `main`, then push a tag
+   `v<version>` (for example `git push origin v0.1.0`). The tag push starts the
+   release workflow. The workflow also has `workflow_dispatch`; a manual run uses
+   the version from `Cargo.toml` for filenames and the draft tag.
 4. The `verify` job runs formatting, clippy and workspace tests.
 5. After `verify` passes, the matrix jobs run in parallel:
    - `build-windows` builds the two binaries, the portable ZIP and the NSIS
@@ -75,7 +73,10 @@ Notes:
      the release.
 6. `publish-release` downloads the artifacts that exist, generates release
    notes and SHA256 sums, and creates a **draft pre-release** on GitHub. It does
-   not publish the release. Check the draft assets, then publish it by hand.
+   not publish the release. Check every draft asset and checksum, then publish
+   it by hand with title `Render-Night <version>` and the
+   [0.1.0 notes](release-notes-0.1.0.md), marked as latest and not pre-release
+   for a stable release.
 
 The CI workflow also runs the Arch container install and the packaged GUI e2e on
 the `feat/arch-support-pr` / main CI path; these results are recorded in
@@ -109,19 +110,18 @@ python3 tools/test-packaged-app.py --artifact target/arch/render-night-*.pkg.tar
 # the installer script is packaging/nsis/installer.nsi.
 
 # macOS DMG (arm64 or x64)
-./packaging/macos/build-dmg.sh arm64 0.1.0-alpha.7
+./packaging/macos/build-dmg.sh arm64 0.1.0
 ```
 
 The compatibility note for Blender is in the README: 3.6 LTS, 4.2 LTS and
 current 4.x / 5.x.
 
-Release notes for the `0.1.0` line are in
-[release-notes-0.1.0.md](release-notes-0.1.0.md). The local tag prepared on
-2026-12-22 is `v0.1.0-alpha.7`; it is not pushed and no GitHub release exists
-until the user approves it. `packaging/arch/aur/render-night-bin/PKGBUILD`
-keeps `sha256sums=('SKIP')` because the release AppImage asset it points to does
-not exist yet; replace `SKIP` with the checksum of the published asset before
-submitting that AUR package.
+Release notes for `0.1.0` are in
+[release-notes-0.1.0.md](release-notes-0.1.0.md). The `v0.1.0` tag is created on
+`main` after the local gates pass. Publish the release as latest with these
+notes after checking every asset and checksum. The AUR
+`packaging/arch/aur/render-night-bin/PKGBUILD` uses the SHA-256 checksum of the
+published `Render-Night-0.1.0-x86_64.AppImage` asset.
 
 ---
 

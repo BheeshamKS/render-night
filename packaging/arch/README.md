@@ -32,7 +32,8 @@ payload, binary version and git SHA all match.
 
 ## Versions
 
-`Cargo.toml` carries `0.1.0-alpha.7`. A pacman version cannot contain `-`, so
-`pkgver` is `0.1.0_alpha.7` and the file is
-`render-night-0.1.0_alpha.7-1-x86_64.pkg.tar.zst`. When the workspace version
-changes, update `pkgver` in `PKGBUILD`; the build helper checks the two agree.
+`Cargo.toml` carries `0.1.0`, so `pkgver` is `0.1.0` and the file is
+`render-night-0.1.0-1-x86_64.pkg.tar.zst`. A Cargo version with a hyphen uses
+`_` in `pkgver` because pacman versions cannot contain `-`. When the workspace
+version changes, update `pkgver` in `PKGBUILD`; the build helper checks the two
+agree.

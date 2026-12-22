@@ -4,7 +4,7 @@ Render Night is a fast local render queue for Blender with a Blender-native look
 It is a pure Rust workspace. The legacy TypeScript / Electron app was replaced by
 the rewrite (Phases R0–R5, B–G, H, T and F3).
 
-- Workspace version: `0.1.0-alpha.7` ([Cargo.toml](Cargo.toml))
+- Workspace version: `0.1.0` ([Cargo.toml](Cargo.toml))
 - License: GPL-3.0-or-later
 - Supports Blender 3.6 LTS, 4.2 LTS and 4.x / 5.x. Handles `BLENDER_EEVEE` and
   `BLENDER_EEVEE_NEXT`.
@@ -91,10 +91,9 @@ The native Python scripts and the completion sound are shipped in
 - Real hardware checks on 2026-12-22 (CachyOS, Quadro M5000M, Blender 5.3.1):
   GUI badge, Cycles from the GUI and the PipeWire completion sound are verified;
   see [hardware verification](docs/hardware-verification-2026-12-22.md).
-- Latest published release is `v0.1.0-alpha.6`. The local tag
-  `v0.1.0-alpha.7` is prepared for the user to approve; it is not pushed and no
-  GitHub release exists. Release notes for the 0.1.0 line are in
-  [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
+- Release `0.1.0` is prepared from `main`; its notes are in
+  [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md). The last published
+  pre-release is `v0.1.0-alpha.6`.
 
 ## Original Rust milestones
 

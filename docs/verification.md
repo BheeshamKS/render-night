@@ -23,8 +23,8 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | Real-OS-input e2e against the packaged artifacts | VERIFIED | [Stage H Arch report](evidence/stage-h-2026-12-22/report.json) — real `.pkg.tar.zst` from head `591db67`; 12 Stage H checks, 16 GUI checks, 250 valid PNG frames |
 | Arch package builds with `makepkg` and installs in a clean Arch container | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — `Arch Package (makepkg, native)` and `Clean Container (Arch · installed package)` |
 | Installed Arch package passes `render-night --doctor` and the GUI e2e | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — container installs the built package and runs the GUI e2e |
-| Local annotated tag `v0.1.0-alpha.7` | LOCAL-ONLY — 2026-12-22, prepared on the final docs commit; not pushed | [release notes](release-notes-0.1.0.md) |
-| GitHub draft release `v0.1.0-alpha.7` | UNVERIFIED | no pushed tag and no GitHub release; needs user approval |
+| Release tag `v0.1.0` | UNVERIFIED — pending push and the release workflow | [release notes](release-notes-0.1.0.md) |
+| GitHub release `v0.1.0` (latest, not pre-release) | UNVERIFIED — pending release workflow and publication | [release notes](release-notes-0.1.0.md) |
 
 ---
 
@@ -42,7 +42,7 @@ using a developer-host log or an absolute developer-host path has been downgrade
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Workspace version is `0.1.0-alpha.7` | VERIFIED | [Cargo.toml](Cargo.toml) |
+| Workspace version is `0.1.0` | VERIFIED | [Cargo.toml](Cargo.toml) |
 | Git SHA is embedded at build time | VERIFIED | [crates/rn-core/build.rs](crates/rn-core/build.rs) |
 | `render-night --version` prints version + SHA | LOCAL-ONLY — 2026-11-23, dev host; `cargo run -p rn-cli -- --version` |  |
 | `render-night-gui --version` prints version + SHA | LOCAL-ONLY — 2026-11-23, dev host; `cargo run -p rn-app -- --version` |  |

@@ -112,10 +112,10 @@ echo "$XDG_SESSION_TYPE $WAYLAND_DISPLAY $DISPLAY"
 
 ```bash
 sudo pacman -S --needed fuse2
-chmod +x Render-Night-0.1.0-alpha.7-x86_64.AppImage
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage
+chmod +x Render-Night-0.1.0-x86_64.AppImage
+./Render-Night-0.1.0-x86_64.AppImage
 # and without FUSE:
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage --appimage-extract-and-run
+./Render-Night-0.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 - [ ] Both commands start the GUI.

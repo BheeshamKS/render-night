@@ -46,7 +46,7 @@ fn test_cli_help_and_version() {
         .expect("exec version");
     assert!(ver_out.status.success());
     let ver_str = String::from_utf8_lossy(&ver_out.stdout);
-    assert!(ver_str.contains("render-night 0.1.0-alpha.7 (sha "));
+    assert!(ver_str.contains("render-night 0.1.0 (sha "));
 }
 
 #[test]

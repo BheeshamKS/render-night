@@ -123,7 +123,7 @@ AppImage, or build from source.
 **Requirements:** x86_64, glibc 2.35 or newer (Ubuntu 22.04 / Pop!_OS 22.04 or newer).
 
 ```bash
-sudo apt install ./render-night_0.1.0-alpha.7_amd64.deb
+sudo apt install ./render-night_0.1.0_amd64.deb
 render-night-gui
 ```
 
@@ -135,10 +135,10 @@ The package declares the libraries it loads (`libx11-6`, `libasound2` or `libaso
 AppImage:
 
 ```bash
-chmod +x Render-Night-0.1.0-alpha.7-x86_64.AppImage
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage
+chmod +x Render-Night-0.1.0-x86_64.AppImage
+./Render-Night-0.1.0-x86_64.AppImage
 # without FUSE (containers, locked-down systems):
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage --appimage-extract-and-run
+./Render-Night-0.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 **AppImage on Arch / CachyOS:** the AppImage needs FUSE 2, which Arch does not

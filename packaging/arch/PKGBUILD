@@ -7,10 +7,10 @@
 #   git archive --prefix=render-night-<pkgver>/ -o packaging/arch/render-night-<pkgver>.tar.gz HEAD
 #   cd packaging/arch && RN_GIT_SHA=$(git rev-parse --short HEAD) makepkg -si
 #
-# The "-" in the Cargo version (0.1.0-alpha.7) becomes "_" because pacman
-# versions may not contain a hyphen: pkgver is 0.1.0_alpha.7.
+# A Cargo version with a hyphen uses "_" in pkgver because pacman versions
+# may not contain a hyphen. The 0.1.0 version has no hyphen.
 pkgname=render-night
-pkgver=0.1.0_alpha.7
+pkgver=0.1.0
 pkgrel=1
 pkgdesc="Fast local render queue desktop app for Blender with a Blender-native look"
 arch=('x86_64')
