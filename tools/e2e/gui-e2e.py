@@ -96,13 +96,14 @@ def run(cmd, env=None, check=True, capture=False, timeout=60):
 
 
 class Driver:
-    def __init__(self, binary, display, out_dir, size, mock=None):
+    def __init__(self, binary, display, out_dir, size, mock=None, blender=None):
         self.binary = Path(binary).resolve()
         self.display = display
         self.out = Path(out_dir).resolve()
         self.out.mkdir(parents=True, exist_ok=True)
         self.width, self.height = size
         self.mock = Path(mock).resolve() if mock else None
+        self.blender = Path(blender).resolve() if blender else None
         self._fixture = None
         self.proc = None
         self.log_file = None
@@ -123,7 +124,9 @@ class Driver:
         env["XDG_CACHE_HOME"] = str(self.scratch / "cache")
         env["HOME"] = str(self.scratch / "home")
         env["RN_E2E"] = "1"
-        if self.mock:
+        if self.blender:
+            env["RN_BLENDER_BIN"] = str(self.blender)
+        elif self.mock:
             env["RN_BLENDER_BIN"] = str(self.mock)
         return env
 
@@ -510,6 +513,16 @@ class Driver:
             report["checks"].append({"name": name, "ok": True, "detail": detail})
             log(f"PASS {name} {detail}")
 
+        title_res = subprocess.run(
+            ["xdotool", "getwindowname", self.window],
+            env=dict(os.environ, DISPLAY=self.display),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        title = title_res.stdout.strip()
+        check("window title is Render Night", title == "Render Night", f"title={title!r}")
+
         st = self.state()
         check("initial queue empty", st.get("jobs_count") == 0, f"jobs={st.get('jobs_count')}")
         check("initial status idle", st.get("queue_status") == "Idle", st.get("queue_status"))
@@ -623,6 +636,11 @@ def main():
         default=str(MOCK_BLENDER),
         help="rn-mock-blender binary the app should use as its Blender",
     )
+    ap.add_argument(
+        "--blender",
+        default=None,
+        help="real Blender executable to use instead of rn-mock-blender",
+    )
     ap.add_argument("--fuzz", default="2%")
     args = ap.parse_args()
 
@@ -631,18 +649,32 @@ def main():
     binary = Path(args.binary).resolve()
     if not binary.exists():
         raise Failure(f"binary not found: {binary} (build it first)")
-    mock_blender = Path(args.mock_blender).resolve()
-    if not mock_blender.exists():
-        raise Failure(
-            f"mock blender not found: {mock_blender} (cargo build -p rn-mock-blender)"
-        )
+    mock_blender = None
+    real_blender = None
+    if args.blender:
+        real_blender = Path(args.blender).resolve()
+        if not real_blender.exists():
+            raise Failure(f"blender not found: {real_blender}")
+    else:
+        mock_blender = Path(args.mock_blender).resolve()
+        if not mock_blender.exists():
+            raise Failure(
+                f"mock blender not found: {mock_blender} (cargo build -p rn-mock-blender)"
+            )
 
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     report = {"mode": args.mode, "display": args.display, "binary": str(binary)}
 
     if args.mode == "e2e":
-        d = Driver(binary, args.display, out, (1280, 800), mock=mock_blender)
+        d = Driver(
+            binary,
+            args.display,
+            out,
+            (1280, 800),
+            mock=mock_blender,
+            blender=real_blender,
+        )
         try:
             d.start()
             report.update(d.flow())
@@ -656,9 +688,19 @@ def main():
     failures = []
     for w, h in sizes:
         size_out = out / f"{w}x{h}"
-        d = Driver(binary, args.display, size_out, (w, h), mock=mock_blender)
+        d = Driver(
+            binary,
+            args.display,
+            size_out,
+            (w, h),
+            mock=mock_blender,
+            blender=real_blender,
+        )
         try:
             d.start()
+            # Capture at the requested size. Without this resize every size
+            # was a copy of the default 1280x800 window.
+            d.resize(w, h)
             d.shot("empty-queue")
             d.capture_screens(size_out)
         finally:

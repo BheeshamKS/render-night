@@ -12,7 +12,9 @@
 set -euo pipefail
 
 DISPLAY_NUM=":99"
-SIZE="1920x1080"
+# Slightly larger than the largest audited window (1920x1080) so the window
+# manager frame and titlebar do not shrink the captured client area.
+SIZE="2000x1200"
 while [ $# -gt 0 ]; do
     case "$1" in
         --display) DISPLAY_NUM="$2"; shift 2 ;;
@@ -63,6 +65,32 @@ if command -v openbox >/dev/null 2>&1; then
     sleep 0.5
 else
     echo "warning: openbox not installed; window resize may not work" >&2
+fi
+
+# Xvfb exposes a default 1280x1024 RandR output even for a larger -screen.
+# xdotool clamps pointer moves to the RandR output, so add a mode that matches
+# the virtual screen or clicks past x=1279 never reach the window.
+if command -v xrandr >/dev/null 2>&1 && command -v cvt >/dev/null 2>&1; then
+    W="${SIZE%x*}"
+    H="${SIZE#*x}"
+    H="${H%%x*}"
+    if ! xrandr 2>/dev/null | grep -qE "^[[:space:]]+${W}x${H}[[:space:]]"; then
+        OUTPUT="$(xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')"
+        if [ -n "${OUTPUT}" ]; then
+            MODE_LINE="$(cvt "${W}" "${H}" 60 2>/dev/null | grep '^Modeline ' | head -1)"
+            if [ -n "${MODE_LINE}" ]; then
+                MODE_NAME="$(printf '%s\n' "${MODE_LINE}" | sed -n 's/^Modeline "\([^"]*\)".*/\1/p')"
+                MODELINE="$(printf '%s\n' "${MODE_LINE}" | sed -n 's/^Modeline "[^"]*" //p')"
+                if [ -n "${MODE_NAME}" ] && [ -n "${MODELINE}" ]; then
+                    # shellcheck disable=SC2086
+                    xrandr --newmode "${MODE_NAME}" ${MODELINE} >/dev/null 2>&1 || true
+                    xrandr --addmode "${OUTPUT}" "${MODE_NAME}" >/dev/null 2>&1 || true
+                    xrandr --output "${OUTPUT}" --mode "${MODE_NAME}" >/dev/null 2>&1 || true
+                    sleep 0.3
+                fi
+            fi
+        fi
+    fi
 fi
 
 echo "headless session ready on ${DISPLAY_NUM} (${SIZE})"
