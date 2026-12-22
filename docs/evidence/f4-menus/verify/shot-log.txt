@@ -1,0 +1,12 @@
+1797971130.907 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797971130.909 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797971133.433 shot 00-before-right-click: captured on attempt 1
+1797971134.537 shot 01-after-right-click: captured on attempt 1
+1797971135.977 shot 02-editor-from-menu: captured on attempt 1
+1797971141.166 shot 03-menu-near-right-edge: captured on attempt 1
+1797971142.406 shot 03b-after-escape: captured on attempt 1
+1797971144.485 shot 04-duplicated-from-menu: captured on attempt 1
+1797971147.629 shot 04b-removed-from-menu: captured on attempt 1
+1797971148.982 shot 05-overflow-tooltip: captured on attempt 1
+1797971150.626 shot 06-remove-job-tooltip: captured on attempt 1
+1797971156.461 shot 07-bottom-row-tooltip: captured on attempt 1
