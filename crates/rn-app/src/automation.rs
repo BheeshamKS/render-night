@@ -70,6 +70,10 @@ pub enum AutomationCommand {
     },
     StartQueue,
     StopQueue,
+    OpenGrade {
+        path: String,
+    },
+    GetGrade,
     Quit,
 }
 
@@ -92,6 +96,59 @@ pub struct AutomationResponse {
     pub layout: Option<Vec<LayoutRect>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<LayoutWindow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grade: Option<serde_json::Value>,
+}
+
+/// Serialize the Quick Grade session for e2e assertions (no pixels).
+fn grade_json(state: &crate::state::AppState) -> Option<serde_json::Value> {
+    let g = state.grade.as_ref()?;
+    Some(serde_json::json!({
+        "open": true,
+        "sequence_dir": g.sequence_dir.to_string_lossy(),
+        "frame": g.current_frame_label(),
+        "frame_index": g.frame_index,
+        "frames": g.frames.len(),
+        "gaps": g.gaps.len(),
+        "settings": g.settings,
+        "undo_depth": g.undo.len(),
+        "redo_depth": g.redo.len(),
+        "version": g.version_name,
+        "versions": g.versions,
+        "slot": format!("{:?}", g.slot),
+        "compare": format!("{:?}", g.compare),
+        "show_original": g.show_original,
+        "show_clipping": g.show_clipping,
+        "show_histogram": g.show_histogram,
+        "eyedropper": g.eyedropper,
+        "preview_pending": g.preview_pending,
+        "applying": g.applying_visible(),
+        "elapsed_ms": g.preview_elapsed_ms,
+        "device": g.preview_device,
+        "fallback": g.preview_fallback,
+        "error": g.preview_error,
+        "status": g.status_message,
+        "open_sections": g.open_sections.iter().collect::<Vec<_>>(),
+        "group_popup": g.group_popup.as_ref().map(|p| serde_json::json!({
+            "paste": p.paste,
+            "selected": p.selected,
+        })),
+        "clipboard": g.clipboard.as_ref().map(|(_, gs)| gs.iter().map(|x| x.key()).collect::<Vec<_>>()),
+        "preset_count": g.presets.len(),
+        "favorites": g.favorites.iter().collect::<Vec<_>>(),
+        "preset_amount": g.preset_amount,
+        "last_preset": g.last_preset.as_ref().map(|(i, _)| *i),
+        "zoom": g.zoom,
+        "fit": g.fit,
+        "pan_x": g.pan_x,
+        "pan_y": g.pan_y,
+        "wheel_eye": g.wheel_eye,
+        "profile": g.profile.id,
+        "active_curve": g.active_curve,
+        "curve_points": g.active_curve_points(),
+        "has_preview": g.graded.is_some(),
+        "has_histogram": g.histogram.is_some(),
+    }))
 }
 
 /// Starts the IPC automation socket server listening for external test drivers
@@ -175,6 +232,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 jobs: None,
                 layout: None,
                 window: None,
+                grade: None,
             },
             Ok(AutomationCommand::GetState) => {
                 let (tx, rx) = mpsc::channel();
@@ -208,6 +266,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: Some(jobs),
                             layout: None,
                             window: None,
+                            grade: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -226,6 +285,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         })
                 } else {
                     AutomationResponse {
@@ -238,6 +298,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                     }
                 }
             }
@@ -298,6 +359,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: Some(rects),
                         window,
+                        grade: None,
                     });
                 });
 
@@ -313,6 +375,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         })
                 } else {
                     AutomationResponse {
@@ -325,6 +388,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                     }
                 }
             }
@@ -350,6 +414,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -368,6 +433,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         })
                 } else {
                     AutomationResponse {
@@ -380,6 +446,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                     }
                 }
             }
@@ -402,6 +469,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -420,6 +488,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         })
                 } else {
                     AutomationResponse {
@@ -432,6 +501,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                     }
                 }
             }
@@ -454,6 +524,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -472,6 +543,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                         })
                 } else {
                     AutomationResponse {
@@ -484,6 +556,111 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
+                    }
+                }
+            }
+            Ok(AutomationCommand::GetGrade) => {
+                let (tx, rx) = mpsc::channel();
+                let weak = *weak_view;
+                let sent = sender.send(move |app: &mut App| {
+                    let resp = weak.update(app, |view, _cx| {
+                        let grade = grade_json(&view.state);
+                        AutomationResponse {
+                            ok: true,
+                            error: None,
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade,
+                        }
+                    });
+                    let _ = tx.send(resp);
+                });
+                if sent {
+                    rx.recv_timeout(std::time::Duration::from_secs(2))
+                        .unwrap_or(None)
+                        .unwrap_or_else(|| AutomationResponse {
+                            ok: false,
+                            error: Some("Grade state unavailable".to_string()),
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade: None,
+                        })
+                } else {
+                    AutomationResponse {
+                        ok: false,
+                        error: Some("Failed to dispatch to UI thread".to_string()),
+                        latency_ms: None,
+                        jobs_count: None,
+                        queue_status: None,
+                        when_finished: None,
+                        jobs: None,
+                        layout: None,
+                        window: None,
+                        grade: None,
+                    }
+                }
+            }
+            Ok(AutomationCommand::OpenGrade { path }) => {
+                let (tx, rx) = mpsc::channel();
+                let weak = *weak_view;
+                let sent = sender.send(move |app: &mut App| {
+                    let resp = weak.update(app, |view, cx| {
+                        let result = view.state.open_grade_session(Path::new(&path));
+                        cx.notify();
+                        let grade = grade_json(&view.state);
+                        AutomationResponse {
+                            ok: result.is_ok(),
+                            error: result.err(),
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade,
+                        }
+                    });
+                    let _ = tx.send(resp);
+                });
+                if sent {
+                    rx.recv_timeout(std::time::Duration::from_secs(5))
+                        .unwrap_or(None)
+                        .unwrap_or_else(|| AutomationResponse {
+                            ok: false,
+                            error: Some("Open grade dispatch timed out".to_string()),
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade: None,
+                        })
+                } else {
+                    AutomationResponse {
+                        ok: false,
+                        error: Some("Failed to dispatch to UI thread".to_string()),
+                        latency_ms: None,
+                        jobs_count: None,
+                        queue_status: None,
+                        when_finished: None,
+                        jobs: None,
+                        layout: None,
+                        window: None,
+                        grade: None,
                     }
                 }
             }
@@ -501,6 +678,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                     })
                     .unwrap()
                 );
@@ -516,6 +694,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 jobs: None,
                 layout: None,
                 window: None,
+                grade: None,
             },
         };
 
@@ -547,6 +726,8 @@ mod tests {
             ),
             (r#"{"action":"start_queue"}"#, "start_queue"),
             (r#"{"action":"stop_queue"}"#, "stop_queue"),
+            (r#"{"action":"get_grade"}"#, "get_grade"),
+            (r#"{"action":"open_grade","path":"/tmp/seq"}"#, "open_grade"),
             (r#"{"action":"quit"}"#, "quit"),
             (
                 r#"{"action":"add_blend","path":"/tmp/a.blend"}"#,
@@ -563,6 +744,8 @@ mod tests {
                 AutomationCommand::AddBlend { .. } => "add_blend",
                 AutomationCommand::StartQueue => "start_queue",
                 AutomationCommand::StopQueue => "stop_queue",
+                AutomationCommand::OpenGrade { .. } => "open_grade",
+                AutomationCommand::GetGrade => "get_grade",
                 AutomationCommand::Quit => "quit",
             };
             assert_eq!(actual, name, "wrong variant for {json}");
@@ -596,6 +779,7 @@ mod tests {
             jobs: None,
             layout: None,
             window: None,
+            grade: None,
         };
         let json = serde_json::to_string(&resp).unwrap();
         assert_eq!(json, r#"{"ok":true}"#);

@@ -13,6 +13,21 @@ pub trait FileDialogService: Send + Sync + Debug {
     /// replacement: when no backend works this returns None and the caller
     /// shows the install command.
     fn pick_output_folder(&self) -> Option<PathBuf>;
+
+    /// Native folder picker for a Quick Grade frame sequence.
+    fn pick_grade_sequence_folder(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// Native file picker for a `.lcpreset` / `.rngrade` preset import.
+    fn pick_preset_file(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// Native save dialog for exporting the current grade as `.lcpreset`.
+    fn save_preset_file(&self, _default_name: &str) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// True in `--automation` runs, where a picker is never shown.
@@ -127,6 +142,30 @@ impl FileDialogService for NativeFileDialog {
             "all native/CLI pickers for blender executable returned None"
         );
         None
+    }
+
+    fn pick_grade_sequence_folder(&self) -> Option<PathBuf> {
+        if automation_mode() {
+            for key in ["RN_TEST_GRADE_DIR", "RN_TEST_FOLDER"] {
+                if let Ok(dir) = std::env::var(key) {
+                    if !dir.is_empty() {
+                        return Some(PathBuf::from(dir));
+                    }
+                }
+            }
+        }
+        crate::trace_event!("FILE_PICKER", "trying rfd folder dialog for grade sequence");
+        rfd::FileDialog::new()
+            .set_title("Open frame sequence folder")
+            .pick_folder()
+    }
+
+    fn pick_preset_file(&self) -> Option<PathBuf> {
+        self.pick_preset_import_path()
+    }
+
+    fn save_preset_file(&self, default_name: &str) -> Option<PathBuf> {
+        self.save_preset_export_path(default_name)
     }
 
     fn pick_output_folder(&self) -> Option<PathBuf> {
@@ -296,14 +335,62 @@ pub struct MockFileDialog {
     pub blend_files_queue: Mutex<Vec<Vec<PathBuf>>>,
     pub blender_executable: Mutex<Option<PathBuf>>,
     pub output_folder: Mutex<Option<PathBuf>>,
+    pub grade_folder: Mutex<Option<PathBuf>>,
+    pub preset_import: Mutex<Option<PathBuf>>,
+    pub preset_export: Mutex<Option<PathBuf>>,
     pub pick_blend_called: Mutex<usize>,
     pub pick_blender_called: Mutex<usize>,
     pub pick_folder_called: Mutex<usize>,
 }
 
+impl NativeFileDialog {
+    fn pick_preset_import_path(&self) -> Option<PathBuf> {
+        if automation_mode() {
+            if let Ok(p) = std::env::var("RN_TEST_PRESET_IMPORT") {
+                if !p.is_empty() {
+                    return Some(PathBuf::from(p));
+                }
+            }
+        }
+        rfd::FileDialog::new()
+            .set_title("Import LightCraft preset")
+            .add_filter("LightCraft preset (*.lcpreset)", &["lcpreset"])
+            .add_filter("Render Night grade (*.rngrade)", &["rngrade"])
+            .add_filter("JSON", &["json"])
+            .pick_file()
+    }
+
+    fn save_preset_export_path(&self, default_name: &str) -> Option<PathBuf> {
+        if automation_mode() {
+            if let Ok(p) = std::env::var("RN_TEST_PRESET_EXPORT") {
+                if !p.is_empty() {
+                    return Some(PathBuf::from(p));
+                }
+            }
+        }
+        rfd::FileDialog::new()
+            .set_title("Export LightCraft preset")
+            .set_file_name(format!("{default_name}.lcpreset"))
+            .add_filter("LightCraft preset (*.lcpreset)", &["lcpreset"])
+            .save_file()
+    }
+}
+
 impl MockFileDialog {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn set_grade_folder(&self, dir: Option<PathBuf>) {
+        *self.grade_folder.lock().unwrap() = dir;
+    }
+
+    pub fn set_preset_import(&self, path: Option<PathBuf>) {
+        *self.preset_import.lock().unwrap() = path;
+    }
+
+    pub fn set_preset_export(&self, path: Option<PathBuf>) {
+        *self.preset_export.lock().unwrap() = path;
     }
 
     pub fn with_blend_files(paths: Vec<PathBuf>) -> Self {
@@ -361,6 +448,22 @@ impl FileDialogService for MockFileDialog {
         let mut count = self.pick_folder_called.lock().unwrap();
         *count += 1;
         self.output_folder.lock().unwrap().clone()
+    }
+
+    fn pick_grade_sequence_folder(&self) -> Option<PathBuf> {
+        self.grade_folder
+            .lock()
+            .unwrap()
+            .clone()
+            .or_else(|| self.output_folder.lock().unwrap().clone())
+    }
+
+    fn pick_preset_file(&self) -> Option<PathBuf> {
+        self.preset_import.lock().unwrap().clone()
+    }
+
+    fn save_preset_file(&self, _default_name: &str) -> Option<PathBuf> {
+        self.preset_export.lock().unwrap().clone()
     }
 }
 

@@ -47,6 +47,8 @@ SCREENS = [
     ("history", "nav-history"),
     ("tools", "nav-tools"),
     ("settings", "nav-settings"),
+    ("grade-edit", None),
+    ("grade-popup", None),
 ]
 
 
@@ -111,6 +113,9 @@ class Driver:
         self.sock_path = self.scratch / "automation.sock"
         self.transcript = []
         self.shot_log_path = self.out / "shot-log.txt"
+        self.grade_folder = None
+        self.preset_export = None
+        self.preset_import = None
 
     # ---- process -----------------------------------------------------------
     def env(self):
@@ -125,6 +130,12 @@ class Driver:
         env["RN_E2E"] = "1"
         if self.mock:
             env["RN_BLENDER_BIN"] = str(self.mock)
+        if self.grade_folder:
+            env["RN_TEST_GRADE_DIR"] = str(self.grade_folder)
+        if self.preset_export:
+            env["RN_TEST_PRESET_EXPORT"] = str(self.preset_export)
+        if self.preset_import:
+            env["RN_TEST_PRESET_IMPORT"] = str(self.preset_import)
         return env
 
     def start(self):
@@ -461,6 +472,28 @@ class Driver:
             time.sleep(0.5)
             shot(name)
             shutil.copyfile(self.out / f"{name}.png", dest / f"{name}-{w}x{h}.png")
+        # Quick Grade Edit panel screens
+        if self.grade_folder:
+            self.click("nav-tools")
+            time.sleep(0.4)
+            self.click("btn-open-grade")
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                g = (self.rpc({"action": "get_grade"}).get("grade") or {})
+                if g.get("open") and not g.get("preview_pending") and g.get("has_preview"):
+                    break
+                time.sleep(0.25)
+            time.sleep(0.6)
+            shot("grade-edit")
+            shutil.copyfile(self.out / "grade-edit.png", dest / f"grade-edit-{w}x{h}.png")
+            self.click("grade-copy-open")
+            time.sleep(0.4)
+            shot("grade-popup")
+            shutil.copyfile(self.out / "grade-popup.png", dest / f"grade-popup-{w}x{h}.png")
+            self.click("grade-group-cancel")
+            time.sleep(0.3)
+            self.click("grade-close")
+            time.sleep(0.3)
         self.click("nav-queue")
         time.sleep(0.4)
 
@@ -584,6 +617,30 @@ class Driver:
         return report
 
 
+
+def make_grade_frames(dest):
+    """Deterministic PNG fixture frames for Quick Grade (never touched by the app)."""
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    for i in range(1, 7):
+        path = dest / f"frame_{i:04d}.png"
+        if path.exists():
+            continue
+        run(
+            [
+                "convert",
+                "-size",
+                "640x360",
+                "plasma:fractal",
+                "-seed",
+                str(i),
+                "-modulate",
+                f"{100 + i * 8},120,100",
+                str(path),
+            ]
+        )
+
+
 def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
     failures, comparisons = [], []
     for name, _ in SCREENS:
@@ -654,9 +711,13 @@ def main():
 
     sizes = [tuple(map(int, args.size.lower().split("x")))] if args.size else SIZES
     failures = []
+    grade_frames = out / "fixtures" / "grade_frames"
+    make_grade_frames(grade_frames)
     for w, h in sizes:
         size_out = out / f"{w}x{h}"
+        shutil.rmtree(grade_frames / ".rn-grade", ignore_errors=True)
         d = Driver(binary, args.display, size_out, (w, h), mock=mock_blender)
+        d.grade_folder = grade_frames
         try:
             d.start()
             d.shot("empty-queue")

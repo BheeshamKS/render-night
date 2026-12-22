@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 rn-core = { path = "../rn-core" }
+rn-grade = { path = "../rn-grade" }
 blenderui = "0.5.1"
 blenderui-sys = "0.5.1"
 blenderui-vlist = "0.5.1"

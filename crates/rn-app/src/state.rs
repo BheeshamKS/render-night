@@ -169,6 +169,9 @@ pub struct AppState {
     pub sequence_player: Option<crate::player::SequencePlayer>,
     pub is_sequence_player_open: bool,
 
+    // Quick Grade Edit panel session (G2)
+    pub grade: Option<crate::grade::GradeSession>,
+
     // Services & Engine
     /// Where queue state, logs and history live. Injectable for tests.
     pub app_data_dir: PathBuf,
@@ -197,6 +200,9 @@ pub enum PickerResultMsg {
     BlenderExecutable(Option<PathBuf>),
     OutputFolder {
         job_id: Option<String>,
+        path: Option<PathBuf>,
+    },
+    GradeFolder {
         path: Option<PathBuf>,
     },
 }
@@ -278,6 +284,9 @@ impl AppState {
             // Phase R4 defaults
             sequence_player: None,
             is_sequence_player_open: false,
+
+            // Quick Grade defaults
+            grade: None,
 
             // Services & Engine
             app_data_dir,
@@ -1762,6 +1771,43 @@ impl AppState {
             .ok();
     }
 
+    /// Open the native folder picker for a Quick Grade frame sequence.
+    pub fn prompt_grade_folder(&mut self) {
+        self.start_picker(
+            "rn-grade-folder-picker",
+            PickerResultMsg::GradeFolder { path: None },
+            |dialog| PickerResultMsg::GradeFolder {
+                path: dialog.pick_grade_sequence_folder(),
+            },
+        );
+    }
+
+    /// Open a Quick Grade Edit session for a sequence folder.
+    pub fn open_grade_session(&mut self, dir: &std::path::Path) -> Result<(), String> {
+        let ui_sender = self.frame_sender.as_ref().map(|FrameSender(s)| s.clone());
+        let session = crate::grade::GradeSession::open(
+            dir,
+            &self.app_data_dir,
+            self.file_dialog.clone(),
+            ui_sender,
+        )?;
+        self.grade = Some(session);
+        self.editing_job_id = None;
+        self.active_modal = None;
+        Ok(())
+    }
+
+    pub fn close_grade_session(&mut self) {
+        self.grade = None;
+    }
+
+    /// Drain the preview worker result once per frame.
+    pub fn poll_grade_preview(&mut self) {
+        if let Some(g) = self.grade.as_mut() {
+            g.poll_preview();
+        }
+    }
+
     /// Prompt user to add .blend files via file dialog service
     pub fn prompt_add_blend_files(&mut self) {
         self.start_picker(
@@ -1851,12 +1897,18 @@ impl AppState {
         self.picker_in_flight = true;
         let dialog = self.file_dialog.clone();
         let tx = self.picker_tx.clone();
+        let wake = self.frame_sender.as_ref().map(|FrameSender(s)| s.clone());
         let spawned = std::thread::Builder::new()
             .name(thread_name.to_string())
             .spawn(move || {
                 let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
                     .unwrap_or(cancelled);
                 let _ = tx.send(msg);
+                // Wake the UI so poll_file_picker applies the result even when
+                // no mouse or keyboard event follows the dialog.
+                if let Some(sender) = wake {
+                    let _ = sender.send(|app| app.notify_all());
+                }
             });
         if spawned.is_err() {
             self.picker_in_flight = false;
@@ -1934,6 +1986,14 @@ impl AppState {
                 );
             }
             PickerResultMsg::OutputFolder { .. } => {}
+            PickerResultMsg::GradeFolder { path: Some(dir) } => {
+                if let Err(e) = self.open_grade_session(&dir) {
+                    self.add_toast(&format!("Quick Grade could not open the folder: {e}"), None);
+                }
+            }
+            PickerResultMsg::GradeFolder { path: None } => {
+                self.add_toast("No frame sequence folder selected.", None);
+            }
         }
     }
 
@@ -2066,6 +2126,21 @@ impl AppState {
 
     /// Handle keyboard shortcut events
     pub fn handle_key_event(&mut self, key: &str, ctrl: bool, shift: bool, alt: bool) {
+        // Quick Grade Edit panel shortcuts first.
+        if let Some(g) = self.grade.as_mut() {
+            let key_char = if key.chars().count() == 1 {
+                Some(key)
+            } else {
+                None
+            };
+            if g.handle_key(key, key_char, ctrl, shift, alt) {
+                return;
+            }
+            if key == "Escape" {
+                self.grade = None;
+                return;
+            }
+        }
         // If sequence player is open, route shortcuts to sequence player
         if self.is_sequence_player_open {
             if key == "Escape" {

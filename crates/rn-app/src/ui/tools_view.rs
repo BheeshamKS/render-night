@@ -48,6 +48,28 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .flex()
                 .flex_col()
                 .gap(px(16.0))
+                // Quick Grade Edit panel: non-destructive LightCraft grading.
+                .child(
+                    render_tool_card(
+                        "GRADE",
+                        theme::ACCENT_BLUE_LIGHT,
+                        "Quick Grade",
+                        "Grade a sequence folder in the Edit panel: presets, curves, wheels, mixer, clipping, before/after and A/B versions. Source frames are never modified; settings stay in a sidecar under .rn-grade/.",
+                    )
+                    .child(
+                        Button()
+                            .id("btn-open-grade")
+                            .child("Open Folder...")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                crate::trace_event!(
+                                    "UI_EVENT",
+                                    "click -> node: btn-open-grade -> handler: prompt_grade_folder [HANDLED]"
+                                );
+                                this.state.prompt_grade_folder();
+                                cx.notify();
+                            })),
+                    ),
+                )
                 // Render Presets Manager: a real modal with real presets.
                 .child(
                     render_tool_card(

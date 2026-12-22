@@ -3,6 +3,7 @@
 
 pub mod bulk_bar;
 pub mod context_menu;
+pub mod grade_edit;
 pub mod history_view;
 pub mod job_editor;
 pub mod job_row;
@@ -19,6 +20,8 @@ pub mod toasts;
 pub mod toolbar;
 pub mod tools_view;
 
+use blenderui::events::KeyDownEvent;
+use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::window::{Context, Render, Window};
 use blenderui::{ParentElement, Styled};
@@ -57,6 +60,7 @@ impl Render for AppView {
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
+        self.state.poll_grade_preview();
         html()
             .styled()
             .child(
@@ -76,10 +80,32 @@ impl Render for AppView {
                     .flex_col()
                     .overflow_hidden()
                     .relative()
+                    .on_key_down(cx.listener(|this, e: &KeyDownEvent, _w, cx| {
+                        if let Some(g) = this.state.grade.as_mut() {
+                            let ks = &e.keystroke;
+                            if g.handle_key(
+                                &ks.key,
+                                ks.key_char.as_deref(),
+                                ks.modifiers.control,
+                                ks.modifiers.shift,
+                                ks.modifiers.alt,
+                            ) {
+                                cx.notify();
+                            }
+                        }
+                    }))
                     // Top Toolbar
                     .child(render_toolbar(&self.state, cx))
-                    // Center Work Area (Nav Rail + Queue / History / Tools / Settings OR Sequence Player)
-                    .child(if self.state.is_sequence_player_open {
+                    // Center Work Area (Quick Grade OR Nav Rail + views)
+                    .child(if self.state.grade.is_some() {
+                        div()
+                            .flex_1()
+                            .w_full()
+                            .min_h(px(0.0))
+                            .flex()
+                            .overflow_hidden()
+                            .child(grade_edit::render_grade_view(&self.state, cx))
+                    } else if self.state.is_sequence_player_open {
                         if let Some(ref player) = self.state.sequence_player {
                             div()
                                 .flex_1()
@@ -104,8 +130,12 @@ impl Render for AppView {
                                 NavItem::Settings => render_settings_view(&self.state, cx),
                             })
                     })
-                    // Bottom Slim Monitor Bar or Full Dock
-                    .child(render_monitor_dock(&self.state, cx))
+                    // Bottom Slim Monitor Bar or Full Dock (hidden in Quick Grade)
+                    .child(if self.state.grade.is_some() {
+                        div()
+                    } else {
+                        render_monitor_dock(&self.state, cx)
+                    })
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state))
                     // Floating Toasts with Undo (if any)

@@ -12,6 +12,7 @@
 //! - versioned `GradeSettings` with migrations, named-version sidecars (A/B),
 //!   sequence discovery, per-frame grain seed, and `.rngrade`/`.lcpreset` files.
 
+pub mod builtin;
 pub mod device;
 pub mod discover;
 pub mod exr;
@@ -24,14 +25,20 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
-use lightcraft_develop::DevelopSettings;
 use lightcraft_pipeline::output::{DeepSamples, OutputDepth};
 use lightcraft_pipeline::{RenderRequest, SourceInfo};
-use lightcraft_raster::{Rgb32f, Rgba8};
+use lightcraft_raster::Rgb32f;
 use serde::{Deserialize, Serialize};
 
+pub use builtin::{builtin_presets, builtin_profiles, ProfileInfo};
 pub use device::{clear_device_cache, device_decision, device_decisions, DeviceDecision};
 pub use discover::{discover_sequence, DiscoveredSequence, FrameEntry};
+/// Upstream control list (id, label, section, range, default, step, decimals,
+/// track) and its exact formatting/position helpers. The Edit panel is drawn
+/// directly from these specs; no range or default is typed in `rn-app`.
+pub use lightcraft_develop::controls;
+pub use lightcraft_develop::{ControlSpec, DevelopSettings, KelvinScale, Preset, Section, Track};
+pub use lightcraft_raster::Rgba8;
 pub use presets::{
     apply_preset, apply_preset_to_grade, export_lcpreset, export_rngrade, import_lcpreset,
     import_rngrade, parse_lcpreset, parse_rngrade, preset_from_settings, to_lcpreset, to_rngrade,
