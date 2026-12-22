@@ -2,6 +2,11 @@
 
 Render Night integrates and interacts with third-party software and libraries. This document outlines relevant licensing terms, source code attribution, and compliance requirements.
 
+- Full third-party license inventory: [`../THIRD_PARTY_LICENSES`](../THIRD_PARTY_LICENSES)
+- Root notices: [`../NOTICE`](../NOTICE)
+- Vendored LightCraft engine (MIT OR Apache-2.0): [`../third_party/lightcraft/PATCHES.md`](../third_party/lightcraft/PATCHES.md)
+- Machine-readable Rust dependency license policy: [`../deny.toml`](../deny.toml) (checked by cargo-deny in CI)
+
 ---
 
 ## FFmpeg

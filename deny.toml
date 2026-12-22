@@ -1,0 +1,83 @@
+# cargo-deny configuration for Render Night.
+# Checked in CI (.github/workflows/ci.yml, job "deny").
+#
+# Render Night is GPL-3.0-or-later; the dependency tree must stay compatible
+# with it. Vendored LightCraft crates (third_party/lightcraft/) are MIT OR
+# Apache-2.0. See THIRD_PARTY_LICENSES and docs/adr/grade-lightcraft.md.
+
+[licenses]
+version = 2
+# Minimum confidence for a license file to satisfy a crate without an SPDX field.
+confidence-threshold = 0.93
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "Unlicense",
+    "CC0-1.0",
+    "0BSD",
+    "IJG",
+]
+
+# Render Night's own workspace crates are GPL-3.0-or-later (LICENSE).
+[[licenses.exceptions]]
+crate = "rn-app"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "rn-cli"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "rn-core"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "rn-grade"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "rn-mock-blender"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "rn-spike"
+allow = ["GPL-3.0-or-later"]
+
+# BlenderUI (BUI) is GPL-3.0-or-later, same license as Render Night. It contains
+# Blender code; see CLAUDE.md. These crates come from crates.io, not our repo.
+[[licenses.exceptions]]
+crate = "blenderui"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "blenderui-macros"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "blenderui-paint"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "blenderui-sys"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "blenderui-table"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "blenderui-tailwind"
+allow = ["GPL-3.0-or-later"]
+[[licenses.exceptions]]
+crate = "blenderui-vlist"
+allow = ["GPL-3.0-or-later"]
+
+[bans]
+# The workspace has several versions of some crates; do not fail on that.
+multiple-versions = "allow"
+# LightCraft's SAM 3 / segment crate is Apache-2.0-only and its weights have
+# separate terms. Quick Grade does not use it (ADR section 1); keep it out.
+deny = [{ name = "lightcraft-segment" }]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# craft-libs is pinned by rev in third_party/lightcraft/Cargo.toml.
+allow-git = ["https://github.com/storytold/craft-libs"]

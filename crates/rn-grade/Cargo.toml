@@ -1,0 +1,28 @@
+[package]
+name = "rn-grade"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+lightcraft-color = { path = "../../third_party/lightcraft/crates/color" }
+lightcraft-develop = { path = "../../third_party/lightcraft/crates/develop" }
+lightcraft-geom = { path = "../../third_party/lightcraft/crates/geom" }
+lightcraft-raster = { path = "../../third_party/lightcraft/crates/raster" }
+lightcraft-codecs = { path = "../../third_party/lightcraft/crates/codecs", default-features = false, features = ["parallel"] }
+lightcraft-pipeline = { path = "../../third_party/lightcraft/crates/pipeline" }
+lightcraft-gpu = { path = "../../third_party/lightcraft/crates/gpu" }
+exr = "1.73"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
