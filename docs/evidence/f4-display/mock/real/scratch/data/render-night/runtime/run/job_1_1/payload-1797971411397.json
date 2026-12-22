@@ -1,0 +1,28 @@
+{
+  "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/tiny_cpu_16.blend",
+  "overrides": {
+    "scene.render.threads_mode": "FIXED",
+    "scene.render.resolution_percentage": 100,
+    "scene.render.resolution_x": 16,
+    "scene.cycles.samples": 1,
+    "scene.cycles.device": "CPU",
+    "scene.render.image_settings.file_format": "PNG",
+    "scene.render.threads": 2,
+    "scene.render.engine": "CYCLES",
+    "scene.render.resolution_y": 16
+  },
+  "frames": [
+    1,
+    2
+  ],
+  "outputPattern": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/real_frames/real_####.png",
+  "outputDir": "//render/",
+  "controlFile": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/scratch/data/render-night/runtime/run/job_1_1/control.json",
+  "crashPolicy": {
+    "maxRetries": 2,
+    "fallbackToCpu": true,
+    "skipOnFailure": true,
+    "maxConsecutiveCrashes": 3
+  },
+  "renderMissingOnly": false
+}

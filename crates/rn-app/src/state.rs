@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -74,12 +74,87 @@ pub enum ModalState {
     },
 }
 
+/// How long a toast lives, and how it is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastSeverity {
+    Info,
+    Warning,
+    Error,
+}
+
+impl ToastSeverity {
+    /// Info toasts close after ~4 s, warnings after ~8 s, errors stay until the
+    /// user dismisses them.
+    pub fn auto_dismiss_after(self) -> Option<std::time::Duration> {
+        match self {
+            ToastSeverity::Info => Some(std::time::Duration::from_secs(4)),
+            ToastSeverity::Warning => Some(std::time::Duration::from_secs(8)),
+            ToastSeverity::Error => None,
+        }
+    }
+}
+
+/// What an action button on a toast does. Worker 3 adds Open folder, View
+/// frames, Convert to video and Grade; the handler lives in
+/// `AppState::dispatch_toast_action`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ToastActionKind {
+    UndoRemoval,
+    OpenFolder { path: String },
+    ViewFrames { frame: Option<i32> },
+    ConvertToVideo { job_id: String },
+    Grade { job_id: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToastAction {
+    /// Short id used in the button test id (`btn-toast-action-<toast>-<id>`).
+    pub id: String,
+    pub label: String,
+    pub kind: ToastActionKind,
+}
+
 #[derive(Debug, Clone)]
 pub struct ToastNotification {
     pub id: String,
     pub message: String,
+    pub severity: ToastSeverity,
     pub undo_jobs: Option<Vec<(usize, Job)>>,
-    pub expires_at: Instant,
+    pub actions: Vec<ToastAction>,
+    /// `None` for error toasts: they stay until dismissed.
+    pub expires_at: Option<Instant>,
+}
+
+/// Newest toasts shown expanded; older ones collapse into one row.
+pub const VISIBLE_TOASTS: usize = 3;
+/// Hard cap on stored toasts so a loop cannot grow the list forever.
+pub const MAX_STORED_TOASTS: usize = 20;
+
+/// Synthetic frame number used when the preview decodes a video thumbnail.
+pub const VIDEO_THUMB_FRAME: i32 = -1;
+
+/// What the Preview dock shows: the last finished frame, decoded off the UI
+/// thread, or the honest reason there is no frame yet.
+#[derive(Debug, Clone, Default)]
+pub struct PreviewDockState {
+    pub job_id: Option<String>,
+    pub job_name: Option<String>,
+    pub frame: Option<i32>,
+    pub total_frames: Option<usize>,
+    pub file_name: Option<String>,
+    pub file_path: Option<PathBuf>,
+    /// EXR frames are shown through a tone-mapped sRGB proxy.
+    pub tone_mapped: bool,
+    pub image: Option<Arc<blenderui::paint::Image>>,
+    pub error: Option<String>,
+    pub is_video: bool,
+    pub video_finished: bool,
+    pub decoding: bool,
+    pub decode_frame: Option<i32>,
+    pub sequence_dir: Option<PathBuf>,
+    pub sequence_pattern: Option<String>,
+    pub resolution: Option<(u32, u32)>,
+    pub engine: Option<String>,
 }
 
 /// A UI frame handle that keeps the app state's `Debug` derive usable.
@@ -178,6 +253,10 @@ pub struct AppState {
     pub sequence_player: Option<crate::player::SequencePlayer>,
     pub is_sequence_player_open: bool,
 
+    // Phase F4 Preview dock
+    pub preview: PreviewDockState,
+    pub preview_decode_pool: Option<crate::player::DecodePool>,
+
     // Services & Engine
     /// Where queue state, logs and history live. Injectable for tests.
     pub app_data_dir: PathBuf,
@@ -216,6 +295,191 @@ impl Default for AppState {
     fn default() -> Self {
         Self::new()
     }
+}
+
+struct JobSceneInfo {
+    resolution: Option<(u32, u32)>,
+    engine: Option<String>,
+}
+
+fn job_inspect(job: &Job) -> Option<InspectOutput> {
+    job.inspect
+        .as_ref()
+        .and_then(|v| serde_json::from_value::<InspectOutput>(v.clone()).ok())
+}
+
+fn active_inspect_scene(job: &Job) -> Option<InspectScene> {
+    let out = job_inspect(job)?;
+    let name = out.active_scene.clone();
+    out.scenes.into_iter().find(|s| s.name == name).or_else(|| {
+        let out = job_inspect(job)?;
+        out.scenes.into_iter().next()
+    })
+}
+
+fn job_fps(job: &Job) -> f64 {
+    if let Some(scene) = active_inspect_scene(job) {
+        let base = if scene.fps_base > 0.0 {
+            scene.fps_base
+        } else {
+            1.0
+        };
+        return scene.fps / base;
+    }
+    24.0
+}
+
+fn job_scene_info(job: &Job) -> JobSceneInfo {
+    let scene = active_inspect_scene(job);
+    let pct = job
+        .overrides
+        .get("scene.render.resolution_percentage")
+        .and_then(|v| v.as_f64())
+        .unwrap_or_else(|| {
+            scene
+                .as_ref()
+                .map(|s| s.resolution_percentage)
+                .unwrap_or(100.0)
+        });
+    let resolution = scene.as_ref().and_then(|s| {
+        if s.resolution_x == 0 || s.resolution_y == 0 {
+            return None;
+        }
+        let factor = pct / 100.0;
+        Some((
+            ((s.resolution_x as f64 * factor).round() as u32).max(1),
+            ((s.resolution_y as f64 * factor).round() as u32).max(1),
+        ))
+    });
+    let engine = job
+        .overrides
+        .get("scene.render.engine")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .or_else(|| job.engine.clone())
+        .or_else(|| {
+            scene
+                .as_ref()
+                .and_then(|s| s.render.get("engine"))
+                .and_then(|p| p.value.as_str())
+                .map(str::to_string)
+        });
+    JobSceneInfo { resolution, engine }
+}
+
+/// True when the job's output is a video container (FFmpeg). The format comes
+/// from an override, the inspected file, or the output file extension.
+fn job_is_video_output(job: &Job) -> bool {
+    if let Some(fmt) = job
+        .overrides
+        .get("scene.render.image_settings.file_format")
+        .and_then(|v| v.as_str())
+    {
+        return rn_core::ranges::is_format_video(fmt);
+    }
+    if let Some(scene) = active_inspect_scene(job) {
+        if let Some(fmt) = scene
+            .image_settings
+            .get("file_format")
+            .and_then(|p| p.value.as_str())
+        {
+            return rn_core::ranges::is_format_video(fmt);
+        }
+    }
+    if let Some(pat) = job.output_pattern.as_deref() {
+        let ext = Path::new(pat)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        return matches!(
+            ext.as_str(),
+            "mp4" | "mkv" | "avi" | "mov" | "webm" | "ogv" | "mpeg" | "mpg"
+        );
+    }
+    false
+}
+
+/// Turn a saved frame file name into a sequence pattern by replacing the
+/// frame number with `####`: `shot_0042.png` -> `shot_####.png`.
+fn pattern_from_saved_path(name: &str, frame: i32) -> String {
+    let bytes = name.as_bytes();
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_digit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            runs.push((start, i));
+        } else {
+            i += 1;
+        }
+    }
+    let chosen = runs
+        .iter()
+        .rev()
+        .find(|(s, e)| name[*s..*e].parse::<i32>().ok() == Some(frame))
+        .or_else(|| runs.last());
+    match chosen {
+        Some((s, e)) => {
+            let hashes = if e - s == 4 {
+                "####".to_string()
+            } else {
+                "#".repeat(e - s)
+            };
+            format!("{}{}{}", &name[..*s], hashes, &name[*e..])
+        }
+        None => "frame_####.png".to_string(),
+    }
+}
+
+fn sequence_from_saved_path(path: &Path, frame: i32) -> Option<(PathBuf, String)> {
+    let name = path.file_name()?.to_str()?;
+    let dir = path.parent()?.to_path_buf();
+    Some((dir, pattern_from_saved_path(name, frame)))
+}
+
+/// Resolve where a video job's output file will be, the same way the runner
+/// expands `{scene}` / `{camera}` and `//`.
+fn resolve_video_output_path(job: &Job) -> Option<PathBuf> {
+    let scene = active_inspect_scene(job);
+    let scene_name = scene.as_ref().map(|s| s.name.clone());
+    let camera = scene.and_then(|s| s.active_camera);
+    let ctx = rn_core::ranges::context_for(
+        Path::new(&job.blend_path),
+        scene_name.as_deref(),
+        camera.as_deref(),
+    );
+    let pattern = job
+        .output_pattern
+        .clone()
+        .unwrap_or_else(|| "video.mp4".to_string());
+    let expanded = rn_core::ranges::expand_output_pattern(&pattern, &ctx)
+        .ok()
+        .unwrap_or(pattern);
+    let blend_dir = Path::new(&job.blend_path)
+        .parent()
+        .unwrap_or(Path::new("."))
+        .to_path_buf();
+    let file = PathBuf::from(&expanded);
+    if file.is_absolute() {
+        return Some(file);
+    }
+    if let Some(rest) = expanded.strip_prefix("//") {
+        return Some(blend_dir.join(rest));
+    }
+    let dir = job
+        .output_dir
+        .as_deref()
+        .filter(|d| !d.is_empty())
+        .map(|d| match d.strip_prefix("//") {
+            Some(rest) => blend_dir.join(rest),
+            None => PathBuf::from(d),
+        })
+        .unwrap_or(blend_dir);
+    Some(dir.join(file))
 }
 
 /// The one place that decides where queue state, logs and history live.
@@ -288,6 +552,10 @@ impl AppState {
             // Phase R4 defaults
             sequence_player: None,
             is_sequence_player_open: false,
+
+            // Phase F4 defaults
+            preview: PreviewDockState::default(),
+            preview_decode_pool: None,
 
             // Services & Engine
             app_data_dir,
@@ -501,6 +769,11 @@ impl AppState {
     pub fn init_engine(&mut self, ui_sender: Option<blenderui::window::UiSender>) -> bool {
         if ui_sender.is_some() {
             self.frame_sender = ui_sender.clone().map(FrameSender);
+            if let Some(pool) = &self.preview_decode_pool {
+                if let Some(wake) = Self::ui_wake(&self.frame_sender) {
+                    pool.set_wake(wake);
+                }
+            }
         }
         if self.engine_handle.is_some() {
             return true;
@@ -1241,7 +1514,7 @@ impl AppState {
             self.queue_state.jobs.len()
         );
         if self.queue_status == QueueStatus::Stopping {
-            self.add_toast("The queue is stopping. Start it again in a moment.", None);
+            self.add_warning_toast("The queue is stopping. Start it again in a moment.");
             return;
         }
         let is_paused = self.queue_status == QueueStatus::Paused;
@@ -1303,9 +1576,8 @@ impl AppState {
         if self.resolve_runnable_blender().is_none() {
             crate::trace_event!("CORE_EVENT", "start_queue: no runnable Blender");
             self.queue_status = QueueStatus::Idle;
-            self.add_toast(
+            self.add_error_toast(
                 "No Blender found. Install Blender or pick its executable in Settings, then start the queue.",
-                None,
             );
             return;
         }
@@ -1403,7 +1675,7 @@ impl AppState {
                     "stop_queue ignored: {}ms after start (double click)",
                     started.elapsed().as_millis()
                 );
-                self.add_toast("The queue just started. Click Stop again to cancel.", None);
+                self.add_warning_toast("The queue just started. Click Stop again to cancel.");
                 return;
             }
         }
@@ -1695,19 +1967,131 @@ impl AppState {
         }
     }
 
-    /// Add a toast notification with optional undo payload
+    /// Add an info toast (auto-dismiss after ~4 s) with optional undo payload.
     pub fn add_toast(&mut self, message: &str, undo_jobs: Option<Vec<(usize, Job)>>) {
+        let mut actions = Vec::new();
+        if undo_jobs.is_some() {
+            actions.push(ToastAction {
+                id: "undo".to_string(),
+                label: "Undo".to_string(),
+                kind: ToastActionKind::UndoRemoval,
+            });
+        }
+        self.push_toast(message, ToastSeverity::Info, undo_jobs, actions);
+    }
+
+    /// Add an info toast with action buttons (completion toast, worker 3).
+    pub fn add_toast_with_actions(&mut self, message: &str, actions: Vec<ToastAction>) {
+        self.push_toast(message, ToastSeverity::Info, None, actions);
+    }
+
+    pub fn add_warning_toast(&mut self, message: &str) {
+        self.push_toast(message, ToastSeverity::Warning, None, Vec::new());
+    }
+
+    /// Error toasts stay on screen until the user closes them.
+    pub fn add_error_toast(&mut self, message: &str) {
+        self.push_toast(message, ToastSeverity::Error, None, Vec::new());
+    }
+
+    fn push_toast(
+        &mut self,
+        message: &str,
+        severity: ToastSeverity,
+        undo_jobs: Option<Vec<(usize, Job)>>,
+        actions: Vec<ToastAction>,
+    ) {
         let seq = TOAST_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let ttl = severity.auto_dismiss_after();
         let toast = ToastNotification {
             id: format!("toast_{}", seq),
             message: message.to_string(),
+            severity,
             undo_jobs,
-            expires_at: Instant::now() + std::time::Duration::from_secs(5),
+            actions,
+            expires_at: ttl.map(|d| Instant::now() + d),
         };
         self.toasts.push(toast);
-        if self.toasts.len() > 5 {
+        if self.toasts.len() > MAX_STORED_TOASTS {
             self.toasts.remove(0);
         }
+        // The window has no input while idle, so a plain `render` would never
+        // run when the deadline passes. Wake the event loop at the deadline so
+        // `prune_toasts` removes the toast and the UI repaints.
+        if let Some(ttl) = ttl {
+            self.schedule_ui_wake(ttl + std::time::Duration::from_millis(25));
+        }
+    }
+
+    /// Ask the UI thread for one frame after `delay`, from a timer thread.
+    fn schedule_ui_wake(&self, delay: std::time::Duration) {
+        let Some(FrameSender(sender)) = self.frame_sender.clone() else {
+            return;
+        };
+        let _ = std::thread::Builder::new()
+            .name("rn-toast-timer".to_string())
+            .spawn(move || {
+                std::thread::sleep(delay);
+                let _ = sender.send(|app| app.notify_all());
+            });
+    }
+
+    /// Remove toasts whose deadline passed. Returns true when the list changed.
+    pub fn prune_toasts(&mut self) -> bool {
+        let before = self.toasts.len();
+        let now = Instant::now();
+        self.toasts
+            .retain(|t| t.expires_at.is_none_or(|expires| now < expires));
+        self.toasts.len() != before
+    }
+
+    /// Close one toast (close button or click-to-dismiss).
+    pub fn dismiss_toast(&mut self, toast_id: &str) -> bool {
+        let before = self.toasts.len();
+        self.toasts.retain(|t| t.id != toast_id);
+        self.toasts.len() != before
+    }
+
+    /// Esc closes the top (newest) toast. Returns true when one was removed.
+    pub fn dismiss_top_toast(&mut self) -> bool {
+        self.toasts.pop().is_some()
+    }
+
+    /// Collapse the older toasts: keep only the newest `keep` entries.
+    pub fn dismiss_older_toasts(&mut self, keep: usize) -> bool {
+        let before = self.toasts.len();
+        if before > keep {
+            let start = before - keep;
+            self.toasts.drain(0..start);
+        }
+        self.toasts.len() != before
+    }
+
+    /// Run a toast action button. The toast is closed unless the action keeps
+    /// it alive (nothing does today).
+    pub fn dispatch_toast_action(&mut self, toast_id: &str, action_index: usize) {
+        let action = self
+            .toasts
+            .iter()
+            .find(|t| t.id == toast_id)
+            .and_then(|t| t.actions.get(action_index))
+            .map(|a| a.kind.clone());
+        let Some(kind) = action else {
+            return;
+        };
+        match kind {
+            ToastActionKind::UndoRemoval => {
+                self.undo_removal(toast_id);
+                return;
+            }
+            ToastActionKind::OpenFolder { path } => self.reveal_in_file_manager(&path),
+            ToastActionKind::ViewFrames { frame } => {
+                self.open_preview_in_sequence_player(frame.or(self.preview.frame));
+            }
+            // Wired by worker 3 when those tools land.
+            ToastActionKind::ConvertToVideo { .. } | ToastActionKind::Grade { .. } => {}
+        }
+        self.dismiss_toast(toast_id);
     }
 
     /// Remove a job with undo toast
@@ -2182,6 +2566,48 @@ impl AppState {
         self.is_sequence_player_open = true;
     }
 
+    /// Click on the preview frame: open the Sequence Player at that frame.
+    /// Worker 3's player entry point is still `open_sequence_player` and
+    /// `SequencePlayer::load_sequence`; this calls both with the job's folder
+    /// and pattern.
+    pub fn open_preview_in_sequence_player(&mut self, frame_override: Option<i32>) {
+        if self.preview.file_path.is_none() {
+            return;
+        }
+        let frame = frame_override.or(self.preview.frame).unwrap_or(1);
+        let (dir, pattern) = match (
+            self.preview.sequence_dir.clone(),
+            self.preview.sequence_pattern.clone(),
+        ) {
+            (Some(dir), Some(pattern)) => (dir, pattern),
+            _ => {
+                let Some(path) = self.preview.file_path.clone() else {
+                    return;
+                };
+                let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
+                let pattern = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| pattern_from_saved_path(n, frame))
+                    .unwrap_or_else(|| "frame_####.png".to_string());
+                (dir, pattern)
+            }
+        };
+        let job = self
+            .preview
+            .job_id
+            .as_deref()
+            .and_then(|id| self.queue_state.jobs.iter().find(|j| j.id == id));
+        let (start, end, fps) = job
+            .map(|j| (j.range.start, j.range.end.max(j.range.start), job_fps(j)))
+            .unwrap_or((frame, frame, 24.0));
+        let mut player = crate::player::SequencePlayer::new(start, end, fps);
+        player.load_sequence(&dir, &pattern, start, end, fps);
+        player.seek_and_load(frame.clamp(start, end));
+        self.sequence_player = Some(player);
+        self.is_sequence_player_open = true;
+    }
+
     /// Close sequence player
     pub fn close_sequence_player(&mut self) {
         self.is_sequence_player_open = false;
@@ -2207,12 +2633,15 @@ impl AppState {
             return;
         }
 
-        // Esc closes the context menu first, then modals/editor.
+        // Esc closes the context menu first, then the active modal, then the
+        // top toast, then the slide-over editor, then the selection.
         if key == "Escape" {
             if self.context_menu.is_some() {
                 self.context_menu = None;
             } else if self.active_modal.is_some() {
                 self.active_modal = None;
+            } else if self.dismiss_top_toast() {
+                // one toast closed
             } else if self.editing_job_id.is_some() {
                 self.editing_job_id = None;
             } else {
@@ -2281,6 +2710,176 @@ impl AppState {
         }
     }
 
+    fn ui_wake(frame_sender: &Option<FrameSender>) -> Option<crate::player::DecodeWake> {
+        let FrameSender(sender) = frame_sender.clone()?;
+        Some(Arc::new(move || {
+            let _ = sender.send(|app| app.notify_all());
+        }))
+    }
+
+    fn ensure_preview_pool(&mut self) -> crate::player::DecodePool {
+        if self.preview_decode_pool.is_none() {
+            let pool = crate::player::DecodePool::new(1);
+            if let Some(wake) = Self::ui_wake(&self.frame_sender) {
+                pool.set_wake(wake);
+            }
+            self.preview_decode_pool = Some(pool);
+        }
+        self.preview_decode_pool.clone().expect("preview pool")
+    }
+
+    /// Decode one finished frame off the UI thread into the preview dock.
+    pub fn dispatch_preview_frame(&mut self, job_id: &str, frame: i32, path: PathBuf) {
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let supported = matches!(
+            ext.as_str(),
+            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "tif" | "tiff" | "exr"
+        );
+        if !supported {
+            self.preview.job_id = Some(job_id.to_string());
+            self.preview.frame = Some(frame);
+            self.preview.file_path = Some(path.clone());
+            self.preview.file_name = path.file_name().map(|n| n.to_string_lossy().to_string());
+            self.preview.decoding = false;
+            self.preview.error = Some(format!("Unsupported preview format: .{ext}"));
+            return;
+        }
+        self.preview.job_id = Some(job_id.to_string());
+        self.preview.frame = Some(frame);
+        self.preview.file_path = Some(path.clone());
+        self.preview.file_name = path.file_name().map(|n| n.to_string_lossy().to_string());
+        self.preview.tone_mapped = ext == "exr";
+        self.preview.error = None;
+        self.preview.decoding = true;
+        self.preview.decode_frame = Some(frame);
+        self.preview.image = None;
+        let pool = self.ensure_preview_pool();
+        pool.cancel_stale();
+        // Decode at preview size so a 4K frame does not allocate 32 MB for a
+        // 960-wide dock.
+        pool.dispatch(frame, path, Some((960, 540)));
+    }
+
+    /// Drain finished preview decodes and build the BUI image once.
+    pub fn poll_preview_decode(&mut self) {
+        let Some(pool) = self.preview_decode_pool.clone() else {
+            return;
+        };
+        let cur_epoch = pool.epoch.load(Ordering::Relaxed);
+        let updates: Vec<Result<crate::player::lru_cache::DecodedFrame, String>> = pool
+            .try_drain_results()
+            .into_iter()
+            .filter(|(epoch, _)| *epoch == cur_epoch)
+            .map(|(_, res)| res)
+            .collect();
+        for res in updates {
+            match res {
+                Ok(decoded) => {
+                    if self.preview.decode_frame != Some(decoded.frame) {
+                        continue;
+                    }
+                    match blenderui::paint::Image::from_rgba(
+                        decoded.width,
+                        decoded.height,
+                        decoded.rgba.as_slice(),
+                    ) {
+                        Some(image) => {
+                            self.preview.image = Some(Arc::new(image));
+                            self.preview.error = None;
+                        }
+                        None => {
+                            self.preview.error =
+                                Some("Could not build the preview image".to_string());
+                        }
+                    }
+                    self.preview.decoding = false;
+                    self.preview.decode_frame = None;
+                }
+                Err(err) => {
+                    self.preview.error = Some(err);
+                    self.preview.decoding = false;
+                    self.preview.decode_frame = None;
+                }
+            }
+        }
+    }
+
+    /// Fill the dock metadata from a job (resolution, engine, video flag).
+    fn prime_preview_for_job(&mut self, job: &Job, total_frames: Option<usize>) {
+        let info = job_scene_info(job);
+        self.preview = PreviewDockState::default();
+        self.preview.job_id = Some(job.id.clone());
+        self.preview.job_name = Some(job.name.clone());
+        self.preview.total_frames = total_frames;
+        self.preview.resolution = info.resolution;
+        self.preview.engine = info.engine;
+        self.preview.is_video = job_is_video_output(job);
+    }
+
+    /// A video job finished: extract the first frame with ffmpeg off the UI
+    /// thread and decode it through the preview pool.
+    fn start_video_preview(&mut self, job: &Job) {
+        let Some(video_path) = resolve_video_output_path(job) else {
+            self.preview.error = Some("Could not resolve the video output path".to_string());
+            return;
+        };
+        let preview_dir = self.app_data_dir.join("preview");
+        let _ = std::fs::create_dir_all(&preview_dir);
+        let safe_id: String = job
+            .id
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        let thumb_path = preview_dir.join(format!("video_preview_{safe_id}.png"));
+        self.preview.file_name = video_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string());
+        self.preview.file_path = Some(video_path.clone());
+        self.preview.frame = None;
+        self.preview.tone_mapped = false;
+        self.preview.image = None;
+        self.preview.error = None;
+        self.preview.decoding = true;
+        self.preview.decode_frame = Some(VIDEO_THUMB_FRAME);
+        let pool = self.ensure_preview_pool();
+        let frame_sender = self.frame_sender.clone();
+        std::thread::Builder::new()
+            .name("rn-video-preview".to_string())
+            .spawn(move || {
+                let _ = std::fs::remove_file(&thumb_path);
+                let status = std::process::Command::new("ffmpeg")
+                    .args([
+                        "-y",
+                        "-v",
+                        "error",
+                        "-i",
+                        &video_path.to_string_lossy(),
+                        "-frames:v",
+                        "1",
+                        &thumb_path.to_string_lossy(),
+                    ])
+                    .status();
+                let ok = matches!(status, Ok(s) if s.success()) && thumb_path.exists();
+                pool.cancel_stale();
+                if ok {
+                    pool.dispatch(VIDEO_THUMB_FRAME, thumb_path, Some((960, 540)));
+                } else {
+                    // Dispatch the missing path so the pool reports a real
+                    // decode error instead of leaving the dock stuck decoding.
+                    let _ = std::fs::remove_file(&thumb_path);
+                    pool.dispatch(VIDEO_THUMB_FRAME, thumb_path, Some((960, 540)));
+                }
+                if let Some(FrameSender(sender)) = frame_sender {
+                    let _ = sender.send(|app| app.notify_all());
+                }
+            })
+            .ok();
+    }
+
     /// Handle incoming Core QueueEvent with 5 Hz throttling awareness
     pub fn handle_queue_event(&mut self, event: QueueEvent) {
         match event {
@@ -2310,8 +2909,58 @@ impl AppState {
                     job.status = JobStatus::Active;
                     job.progress = 0.0;
                 }
-                self.active_job_id = Some(job_id);
+                self.active_job_id = Some(job_id.clone());
                 self.current_frame = Some((1, total_frames));
+                self.current_sample = None;
+                if let Some(job) = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .cloned()
+                {
+                    self.prime_preview_for_job(&job, Some(total_frames));
+                }
+            }
+            QueueEvent::FrameDone {
+                job_id,
+                frame,
+                saved_path,
+                ..
+            } => {
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+                    job.last_frame = Some(frame);
+                    let total = (job.range.end - job.range.start + 1).max(1) as usize;
+                    self.current_frame = Some((frame, total));
+                }
+                if self.preview.job_id.as_deref() != Some(job_id.as_str()) {
+                    if let Some(job) = self
+                        .queue_state
+                        .jobs
+                        .iter()
+                        .find(|j| j.id == job_id)
+                        .cloned()
+                    {
+                        let total = self.current_frame.map(|(_, t)| t);
+                        self.prime_preview_for_job(&job, total);
+                    }
+                }
+                if self.preview.job_id.as_deref() == Some(job_id.as_str()) {
+                    self.preview.frame = Some(frame);
+                }
+                // FFmpeg video jobs write one file at the end; per-frame
+                // progress is not a preview image.
+                if self.preview.is_video {
+                    return;
+                }
+                if let Some(saved) = saved_path {
+                    let path = PathBuf::from(&saved);
+                    if let Some((dir, pattern)) = sequence_from_saved_path(&path, frame) {
+                        self.preview.sequence_dir = Some(dir);
+                        self.preview.sequence_pattern = Some(pattern);
+                    }
+                    self.dispatch_preview_frame(&job_id, frame, path);
+                }
             }
             QueueEvent::JobProgress {
                 job_id,
@@ -2351,6 +3000,22 @@ impl AppState {
                     job.progress = if completed_frames == 0 { 0.0 } else { 1.0 };
                 }
                 self.current_sample = None;
+                let job = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .cloned();
+                if let Some(job) = job {
+                    if self.preview.job_id.as_deref() == Some(job.id.as_str())
+                        && completed_frames > 0
+                        && (self.preview.is_video || job_is_video_output(&job))
+                    {
+                        self.preview.is_video = true;
+                        self.preview.video_finished = true;
+                        self.start_video_preview(&job);
+                    }
+                }
             }
             QueueEvent::LogLine {
                 stream,

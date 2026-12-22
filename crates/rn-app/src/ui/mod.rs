@@ -49,6 +49,36 @@ impl AppView {
     }
 }
 
+fn dispatch_key(
+    view: &mut AppView,
+    event: &blenderui::events::KeyDownEvent,
+    cx: &mut Context<AppView>,
+) {
+    let ks = &event.keystroke;
+    crate::trace_event!(
+        "INPUT",
+        "key down key='{}' char={:?} ctrl={} shift={} alt={}",
+        ks.key,
+        ks.key_char,
+        ks.modifiers.control,
+        ks.modifiers.shift,
+        ks.modifiers.alt
+    );
+    let key = match ks.key.as_str() {
+        "Return" => "Enter".to_string(),
+        "BackSpace" => "Backspace".to_string(),
+        "Escape" | "Delete" | "Tab" => ks.key.clone(),
+        _ => ks.key_char.clone().unwrap_or_else(|| ks.key.clone()),
+    };
+    view.state.handle_key_event(
+        &key,
+        ks.modifiers.control,
+        ks.modifiers.shift,
+        ks.modifiers.alt,
+    );
+    cx.notify();
+}
+
 impl Render for AppView {
     fn render(
         &mut self,
@@ -59,11 +89,19 @@ impl Render for AppView {
         if tooltip::tooltip_delay_pending(&self.state) {
             window.request_animation_frame();
         }
+        self.state.prune_toasts();
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
+        self.state.poll_preview_decode();
         html()
             .styled()
+            // Every key event bubbles to the html root when a hovered or
+            // focused element exists, and the root itself is the target when
+            // none does. One listener here covers all cases exactly once.
+            .on_key_down(cx.listener(|this, event: &blenderui::events::KeyDownEvent, _w, cx| {
+                dispatch_key(this, event, cx);
+            }))
             .child(
                 head()
                     .child(title().child("Render Night"))
@@ -134,7 +172,7 @@ impl Render for AppView {
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state, cx.weak_entity()))
                     // Floating Toasts with Undo (if any)
-                    .child(render_toasts(&self.state))
+                    .child(render_toasts(&self.state, cx))
                     // Top-Level Modal Dialogs (if any)
                     .child(render_modal_overlay(&self.state, cx))
                     // Icon tooltip layer, above popups and modals, inside window bounds

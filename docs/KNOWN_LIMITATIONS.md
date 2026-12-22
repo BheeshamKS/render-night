@@ -78,10 +78,13 @@ This contradicts the 2026-12-22 clipping audit above, which checked only
 reachable dropdown popups and job rows on Xvfb. The manual test shows the
 layout breaks at these sizes on the live desktop.
 
-### Notification toast does not close
+### Notification toast placement and limits
 
-The "Added 1 .blend file(s) to queue" toast stays on screen and does not go away.
-It stays over the Preview area and covers the Render Metrics box.
+Not a blocker. Toasts now auto-dismiss (info about 4 s, warning about 8 s, errors
+stay until closed), and can be closed with the x button, a click, or Esc. They sit
+top-center under the toolbar so they do not cover Render Metrics or primary
+controls. At most 3 are shown; older ones collapse into one clickable row. A toast
+still covers the top queue rows while it is visible.
 
 ### Tools screen discoverability
 
@@ -89,8 +92,10 @@ The user could not find the Tools page or the grading page from the main
 screen. Grading should be easy to reach inside Tools, and there should be an
 easy way to go to the grading page after a render.
 
-### Preview dock shows a placeholder, not the frame
+### Preview dock updates on frame completion, not live samples
 
-The live render buffer shows a placeholder box and the text
-`Live Render Buffer (1920x1080 · RGBA 32-bit float) Frame 1 of 1 Sample 45/128`
-instead of the actual rendered frame. No preview image appears at the bottom.
+The Preview dock now shows the last finished frame (PNG/JPEG/WebP/BMP/TGA/TIFF
+natively, EXR tone-mapped to sRGB and labelled). There is no live sample buffer
+during a render; the image updates when a frame finishes. Video output shows
+"Video output: preview after the job finishes" and then the first frame extracted
+by ffmpeg after the job completes.

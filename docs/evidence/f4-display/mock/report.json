@@ -1,0 +1,120 @@
+{
+  "display": ":99",
+  "checks": [
+    {
+      "name": "info toast visible after add",
+      "ok": true
+    },
+    {
+      "name": "info toast auto-dismissed after 5.5s idle without input",
+      "ok": true,
+      "before": "01-toast-visible.png",
+      "after": "02-toast-after-idle-5.5s.png"
+    },
+    {
+      "name": "close button dismisses toast",
+      "ok": true
+    },
+    {
+      "name": "click-to-dismiss works",
+      "ok": true
+    },
+    {
+      "name": "Esc dismisses top toast",
+      "ok": true
+    },
+    {
+      "name": "mock render PNG shows last finished frame in dock",
+      "ok": true,
+      "preview": {
+        "decoding": false,
+        "error": null,
+        "file_name": "shot_0002.png",
+        "frame": 2,
+        "has_image": true,
+        "is_video": false,
+        "job_id": "job_5_5",
+        "job_name": "shot_png.blend",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "tone_mapped": false,
+        "total_frames": 2,
+        "video_finished": false
+      },
+      "evidence": "preview-png.png"
+    },
+    {
+      "name": "mock render JPG shows last finished frame in dock",
+      "ok": true,
+      "preview": {
+        "decoding": false,
+        "error": null,
+        "file_name": "shot_0002.jpg",
+        "frame": 2,
+        "has_image": true,
+        "is_video": false,
+        "job_id": "job_6_6",
+        "job_name": "shot_jpg.blend",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "tone_mapped": false,
+        "total_frames": 2,
+        "video_finished": false
+      },
+      "evidence": "preview-jpg.png"
+    },
+    {
+      "name": "mock render EXR shows last finished frame in dock",
+      "ok": true,
+      "preview": {
+        "decoding": false,
+        "error": null,
+        "file_name": "shot_0002.exr",
+        "frame": 2,
+        "has_image": true,
+        "is_video": false,
+        "job_id": "job_7_7",
+        "job_name": "shot_exr.blend",
+        "resolution": [
+          1920,
+          1080
+        ],
+        "tone_mapped": true,
+        "total_frames": 2,
+        "video_finished": false
+      },
+      "evidence": "preview-exr.png"
+    },
+    {
+      "name": "click on preview opens Sequence Player",
+      "ok": true,
+      "evidence": "preview-sequence-player-open.png"
+    },
+    {
+      "name": "real Blender CPU 16x16 render shows preview frame",
+      "ok": true,
+      "preview": {
+        "decoding": false,
+        "error": null,
+        "file_name": "real_0002.png",
+        "frame": 2,
+        "has_image": true,
+        "is_video": false,
+        "job_id": "job_1_1",
+        "job_name": "tiny_cpu_16.blend",
+        "resolution": [
+          16,
+          16
+        ],
+        "tone_mapped": false,
+        "total_frames": 2,
+        "video_finished": false
+      },
+      "evidence": "real-blender-preview.png"
+    }
+  ]
+}
