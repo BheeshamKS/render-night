@@ -1,0 +1,25 @@
+# G1 GPU upload probe (temporary tool, removed after measurement)
+
+Adapter: Quadro M5000M (Vulkan). Release build of rn-grade-spike GPU probe.
+Before = upstream wgpu queue staging path; After = vendored lightcraft-gpu with PATCHES.md patch 2.
+
+## Before (upstream upload path)
+adapter: Some("Quadro M5000M (Vulkan)")
+480x320 (1.8 MiB src): cpu 7.8 ms | gpu none cold 144.1 warm 127.5 131.1 None | cache cold 131.0 warm 4.1 3.9 None
+1280x720 (10.5 MiB src): cpu 39.3 ms | gpu none cold 781.9 warm 755.8 760.5 None | cache cold 760.4 warm 8.3 7.9 None
+1920x1080 (23.7 MiB src): cpu 74.2 ms | gpu none cold 1732.1 warm 1741.9 1733.5 None | cache cold 1730.0 warm 21.9 22.1 None
+1920x1200 (26.4 MiB src): cpu 80.3 ms | gpu none cold 1953.6 warm 1923.2 1934.8 None | cache cold 1913.0 warm 33.4 32.9 None
+2048x1080 (25.3 MiB src): cpu 76.6 ms | gpu none cold 1876.3 warm 1851.8 1860.7 None | cache cold 1871.5 warm 29.2 26.9 None
+2560x1080 (31.6 MiB src): cpu 98.6 ms | gpu none cold 2340.3 warm 2320.6 2383.6 None | cache cold 2313.0 warm 30.5 32.0 None
+2560x1440 (42.2 MiB src): cpu 128.8 ms | gpu none cold 1732.0 warm 1700.8 1704.1 None | cache cold 1696.0 warm 35.6 37.2 None
+3840x2160 (94.9 MiB src): cpu 275.4 ms | gpu none cold 87.5 warm 82.1 82.7 None | cache cold 80.5 warm 28.6 27.7 None
+idle: true
+
+## After (patch 2)
+adapter: Some("Quadro M5000M (Vulkan)")
+480x320 (1.8 MiB src): cpu 8.3 ms | gpu none cold 52.1 warm 34.2 34.9 None | cache cold 32.4 warm 3.9 5.0 None
+1280x720 (10.5 MiB src): cpu 38.8 ms | gpu none cold 36.1 warm 40.3 39.0 None | cache cold 37.9 warm 8.0 7.2 None
+1920x1080 (23.7 MiB src): cpu 73.5 ms | gpu none cold 49.2 warm 38.4 37.8 None | cache cold 41.9 warm 10.1 10.1 None
+2560x1440 (42.2 MiB src): cpu 130.6 ms | gpu none cold 52.2 warm 52.1 51.9 None | cache cold 53.8 warm 14.3 15.6 None
+3840x2160 (94.9 MiB src): cpu 278.8 ms | gpu none cold 90.6 warm 91.0 78.9 None | cache cold 79.2 warm 27.5 26.9 None
+idle: true

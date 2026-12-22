@@ -33,10 +33,12 @@ Total vendored tree: 4,418,707 bytes (4.2 MiB, 250 files).
 
 Trims applied when copying from upstream (no source maths changed by the trims):
 
-1. Each crate keeps only `Cargo.toml`, `src/` and `README*`; upstream tests,
-   examples, benches, proptest fixtures and dev-only dependencies are dropped.
-   All `[dev-dependencies]` sections are removed from the vendored manifests
-   (tests are not vendored and several dev-deps point to non-vendored crates).
+1. Each crate keeps only `Cargo.toml`, `src/` and `README*`; upstream
+   integration tests, examples, benches, proptest fixtures and dev-only
+   dependencies are dropped. Unit-test modules inside `src/` remain as upstream
+   source (not compiled when `rn-grade` builds). All `[dev-dependencies]`
+   sections are removed from the vendored manifests because several point to
+   non-vendored crates.
 2. Workspace `third_party/lightcraft/Cargo.toml` is trimmed to these 12 members.
    It keeps upstream `[workspace.dependencies]` (including the pinned
    `craft-libs` rev) and `[workspace.package]`; upstream `[patch.crates-io]` and

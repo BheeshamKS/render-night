@@ -1,0 +1,30 @@
+# G1 checks (rn/grade-g0), 2026-12-22
+
+## cargo fmt --check
+ROOT_FMT_OK (exit 0; cargo fmt --check in worktree root)
+
+## cargo clippy --all-targets -- -D warnings
+exit 0, 0 warnings (workspace + vendored LightCraft path deps)
+
+## cargo test -p rn-grade
+running 2 tests
+test tests::input_kind_sniffs_exr_magic ... ok
+test tests::upstream_pin_is_recorded ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 9 tests
+test exr_can_enter_the_8bit_png_path ... ok
+test edited_settings_render_png ... ok
+test default_settings_identity_png_is_bit_exact ... ok
+test render_to_png_helper_matches_upstream_encode ... ok
+test default_settings_identity_does_not_skip_when_a_plan_is_active ... ok
+test sequence_stable_plan_freezes_auto_white_balance ... ok
+test exr_input_is_converted_to_working_space_and_rendered ... ok
+test cpu_fallback_is_reported_when_gpu_is_disabled ... ok
+test gpu_matches_cpu_when_available ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## cargo-deny check licenses bans sources
+cargo-deny 0.22.3, config deny.toml
+bans ok, licenses ok, sources ok

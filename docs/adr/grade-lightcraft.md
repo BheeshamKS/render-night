@@ -1,6 +1,6 @@
 # ADR: Quick Grade engine built on LightCraft
 
-- Status: Proposed (G0 decision; G1 implementation not started)
+- Status: G0 accepted; G1 skeleton landed (vendoring, licences, rn-grade skeleton, patch 2 applied, patch 1 stubbed; see section 12)
 - Date: 2026-12-22
 - Upstream: https://github.com/storytold/lightcraft
 - Pinned commit: `6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025` (main, version 0.23.0, 2026-12-22, "Merge #3345 into main")
@@ -225,7 +225,10 @@ take ~1.7 s per frame (cold and warm), while 4K GPU takes ~80 ms warm and CPU
 stage (~1686 ms; ~1 ms at 32x32, ~34 ms at 4K), with device buffers growing
 ~23 MB per repeated 1080p render when no stage cache is passed. Cause is not
 yet isolated (source upload/staging path in wgpu on Quadro M5000M); see patch
-list. Consequences:
+list. **G1 update:** isolated and fixed in the vendored GPU crate by patch 2
+(oversized staging buffer for 1-64 MiB uploads): 1080p GPU is now ~49 ms cold /
+~38 ms warm, faster than the ~74 ms CPU path. See section 12 and
+`third_party/lightcraft/PATCHES.md`. Consequences:
 
 - Auto device selection must benchmark per resolution on the user's machine
   and cache the decision (G1). On this machine Auto picks CPU for 1080p and GPU
@@ -304,7 +307,7 @@ Findings and decisions:
 | # | Patch | Why | Type |
 | --- | --- | --- | --- |
 | 1 | Frozen-analysis rendering entry point: accept a precomputed plan (Auto WB/tone/B&W results, dehaze airlight, V18+ highlight/shadow range, NR noise model, Auto Fix) and skip per-frame re-analysis when provided | Sequence-stable mode; avoids flicker on real sequences | Upstream patch (pipeline) |
-| 2 | GPU 1080p upload/staging: reuse source buffers / pass stage cache and fix `gpu sample` ~1.7 s on Quadro M5000M | GPU usable at 1080p | Investigation then patch (gpu) or disable GPU at this size via Auto benchmark |
+| 2 | GPU 1080p upload/staging: fix `gpu sample` ~1.7 s on Quadro M5000M (G1: isolated to uncached <=64 MiB staging; fixed with oversized staging buffer; stage cache still used) | GPU usable at 1080p | **Applied in G1** (`third_party/lightcraft/PATCHES.md`, `crates/gpu/src/ctx.rs`) |
 | 3 | Identity fast path (optional upstream; rn-grade pass-through by default) | Bit-exact untouched 8-bit PNG round trip | rn-grade adapter, optional upstream |
 | 4 | EXR input/output adapter (`exr` crate, linear Rec.709 → Rec.2020, EXR writer) | Upstream codecs has no EXR | rn-grade adapter, no upstream patch |
 | 5 | Per-frame grain seed = frame number | Film grain must change per frame | Settings field already exists; no patch |
@@ -332,3 +335,58 @@ Findings and decisions:
   clicked; source code and the spike were used for behaviour. Upstream docs
   (parity checklist, gaps, control protocol) were skimmed for scope and
   licensing only.
+
+  ## 12. G1 skeleton status (2026-12-22)
+
+  - **Vendoring:** LightCraft 0.23.0 at `6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025`
+    is vendored under `third_party/lightcraft/` (12 crates: develop, color, geom,
+    raster, codecs with `parallel`, pipeline, gpu, faces, film, inpaint, meta,
+    raw; 4,418,707 bytes / 4.2 MiB, 250 files; `craft-libs` pinned rev
+    `ef61dfcc77558e2c2caea9664c19b35c31a54456`). Trims and patches are logged in
+    `third_party/lightcraft/PATCHES.md`; `LICENSE-MIT`, `LICENSE-APACHE` and
+    `NOTICE` are kept unchanged. No brand assets, docs images, fonts or
+    `lightcraft-segment` crates are vendored (the lock has no segment crate).
+  - **Licences/MSRV:** root `THIRD_PARTY_LICENSES`, `NOTICE`, `deny.toml`, a
+    `cargo-deny` CI job (`check licenses bans sources`; CI workflow only, no
+    release jobs touched), and `rust-version = "1.95"` on the root workspace and
+    `rn-grade-spike`. Local `cargo-deny 0.22.3` run passes licenses, bans and
+    sources (log `docs/evidence/grade-g0/g1-tests.txt`); BUI's GPL-3.0-or-later
+    crates and our own workspace crates are explicit exceptions.
+  - **GPU anomaly (patch 2, applied):** the ~1.7 s 1080p render was the CPU copy
+    into wgpu's staging buffer: allocations up to 64 MiB use an uncached host
+    block on this driver (~38 MB/s), while >64 MiB allocations are cached
+    (threshold measured between 63.3 and 64.3 MiB). `Gpu::upload` now uses a
+    staging buffer just over 64 MiB for aligned 1-64 MiB uploads. Before/after
+    (Quadro M5000M Vulkan, ms, cold/warm): 1080p 1732/1742 -> 49/38 (CPU 74);
+    720p 782/756 -> 36/40 (CPU 39); 1440p 1732/1701 -> 52/52 (CPU 129);
+    4K 87/82 -> 91/79 (CPU 279); 480x320 144/128 -> 52/34 (CPU 8, still CPU
+    territory). Full log: `docs/evidence/grade-g0/g1-gpu-upload.txt`. Trade-off:
+    a transient staging buffer of at least 64 MiB + 4 KiB per 1-64 MiB upload
+    (pooling is a possible follow-up).
+  - **rn-grade API (skeleton):** `render_working`, `render_bytes`, `render_file`
+    (8-bit sRGB output), `render_exr_bytes`, `render_file_to_exr` (linear float
+    EXR output, CPU only because upstream `F32Linear` is CPU-only), `encode_png`,
+    `set_gpu_enabled`, `gpu_available`, `gpu_adapter_name`,
+    `gpu_unavailable_reason`, `shutdown_gpu`; types `DevicePreference{Auto,Gpu,Cpu}`,
+    `DeviceUsed{Cpu,Gpu}`, `RenderOptions{device,sequence_stable,plan}`,
+    `RenderOutcome{image,device_used,fallback_reason,identity_pass_through}`,
+    `InputKind`, `GradeError`, `SequenceStablePlan` (`from_reference`, `apply`,
+    freezes Auto WB via public API; dehaze airlight / V18+ hs_range / NR noise
+    model are `TODO(patch-1)`). EXR input is linear sRGB/Rec.709 -> linear
+    Rec.2020; EXR output is linear target primaries 0..1 and default settings
+    clip values > 1. Identity pass-through is bit-exact for touched-default
+    8-bit standard inputs and is bypassed when a sequence plan is active. CPU
+    fallback with `set_gpu_enabled(false)` is proven in tests with reason
+    `disabled by the GPU rendering preference (app.gpu)`.
+  - **Checks:** `cargo fmt --check` (root), `cargo clippy --all-targets -- -D
+    warnings` (0 warnings) and `cargo test -p rn-grade` (2 unit + 9 integration,
+    all pass) pass; see `docs/evidence/grade-g0/g1-tests.txt`. Initial rn-grade
+    test build took 1m33s in the shared target; final incremental clippy 6.4s,
+    tests 0.76s. Disk guard OK (target 6.6 GB, free 73 GB).
+  - **Not done yet in G1 (unverified/next):** versioned `GradeSettings` wrapper,
+    sidecars (`.rn-grade/v1.json`, named versions/A-B), migrations, preset
+    import/export, sequence discovery, Auto device benchmark/cache per
+    resolution, committed performance report (`docs/grade-perf.md`), stronger
+    flicker test with real EEVEE frames, patch 1 implementation, GPU tests are
+    local-only (no GPU in CI), cargo-deny advisories are not enabled in the CI
+    job, and no UI was built or viewed (G2+).

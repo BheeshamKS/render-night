@@ -14,7 +14,7 @@ export CARGO_TARGET_DIR=$HOME/.cache/cargo-target/rn-grade-spike
 export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_LTO=off
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_BUILD_JOBS=4
 cargo build --release
-RN_REPO=/mnt/SSD_Storage/Coding/Render-Night \
+RN_REPO=../.. \
   $CARGO_TARGET_DIR/release/rn-grade-spike docs/evidence/grade-g0
 ```
 
