@@ -1,7 +1,9 @@
 # State
 
-## What exists now (2026-12-20)
+## What exists now (2026-12-22)
 
+- 2026-12-22: Docs cleanup on branch `rn/docs-cleanup` (worktree `~/rn-worktrees/docs`). Added `docs/quick-grade-prompts.md` byte-for-byte (new LightCraft-based G0–G5 prompt pack; the old prompts are not present in any tracked markdown, so nothing else was linked or removed). Rewrote stale `PROJECT.md` and `docs/RELEASING.md` to match the Rust workspace, workflows and artifacts. Fixed `docs/verification.md`: the Arch container install row in section 3 is now VERIFIED, matching section 0 and CI run 49001482218 (22/22 jobs success, verified via GitHub API; head `060d54c`).
+- 2026-12-22: `packaging/arch/aur/render-night-bin/PKGBUILD` still has `sha256sums=('SKIP')`. No `v0.1.0-alpha.7` tag, release or AppImage asset exists (GitHub releases stop at `v0.1.0-alpha.6`; asset URL returns 404), so no real release checksum can be filled in yet. Packaging was not edited (docs-only task).
 - 2026-12-12: Last commit `f3ea960` — "docs(verification): mark the Arch package and container jobs verified".
 - 2026-12-12: Phase F3 is done: output token expansion fix, runner frame-error fix, history fix, native pickers only, tools tab trimmed, Arch package and CI.
 - 2026-12-11: Real Blender 5.3.0 check on CachyOS (Quadro M5000M): doctor, inspect and one EEVEE frame pass. GUI device badge, Cycles from GUI and sound are unverified.
