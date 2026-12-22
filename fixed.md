@@ -66,6 +66,12 @@ Every commit passed `cargo fmt --check`, `cargo clippy -p rn-app --all-targets -
 - **No enforced window minimum.** `window_min_size` was implemented, tested, and reverted: in BUI 0.5.1 it breaks resizing on Windows (window grows, surface keeps the old size, unpainted band). The layout was made resilient instead. Documented as `docs/KNOWN_LIMITATIONS.md` §9.
 - **Status ownership.** `apply_inspect_result` may only set `Pending` for a job that has not started; this fixed "Rendering" flipping back to "Queued" mid-render.
 
+## Resolved in Phase F4
+
+| Report ID | What was wrong | What changed | How it was verified |
+|---|---|---|---|
+| **BUG-11** | Right-click on a job row never opened the context menu. No listener set `state.context_menu`, BUI kit `<button>` widgets swallowed button 3 and hover, and BUI `on_click` is left-button only | Row right-click uses `on_mouse_down(MouseButton::Right, ..)`; the menu is clamped inside the window and closes on Escape or a left click outside; all six items are wired (Edit, Duplicate, Copy/Paste Overrides, Reveal in Folder, Remove). Row icon/action buttons and modal close buttons are painted `div()` buttons so right-click and hover reach BUI; icon-only buttons got a custom tooltip overlay (450 ms delay, clamped, flips, never covers its control) | `tools/e2e/menus-e2e.py` at 1280x800: 24/24 checks pass, screenshots + `report.json` in `docs/evidence/f4-menus/verify/` (repro in `.../repro/`) |
+
 ---
 
 ## Still open
@@ -77,7 +83,6 @@ Not attempted in this pass, in the order I would take them next:
 | **BUG-06 / UI-42** | `✕ 📁 📄 ⌂` still render as tofu in the file browser and modal headers | Needs vector glyphs instead of emoji |
 | **UI-44** | File-browser empty-state buttons paint over the modal | Modal mounting/z-order |
 | **BUG-15 / BUG-16 / BUG-17** | Tools cards, most Settings controls and the clipped About section are still inert | Settings About is a scroll-container issue like the drawer; Tools needs the sequence player / presets / converter entry points wired |
-| **BUG-11** | Right-click context menu still never opens | No context-menu event surfaced in BUI yet |
 | **BUG-18** | Toasts still never expire (`expires_at` is written, never read) | Needs a repaint source to retire them |
 | **BUG-19 / UI-53** | Duplicate `btn-toggle-dock` id, Expand dock inert | |
 | **UI-46** | Shortcuts modal opened once and then refused to reopen | Needs the modal state traced |

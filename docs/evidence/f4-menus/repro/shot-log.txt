@@ -1,0 +1,4 @@
+1797967622.218 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797967622.221 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797967624.736 shot 00-before-right-click: captured on attempt 1
+1797967625.780 shot 01-after-right-click: captured on attempt 1

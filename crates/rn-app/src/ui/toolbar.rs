@@ -8,6 +8,7 @@ use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::tooltip::attach_tooltip;
 use super::AppView;
 use crate::state::{AppState, ModalState};
 use rn_core::queue::QueueStatus;
@@ -256,7 +257,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                 } else {
                     div()
                 })
-                .child(
+                .child(attach_tooltip(
                     div()
                         .id("btn-overflow-menu")
                         .styled()
@@ -279,6 +280,9 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                             this.state.active_modal = Some(ModalState::ShortcutsCheatSheet);
                             cx.notify();
                         })),
-                ),
+                    cx.weak_entity(),
+                    "btn-overflow-menu",
+                    "Keyboard shortcuts (?)",
+                )),
         )
 }

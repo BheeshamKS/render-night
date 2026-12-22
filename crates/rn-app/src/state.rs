@@ -99,6 +99,14 @@ pub struct ContextMenuState {
     pub y: f32,
 }
 
+/// The icon a tooltip currently describes and when the pointer entered it.
+#[derive(Debug, Clone)]
+pub struct HoveredTooltip {
+    pub target_id: String,
+    pub text: String,
+    pub hover_started: Instant,
+}
+
 #[derive(Debug, Clone)]
 pub struct ConsoleLogLine {
     pub timestamp: u64,
@@ -146,6 +154,7 @@ pub struct AppState {
     pub active_modal: Option<ModalState>,
     pub toasts: Vec<ToastNotification>,
     pub context_menu: Option<ContextMenuState>,
+    pub hovered_tooltip: Option<HoveredTooltip>,
     pub copied_overrides: Option<OverrideMap>,
     pub history_entries: Vec<HistoryEntry>,
     pub history_search: String,
@@ -256,6 +265,7 @@ impl AppState {
             active_modal: None,
             toasts: Vec::new(),
             context_menu: None,
+            hovered_tooltip: None,
             copied_overrides: None,
             history_entries,
             history_search: String::new(),
@@ -1032,6 +1042,105 @@ impl AppState {
     /// Close slide-over editor
     pub fn close_editor(&mut self) {
         self.editing_job_id = None;
+    }
+
+    /// Open the right-click context menu for a job at a clamped position.
+    pub fn open_context_menu(
+        &mut self,
+        job_id: &str,
+        x: f32,
+        y: f32,
+        viewport_w: f32,
+        viewport_h: f32,
+    ) {
+        let (x, y) = crate::ui::context_menu::clamp_menu_position(x, y, viewport_w, viewport_h);
+        self.hovered_tooltip = None;
+        self.context_menu = Some(ContextMenuState {
+            job_id: job_id.to_string(),
+            x,
+            y,
+        });
+    }
+
+    /// Dismiss the context menu if one is open.
+    pub fn close_context_menu(&mut self) {
+        self.context_menu = None;
+    }
+
+    /// Duplicate one job (context menu action).
+    pub fn duplicate_job(&mut self, job_id: &str) {
+        let Some(mut dup) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .cloned()
+        else {
+            return;
+        };
+        let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
+        dup.id = format!("job_{}_{}", self.queue_state.jobs.len() + 1, seq);
+        dup.name = format!("{} (Copy)", dup.name);
+        dup.status = JobStatus::Pending;
+        dup.progress = 0.0;
+        dup.last_frame = None;
+        dup.started_at = None;
+        dup.completed_at = None;
+        self.queue_state.jobs.push(dup);
+        self.run_preflight_check();
+    }
+
+    /// Copy overrides from one job (context menu action).
+    pub fn copy_overrides_from_job(&mut self, job_id: &str) {
+        let Some(job) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .cloned()
+        else {
+            return;
+        };
+        self.copied_overrides = Some(job.overrides.clone());
+        self.add_toast(
+            &format!(
+                "Copied {} override(s) from {}",
+                job.overrides.len(),
+                job.name
+            ),
+            None,
+        );
+    }
+
+    /// Paste copied overrides onto one job (context menu action).
+    pub fn paste_overrides_to_job(&mut self, job_id: &str) {
+        let Some(overrides) = self.copied_overrides.clone() else {
+            self.add_toast("No overrides copied to clipboard", None);
+            return;
+        };
+        let Some(idx) = self.queue_state.jobs.iter().position(|j| j.id == job_id) else {
+            return;
+        };
+        let engine = self.queue_state.jobs[idx].engine.clone();
+        let res = validate_overrides_for_job(&overrides, engine.as_deref());
+        for (k, v) in res.applicable {
+            self.queue_state.jobs[idx].overrides.insert(k, v);
+        }
+        self.run_preflight_check();
+        if !res.skipped.is_empty() {
+            self.active_modal = Some(ModalState::SkipReport {
+                skipped: res.skipped,
+            });
+        } else {
+            self.add_toast("Pasted overrides to 1 job(s)", None);
+        }
+    }
+
+    /// Reveal a job's .blend file in the host OS file manager.
+    pub fn reveal_job_in_folder(&self, job_id: &str) {
+        if let Some(job) = self.queue_state.jobs.iter().find(|j| j.id == job_id) {
+            self.reveal_in_file_manager(&job.blend_path);
+        }
     }
 
     /// Set an override on a specific job
@@ -2098,9 +2207,11 @@ impl AppState {
             return;
         }
 
-        // Global Esc closes active modal or slide-over editor
+        // Esc closes the context menu first, then modals/editor.
         if key == "Escape" {
-            if self.active_modal.is_some() {
+            if self.context_menu.is_some() {
+                self.context_menu = None;
+            } else if self.active_modal.is_some() {
                 self.active_modal = None;
             } else if self.editing_job_id.is_some() {
                 self.editing_job_id = None;
