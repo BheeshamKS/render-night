@@ -17,6 +17,7 @@ pub fn render_toasts(state: &AppState) -> blenderui::element::Div {
     div()
         .styled()
         .absolute()
+        .z_index(40)
         .bottom(px(45.0))
         .right(px(20.0))
         .flex()

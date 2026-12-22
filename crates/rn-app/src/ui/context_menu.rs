@@ -17,6 +17,7 @@ pub fn render_context_menu(state: &AppState) -> blenderui::element::Div {
     div()
         .styled()
         .absolute()
+        .z_index(30)
         .top(px(menu.y))
         .left(px(menu.x))
         .w(px(190.0))

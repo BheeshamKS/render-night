@@ -176,11 +176,13 @@ pub fn render_job_row(
                                         .child(if is_selected { "\u{2713}" } else { " " })
                                 })
                                 .child({
-                                    // Block-level + min_w(0) is what makes `.truncate()`
-                                    // actually ellipsize inside the flex row instead of
-                                    // the row clipping the text at its edge.
+                                    // A column flex container stretches the text run to
+                                    // the span's width; with `.truncate()` that makes BUI
+                                    // ellipsize it instead of clipping the row edge.
                                     let mut s = span()
-                                        .block()
+                                        .flex()
+                                        .flex_col()
+                                        .justify_center()
                                         .flex_1()
                                         .min_w(px(0.0))
                                         .text_sm()
@@ -363,7 +365,9 @@ pub fn render_job_row(
                         .pl(px(26.0))
                         .child(
                             span()
-                                .block()
+                                .flex()
+                                .flex_col()
+                                .justify_center()
                                 .flex_1()
                                 .min_w(px(0.0))
                                 .text_xs()

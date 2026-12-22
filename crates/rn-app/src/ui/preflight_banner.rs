@@ -121,6 +121,13 @@ pub fn render_preflight_banner(state: &AppState, cx: &Context<AppView>) -> blend
                     let jid = issue.job_id.clone();
                     let iid = issue.id.clone();
                     let quick_fix = issue.quick_fix.clone();
+                    let mut warning_text = span()
+                        .text_xs()
+                        .text_color(theme::TEXT_PRIMARY)
+                        .style("overflow-wrap: anywhere;");
+                    if issue.job_name.chars().any(|c| (c as u32) > 0x0590) {
+                        warning_text = warning_text.font_family("arabic");
+                    }
 
                     div()
                         .flex()
@@ -137,6 +144,8 @@ pub fn render_preflight_banner(state: &AppState, cx: &Context<AppView>) -> blend
                                 .flex_row()
                                 .items_center()
                                 .gap(px(6.0))
+                                .flex_1()
+                                .min_w(px(0.0))
                                 .child(
                                     span()
                                         .text_xs()
@@ -145,9 +154,7 @@ pub fn render_preflight_banner(state: &AppState, cx: &Context<AppView>) -> blend
                                         .child(format!("[{}]", issue.code)),
                                 )
                                 .child(
-                                    span()
-                                        .text_xs()
-                                        .text_color(theme::TEXT_PRIMARY)
+                                    warning_text
                                         .child(format!("{}: {}", issue.job_name, issue.message)),
                                 ),
                         )

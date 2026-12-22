@@ -29,6 +29,7 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
     div()
         .styled()
         .flex_1()
+        .min_w(px(0.0))
         .h_full()
         .flex()
         .flex_row()
@@ -37,6 +38,7 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         .child(
             div()
                 .flex_1()
+                .min_w(px(0.0))
                 .h_full()
                 .p(px(14.0))
                 .flex()

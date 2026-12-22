@@ -55,13 +55,20 @@ pub fn init_fonts() {
         &[
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
             r"C:\Windows\Fonts\seguisym.ttf",
         ],
     );
+    // Mixed filenames need one face with both Arabic/Urdu and Latin glyphs:
+    // Noto Sans Arabic alone has no Latin letters (e.g. ".blend" becomes tofu).
     register_font(
         "arabic",
         &[
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+            "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
             r"C:\Windows\Fonts\segoeui.ttf",
             r"C:\Windows\Fonts\tahoma.ttf",
             r"C:\Windows\Fonts\arial.ttf",
