@@ -2,6 +2,8 @@
 
 ## What exists now (2026-12-22)
 
+- 2026-12-22: Released `v0.1.0` as `Render-Night 0.1.0` (stable, marked latest) with 8 assets. The experimental Intel Mac x64 DMG is not included: GitHub hosted macOS x64 runners stayed unavailable; the Apple silicon DMG is attached. AUR `packaging/arch/aur/render-night-bin/PKGBUILD` `sha256sums` filled from the release AppImage (`4bc81452...`). Release workflow now runs macOS x64 as a separate non-blocking job, and the draft-release job no longer needs it.
+
 - 2026-12-22: Merged worker branches into `feat/arch-support-pr`: `rn/docs-cleanup` (Quick Grade prompt pack, PROJECT.md/RELEASING.md rewrite, Arch container verification row), `rn/hw-verify` (modal/toast/context-menu layering, job row ellipsis, preflight wrapping, sidebar/queue width, Arabic/Urdu font fallback), and `rn/pkg-smoke` (absolute artifact paths in verify-packages, local package smoke report). `rn/grade-g0` left alone.
 - 2026-12-22: UI fixes on the merge: `state.rs` sets the job device badge from inspected `cyclesDevices` as `GPU · Quadro M5000M`; double-click guard tests use `now()`; Test Sound button wired to `play_test_sound`; settings/history dropdowns get test ids.
 - 2026-12-22: E2E/harness fixes: `tools/e2e/gui-e2e.py` accepts `--blender` and checks the window title, resizes before baseline/verify captures at true sizes (1100x700, 1280x800, 1920x1080); `xvfb-session.sh` adds a matching RandR mode (default screen 2000x1200) so xdotool can click past x=1279; `tools/e2e/clipping-audit.py` opens every reachable dropdown at all three sizes.

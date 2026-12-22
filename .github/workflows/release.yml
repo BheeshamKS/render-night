@@ -196,8 +196,6 @@ jobs:
         include:
           - target: aarch64-apple-darwin
             arch: arm64
-          - target: x86_64-apple-darwin
-            arch: x64
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -226,11 +224,44 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  build-macos-x64:
+    name: Build macOS DMG (x86_64-apple-darwin) [Experimental] [Non-blocking]
+    needs: verify
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain & Target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin
+
+      - name: Build Release Binaries
+        run: cargo build --release --target x86_64-apple-darwin --bin render-night --bin render-night-gui
+
+      - name: Package macOS DMG
+        run: |
+          CARGO_VERSION=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
+          VERSION="${GITHUB_REF_NAME#refs/tags/v}"
+          VERSION="${VERSION#v}"
+          if [ "$VERSION" = "$GITHUB_REF_NAME" ] || [ -z "$VERSION" ]; then VERSION="${CARGO_VERSION}"; fi
+          ./packaging/macos/build-dmg.sh "x64" "${VERSION}"
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-x64-artifacts
+          path: target/release/*.dmg
+          if-no-files-found: warn
+          retention-days: 7
+
   publish-release:
     name: Create Draft GitHub Release
     needs: [build-windows, build-linux, build-arch, build-macos]
     runs-on: ubuntu-latest
-    if: always() && !cancelled() && (needs.build-linux.result == 'success' || needs.build-windows.result == 'success')
+    if: always() && (needs.build-linux.result == 'success' || needs.build-windows.result == 'success')
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4

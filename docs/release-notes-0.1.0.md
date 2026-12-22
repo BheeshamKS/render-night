@@ -16,7 +16,9 @@ Render Night app.
 - Realtime sequence player with off-thread decode, memory-budgeted cache and
   H.264 proxy fallback.
 - Packaging for Linux (`.deb`, AppImage, Arch `pkg.tar.zst`), Windows (NSIS and
-  portable ZIP) and experimental macOS DMG.
+  portable ZIP) and the experimental Apple silicon macOS DMG.
+- The Intel Mac (x64) DMG is not included in this release yet; the Apple
+  silicon DMG is included.
 - Linux output tokens `{project}`, `{scene}` and `{camera}` are expanded before
   Blender runs; unknown tokens block pre-flight.
 - UI fixes in this release: shorter inspected GPU badge, modal/toast/context-menu
@@ -45,7 +47,7 @@ Render Night app.
 
 ## Not verified
 
-- Windows installer/portable and macOS DMG on real machines.
+- Windows installer/portable and the Apple silicon macOS DMG on real machines.
 - Clean-container Stage H legs on the release host (Docker/Podman absent); CI
   covers containers.
 - Live Wayland desktop GUI (the test host session is Wayland and `--doctor`
