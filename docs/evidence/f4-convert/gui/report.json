@@ -1,0 +1,32 @@
+{
+  "checks": [
+    {
+      "name": "convert job finished Done in the GUI queue",
+      "ok": true,
+      "detail": "status=Done; job id=convert_1_1"
+    },
+    {
+      "name": "ffprobe frame count is 6",
+      "ok": true,
+      "detail": "frames=6"
+    },
+    {
+      "name": "ffprobe fps is 24",
+      "ok": true,
+      "detail": "fps=24.0"
+    },
+    {
+      "name": "ffmpeg-missing modal captured",
+      "ok": true,
+      "detail": "06-ffmpeg-missing.png"
+    }
+  ],
+  "ffprobe": {
+    "frames": 6,
+    "fps": 24.0,
+    "width": 32,
+    "path": "renders/tiny_seq.mp4 (temp fixture dir)"
+  },
+  "missing_ffmpeg": "screenshot captured; install hint rendered by the modal",
+  "ok": true
+}

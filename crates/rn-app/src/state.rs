@@ -12,12 +12,15 @@ use rn_core::preflight::checker::{PreflightChecker, PreflightJobInput, Preflight
 pub use rn_core::queue::QueueStatus;
 use rn_core::queue::{QueueEngineHandle, QueueEngineOptions, QueueEvent};
 use rn_core::ranges::{FrameRangeConfig, FrameRangeMode, SimpleRange};
+use rn_core::schemas::convert::{ConvertJobConfig, ConvertPreset};
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
 use rn_core::schemas::inspect::{InspectOutput, InspectScene};
 use rn_core::schemas::override_schema::OverrideMap;
 use rn_core::schemas::preflight::PreflightReport;
 use rn_core::schemas::preset::Preset;
-use rn_core::schemas::queue_state::{Job, JobStatus, PostAction, QueueSettings, QueueState};
+use rn_core::schemas::queue_state::{
+    Job, JobKind, JobStatus, PostAction, QueueSettings, QueueState,
+};
 use rn_core::sound::sound_player::SoundPlayer;
 
 use crate::file_dialog::{default_dialog_service, FileDialogService};
@@ -55,6 +58,7 @@ pub enum ModalState {
     ConfirmQuit,
     ShortcutsCheatSheet,
     PresetsManager,
+    Converter,
     SkipReport {
         skipped: Vec<SkippedOverride>,
     },
@@ -72,6 +76,36 @@ pub enum ModalState {
         report: String,
         copied: bool,
     },
+}
+
+/// Form state of the Format & Proxy Converter modal.
+#[derive(Debug, Clone)]
+pub struct ConvertForm {
+    pub input_dir: Option<PathBuf>,
+    pub input_pattern: Option<String>,
+    pub start_number: i32,
+    pub frame_count: u32,
+    pub output_dir: Option<PathBuf>,
+    pub fps: f64,
+    pub preset: ConvertPreset,
+    pub quality: u32,
+    pub error: Option<String>,
+}
+
+impl Default for ConvertForm {
+    fn default() -> Self {
+        Self {
+            input_dir: None,
+            input_pattern: None,
+            start_number: 1,
+            frame_count: 0,
+            output_dir: None,
+            fps: 24.0,
+            preset: ConvertPreset::Mp4H264,
+            quality: 18,
+            error: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -169,6 +203,12 @@ pub struct AppState {
     pub sequence_player: Option<crate::player::SequencePlayer>,
     pub is_sequence_player_open: bool,
 
+    // Phase F4 Format & Proxy Converter
+    pub converter: ConvertForm,
+    /// Presets the detected ffmpeg can actually encode.
+    pub converter_presets: Vec<ConvertPreset>,
+    pub converter_ffmpeg_ok: bool,
+
     // Services & Engine
     /// Where queue state, logs and history live. Injectable for tests.
     pub app_data_dir: PathBuf,
@@ -199,6 +239,8 @@ pub enum PickerResultMsg {
         job_id: Option<String>,
         path: Option<PathBuf>,
     },
+    ConvertInputFolder(Option<PathBuf>),
+    ConvertOutputFolder(Option<PathBuf>),
 }
 
 pub type PickerReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<PickerResultMsg>>>;
@@ -279,6 +321,11 @@ impl AppState {
             sequence_player: None,
             is_sequence_player_open: false,
 
+            // Phase F4 Converter defaults (lazy encoder probe in open_converter)
+            converter: ConvertForm::default(),
+            converter_presets: Vec::new(),
+            converter_ffmpeg_ok: rn_core::convert::ffmpeg_available(),
+
             // Services & Engine
             app_data_dir,
             file_dialog: default_dialog_service(),
@@ -354,6 +401,7 @@ impl AppState {
 
         let job = Job {
             id: job_id.clone(),
+            kind: rn_core::schemas::queue_state::JobKind::Blender,
             blend_path: blend_path.to_string(),
             name: name.to_string(),
             status,
@@ -391,6 +439,8 @@ impl AppState {
             ignored_warning_codes: Some(Vec::new()),
             ignored_warning_ids: Some(Vec::new()),
             missing_path_remaps: None,
+            stitch_to_mp4: false,
+            convert: None,
         };
 
         self.queue_state.jobs.push(job);
@@ -888,6 +938,10 @@ impl AppState {
     pub fn run_preflight_check(&mut self) {
         let mut preflight_inputs = Vec::new();
         for job in &self.queue_state.jobs {
+            // Converter jobs are not Blender scenes and never run preflight.
+            if job.kind != JobKind::Blender {
+                continue;
+            }
             let inspect_out: Option<InspectOutput> = job
                 .inspect
                 .as_ref()
@@ -1190,8 +1244,14 @@ impl AppState {
         self.start_after_inspect = false;
 
         // Starting without a runnable Blender used to flip the queue to
-        // Running and mark the first job Active, leaving 0% forever.
-        if self.resolve_runnable_blender().is_none() {
+        // Running and mark the first job Active, leaving 0% forever. A queue
+        // with only converter jobs needs ffmpeg, not Blender.
+        let has_blender_job = self
+            .queue_state
+            .jobs
+            .iter()
+            .any(|j| j.kind == JobKind::Blender && j.status == JobStatus::Pending);
+        if has_blender_job && self.resolve_runnable_blender().is_none() {
             crate::trace_event!("CORE_EVENT", "start_queue: no runnable Blender");
             self.queue_status = QueueStatus::Idle;
             self.add_toast(
@@ -1706,6 +1766,12 @@ impl AppState {
     /// Re-add a job from history entry into active queue
     pub fn readd_history_entry(&mut self, entry_id: &str) {
         if let Some(entry) = self.history_entries.iter().find(|e| e.id == entry_id) {
+            if entry.engine.starts_with("convert:") {
+                // Converter entries have no .blend to inspect; open the
+                // converter modal instead of adding a broken Blender job.
+                self.open_converter();
+                return;
+            }
             let name = entry.file_name.clone();
             let path = entry.file_path.clone();
             let count = entry.frame_count as i32;
@@ -1866,12 +1932,18 @@ impl AppState {
         self.picker_in_flight = true;
         let dialog = self.file_dialog.clone();
         let tx = self.picker_tx.clone();
+        let frame_sender = self.frame_sender.clone();
         let spawned = std::thread::Builder::new()
             .name(thread_name.to_string())
             .spawn(move || {
                 let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
                     .unwrap_or(cancelled);
                 let _ = tx.send(msg);
+                // Ask for a frame so the picked folder shows now, not on the
+                // next mouse move.
+                if let Some(FrameSender(s)) = frame_sender {
+                    let _ = s.send(|app| app.notify_all());
+                }
             });
         if spawned.is_err() {
             self.picker_in_flight = false;
@@ -1949,6 +2021,21 @@ impl AppState {
                 );
             }
             PickerResultMsg::OutputFolder { .. } => {}
+            PickerResultMsg::ConvertInputFolder(Some(dir)) => {
+                self.set_convert_input_dir(dir);
+            }
+            PickerResultMsg::ConvertOutputFolder(Some(dir)) => {
+                self.converter.output_dir = Some(dir);
+                self.converter.error = None;
+            }
+            PickerResultMsg::ConvertInputFolder(None)
+            | PickerResultMsg::ConvertOutputFolder(None) => {
+                let hint = Self::native_dialog_install_hint();
+                self.add_toast(
+                    &format!("No native folder dialog found. Install one: {hint}"),
+                    None,
+                );
+            }
         }
     }
 
@@ -2064,6 +2151,250 @@ impl AppState {
     /// Open the presets manager modal from the Tools tab.
     pub fn open_presets_manager(&mut self) {
         self.active_modal = Some(ModalState::PresetsManager);
+    }
+
+    /// Refresh ffmpeg availability and the presets its encoders support.
+    pub fn refresh_converter_capabilities(&mut self) {
+        let ffmpeg = rn_core::convert::ffmpeg_bin();
+        self.converter_ffmpeg_ok = rn_core::convert::ffmpeg_available();
+        self.converter_presets = if self.converter_ffmpeg_ok {
+            rn_core::convert::supported_presets(&ffmpeg).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        if !self.converter_presets.is_empty()
+            && !self.converter_presets.contains(&self.converter.preset)
+        {
+            self.converter.preset = self.converter_presets[0];
+        }
+    }
+
+    /// Open the Format & Proxy Converter modal from the Tools tab.
+    pub fn open_converter(&mut self) {
+        self.refresh_converter_capabilities();
+        self.converter.error = None;
+        self.active_modal = Some(ModalState::Converter);
+    }
+
+    /// Exact distro command that installs ffmpeg.
+    pub fn converter_install_command() -> String {
+        rn_core::convert::ffmpeg_install_command()
+    }
+
+    /// Set the converter input folder and detect its image sequence.
+    pub fn set_convert_input_dir(&mut self, dir: PathBuf) {
+        let seq = rn_core::convert::detect_sequence(&dir);
+        self.converter.input_dir = Some(dir.clone());
+        match seq {
+            Some(s) => {
+                self.converter.input_pattern = Some(s.pattern);
+                self.converter.start_number = s.start_number;
+                self.converter.frame_count = s.frame_count;
+                self.converter.error = None;
+            }
+            None => {
+                self.converter.input_pattern = None;
+                self.converter.frame_count = 0;
+                self.converter.error = Some(format!(
+                    "No numbered image sequence found in {}",
+                    dir.display()
+                ));
+            }
+        }
+    }
+
+    pub fn set_convert_fps(&mut self, fps: f64) {
+        if fps.is_finite() && fps > 0.0 {
+            self.converter.fps = fps;
+        }
+    }
+
+    pub fn set_convert_quality(&mut self, quality: u32) {
+        self.converter.quality = quality.min(51);
+    }
+
+    pub fn set_convert_preset(&mut self, preset: ConvertPreset) {
+        if self.converter_presets.is_empty() || self.converter_presets.contains(&preset) {
+            self.converter.preset = preset;
+        }
+    }
+
+    /// Build the converter job config from the form, with a clear error when
+    /// something is missing or ffmpeg is not installed.
+    pub fn build_convert_config(&self) -> Result<ConvertJobConfig, String> {
+        if !self.converter_ffmpeg_ok {
+            return Err(format!(
+                "ffmpeg is not installed. Install it with: {}",
+                Self::converter_install_command()
+            ));
+        }
+        let input_dir = self
+            .converter
+            .input_dir
+            .clone()
+            .ok_or_else(|| "Choose an input sequence folder.".to_string())?;
+        let pattern =
+            self.converter.input_pattern.clone().ok_or_else(|| {
+                "No numbered image sequence found in the input folder.".to_string()
+            })?;
+        let output_dir = self
+            .converter
+            .output_dir
+            .clone()
+            .ok_or_else(|| "Choose an output folder.".to_string())?;
+        if self.converter.frame_count == 0 {
+            return Err("The input folder has no frames.".to_string());
+        }
+        if !(self.converter.fps.is_finite() && self.converter.fps > 0.0) {
+            return Err("FPS must be a positive number.".to_string());
+        }
+        let preset = self.converter.preset;
+        let stem = input_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("sequence")
+            .to_string();
+        let output_path = output_dir.join(format!("{stem}.{}", preset.extension()));
+        Ok(ConvertJobConfig {
+            input_dir: input_dir.to_string_lossy().to_string(),
+            input_pattern: pattern,
+            start_number: self.converter.start_number,
+            frame_count: self.converter.frame_count,
+            fps: self.converter.fps,
+            preset,
+            quality: self.converter.quality,
+            output_path: output_path.to_string_lossy().to_string(),
+        })
+    }
+
+    /// Add a converter job to the queue (real job kind `convert`).
+    pub fn add_convert_job(&mut self) -> Option<String> {
+        let cfg = match self.build_convert_config() {
+            Ok(cfg) => cfg,
+            Err(err) => {
+                self.converter.error = Some(err.clone());
+                self.add_toast(&err, None);
+                return None;
+            }
+        };
+        let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let job_id = format!("convert_{}_{}", self.queue_state.jobs.len() + 1, seq);
+        let name = std::path::Path::new(&cfg.output_path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("video")
+            .to_string();
+        let out_dir = std::path::Path::new(&cfg.output_path)
+            .parent()
+            .map(|p| p.to_string_lossy().to_string());
+        let range = SimpleRange {
+            start: 1,
+            end: cfg.frame_count.max(1) as i32,
+            step: 1,
+        };
+        let job = Job {
+            id: job_id.clone(),
+            kind: JobKind::Convert,
+            blend_path: cfg.input_dir.clone(),
+            name: name.clone(),
+            status: JobStatus::Pending,
+            range: range.clone(),
+            range_config: Some(FrameRangeConfig {
+                mode: FrameRangeMode::Simple,
+                simple: Some(range),
+                custom_expression: None,
+                single_still_frame: None,
+            }),
+            crash_policy: None,
+            render_missing_only: false,
+            failed_frames: Vec::new(),
+            overrides: OverrideMap::new(),
+            presets: Vec::new(),
+            output_dir: out_dir,
+            output_pattern: Some(
+                std::path::Path::new(&cfg.output_path)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+            ),
+            device: Some("FFmpeg".to_string()),
+            engine: Some(format!("convert:{}", cfg.preset.id())),
+            created_at: chrono::Utc::now().timestamp_millis() as u64,
+            started_at: None,
+            completed_at: None,
+            error: None,
+            progress: 0.0,
+            last_frame: None,
+            inspect: None,
+            pre_render_hook: None,
+            is_basic_mode: Some(false),
+            basic_mode_reason: None,
+            ignore_all_warnings: Some(true),
+            ignored_warning_codes: Some(Vec::new()),
+            ignored_warning_ids: Some(Vec::new()),
+            missing_path_remaps: None,
+            stitch_to_mp4: false,
+            convert: Some(cfg),
+        };
+        self.queue_state.jobs.push(job);
+        let _ = self.persist_queue();
+        self.add_toast(&format!("Added converter job \"{name}\" to queue"), None);
+        self.converter.error = None;
+        self.active_modal = None;
+        self.active_nav_item = NavItem::Queue;
+        self.run_preflight_check();
+        Some(job_id)
+    }
+
+    /// Add the converter job and start the queue right away.
+    pub fn start_convert_job(&mut self) -> Option<String> {
+        let id = self.add_convert_job()?;
+        self.start_queue();
+        Some(id)
+    }
+
+    /// Cancel the active converter job (the engine kills ffmpeg).
+    pub fn cancel_converter(&mut self) {
+        if let Some(id) = self.active_job_id.clone() {
+            let is_convert = self
+                .queue_state
+                .jobs
+                .iter()
+                .any(|j| j.id == id && j.kind == JobKind::Convert);
+            if is_convert {
+                self.queue_started_at = None;
+                self.stop_queue();
+                return;
+            }
+        }
+        self.converter.error = Some("No converter job is running.".to_string());
+    }
+
+    /// Native folder picker for the converter input sequence.
+    pub fn prompt_convert_input_folder(&mut self) {
+        self.start_picker(
+            "rn-conv-input-picker",
+            PickerResultMsg::ConvertInputFolder(None),
+            |dialog| PickerResultMsg::ConvertInputFolder(dialog.pick_input_folder()),
+        );
+    }
+
+    /// Native folder picker for the converter output folder.
+    pub fn prompt_convert_output_folder(&mut self) {
+        self.start_picker(
+            "rn-conv-output-picker",
+            PickerResultMsg::ConvertOutputFolder(None),
+            |dialog| PickerResultMsg::ConvertOutputFolder(dialog.pick_output_folder()),
+        );
+    }
+
+    /// Toggle the optional "stitch to MP4 when finished" post-step of a job.
+    pub fn set_job_stitch_to_mp4(&mut self, job_id: &str, enabled: bool) {
+        if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            job.stitch_to_mp4 = enabled;
+        }
+        let _ = self.persist_queue();
     }
 
     /// Open realtime sequence player
@@ -2263,6 +2594,20 @@ impl AppState {
 
     /// Helper to get effective settings string for a job
     pub fn effective_settings_summary(&self, job: &Job) -> String {
+        if job.kind == JobKind::Convert {
+            if let Some(cfg) = &job.convert {
+                return format!(
+                    "{} frames @ {:.2} fps · {} · CRF {}{} · Output: {}",
+                    cfg.frame_count,
+                    cfg.fps,
+                    cfg.preset.label(),
+                    cfg.quality,
+                    if job.stitch_to_mp4 { " · stitch" } else { "" },
+                    cfg.output_path
+                );
+            }
+            return "Format & Proxy Converter".to_string();
+        }
         if job.status == JobStatus::Inspecting {
             return "Analyzing scenes, frame ranges, and asset dependencies...".to_string();
         }

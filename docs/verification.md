@@ -117,6 +117,14 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | A job with 0 frames produced shows `Failed (no frames produced)` | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) `a_job_that_produced_nothing_is_marked_failed_not_done` |
 | Tools tab ships only tools with a working handler | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
 | Menus and all reachable dropdowns are not clipped at 1100x700, 1280x800 and 1920x1080 | VERIFIED | [clipping audit report](evidence/clipping-audit-2026-12-22/report.json), [screenshots and notes](clipping-audit-2026-12-22.md) — 24 captures |
+| Format & Proxy Converter runs real ffmpeg for MP4 H.264/H.265, ProRes, WebM and Proxy | VERIFIED | [converter_e2e.rs](../crates/rn-core/tests/converter_e2e.rs) — ffprobe frames=12 fps=24 for all five presets; GUI e2e [report.json](evidence/f4-convert/gui/report.json) |
+| GUI converter job completes in the real app and ffprobe reports 6 frames at 24 fps | VERIFIED | [report.json](evidence/f4-convert/gui/report.json), [modal](evidence/f4-convert/gui/gui/02-converter-modal.png), [form filled](evidence/f4-convert/gui/gui/03-form-filled.png), [queue done](evidence/f4-convert/gui/gui/04-queue-done.png) |
+| Converter job gets a history entry | VERIFIED | [history screenshot](evidence/f4-convert/gui/gui/05-history-entry.png) — `COMPLETED tiny_seq.mp4 · Scene: Format & Proxy Converter · convert:mp4_h264 · ffmpeg` |
+| Missing ffmpeg shows the exact install command (`sudo pacman -S ffmpeg` on CachyOS/Arch) | VERIFIED | [screenshot](evidence/f4-convert/gui/gui-missing/06-ffmpeg-missing.png), `converter_missing_ffmpeg_reports_exact_install_command` and `converter_without_ffmpeg_shows_the_exact_install_command` tests |
+| Optional "stitch to MP4 when finished" post-step on Blender jobs | VERIFIED | [converter_e2e.rs](../crates/rn-core/tests/converter_e2e.rs) `blender_job_with_stitch_to_mp4_produces_a_probed_mp4` (mock Blender 2 frames, ffprobe frames=2) |
+| Converter output cancellation path (engine kills ffmpeg on Stop) | LOCAL-ONLY — 2026-12-22, dev host | code path in `rn-core/src/queue/engine.rs`; no automated cancel-timing test (tiny fixtures finish before a cancel can land) |
+| `RN_AUDIO=off` silences the completion sound for converter and Blender jobs | VERIFIED | `sound_player` tests + `rn_audio_off_silences_queue_completion_sound` in [converter_ui_test.rs](../crates/rn-app/tests/converter_ui_test.rs) |
+| Tools grid hosts Converter + Presets through one registry | VERIFIED | [f4-tools-interface.md](f4-tools-interface.md), [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
 | Tooltip and right-click context-menu clipping | UNVERIFIED | no tooltip widgets exist; context menu is not reachable in BUI (BUG-11) |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
 

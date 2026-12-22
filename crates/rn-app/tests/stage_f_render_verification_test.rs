@@ -228,6 +228,7 @@ fn test_failed_job_shows_resume_from_frame_n_and_disarms_post_actions() {
     // 1. Setup a 50-frame job
     let mut job = Job {
         id: "job-50-frames".to_string(),
+        kind: rn_core::schemas::queue_state::JobKind::Blender,
         blend_path: "/tmp/project_50.blend".to_string(),
         name: "project_50.blend".to_string(),
         status: JobStatus::Active,
@@ -260,6 +261,8 @@ fn test_failed_job_shows_resume_from_frame_n_and_disarms_post_actions() {
         ignored_warning_codes: Some(Vec::new()),
         ignored_warning_ids: Some(Vec::new()),
         missing_path_remaps: None,
+        stitch_to_mp4: false,
+        convert: None,
     };
 
     // User configured auto-shutdown when finished
@@ -321,6 +324,7 @@ fn test_unclean_shutdown_modal_flow() {
 
     let job = Job {
         id: "job-crashed-session".to_string(),
+        kind: rn_core::schemas::queue_state::JobKind::Blender,
         blend_path: "/tmp/crashed_session.blend".to_string(),
         name: "crashed_session.blend".to_string(),
         status: JobStatus::Pending,
@@ -353,6 +357,8 @@ fn test_unclean_shutdown_modal_flow() {
         ignored_warning_codes: Some(Vec::new()),
         ignored_warning_ids: Some(Vec::new()),
         missing_path_remaps: None,
+        stitch_to_mp4: false,
+        convert: None,
     };
     state.queue_state.jobs.push(job);
 

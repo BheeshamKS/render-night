@@ -1,0 +1,14 @@
+1797970870.386 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797970870.389 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797970872.845 shot 01-tools-grid: captured on attempt 1
+1797970874.360 shot 02-converter-modal: captured on attempt 1
+1797970877.548 shot 03-form-filled: captured on attempt 1
+1797970878.509 shot 04-queue-done: captured on attempt 1
+1797970880.067 shot 05-history-entry: captured on attempt 1
+1797970908.137 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797970908.140 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797970910.509 shot 01-tools-grid: captured on attempt 1
+1797970911.933 shot 02-converter-modal: captured on attempt 1
+1797970914.965 shot 03-form-filled: captured on attempt 1
+1797970915.878 shot 04-queue-done: captured on attempt 1
+1797970917.378 shot 05-history-entry: captured on attempt 1

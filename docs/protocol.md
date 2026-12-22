@@ -276,3 +276,36 @@ Append-only history stored at `<userData>/history/render-history.json` with file
 }
 ```
 Validated via `historyEntrySchema` and `historyListSchema` in `src/core/schemas/history.ts`.
+
+---
+
+## 7. Converter Job Kind (Phase F4)
+
+`Job` gained two optional fields in `crates/rn-core/src/schemas/queue_state.rs`
+(Rust schema; `schemars` JSON Schema is generated from it):
+
+- `kind`: `"blender"` (default, old queues load unchanged) or `"convert"`.
+- `stitchToMp4`: `bool` (default `false`). Post-step on a Blender job: stitch
+  the rendered image sequence to an H.264 MP4 with the converter code path.
+- `convert`: `ConvertJobConfig | null`, present when `kind == "convert"`.
+
+```json
+{
+  "inputDir": "/path/to/frames",
+  "inputPattern": "frame_%04d.png",
+  "startNumber": 1,
+  "frameCount": 6,
+  "fps": 24.0,
+  "preset": "mp4_h264",
+  "quality": 18,
+  "outputPath": "/path/to/output/video.mp4"
+}
+```
+
+`preset` is one of `mp4_h264 | mp4_h265 | prores | webm | proxy`. The GUI only
+offers presets whose ffmpeg encoder is listed by `ffmpeg -hide_banner -encoders`.
+Progress is read from `ffmpeg -progress pipe:1` and emitted as normal
+`QueueEvent::JobProgress` (percent + ETA) and `QueueEvent::JobDone`; completion
+writes a normal `HistoryEntry` with `scene: "Format & Proxy Converter"`,
+`camera: "FFmpeg"` (or `"Stitch"`), `engine: "convert:<preset>"` and
+`device: "ffmpeg"`.

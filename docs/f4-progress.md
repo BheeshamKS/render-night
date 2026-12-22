@@ -43,3 +43,23 @@ App-side guards (soon on `rn/f4-integrate`):
   the dry-run backend only logs/records them (`crates/rn-core/src/power/post_actions.rs`).
 - `python3 tools/check-quiet-rules.py` fails on `pkill`/`killall`, real audio
   device use, real power commands, or a `DISPLAY` outside `:99-:120`.
+
+## Worker 4 - Format & Proxy Converter (branch `rn/f4-convert`)
+
+- Core: `rn_core::schemas::convert` (`ConvertPreset`, `ConvertJobConfig`) and
+  `rn_core::convert` (ffmpeg detection + install command, sequence detection,
+  `build_ffmpeg_args`, `run_convert` with `-progress pipe:1`, ETA, cancel token).
+- Queue engine: real `JobKind::Convert` jobs (progress, ETA, cancel via Stop,
+  persistence in queue-state.json, history entry), plus the optional
+  `stitchToMp4` post-step on Blender jobs using the same converter path.
+- GUI: Tools card through `tool_kinds::TOOL_SPECS` (interface for worker 3 in
+  `docs/f4-tools-interface.md`), converter modal with native pickers
+  (`RN_TEST_FILES` for the input sequence, `RN_TEST_FOLDER` for output),
+  progress/ETA/cancel, exact ffmpeg install command when ffmpeg is missing,
+  Job Settings "Stitch to MP4 when finished" toggle (off by default).
+- Tests: `crates/rn-core/tests/converter_e2e.rs` (real ffmpeg + ffprobe for all
+  five presets, engine job, stitch post-step, missing ffmpeg),
+  `crates/rn-app/tests/converter_ui_test.rs`, updated `tools_tab_test.rs`.
+- GUI e2e: `tools/e2e/f4-converter-gui.py`; evidence in
+  `docs/evidence/f4-convert/gui/` (screenshots + report.json, ffprobe frames=6
+  fps=24, real GUI click flow).

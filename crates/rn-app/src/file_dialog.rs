@@ -13,6 +13,8 @@ pub trait FileDialogService: Send + Sync + Debug {
     /// replacement: when no backend works this returns None and the caller
     /// shows the install command.
     fn pick_output_folder(&self) -> Option<PathBuf>;
+    /// Native folder picker for an input sequence folder (converter).
+    fn pick_input_folder(&self) -> Option<PathBuf>;
 }
 
 /// True in `--automation` runs, where a picker is never shown.
@@ -26,6 +28,19 @@ pub struct NativeFileDialog;
 
 impl FileDialogService for NativeFileDialog {
     fn pick_blend_files(&self) -> Option<Vec<PathBuf>> {
+        if automation_mode() {
+            if let Ok(files) = std::env::var("RN_TEST_FILES") {
+                let paths: Vec<PathBuf> = files
+                    .split([':', '|', ';', '\n'])
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(PathBuf::from)
+                    .collect();
+                if !paths.is_empty() {
+                    return Some(paths);
+                }
+            }
+        }
         crate::trace_event!(
             "FILE_PICKER",
             "trying tier 1: rfd::FileDialog (native/portal)"
@@ -183,6 +198,31 @@ impl FileDialogService for NativeFileDialog {
         crate::trace_event!("FILE_PICKER", "no native folder picker backend available");
         None
     }
+
+    fn pick_input_folder(&self) -> Option<PathBuf> {
+        if automation_mode() {
+            // RN_TEST_FILES names the input (a sequence folder, or a file
+            // inside it); RN_TEST_FOLDER stays the output folder picker.
+            if let Ok(files) = std::env::var("RN_TEST_FILES") {
+                if let Some(first) = files
+                    .split([':', '|', ';', '\n'])
+                    .map(str::trim)
+                    .find(|s| !s.is_empty())
+                {
+                    let p = PathBuf::from(first);
+                    if p.is_dir() {
+                        return Some(p);
+                    }
+                    if let Some(parent) = p.parent() {
+                        if !parent.as_os_str().is_empty() {
+                            return Some(parent.to_path_buf());
+                        }
+                    }
+                }
+            }
+        }
+        self.pick_output_folder()
+    }
 }
 
 /// Helper function to sanitize environment before spawning desktop CLI file dialogs
@@ -296,9 +336,11 @@ pub struct MockFileDialog {
     pub blend_files_queue: Mutex<Vec<Vec<PathBuf>>>,
     pub blender_executable: Mutex<Option<PathBuf>>,
     pub output_folder: Mutex<Option<PathBuf>>,
+    pub input_folder: Mutex<Option<PathBuf>>,
     pub pick_blend_called: Mutex<usize>,
     pub pick_blender_called: Mutex<usize>,
     pub pick_folder_called: Mutex<usize>,
+    pub pick_input_calls: Mutex<usize>,
 }
 
 impl MockFileDialog {
@@ -334,8 +376,16 @@ impl MockFileDialog {
         *self.output_folder.lock().unwrap() = dir;
     }
 
+    pub fn set_input_folder(&self, dir: Option<PathBuf>) {
+        *self.input_folder.lock().unwrap() = dir;
+    }
+
     pub fn pick_folder_calls(&self) -> usize {
         *self.pick_folder_called.lock().unwrap()
+    }
+
+    pub fn picker_input_calls(&self) -> usize {
+        *self.pick_input_calls.lock().unwrap()
     }
 }
 
@@ -361,6 +411,13 @@ impl FileDialogService for MockFileDialog {
         let mut count = self.pick_folder_called.lock().unwrap();
         *count += 1;
         self.output_folder.lock().unwrap().clone()
+    }
+
+    fn pick_input_folder(&self) -> Option<PathBuf> {
+        let mut count = self.pick_input_calls.lock().unwrap();
+        *count += 1;
+        let input = self.input_folder.lock().unwrap().clone();
+        input.or_else(|| self.output_folder.lock().unwrap().clone())
     }
 }
 

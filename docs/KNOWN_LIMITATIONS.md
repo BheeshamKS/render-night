@@ -5,17 +5,22 @@ Nothing here is a hidden stub: the UI no longer shows a button that does nothing
 
 ## Tools tab
 
-The Tools tab used to list three cards. Two had no handler at all, so the
-buttons did nothing. They are removed from the UI (Phase F3, stage 6).
+The Tools tab lists only tools with a working handler. In Phase F4 the
+Format & Proxy Converter came back: it runs real `ffmpeg` jobs in the queue
+engine (`JobKind::Convert`), with native folder pickers, progress, ETA, cancel,
+persistence, history entries and the completion sound. Formats are limited to
+the encoders the detected ffmpeg supports (MP4 H.264/H.265, ProRes, WebM,
+1280 px H.264 intra-only proxy); when ffmpeg is missing the modal shows the
+exact distro install command (for example `sudo pacman -S ffmpeg`).
 
-| Removed tool | Why it is not in this build | What it needs |
+| Tool | State | Why / what it needs |
 | --- | --- | --- |
-| Sequence Player | `AppState::open_sequence_player` exists, but nothing ever loads a frame folder into it, so it would open an empty player. | A "choose frame folder" step (native folder picker) plus loading the decoded frames, then an e2e that steps through real PNGs. |
-| Format & Proxy Converter | The transcoder was never implemented: no ffmpeg call, no progress, no cancel, no output path. | An ffmpeg worker with a job queue entry, progress and cancel, and a fixture-based e2e. ffmpeg is already detected by `--doctor`. |
-| Render Presets Manager | **Kept.** It is real: create, export, import and copy overrides, all driven by `state.presets`. | Nothing. |
+| Sequence Player | **Not in this build.** | `AppState::open_sequence_player` exists, but nothing ever loads a frame folder into it, so it would open an empty player. Needs a "choose frame folder" step (native folder picker) plus loading the decoded frames, then an e2e that steps through real PNGs. |
+| Format & Proxy Converter | **Kept (Phase F4).** | Real ffmpeg converter job kind. Requires `ffmpeg` on PATH (and `ffprobe` only for the e2e test). See [docs/f4-tools-interface.md](f4-tools-interface.md). |
+| Render Presets Manager | **Kept.** | It is real: create, export, import and copy overrides, all driven by `state.presets`. |
 
-The Tools tab now shows only the presets manager and names the two removed
-tools so the limit is visible in the app, not only here.
+The Tools tab names the remaining removed tool so the limit is visible in the
+app, not only here.
 
 ## Output path previews
 
