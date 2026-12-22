@@ -1,0 +1,23 @@
+{
+      "cameras": ["Camera", "Camera.001"],
+       "resolutionPercentage": 100,
+      "rdener": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "namvalue": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name"                                             : "File Path"
+        }
+   MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMtifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }         "type": "STRING",
+          "name": "PNG", "name": "PNG" },
+    { "identifi;r": "OPEN_EXR", "name": "OpenEXR" }
+  ],
+  "" }
+  ],
+  "deviceIteU Compute" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "o4.2.0",
+  "savedWithVersion": "4.2.0",
+  "bPath": "/path/blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCas": ["Camera", "Camera.001"],
+      "viewLaye]rs": ["ViewLayer"],
+      "frameStart": 1.0,
+      "resolutionX": 192solutionY": 1080,
+  e "PNG", "name"

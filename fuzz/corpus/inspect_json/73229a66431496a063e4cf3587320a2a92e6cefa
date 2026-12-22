@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "camerationY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+   ,
+          "type": "STRING",
+          "name": "File Path"
+     nAme   }
+      },
+      "imageSfimale_f

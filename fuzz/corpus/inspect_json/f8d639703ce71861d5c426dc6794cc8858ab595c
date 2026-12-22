@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Layer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBas%e": 1.0,
+      "resoffmpegX": 1920,
+      "resolutionformatItemsY": 1080,
+      "resolutionPercentage": 100,
+           "filepath": {
+      },
+      "imageSettings": {
+    {
+  "sche    "fimale_f

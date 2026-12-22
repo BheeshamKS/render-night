@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scane",
+      "activeCamera": "Camera",
+      "utionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage"
+
+
+
+
+
+
+
+     "render": {
+        "engine": {
+          "value": "CYCLES",
+          {
+  ""type": "ENUM",
+       schemaVer   "name": "Engine",
+ si     

@@ -1,0 +1,104 @@
+headless session ready on :93 (2000x1200)
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/clipping-audit/1100x700/scratch/automation.sock (DISPLAY=:93)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot 00-base: captured on attempt 1
+shot 00-base.png mean=0.186 sd=0.054
+click dropdown-when-finished at screen (1334,230) rect={'id': 'dropdown-when-finished', 'found': True, 'x': 914.0, 'y': 12.0, 'w': 120.0, 'h': 20.0}
+shot 01-toolbar-when-finished: captured on attempt 1
+shot 01-toolbar-when-finished.png mean=0.186 sd=0.063
+click btn-edit-job-job_1_1 at screen (1339,283) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 949.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+click dd-job-engine at screen (1155,410) rect={'id': 'dd-job-engine', 'found': True, 'x': 735.0, 'y': 192.0, 'w': 120.0, 'h': 20.0}
+shot 02-job-engine: captured on attempt 1
+shot 02-job-engine.png mean=0.194 sd=0.080
+click dd-job-device at screen (1157,460) rect={'id': 'dd-job-device', 'found': True, 'x': 735.0, 'y': 242.0, 'w': 124.0, 'h': 20.0}
+shot 03-job-device: captured on attempt 1
+shot 03-job-device.png mean=0.194 sd=0.080
+click nav-history at screen (399,355) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+click dd-history-filter at screen (708,289) rect={'id': 'dd-history-filter', 'found': True, 'x': 256.0, 'y': 71.0, 'w': 184.0, 'h': 20.0}
+shot 04-history-filter: captured on attempt 1
+shot 04-history-filter.png mean=0.188 sd=0.062
+click nav-settings at screen (399,483) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+click dd-device-preference at screen (568,558) rect={'id': 'dd-device-preference', 'found': True, 'x': 115.0, 'y': 340.0, 'w': 185.0, 'h': 20.0}
+shot 05-settings-dd-device-preference: captured on attempt 1
+shot 05-settings-dd-device-preference.png mean=0.199 sd=0.096
+click dd-crash-policy at screen (1106,558) rect={'id': 'dd-crash-policy', 'found': True, 'x': 597.0, 'y': 340.0, 'w': 297.0, 'h': 20.0}
+shot 05-settings-dd-crash-policy: captured on attempt 1
+shot 05-settings-dd-crash-policy.png mean=0.201 sd=0.101
+click dd-settings-post-action at screen (535,838) rect={'id': 'dd-settings-post-action', 'found': True, 'x': 115.0, 'y': 620.0, 'w': 120.0, 'h': 20.0}
+shot 05-settings-dd-settings-post-action: captured on attempt 1
+shot 05-settings-dd-settings-post-action.png mean=0.195 sd=0.090
+click dd-preflight-mode at screen (601,808) rect={'id': 'dd-preflight-mode', 'found': True, 'x': 115.0, 'y': 590.0, 'w': 252.0, 'h': 20.0}
+shot 05-settings-dd-preflight-mode: captured on attempt 1
+shot 05-settings-dd-preflight-mode.png mean=0.197 sd=0.096
+shot 07-settings-scrolled: captured on attempt 1
+shot 07-settings-scrolled.png mean=0.195 sd=0.088
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/clipping-audit/1280x800/scratch/automation.sock (DISPLAY=:93)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot 00-base: captured on attempt 1
+shot 00-base.png mean=0.186 sd=0.047
+click dropdown-when-finished at screen (1514,230) rect={'id': 'dropdown-when-finished', 'found': True, 'x': 1094.0, 'y': 12.0, 'w': 120.0, 'h': 20.0}
+shot 01-toolbar-when-finished: captured on attempt 1
+shot 01-toolbar-when-finished.png mean=0.186 sd=0.055
+click btn-edit-job-job_1_1 at screen (1519,283) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1129.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+click dd-job-engine at screen (1335,410) rect={'id': 'dd-job-engine', 'found': True, 'x': 915.0, 'y': 192.0, 'w': 120.0, 'h': 20.0}
+shot 02-job-engine: captured on attempt 1
+shot 02-job-engine.png mean=0.192 sd=0.070
+click dd-job-device at screen (1337,460) rect={'id': 'dd-job-device', 'found': True, 'x': 915.0, 'y': 242.0, 'w': 124.0, 'h': 20.0}
+shot 03-job-device: captured on attempt 1
+shot 03-job-device.png mean=0.192 sd=0.070
+click nav-history at screen (399,355) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+click dd-history-filter at screen (708,289) rect={'id': 'dd-history-filter', 'found': True, 'x': 256.0, 'y': 71.0, 'w': 184.0, 'h': 20.0}
+shot 04-history-filter: captured on attempt 1
+shot 04-history-filter.png mean=0.187 sd=0.054
+click nav-settings at screen (399,483) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+click dd-device-preference at screen (568,558) rect={'id': 'dd-device-preference', 'found': True, 'x': 115.0, 'y': 340.0, 'w': 185.0, 'h': 20.0}
+shot 05-settings-dd-device-preference: captured on attempt 1
+shot 05-settings-dd-device-preference.png mean=0.195 sd=0.088
+click dd-crash-policy at screen (1196,558) rect={'id': 'dd-crash-policy', 'found': True, 'x': 687.0, 'y': 340.0, 'w': 297.0, 'h': 20.0}
+shot 05-settings-dd-crash-policy: captured on attempt 1
+shot 05-settings-dd-crash-policy.png mean=0.197 sd=0.092
+click dd-settings-post-action at screen (535,918) rect={'id': 'dd-settings-post-action', 'found': True, 'x': 115.0, 'y': 700.0, 'w': 120.0, 'h': 20.0}
+shot 05-settings-dd-settings-post-action: captured on attempt 1
+shot 05-settings-dd-settings-post-action.png mean=0.194 sd=0.086
+click dd-preflight-mode at screen (601,928) rect={'id': 'dd-preflight-mode', 'found': True, 'x': 115.0, 'y': 710.0, 'w': 252.0, 'h': 20.0}
+shot 05-settings-dd-preflight-mode: captured on attempt 1
+shot 05-settings-dd-preflight-mode.png mean=0.195 sd=0.088
+shot 07-settings-scrolled: captured on attempt 1
+shot 07-settings-scrolled.png mean=0.193 sd=0.081
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/clipping-audit/1920x1080/scratch/automation.sock (DISPLAY=:93)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot 00-base: captured on attempt 1
+shot 00-base.png mean=0.185 sd=0.034
+click dropdown-when-finished at screen (1873,137) rect={'id': 'dropdown-when-finished', 'found': True, 'x': 1734.0, 'y': 12.0, 'w': 120.0, 'h': 20.0}
+shot 01-toolbar-when-finished: captured on attempt 1
+shot 01-toolbar-when-finished.png mean=0.185 sd=0.040
+click btn-edit-job-job_1_1 at screen (1878,190) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1769.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+click dd-job-engine at screen (1694,317) rect={'id': 'dd-job-engine', 'found': True, 'x': 1555.0, 'y': 192.0, 'w': 120.0, 'h': 20.0}
+shot 02-job-engine: captured on attempt 1
+shot 02-job-engine.png mean=0.188 sd=0.051
+click dd-job-device at screen (1696,367) rect={'id': 'dd-job-device', 'found': True, 'x': 1555.0, 'y': 242.0, 'w': 124.0, 'h': 20.0}
+shot 03-job-device: captured on attempt 1
+shot 03-job-device.png mean=0.188 sd=0.051
+click nav-history at screen (118,262) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+click dd-history-filter at screen (427,196) rect={'id': 'dd-history-filter', 'found': True, 'x': 256.0, 'y': 71.0, 'w': 184.0, 'h': 20.0}
+shot 04-history-filter: captured on attempt 1
+shot 04-history-filter.png mean=0.186 sd=0.039
+click nav-settings at screen (118,390) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+click dd-device-preference at screen (287,465) rect={'id': 'dd-device-preference', 'found': True, 'x': 115.0, 'y': 340.0, 'w': 185.0, 'h': 20.0}
+shot 05-settings-dd-device-preference: captured on attempt 1
+shot 05-settings-dd-device-preference.png mean=0.189 sd=0.069
+click dd-crash-policy at screen (1235,465) rect={'id': 'dd-crash-policy', 'found': True, 'x': 1007.0, 'y': 340.0, 'w': 297.0, 'h': 20.0}
+shot 05-settings-dd-crash-policy: captured on attempt 1
+shot 05-settings-dd-crash-policy.png mean=0.190 sd=0.072
+click dd-settings-post-action at screen (254,825) rect={'id': 'dd-settings-post-action', 'found': True, 'x': 115.0, 'y': 700.0, 'w': 120.0, 'h': 20.0}
+shot 05-settings-dd-settings-post-action: captured on attempt 1
+shot 05-settings-dd-settings-post-action.png mean=0.189 sd=0.069
+click dd-preflight-mode at screen (320,995) rect={'id': 'dd-preflight-mode', 'found': True, 'x': 115.0, 'y': 870.0, 'w': 252.0, 'h': 20.0}
+shot 05-settings-dd-preflight-mode: captured on attempt 1
+shot 05-settings-dd-preflight-mode.png mean=0.189 sd=0.070
+shot 07-settings-scrolled: captured on attempt 1
+shot 07-settings-scrolled.png mean=0.189 sd=0.067
+clipping audit screenshots: /mnt/SSD_Storage/Coding/Render-Night/target/e2e/clipping-audit

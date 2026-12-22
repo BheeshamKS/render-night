@@ -1,0 +1,13 @@
+{
+  "schemrsion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "ViewLayer"],
+      "frameStart": 1,
+      "frameEnd"   "resolu        { "identif }
+  ]
+}

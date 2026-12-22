@@ -1,0 +1,13 @@
+{
+  "scheMaVersion":"4.2.0",
+  "blenePath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+   " tc a iveCamera": "Camera",
+      "caoeras": ["Camera", "Camera.001"],
+      "viewLayer      "fps": 24th/to/test.blend",
+  "act?vttings":r": "GPU", "name": "GPU Compute" }
+  ]
+}

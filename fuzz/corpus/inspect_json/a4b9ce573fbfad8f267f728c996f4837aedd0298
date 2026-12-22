@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "bleersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+     "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase"  "blenderV
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "ute" }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "blend,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,erVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScfpsene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+   "activeScfpsene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "aa": "Camera",
+   2e
+      "fps": 24,
+      "fpsBase": 1.0,
+      "r=esviewTransformItems": [
+    { "identifier": "Standard*, "utio{
+  "c$meStart"				 "render": {
+        "engine": {
+          "value": "CYCLES",
+        { "identifier": "AgX", "name": "AgX" }
+  ],
+  "lookItems": [ "GPU", "name": "GPU Compute" }
+  ]
+}

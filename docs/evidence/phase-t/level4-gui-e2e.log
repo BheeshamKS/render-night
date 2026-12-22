@@ -1,0 +1,27 @@
+headless session ready on :99 (1920x1080)
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/gui/scratch/automation.sock (DISPLAY=:99)
+PASS initial queue empty jobs=0
+PASS initial status idle Idle
+PASS default test ids visible missing=[]
+PASS window size matches reported={'width': 1280.0, 'height': 800.0, 'scale': 1.0}
+shot 01-empty.png mean=0.186 sd=0.049
+PASS job added over socket jobs=1
+shot 02-queued.png mean=0.188 sd=0.047
+click btn-start-queue at screen (736,170) rect={'id': 'btn-start-queue', 'found': True, 'x': 358.0, 'y': 12.0, 'w': 115.0, 'h': 20.0}
+PASS start queue via real click status=Running
+PASS stop control appears while running {'btn-start-queue': False, 'btn-pause-queue': True, 'btn-resume-queue': False, 'btn-stop-queue': True, 'btn-add-blend': True, 'btn-browse-blend': False, 'btn-toggle-dock': True, 'nav-queue': True, 'nav-history': True, 'nav-tools': True, 'nav-settings': True}
+shot 03-running.png mean=0.188 sd=0.048
+PASS queue finished status=Idle
+PASS post-action disarmed None
+shot 04-done.png mean=0.190 sd=0.053
+PASS job completed [{'blend_path': '/mnt/SSD_Storage/Coding/Render-Night/target/e2e/gui/fixtures/eevee-basic.blend', 'end': 250, 'id': 'job_1_1', 'name': 'eevee-basic.blend', 'start': 1, 'status': 'Done'}]
+click btn-start-queue at screen (736,170) rect={'id': 'btn-start-queue', 'found': True, 'x': 358.0, 'y': 12.0, 'w': 115.0, 'h': 20.0}
+PASS queue restarts after completion done=2
+PASS resize 1100x700 reported=1100.0x700.0
+shot 05-1100x700.png mean=0.195 sd=0.073
+PASS resize 1280x800 reported=1280.0x800.0
+shot 05-1280x800.png mean=0.193 sd=0.065
+PASS resize 1920x1080 reported=1920.0x1080.0
+shot 05-1920x1080.png mean=0.190 sd=0.048
+PASS quit via socket code=0
+GUI E2E PASSED (/mnt/SSD_Storage/Coding/Render-Night/target/e2e/gui)

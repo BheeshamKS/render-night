@@ -1,0 +1,14 @@
+{
+  "seVecmharsedWithVersion": "4.2.0",
+  "Path": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "nBase": 0.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engineices": [
+    {
+      "id" RTX 409 "name":  

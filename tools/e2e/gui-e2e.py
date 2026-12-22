@@ -1,0 +1,738 @@
+#!/usr/bin/env python3
+# Render Night - GUI end-to-end driver
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Drive the real Render Night GUI with real X11 input on a headless display.
+
+The app draws its own widgets, so an accessibility tree cannot see them. This
+driver asks the app for the bounds of each test id over the --automation socket,
+then clicks those coordinates with xdotool. Screenshots come from ImageMagick.
+
+Safety: the driver refuses to run unless DISPLAY is owned by an Xvfb process.
+It never touches a real user session.
+
+Modes:
+  e2e        functional flow: add job, click Start Queue, wait, resize, quit
+  baseline   capture the canonical screens into tests/visual/baseline
+  verify     capture the canonical screens and compare them to the baselines
+  capture    capture the canonical screens into --out only
+
+Examples:
+  tools/e2e/gui-e2e.py --mode e2e --binary target/debug/render-night-gui
+  tools/e2e/gui-e2e.py --mode verify --out target/e2e/visual
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SIZES = [(1100, 700), (1280, 800), (1920, 1080)]
+BASELINE_DIR = ROOT / "tests" / "visual" / "baseline"
+FIXTURE_BLEND = ROOT / "tests" / "fixtures" / "eevee-basic.blend"
+MOCK_BLENDER = ROOT / "target" / "debug" / "rn-mock-blender"
+
+SCREENS = [
+    # (name, click target from the previous screen, or None)
+    ("empty-queue", None),
+    ("queued-jobs", None),
+    ("job-editor", "btn-edit-first"),
+    ("history", "nav-history"),
+    ("tools", "nav-tools"),
+    ("settings", "nav-settings"),
+]
+
+
+class Failure(Exception):
+    pass
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def xvfb_displays():
+    """Display names currently owned by an Xvfb process."""
+    try:
+        out = subprocess.run(
+            ["pgrep", "-a", "Xvfb"], capture_output=True, text=True, check=False
+        ).stdout
+    except FileNotFoundError:
+        return set()
+    found = set()
+    for line in out.splitlines():
+        for m in re.finditer(r"(:\d+)(?:\.\d+)?", line):
+            found.add(m.group(1))
+    return found
+
+
+def assert_headless(display):
+    if not display or not display.startswith(":"):
+        raise Failure(f"DISPLAY {display!r} is not a local X display")
+    base = display.split(".")[0]
+    if base not in xvfb_displays():
+        raise Failure(
+            f"Refusing to drive DISPLAY {display}: it is not owned by Xvfb. "
+            "Start Xvfb (e.g. Xvfb :99) or use tools/e2e/xvfb-session.sh."
+        )
+
+
+def run(cmd, env=None, check=True, capture=False, timeout=60):
+    return subprocess.run(
+        cmd,
+        env=env,
+        check=check,
+        capture_output=capture,
+        text=True,
+        timeout=timeout,
+    )
+
+
+class Driver:
+    def __init__(self, binary, display, out_dir, size, mock=None, blender=None):
+        self.binary = Path(binary).resolve()
+        self.display = display
+        self.out = Path(out_dir).resolve()
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.width, self.height = size
+        self.mock = Path(mock).resolve() if mock else None
+        self.blender = Path(blender).resolve() if blender else None
+        self._fixture = None
+        self.proc = None
+        self.log_file = None
+        self.window = None
+        self.scratch = self.out / "scratch"
+        self.sock_path = self.scratch / "automation.sock"
+        self.transcript = []
+        self.shot_log_path = self.out / "shot-log.txt"
+
+    # ---- process -----------------------------------------------------------
+    def env(self):
+        env = dict(os.environ)
+        env["DISPLAY"] = self.display
+        env.pop("WAYLAND_DISPLAY", None)
+        # Keep the app's config, queue state and logs inside the artifact dir.
+        env["XDG_CONFIG_HOME"] = str(self.scratch / "config")
+        env["XDG_DATA_HOME"] = str(self.scratch / "data")
+        env["XDG_CACHE_HOME"] = str(self.scratch / "cache")
+        env["HOME"] = str(self.scratch / "home")
+        env["RN_E2E"] = "1"
+        if self.blender:
+            env["RN_BLENDER_BIN"] = str(self.blender)
+        elif self.mock:
+            env["RN_BLENDER_BIN"] = str(self.mock)
+        return env
+
+    def start(self):
+        self.scratch.mkdir(parents=True, exist_ok=True)
+        for sub in ("config", "data", "cache", "home"):
+            (self.scratch / sub).mkdir(parents=True, exist_ok=True)
+        self.log_file = open(self.out / "gui.log", "w")
+        cmd = [str(self.binary)]
+        if str(self.binary).endswith(".AppImage"):
+            cmd.append("--appimage-extract-and-run")
+        cmd += ["--automation", str(self.sock_path)]
+        log(f"launch: {' '.join(cmd)} (DISPLAY={self.display})")
+        self.proc = subprocess.Popen(
+            cmd,
+            env=self.env(),
+            stdout=self.log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        # xdotool needs the window; the socket tells us the app is alive.
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise Failure(f"app exited early with {self.proc.returncode}; see gui.log")
+            if self.sock_path.exists():
+                try:
+                    if self.rpc({"action": "ping"}).get("ok"):
+                        break
+                except (ConnectionRefusedError, FileNotFoundError, OSError):
+                    pass
+            time.sleep(0.2)
+        else:
+            raise Failure("automation socket did not answer a ping within 20s")
+        self.wait_window()
+        time.sleep(0.8)  # one settled frame after mapping
+
+    def shot_log(self, msg):
+        """Append to shot-log.txt so the artifact shows every capture attempt."""
+        line = f"{time.time():.3f} {msg}"
+        log(msg)
+        with open(self.shot_log_path, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    def window_info(self):
+        """xwininfo for the current window: map state and raw geometry."""
+        res = subprocess.run(
+            ["xwininfo", "-id", self.window],
+            env=dict(os.environ, DISPLAY=self.display),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        info = {"exit": res.returncode, "map_state": None, "raw": res.stdout.strip()}
+        for line in res.stdout.splitlines():
+            if "Map State" in line:
+                info["map_state"] = line.split(":", 1)[1].strip()
+        return info
+
+    def wait_window(self, timeout=20):
+        """Wait for the app window and, importantly, for it to be mapped.
+
+        `xdotool search --sync` returns as soon as a matching window exists, but
+        ImageMagick's `import -window <id>` fails with "missing an image
+        filename" when that id is not viewable yet (observed in CI: id 4194305.
+        exit 1, about 1s after launch). So the driver picks only a visible
+        window and then waits for Map State: IsViewable before any capture.
+        """
+        xenv = dict(os.environ, DISPLAY=self.display)
+        t0 = time.time()
+        res = subprocess.run(
+            [
+                "xdotool",
+                "search",
+                "--sync",
+                "--onlyvisible",
+                "--name",
+                "^Render Night$",
+            ],
+            env=xenv,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout + 5,
+        )
+        ids = [i for i in res.stdout.split() if i.strip()]
+        if not ids:
+            raise Failure(
+                f"no visible window titled 'Render Night' after {timeout}s "
+                f"(xdotool exit {res.returncode})"
+            )
+        self.window = ids[-1]
+        self.shot_log(
+            f"window {self.window} appeared after {time.time() - t0:.2f}s "
+            f"(candidates={ids})"
+        )
+        self.wait_mapped()
+
+    def wait_mapped(self, timeout=10):
+        deadline = time.time() + timeout
+        seen = None
+        while time.time() < deadline:
+            seen = self.window_info()
+            if seen["map_state"] == "IsViewable":
+                self.shot_log(
+                    f"window {self.window} mapped (Map State: IsViewable) "
+                    f"after {timeout - max(0.0, deadline - time.time()):.2f}s"
+                )
+                time.sleep(0.5)
+                return
+            time.sleep(0.1)
+        raise Failure(
+            f"window {self.window} never became viewable "
+            f"(xwininfo exit {seen['exit'] if seen else 'n/a'}, "
+            f"Map State {seen['map_state'] if seen else 'n/a'})"
+        )
+
+    def stop(self, graceful=True):
+        if self.proc is None:
+            return
+        if graceful and self.proc.poll() is None:
+            try:
+                self.rpc({"action": "quit"})
+            except OSError:
+                pass
+        try:
+            self.proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            self.proc.send_signal(signal.SIGKILL)
+            self.proc.wait(timeout=10)
+        if self.log_file:
+            self.log_file.close()
+            self.log_file = None
+
+    # ---- automation socket -------------------------------------------------
+    def rpc(self, payload, timeout=5.0):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(timeout)
+            s.connect(str(self.sock_path))
+            s.sendall((json.dumps(payload) + "\n").encode())
+            data = b""
+            while b"\n" not in data:
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+        text = data.decode("utf-8", "replace").strip()
+        if not text:
+            raise Failure(f"empty response to {payload}")
+        return json.loads(text)
+
+    def state(self):
+        return self.rpc({"action": "get_state"})
+
+    def layout(self, ids):
+        return self.rpc({"action": "get_layout", "ids": ids})
+
+    # ---- real input and evidence ------------------------------------------
+    def geometry(self):
+        """Window origin on screen, for logging only (clicks are window-relative)."""
+        res = run(
+            ["xwininfo", "-id", self.window],
+            env=dict(os.environ, DISPLAY=self.display),
+            capture=True,
+        )
+        ax = ay = 0
+        for line in res.stdout.splitlines():
+            if "Absolute upper-left X" in line:
+                ax = int(line.split(":")[1])
+            elif "Absolute upper-left Y" in line:
+                ay = int(line.split(":")[1])
+        return ax, ay
+
+    def click(self, test_id):
+        """Click the on-screen centre of a test id, using the app's own bounds."""
+        res = self.layout([test_id])
+        rects = res.get("layout") or []
+        if not rects or not rects[0].get("found"):
+            raise Failure(f"test id {test_id!r} has no bounds on this screen")
+        rect = rects[0]
+        scale = (res.get("window") or {}).get("scale", 1.0) or 1.0
+        # Absolute coordinates from the window origin: xdotool's --window
+        # coordinates are relative to the WM frame, which shifts the click by
+        # the titlebar height.
+        wx, wy = self.geometry()
+        x = wx + round((rect["x"] + rect["w"] / 2.0) * scale)
+        y = wy + round((rect["y"] + rect["h"] / 2.0) * scale)
+        log(f"click {test_id} at screen ({x},{y}) rect={rect}")
+        run(
+            ["xdotool", "mousemove", "--sync", str(x), str(y), "click", "1"],
+            env=dict(os.environ, DISPLAY=self.display),
+        )
+        self.transcript.append({"click": test_id, "x": x, "y": y, "rect": rect})
+        time.sleep(0.4)
+
+    def resize(self, w, h):
+        run(
+            ["xdotool", "windowsize", self.window, str(w), str(h)],
+            env=dict(os.environ, DISPLAY=self.display),
+        )
+        time.sleep(0.8)
+        self.width, self.height = w, h
+
+    def shot(self, name, attempts=5):
+        """Capture the window, retrying while it settles.
+
+        The app has no BUI API to read its own window pixels, so the capture is
+        X11 (ImageMagick). Every attempt is logged with the window id, its map
+        state and the command result, so a failure shows what the driver saw.
+        """
+        path = self.out / f"{name}.png"
+        if self.window_info()["map_state"] != "IsViewable":
+            self.shot_log(f"shot {name}: window not viewable, waiting")
+            self.wait_mapped()
+        last = None
+        for attempt in range(1, attempts + 1):
+            if path.exists():
+                path.unlink()
+            res = subprocess.run(
+                [
+                    "import",
+                    "-display",
+                    self.display,
+                    "-window",
+                    self.window,
+                    str(path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+            )
+            if res.returncode == 0 and path.exists() and path.stat().st_size > 0:
+                if attempt > 1:
+                    self.shot_log(f"shot {name}: captured on attempt {attempt}")
+                else:
+                    self.shot_log(f"shot {name}: captured on attempt 1")
+                self.assert_painted(path)
+                return path
+            last = res
+            info = self.window_info()
+            self.shot_log(
+                f"shot {name}: attempt {attempt}/{attempts} failed "
+                f"rc={res.returncode} window={self.window} "
+                f"map_state={info['map_state']} xwininfo_exit={info['exit']} "
+                f"file={path.exists()} stderr={(res.stderr or '').strip()[:200]!r}"
+            )
+            time.sleep(0.5 * attempt)
+        info = self.window_info()
+        raise Failure(
+            f"could not capture {name} after {attempts} attempts "
+            f"(window={self.window} map_state={info['map_state']} "
+            f"xwininfo_exit={info['exit']} rc={last.returncode} "
+            f"stderr={(last.stderr or '').strip()[:300]!r})"
+        )
+
+    def assert_painted(self, path):
+        """Fail on a blank or unpainted screenshot."""
+        res = run(
+            ["identify", "-format", "%[fx:mean] %[fx:standard_deviation]", str(path)],
+            capture=True,
+        )
+        mean, sd = (float(v) for v in res.stdout.split())
+        if mean < 0.01 or sd < 0.01:
+            raise Failure(f"{path.name} looks blank (mean={mean:.4f}, sd={sd:.4f})")
+        log(f"shot {path.name} mean={mean:.3f} sd={sd:.3f}")
+
+    def close_window_and_wait(self, timeout=15):
+        """Close the window the way a user does, and return the exit code.
+
+        `xdotool windowclose` destroys the X window without sending
+        WM_DELETE_WINDOW, so the app never sees a close request and keeps
+        running (checked locally). This sends the real ClientMessage, the same
+        thing the title-bar X sends.
+        """
+        win_id = int(self.window)
+        script = (
+            "import os\n"
+            "from Xlib import X, display as D\n"
+            "from Xlib.protocol import event\n"
+            "d = D.Display()\n"
+            "w = d.create_resource_object('window', int(os.environ['RN_CLOSE_WIN']))\n"
+            "p = d.intern_atom('WM_PROTOCOLS')\n"
+            "t = d.intern_atom('WM_DELETE_WINDOW')\n"
+            "w.send_event(event.ClientMessage(window=w, client_type=p,\n"
+            "    data=(32, [t, X.CurrentTime, 0, 0, 0])))\n"
+            "d.flush()\n"
+            "d.sync()\n"
+        )
+        env = dict(os.environ, DISPLAY=self.display, RN_CLOSE_WIN=str(win_id))
+        res = subprocess.run(
+            [sys.executable, "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.shot_log(
+            f"WM_DELETE sent to window {win_id} rc={res.returncode} "
+            f"stderr={(res.stderr or '').strip()[:120]!r}"
+        )
+        if res.returncode != 0:
+            raise Failure(f"could not send WM_DELETE to window {win_id}: {res.stderr.strip()[:200]}")
+        try:
+            return self.proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise Failure(
+                f"app did not exit {timeout}s after WM_DELETE (window {win_id})"
+            )
+
+    # ---- canonical screens -------------------------------------------------
+    def capture_screens(self, dest):
+        dest = Path(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        shot = self.shot
+        w, h = self.width, self.height
+        shutil.copyfile(self.out / "empty-queue.png", dest / f"empty-queue-{w}x{h}.png")
+        # queued jobs
+        self.add_blend()
+        shot("queued-jobs")
+        shutil.copyfile(self.out / "queued-jobs.png", dest / f"queued-jobs-{w}x{h}.png")
+        # job editor (first job)
+        job = self.state()["jobs"][0]
+        self.click(f"btn-edit-job-{job['id']}")
+        time.sleep(0.6)
+        shot("job-editor")
+        shutil.copyfile(self.out / "job-editor.png", dest / f"job-editor-{w}x{h}.png")
+        run(
+            ["xdotool", "key", "--window", self.window, "Escape"],
+            env=dict(os.environ, DISPLAY=self.display),
+        )
+        time.sleep(0.5)
+        for name, target in (("history", "nav-history"), ("tools", "nav-tools"), ("settings", "nav-settings")):
+            self.click(target)
+            time.sleep(0.5)
+            shot(name)
+            shutil.copyfile(self.out / f"{name}.png", dest / f"{name}-{w}x{h}.png")
+        self.click("nav-queue")
+        time.sleep(0.4)
+
+    # ---- flows -------------------------------------------------------------
+    def fixture_copy(self):
+        # Add a scratch copy: the mock resolves // output paths against the
+        # .blend folder, and the test must not write into tests/fixtures.
+        if self._fixture is None:
+            dest = self.out / "fixtures"
+            dest.mkdir(parents=True, exist_ok=True)
+            self._fixture = dest / FIXTURE_BLEND.name
+            shutil.copy2(FIXTURE_BLEND, self._fixture)
+        return self._fixture
+
+    def add_blend(self, expected=1):
+        res = self.rpc({"action": "add_blend", "path": str(self.fixture_copy())})
+        if not res.get("ok"):
+            raise Failure(f"add_blend failed: {res.get('error')}")
+        if res.get("jobs_count") != expected:
+            raise Failure(f"expected {expected} job(s) after add, got {res.get('jobs_count')}")
+        # Inspection runs in the background; the engine only starts Pending jobs.
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            jobs = self.state().get("jobs") or []
+            if jobs and all(j.get("status") not in ("Inspecting",) for j in jobs):
+                return res
+            time.sleep(0.2)
+        raise Failure("inspection did not finish within 15s: " + str([(j.get("name"), j.get("status")) for j in (self.state().get("jobs") or [])]))
+
+    def wait_status(self, want, timeout=90):
+        deadline = time.time() + timeout
+        last = None
+        while time.time() < deadline:
+            st = self.state()
+            last = st.get("queue_status")
+            if last == want:
+                return st
+            time.sleep(0.25)
+        raise Failure(f"queue_status did not become {want!r} within {timeout}s (last {last!r})")
+
+    def flow(self):
+        report = {"display": self.display, "binary": str(self.binary), "checks": []}
+
+        def check(name, ok, detail=""):
+            if not ok:
+                raise Failure(f"{name}: {detail}")
+            report["checks"].append({"name": name, "ok": True, "detail": detail})
+            log(f"PASS {name} {detail}")
+
+        title_res = subprocess.run(
+            ["xdotool", "getwindowname", self.window],
+            env=dict(os.environ, DISPLAY=self.display),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        title = title_res.stdout.strip()
+        check("window title is Render Night", title == "Render Night", f"title={title!r}")
+
+        st = self.state()
+        check("initial queue empty", st.get("jobs_count") == 0, f"jobs={st.get('jobs_count')}")
+        check("initial status idle", st.get("queue_status") == "Idle", st.get("queue_status"))
+
+        lay = self.layout([])
+        found = {r["id"]: r["found"] for r in lay.get("layout") or []}
+        # Pause/resume/stop only exist while a queue is active.
+        always = [
+            "btn-start-queue",
+            "btn-add-blend",
+            "btn-browse-blend",
+            "btn-toggle-dock",
+            "nav-queue",
+            "nav-history",
+            "nav-tools",
+            "nav-settings",
+        ]
+        missing = [k for k in always if not found.get(k)]
+        check("default test ids visible", not missing, f"missing={missing}")
+        win = lay.get("window") or {}
+        check(
+            "window size matches",
+            abs(win.get("width", 0) - self.width) <= 2
+            and abs(win.get("height", 0) - self.height) <= 2,
+            f"reported={win}",
+        )
+
+        self.shot("01-empty")
+        self.add_blend()
+        st = self.state()
+        check("job added over socket", st.get("jobs_count") == 1, f"jobs={st.get('jobs_count')}")
+        self.shot("02-queued")
+
+        # Real OS input: click the Start Queue button at its reported bounds.
+        self.click("btn-start-queue")
+        self.wait_status("Running", timeout=20)
+        check("start queue via real click", True, "status=Running")
+        running = {r["id"]: r["found"] for r in self.layout([])["layout"]}
+        check("stop control appears while running", running.get("btn-stop-queue", False), str(running))
+        self.shot("03-running")
+
+        st = self.wait_status("Idle", timeout=120)
+        check("queue finished", True, "status=Idle")
+        check("post-action disarmed", st.get("when_finished") == "None", st.get("when_finished"))
+        self.shot("04-done")
+
+        jobs = st.get("jobs") or []
+        check("job completed", bool(jobs) and jobs[0].get("status") in ("Done", "Completed"), str(jobs[:1]))
+
+        # A finished queue must start again: add a job and press Start once.
+        self.add_blend(expected=2)
+        self.click("btn-start-queue")
+        self.wait_status("Running", timeout=20)
+        st = self.wait_status("Idle", timeout=120)
+        done = [j for j in (st.get("jobs") or []) if j.get("status") == "Done"]
+        check("queue restarts after completion", len(done) == 2, f"done={len(done)}")
+
+        for w, h in SIZES:
+            self.resize(w, h)
+            lay = self.layout([])
+            win = lay.get("window") or {}
+            check(
+                f"resize {w}x{h}",
+                abs(win.get("width", 0) - w) <= 2 and abs(win.get("height", 0) - h) <= 2,
+                f"reported={win.get('width')}x{win.get('height')}",
+            )
+            self.shot(f"05-{w}x{h}")
+
+        # A real window close must exit cleanly, not only the socket quit.
+        code = self.close_window_and_wait()
+        check("window close exits 0", code == 0, f"code={code}")
+        return report
+
+
+def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
+    failures, comparisons = [], []
+    for name, _ in SCREENS:
+        fname = f"{name}-{size_label}.png"
+        a = Path(actual_dir) / fname
+        b = Path(baseline_dir) / fname
+        if not b.exists():
+            failures.append(f"{fname}: no baseline")
+            continue
+        res = subprocess.run(
+            ["compare", "-metric", "AE", "-fuzz", fuzz, str(a), str(b), "null:"],
+            capture_output=True,
+            text=True,
+        )
+        try:
+            diff = int(float((res.stderr or "0").strip().split()[0]))
+        except (ValueError, IndexError):
+            failures.append(f"{fname}: compare failed: {res.stderr.strip()}")
+            continue
+        comparisons.append({"screen": fname, "diff_pixels": diff})
+        log(f"compare {fname}: {diff} pixels differ")
+        if diff != 0:
+            failures.append(f"{fname}: {diff} pixels differ")
+    return failures, comparisons
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--mode", choices=["e2e", "baseline", "verify", "capture"], default="e2e")
+    ap.add_argument("--binary", default=str(ROOT / "target" / "debug" / "render-night-gui"))
+    ap.add_argument("--display", default=os.environ.get("RN_E2E_DISPLAY", ":99"))
+    ap.add_argument("--out", default=str(ROOT / "e2e-output" / "gui"))
+    ap.add_argument("--size", default=None, help="WxH for capture/baseline/verify")
+    ap.add_argument("--baseline", default=str(BASELINE_DIR))
+    ap.add_argument(
+        "--mock-blender",
+        default=str(MOCK_BLENDER),
+        help="rn-mock-blender binary the app should use as its Blender",
+    )
+    ap.add_argument(
+        "--blender",
+        default=None,
+        help="real Blender executable to use instead of rn-mock-blender",
+    )
+    ap.add_argument("--fuzz", default="2%")
+    args = ap.parse_args()
+
+    assert_headless(args.display)
+
+    binary = Path(args.binary).resolve()
+    if not binary.exists():
+        raise Failure(f"binary not found: {binary} (build it first)")
+    mock_blender = None
+    real_blender = None
+    if args.blender:
+        real_blender = Path(args.blender).resolve()
+        if not real_blender.exists():
+            raise Failure(f"blender not found: {real_blender}")
+    else:
+        mock_blender = Path(args.mock_blender).resolve()
+        if not mock_blender.exists():
+            raise Failure(
+                f"mock blender not found: {mock_blender} (cargo build -p rn-mock-blender)"
+            )
+
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    report = {"mode": args.mode, "display": args.display, "binary": str(binary)}
+
+    if args.mode == "e2e":
+        d = Driver(
+            binary,
+            args.display,
+            out,
+            (1280, 800),
+            mock=mock_blender,
+            blender=real_blender,
+        )
+        try:
+            d.start()
+            report.update(d.flow())
+        finally:
+            d.stop(graceful=False)
+        (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        log(f"GUI E2E PASSED ({out})")
+        return 0
+
+    sizes = [tuple(map(int, args.size.lower().split("x")))] if args.size else SIZES
+    failures = []
+    for w, h in sizes:
+        size_out = out / f"{w}x{h}"
+        d = Driver(
+            binary,
+            args.display,
+            size_out,
+            (w, h),
+            mock=mock_blender,
+            blender=real_blender,
+        )
+        try:
+            d.start()
+            # Capture at the requested size. Without this resize every size
+            # was a copy of the default 1280x800 window.
+            d.resize(w, h)
+            d.shot("empty-queue")
+            d.capture_screens(size_out)
+        finally:
+            d.stop(graceful=False)
+        label = f"{w}x{h}"
+        if args.mode == "baseline":
+            dest = Path(args.baseline)
+            dest.mkdir(parents=True, exist_ok=True)
+            for name, _ in SCREENS:
+                src = size_out / f"{name}-{label}.png"
+                shutil.copyfile(src, dest / src.name)
+            log(f"baseline updated for {label} -> {dest}")
+        elif args.mode == "verify":
+            fails, comps = compare_dirs(size_out, Path(args.baseline), label, args.fuzz)
+            failures.extend(fails)
+            report[f"compare-{label}"] = comps
+        else:
+            failures.extend([])
+
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    if failures:
+        for f in failures:
+            print(f"VISUAL DIFF: {f}", file=sys.stderr)
+        return 1
+    if args.mode == "verify":
+        log("VISUAL REGRESSION PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Failure as e:
+        print(f"FAIL: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "SceJJJJJJJJJJJJJJJJJJJJJJJJJJne",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],      "ffmpeg": {},
+      "yccles": {
+        "device": {
+          "value": "GPU",
+          "type": "ENUM",
+          "name": "Device",
+          "enumItems": [
+            { "identifier": "CPU", "name": "CPU" },
+            { "identifier": "GPU", "name": "GPU Comfpse" }
+          ]
+        },
+        "samples": {
+          "value": 128,
+          "type": "INT",
+          "name": "Samples",
+                "enumItems": [
+            { "identifier": "Standard", "name": "Standard" },
+            { "identifier": "AgX", "name": "AgX" }
+          ]
+        }
+      },
+      "displaySettings" 
+: {       "display_device": {
+          "value": "sRGB",
+          "type": "ENUM",
+          "name": "Display Device"
+        }
+      }
+ 

@@ -1,0 +1,56 @@
+headless session ready on :99 (1920x1080)
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/gui/1100x700/scratch/automation.sock (DISPLAY=:99)
+shot empty-queue.png mean=0.186 sd=0.049
+shot queued-jobs.png mean=0.188 sd=0.047
+click btn-edit-job-job_1_1 at screen (1479,223) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1129.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+shot job-editor.png mean=0.191 sd=0.066
+click nav-history at screen (359,295) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history.png mean=0.186 sd=0.045
+click nav-tools at screen (359,359) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools.png mean=0.196 sd=0.083
+click nav-settings at screen (359,423) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings.png mean=0.195 sd=0.085
+click nav-queue at screen (359,231) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1100x700.png: 0 pixels differ
+compare queued-jobs-1100x700.png: 0 pixels differ
+compare job-editor-1100x700.png: 0 pixels differ
+compare history-1100x700.png: 0 pixels differ
+compare tools-1100x700.png: 0 pixels differ
+compare settings-1100x700.png: 0 pixels differ
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/gui/1280x800/scratch/automation.sock (DISPLAY=:99)
+shot empty-queue.png mean=0.186 sd=0.049
+shot queued-jobs.png mean=0.188 sd=0.047
+click btn-edit-job-job_1_1 at screen (1479,223) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1129.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+shot job-editor.png mean=0.191 sd=0.066
+click nav-history at screen (359,295) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history.png mean=0.186 sd=0.045
+click nav-tools at screen (359,359) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools.png mean=0.196 sd=0.083
+click nav-settings at screen (359,423) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings.png mean=0.195 sd=0.085
+click nav-queue at screen (359,231) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1280x800.png: 0 pixels differ
+compare queued-jobs-1280x800.png: 0 pixels differ
+compare job-editor-1280x800.png: 0 pixels differ
+compare history-1280x800.png: 0 pixels differ
+compare tools-1280x800.png: 0 pixels differ
+compare settings-1280x800.png: 0 pixels differ
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/gui/1920x1080/scratch/automation.sock (DISPLAY=:99)
+shot empty-queue.png mean=0.186 sd=0.049
+shot queued-jobs.png mean=0.188 sd=0.047
+click btn-edit-job-job_1_1 at screen (1479,223) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1129.0, 'y': 65.0, 'w': 60.0, 'h': 20.0}
+shot job-editor.png mean=0.191 sd=0.066
+click nav-history at screen (359,295) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history.png mean=0.186 sd=0.045
+click nav-tools at screen (359,359) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools.png mean=0.196 sd=0.083
+click nav-settings at screen (359,423) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings.png mean=0.195 sd=0.085
+click nav-queue at screen (359,231) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1920x1080.png: 0 pixels differ
+compare queued-jobs-1920x1080.png: 0 pixels differ
+compare job-editor-1920x1080.png: 0 pixels differ
+compare history-1920x1080.png: 0 pixels differ
+compare tools-1920x1080.png: 0 pixels differ
+compare settings-1920x1080.png: 0 pixels differ
+VISUAL REGRESSION PASSED

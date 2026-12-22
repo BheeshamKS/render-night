@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "vi0wLayersviewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolontuiY": 1080,
+      "resolutionPercentage": 100,
+      "render":   
+{      "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enrenders": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "R" }
+          ]
+        },
+        "color_mode": {
+          "value": "RGBA",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd"			 "cmeh{aVersion": 0,
+  "blenderVerssav%dWithVersion": "4.2.z",
+  "blendPaes"= [
+    {
+      "name]v]]]
+    }0
+(  ],
+  "      "identifier": "CPU", "name": "CPU" },
+    { "identifier": "GPU", "name": "GPU Compute" }
+  ]
+}

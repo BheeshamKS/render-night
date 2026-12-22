@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "b`lenderVersioiveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers":         "value": "PNG",
+   
+=

@@ -1,0 +1,31 @@
+{
+  "schemaVsion": 1,
+  "blenderVervedWithVe:sion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewALayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+  
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "typeutionX": 1920,    
+  "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+                ayer"],
+      "frameStart": 0,
+      "frameEnd": 250,
+  "value": "CYCLES",
+     },
+        "color_mode": {
+  amera", "Camera.001"],
+ 
+  

@@ -11,6 +11,17 @@ pub enum MockScenario {
     SlowControl,
     MissingAssets,
     InspectFailure,
+    /// Flood stdout with noise lines so the native parser buffer is exercised.
+    HugeStdout,
+    /// Write invalid UTF-8 bytes to stdout during the render.
+    NonUtf8,
+    /// Write a truncated inspect JSON file, as a killed inspection would.
+    PartialInspect,
+    /// Stall inspection past the 30 s inspect timeout.
+    InspectHang,
+    /// Blender prints an Error:, writes no output and exits 0: a frame error,
+    /// not a crash. Used to test failure classification.
+    FrameError,
 }
 
 impl FromStr for MockScenario {
@@ -27,6 +38,11 @@ impl FromStr for MockScenario {
             "inspect_failure" | "inspectfailure" | "corrupt" | "fail" => {
                 Ok(MockScenario::InspectFailure)
             }
+            "huge_stdout" | "hugestdout" => Ok(MockScenario::HugeStdout),
+            "non_utf8" | "nonutf8" => Ok(MockScenario::NonUtf8),
+            "partial_inspect" | "partialinspect" => Ok(MockScenario::PartialInspect),
+            "inspect_hang" | "inspecthang" | "inspect_timeout" => Ok(MockScenario::InspectHang),
+            "frame_error" | "frameerror" => Ok(MockScenario::FrameError),
             other => Err(format!("Unknown mock scenario: '{other}'")),
         }
     }
@@ -41,6 +57,11 @@ impl std::fmt::Display for MockScenario {
             MockScenario::SlowControl => write!(f, "slow_control"),
             MockScenario::MissingAssets => write!(f, "missing_assets"),
             MockScenario::InspectFailure => write!(f, "inspect_failure"),
+            MockScenario::HugeStdout => write!(f, "huge_stdout"),
+            MockScenario::NonUtf8 => write!(f, "non_utf8"),
+            MockScenario::PartialInspect => write!(f, "partial_inspect"),
+            MockScenario::InspectHang => write!(f, "inspect_hang"),
+            MockScenario::FrameError => write!(f, "frame_error"),
         }
     }
 }
@@ -112,6 +133,9 @@ pub fn resolve_scenario(
     // 4. Blend file path heuristics
     if let Some(path) = blend_path {
         let path_str = path.to_string_lossy().to_lowercase();
+        if path_str.contains("frame_error") {
+            return MockScenario::FrameError;
+        }
         if path_str.contains("corrupt") || path_str.contains("fail") {
             return MockScenario::InspectFailure;
         }
@@ -151,6 +175,36 @@ mod tests {
             MockScenario::from_str("inspect_failure").unwrap(),
             MockScenario::InspectFailure
         );
+        assert_eq!(
+            MockScenario::from_str("huge_stdout").unwrap(),
+            MockScenario::HugeStdout
+        );
+        assert_eq!(
+            MockScenario::from_str("non-utf8").unwrap(),
+            MockScenario::NonUtf8
+        );
+        assert_eq!(
+            MockScenario::from_str("partial_inspect").unwrap(),
+            MockScenario::PartialInspect
+        );
+        assert_eq!(
+            MockScenario::from_str("inspect_timeout").unwrap(),
+            MockScenario::InspectHang
+        );
+    }
+
+    #[test]
+    fn test_new_scenarios_round_trip_through_display() {
+        for scenario in [
+            MockScenario::HugeStdout,
+            MockScenario::NonUtf8,
+            MockScenario::PartialInspect,
+            MockScenario::InspectHang,
+            MockScenario::FrameError,
+        ] {
+            let text = scenario.to_string();
+            assert_eq!(MockScenario::from_str(&text).unwrap(), scenario);
+        }
     }
 
     #[test]

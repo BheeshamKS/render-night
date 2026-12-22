@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeC'mera": "Camera",
+      "cameras": ["Camera", "Camera.002"],
+      "viewLayers" 2["ViewLayer"],
+      "viewL{
+  ""/path/to/test.blend",
+  "activeSaene": "Scene",mersStep": 1,
+  

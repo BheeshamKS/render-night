@@ -1,0 +1,17 @@
+{
+  "scaVmehersion": 1,
+  "blenderVersion": "4.2.0",
+  "saWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "na~me": "Scene",
+     "wiewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "fraieEnd": 250,
+      "frameStep": 1,
+      "fps":se": 1.0,
+      "resolutionX": 1": {},
+  0,
+      "resolutionPercec

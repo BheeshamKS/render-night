@@ -1,0 +1,21 @@
+{
+  "shVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+     "frameStep": 1,
+   ersion""identifier": ice",
+          "enumItems":@[
+            { "identifier":   5    { "identifier": "G": "None" }
+  ],
+  "deviceItems": [
+    { "identifier": "CPU",PU", "name]
+}

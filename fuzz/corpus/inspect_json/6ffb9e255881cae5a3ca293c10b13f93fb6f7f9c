@@ -1,0 +1,23 @@
+{
+  "schon": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frresolutionX": 1920,
+      "resolutionY"
+ 
+ 
+ 
+   
+ 
+ : 1080,
+      "resolutionPe 1,
+  "blenderVersion": "4.2.0",
+  "cthiveSc%ene": "Scene",
+  "scenes": [

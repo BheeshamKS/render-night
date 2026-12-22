@@ -1,0 +1,117 @@
+name: Nightly QA
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }} (level 2)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [stdout_parser, range_parser, queue_state_loader, inspect_json]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+
+      - name: Fuzz for 5 minutes
+        run: |
+          cd fuzz
+          cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=300 -print_final_stats=1
+
+      - name: Upload Fuzz Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  chaos:
+    name: Robustness / chaos (level 7, long cases)
+    runs-on: ubuntu-latest
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
+            cmake ninja-build xvfb xdotool imagemagick x11-utils openbox python3-xlib
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Workspace
+        run: cargo build --workspace
+
+      - name: Run Chaos Suite
+        run: tools/e2e/chaos.sh
+
+      - name: Upload Chaos Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaos-evidence
+          path: target/e2e/chaos/
+          if-no-files-found: warn
+          retention-days: 14
+
+  soak:
+    name: Soak (level 8, 30 min)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
+            cmake ninja-build xvfb xdotool imagemagick x11-utils openbox python3-xlib
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Workspace
+        run: cargo build --workspace
+
+      - name: Run 30-minute Soak
+        run: tools/e2e/soak.sh
+
+      - name: Upload Soak CSV
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-csv
+          path: target/e2e/soak/
+          if-no-files-found: warn
+          retention-days: 30

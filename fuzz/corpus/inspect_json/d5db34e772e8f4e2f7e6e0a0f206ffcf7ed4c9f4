@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "camsolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+      
+          "max": 100,
+          "name": "Samples",
+          "min": 1,
+          "max": 10000"name": "Base": 0.0,
+      "resolutionGPU", "name": "GPU Co`mpute" }
+  ]
+}

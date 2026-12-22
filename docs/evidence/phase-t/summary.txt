@@ -1,0 +1,5 @@
+soak_seconds=60 samples=17
+busy_cpu_avg=1.56% busy_cpu_max=1.80%
+idle_cpu_max=0.60% (limit 1%)
+rss_first_kb=14040 rss_peak_kb=14308
+csv=target/e2e/soak/soak.csv log=target/e2e/soak/soak.log

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "ren": "Texture_Diffuse"
+    }
+  ],
+  "cyclesDevices": [
+    {
+      "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+      "name": "NVIDIA GeForce RTX 4090",
+      "type": "CUDA",
+      "use": true
+    }
+  ],
+  "engineItems": [
+    { "identifier": "CYCLES", "name": "Cycles" },
+    { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+  ],
+  "formatItems": [
+    { "identifier": "PNG", "name": "PNG" },
+    { "identifier": "OPEN_EXR", "name": "OpenEXR" }
+  ],
+  "codecItems": [],
+  "viewTransformItems": [
+    { "identifier": "Standard", "name": "Standard" },
+    { "identifier": "AgX", "name": "AgX" }
+  ],
+  "lookItems": [
+    { "identifier": "None", "name": "No"en }
+  ],
+  "deviceItems": [
+    { "   "file_format": {
+          "val"name": "No"en }
+  ],
+  "deviceItems": [PU Compute" |
+  ]
+}

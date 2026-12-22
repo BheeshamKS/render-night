@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedth": "/path/to/te{st.blend",
+  "eScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "acers": ["ViewLayer"],
+      "frameStart": 2,
+      "frameEnd"resc         "n

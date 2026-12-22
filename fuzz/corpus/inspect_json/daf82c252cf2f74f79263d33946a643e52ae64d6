@@ -1,0 +1,47 @@
+{
+  "sche|aVersionschemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "rewolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value":{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "CameraEN_EXR", "name": "OpenEXR" }
+          *
+        },
+        "color_mode": {
+          "value": "RGBA",
+          "type{
+  "schem": "ENUM",
+   {
+"n": 2,
+ "jle: ["       "name": "Color Mode"
+        }
+      },
+      "ffm "          "type": "ENUM",
+   m    e   "name": "File Format",aVersion": 1,
+  "

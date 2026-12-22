@@ -1,0 +1,11 @@
+{
+  "sctiveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "camereEnd": 250,
+      "frameStep": 1,
+      "fps":-+4,
+      "fpsBase"era.001{
+ nti{

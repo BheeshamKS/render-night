@@ -7,9 +7,11 @@ use blenderui::html::*;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::AppView;
 use crate::state::AppState;
+use blenderui::window::Context;
 
-pub fn render_bulk_bar(state: &AppState) -> blenderui::element::Div {
+pub fn render_bulk_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let count = state.selected_job_ids.len();
     if count == 0 {
         return div();
@@ -44,12 +46,68 @@ pub fn render_bulk_bar(state: &AppState) -> blenderui::element::Div {
                 .flex_row()
                 .items_center()
                 .gap(px(6.0))
-                .child(Button().child("Set Cycles"))
-                .child(Button().child("Set EEVEE"))
-                .child(Button().child("Samples: 256"))
-                .child(Button().child("Res: 100%"))
-                .child(Button().child("Reset Overrides"))
-                .child(Button().child("Remove Selected"))
-                .child(Button().child("Deselect")),
+                .child(
+                    Button()
+                        .id("bulk-cycles")
+                        .child("Set Cycles")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.bulk_set_engine("CYCLES");
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("bulk-eevee")
+                        .child("Set EEVEE")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.bulk_set_engine("BLENDER_EEVEE_NEXT");
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("bulk-samples")
+                        .child("Samples: 256")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.bulk_set_samples(256);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("bulk-res")
+                        .child("Res: 100%")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.bulk_set_resolution_percentage(100.0);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("bulk-reset")
+                        .child("Reset Overrides")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.bulk_reset_overrides();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("bulk-remove")
+                        .child("Remove Selected")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.bulk_remove_with_undo();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("bulk-deselect")
+                        .child("Deselect")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            this.state.deselect_all();
+                            cx.notify();
+                        })),
+                ),
         )
 }

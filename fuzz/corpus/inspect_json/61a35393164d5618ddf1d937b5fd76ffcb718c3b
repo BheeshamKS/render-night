@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "csolutionPercenr": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepath": {
+          "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettings": {
+        "file_format": {
+          "value": "PNG",
+          "type": "ENUM",
+          "name": "File Format",
+          "enumItems": [
+   "=name":  "=n           { "identifier": "PNG", "name"{  "=name":: "PNG"  "=n am},
+     
+   

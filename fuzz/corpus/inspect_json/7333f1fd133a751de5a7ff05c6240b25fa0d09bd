@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+    "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+     "name": "Engine",
+          "enumItems"       { "identi }
+  ],
+  "code   { "identifier": "AgX", "name":  "AgX" }     "activeCamera
+" 

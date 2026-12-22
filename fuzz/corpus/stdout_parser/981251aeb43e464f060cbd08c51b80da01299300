@@ -1,0 +1,7 @@
+RN_EVENT{
+  "singlenns": [{ "name": "AMD Ryzen 9", "type": "CPU", "use": true }],
+        "requestedGpu": true,
+        "Gpu": true,
+        "fallbackToCpu": true,
+  e ovquit"
+l

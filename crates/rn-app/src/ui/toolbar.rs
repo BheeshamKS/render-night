@@ -22,6 +22,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
 
     let is_running = state.queue_status == QueueStatus::Running;
     let is_paused = state.queue_status == QueueStatus::Paused;
+    let is_stopping = state.queue_status == QueueStatus::Stopping;
     let has_jobs = !state.queue_state.jobs.is_empty();
 
     let version_str = format!("v{}", env!("CARGO_PKG_VERSION"));
@@ -52,16 +53,19 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                         .flex_row()
                         .items_center()
                         .gap(px(6.0))
+                        .flex_shrink_0()
                         .child(
                             span()
                                 .text_sm()
                                 .font_bold()
+                                .whitespace_nowrap()
                                 .text_color(theme::TEXT_PRIMARY)
                                 .child("RENDER NIGHT"),
                         )
                         .child(
                             span()
                                 .text_xs()
+                                .whitespace_nowrap()
                                 .px(px(4.0))
                                 .py(px(1.0))
                                 .rounded_sm()
@@ -82,6 +86,10 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                         .id("btn-add-blend")
                         .child("+ Add .blend")
                         .on_click(cx.listener(|this, _, _, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-add-blend -> handler: prompt_add_blend_files [HANDLED]"
+                            );
                             this.state.prompt_add_blend_files();
                             cx.notify();
                         })),
@@ -97,6 +105,10 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                                 .id("btn-pause-queue")
                                 .child("|| Pause")
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    crate::trace_event!(
+                                        "UI_EVENT",
+                                        "click -> node: btn-pause-queue -> handler: pause_queue [HANDLED]"
+                                    );
                                     this.state.pause_queue();
                                     cx.notify();
                                 }))
@@ -105,13 +117,25 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                                 .id("btn-resume-queue")
                                 .child("▶ Resume")
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    crate::trace_event!(
+                                        "UI_EVENT",
+                                        "click -> node: btn-resume-queue -> handler: start_queue [HANDLED]"
+                                    );
                                     this.state.start_queue();
                                     cx.notify();
                                 }))
+                        } else if is_stopping {
+                            Button()
+                                .id("btn-queue-stopping")
+                                .child("Stopping…")
                         } else {
                             let mut btn = Button().id("btn-start-queue").child("▶ Start Queue");
                             if has_jobs {
                                 btn = btn.on_click(cx.listener(|this, _, _, cx| {
+                                    crate::trace_event!(
+                                        "UI_EVENT",
+                                        "click -> node: btn-start-queue -> handler: start_queue [HANDLED]"
+                                    );
                                     this.state.start_queue();
                                     cx.notify();
                                 }));
@@ -123,6 +147,10 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                                 .id("btn-stop-queue")
                                 .child("Stop")
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    crate::trace_event!(
+                                        "UI_EVENT",
+                                        "click -> node: btn-stop-queue -> handler: stop_queue [HANDLED]"
+                                    );
                                     this.state.stop_queue();
                                     cx.notify();
                                 }))
@@ -147,6 +175,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                         .child(
                             span()
                                 .text_xs()
+                                .whitespace_nowrap()
                                 .text_color(theme::TEXT_MUTED)
                                 .child("When finished:"),
                         )

@@ -1,0 +1,13 @@
+{
+  "ctiveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+        "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+  PU Compute" }
+  ]
+}

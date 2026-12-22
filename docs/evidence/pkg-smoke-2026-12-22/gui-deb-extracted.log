@@ -1,0 +1,37 @@
+headless session ready on :99 (1920x1080)
+launch: /tmp/rn-smoke-deb-root/usr/bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/pkg-smoke/target/pkg-smoke-out/gui-deb-extracted/scratch/automation.sock (DISPLAY=:99)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+PASS initial queue empty jobs=0
+PASS initial status idle Idle
+PASS default test ids visible missing=[]
+PASS window size matches reported={'width': 1278.0, 'height': 800.0, 'scale': 1.0}
+shot 01-empty: captured on attempt 1
+shot 01-empty.png mean=0.186 sd=0.047
+PASS job added over socket jobs=1
+shot 02-queued: captured on attempt 1
+shot 02-queued.png mean=0.188 sd=0.047
+click btn-start-queue at screen (417,44) rect={'id': 'btn-start-queue', 'found': True, 'x': 358.0, 'y': 12.0, 'w': 115.0, 'h': 20.0}
+PASS start queue via real click status=Running
+PASS stop control appears while running {'btn-start-queue': False, 'btn-pause-queue': True, 'btn-resume-queue': False, 'btn-stop-queue': True, 'btn-add-blend': True, 'btn-browse-blend': False, 'btn-toggle-dock': True, 'nav-queue': True, 'nav-history': True, 'nav-tools': True, 'nav-settings': True}
+shot 03-running: captured on attempt 1
+shot 03-running.png mean=0.188 sd=0.048
+PASS queue finished status=Idle
+PASS post-action disarmed None
+shot 04-done: captured on attempt 1
+shot 04-done.png mean=0.190 sd=0.053
+PASS job completed [{'blend_path': '/home/bheeshamks/rn-worktrees/pkg-smoke/target/pkg-smoke-out/gui-deb-extracted/fixtures/eevee-basic.blend', 'end': 250, 'id': 'job_1_1', 'name': 'eevee-basic.blend', 'start': 1, 'status': 'Done'}]
+click btn-start-queue at screen (417,44) rect={'id': 'btn-start-queue', 'found': True, 'x': 358.0, 'y': 12.0, 'w': 115.0, 'h': 20.0}
+PASS queue restarts after completion done=2
+PASS resize 1100x700 reported=1100.0x700.0
+shot 05-1100x700: captured on attempt 1
+shot 05-1100x700.png mean=0.195 sd=0.073
+PASS resize 1280x800 reported=1280.0x800.0
+shot 05-1280x800: captured on attempt 1
+shot 05-1280x800.png mean=0.193 sd=0.065
+PASS resize 1920x1080 reported=1920.0x1080.0
+shot 05-1920x1080: captured on attempt 1
+shot 05-1920x1080.png mean=0.190 sd=0.048
+WM_DELETE sent to window 4194305 rc=0 stderr=''
+PASS window close exits 0 code=0
+GUI E2E PASSED (/home/bheeshamks/rn-worktrees/pkg-smoke/target/pkg-smoke-out/gui-deb-extracted)

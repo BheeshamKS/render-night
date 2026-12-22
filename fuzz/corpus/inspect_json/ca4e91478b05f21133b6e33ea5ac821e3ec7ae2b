@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+           "cameras": ["Camsion"			"blenderV",
+  "s"name": "Scene   File Format",
+ ame"U Compute" }
+  ]
+}

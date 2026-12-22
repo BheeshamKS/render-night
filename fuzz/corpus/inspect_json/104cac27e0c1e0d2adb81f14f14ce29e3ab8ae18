@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "blenderVes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart"
+
+
+
+
+
+
+
+
+
+
+
+
+: 1,
+      "frameEnd": 250,
+      "frameSse": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "xresolutionPercentage": 100,
+      "render": {
+        "engine": 22222222222222222222222: [
+            { "iefditiner": "CYCLES", "name": "Cycles" },
+            ": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycl": "GPU Compute" }
+  ]
+}

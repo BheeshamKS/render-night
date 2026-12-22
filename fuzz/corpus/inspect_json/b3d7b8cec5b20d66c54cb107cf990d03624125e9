@@ -1,0 +1,49 @@
+{
+  "sclras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "ideCtifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepath": {
+             "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettings": {
+        "file_format": {
+          "value": "PNG",
+          "type": "ENUM",
+          "naRe": "File Format",
+          "enumItems": [
+            { "identifier": "PNG", "name": "PNG" },
+            { "identifier": "OPEN_EXR", "name": "OpenEXR" }
+          ]
+        },
+        "color_mode": {
+          "valu\\\\\\\\\\\\\\\\\\\\\blesmissingFilesblenderVers\\\\\\\\\\\\\\\\K\\\blesi\\\\\\\\\\\\\blesion": 0,       "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "\\\\\\\\\blesmissingFilesblenderVers\\\\\\\\\\\\\\\\K\\\blesi\\\\\\\\\\\\\blesion": 0,
+  "blenderVerssalemeh{a\\\\\\zeh{a\\\\\\z\\\\\\\\\\}\\\\e": "RGBA",
+          "type": "ENUM",
+          "name": "Color Mode"
+        }
+      },
+      "ffmpeg": {},
+      "Items": [
+            { "i

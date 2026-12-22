@@ -1,0 +1,58 @@
+{
+  "schemaVsion": 1,
+  "blenderVervedWithVe:sion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewALayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+  
+      "resolutionPercentage": 100,
+      "render": 
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{
+        "engine": {
+          "value": "CYCLES",
+          "typamera.001"],
+ 
+  

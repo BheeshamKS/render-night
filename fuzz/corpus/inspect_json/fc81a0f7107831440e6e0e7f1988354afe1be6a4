@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 0,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers"		:ue":{
+  "schemaVersion": 1,
+  "ble  "scene    },
+        "fice`e"l:

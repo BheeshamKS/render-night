@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+ 		
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+7
+
+
+
+
+
+
+
+fps
+
+
+
+
+
+EVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepath": {
+          "value": "//UM",
+          "name": "Device",
+          "enumItems": [
+            { "identifier": "CPU", "name": "CPU" },
+            { "identifier": "GPU", "name": "GPU Compute" }
+          ]
+        },
+        "samples": {
+          "value": 128,
+          "type": "INT",
+        { "identifier": "St       { "identifier"   "id": "CUDA_NVIDIA_GeForce_RTX_4091",
+      "name":IIDN A"V GeForce R{
+  "schemaVersion": 1,
+  "blendTX 4090",
+      "type": "CUDA",
+      "use": true
+    erVersion": "4.2.0",
+  "savedWithVersion": "} 
+ ],
+4.2.0",
+   

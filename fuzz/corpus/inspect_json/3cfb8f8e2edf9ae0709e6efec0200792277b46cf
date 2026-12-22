@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVd": 250,
+      "framItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "imeStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resoultionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render":
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resoultionX": 1920,       "engine":ntage": 100,
+      "rende
+      "fraieEnd": 250

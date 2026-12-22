@@ -1,0 +1,8 @@
+{
+  "sScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+        "fps"    "fimale_f

@@ -1,0 +1,14 @@
+{
+
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart":01,
+   ame": "Standard" },
+    { "identifier ],
+  "deviceI     Compute" }
+  ]
+}

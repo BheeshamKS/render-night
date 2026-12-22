@@ -110,8 +110,126 @@ Automated release packages are built for Windows, Linux, and macOS:
 | **Windows** | NSIS Installer (`.exe`) | `x64` | Standard Windows setup wizard installing Desktop and Start Menu shortcuts. |
 | **Windows** | Portable (`.zip`) | `x64` | Standalone portable bundle containing both `render-night-gui.exe` and `render-night.exe`. |
 | **Linux** | AppImage (`.AppImage`) | `x86_64` | Standalone self-contained executable (`chmod +x`). |
-| **Linux** | Debian (`.deb`) | `amd64` | System package registering `render-night` and desktop entry under `Graphics`. |
+| **Linux** | Debian (`.deb`) | `amd64` | **Debian / Ubuntu only.** Registers `render-night` and the desktop entry under `Graphics`. |
+| **Linux** | Arch (`pkg.tar.zst`) | `x86_64` | **Arch / CachyOS.** Built with the repo's `PKGBUILD`; install with `pacman -U`. |
 | **macOS** | DMG Disk Image (`.dmg`) | `arm64` (Apple Silicon) / `x64` (Intel) | Self-contained `.app` bundle with drag-to-Applications installer. |
+
+### Linux (Debian / Ubuntu)
+
+**The `.deb` is for Debian and Ubuntu only.** Do not install it on Arch, CachyOS,
+Fedora or another non-Debian distribution: use the Arch package below, the
+AppImage, or build from source.
+
+**Requirements:** x86_64, glibc 2.35 or newer (Ubuntu 22.04 / Pop!_OS 22.04 or newer).
+
+```bash
+sudo apt install ./render-night_0.1.0_amd64.deb
+render-night-gui
+```
+
+The package declares the libraries it loads (`libx11-6`, `libasound2` or `libasound2t64`,
+`libgl1`, `libxcursor1`, `libxi6`, `libxrandr2`, `libxinerama1`, and
+`xdg-desktop-portal | zenity`), so `apt` refuses an installation that could not start.
+`Recommends` adds `xdg-desktop-portal-gtk` (the native file chooser) and `ffmpeg`.
+
+AppImage:
+
+```bash
+chmod +x Render-Night-0.1.0-x86_64.AppImage
+./Render-Night-0.1.0-x86_64.AppImage
+# without FUSE (containers, locked-down systems):
+./Render-Night-0.1.0-x86_64.AppImage --appimage-extract-and-run
+```
+
+**AppImage on Arch / CachyOS:** the AppImage needs FUSE 2, which Arch does not
+install by default. Install it once:
+
+```bash
+sudo pacman -S fuse2
+```
+
+If you do not want FUSE 2, the AppImage still runs with
+`--appimage-extract-and-run`.
+
+### Arch Linux / CachyOS
+
+Build the native package from this checkout. `makepkg` refuses to run as root,
+so use your normal user:
+
+```bash
+packaging/arch/build-arch-package.sh
+sudo pacman -U target/arch/render-night-*-x86_64.pkg.tar.zst
+render-night-gui
+```
+
+The build uses `cargo build --release --locked` and installs both binaries, the
+desktop entry, the icon, the Python scripts and the completion sound.
+
+Installed dependencies: `libx11`, `libxext`, `libxcursor`, `libxi`, `libxrandr`,
+`libxinerama`, `libgl`, `alsa-lib`.
+
+Optional packages (`pacman -S --needed`):
+
+| Package | What it adds |
+| --- | --- |
+| `blender` | the renderer Render Night drives |
+| `zenity` / `kdialog` | native file picker on GTK / KDE |
+| `xdg-desktop-portal` + `xdg-desktop-portal-gtk` or `-kde` | native file picker through the portal |
+| `ffmpeg` | H.264 proxy for the sequence player |
+| `pipewire-alsa` | audio output on a PipeWire session (needed for the completion sound) |
+| `xorg-xwayland` | run the GUI on a Wayland session |
+
+Run from source without packaging:
+
+```bash
+sudo pacman -S --needed base-devel rust cargo cmake ninja pkgconf \
+  libx11 libxext libxcursor libxi libxrandr libxinerama libgl alsa-lib
+cargo build --release --locked
+./target/release/render-night-gui
+```
+
+On Wayland the GUI runs through XWayland. `render-night --doctor` prints the
+session it found (`Wayland (XWayland available)`, `X11` or headless) and the
+audio backend it found (for example `alsa via rodio/cpal`). If XWayland is
+missing, install `xorg-xwayland`.
+
+You can also use the AppImage on Arch (see the FUSE 2 note above).
+
+**File chooser:** Render Night uses the native dialog only: the desktop portal, then
+`zenity`, then `kdialog`. There is no in-app browser. If no native chooser is installed, a
+toast names the command for your distro (for example
+`sudo pacman -S xdg-desktop-portal xdg-desktop-portal-gtk zenity`). The output folder has
+its own native folder picker, and the field still accepts a typed path.
+
+**Diagnostics:**
+
+```bash
+render-night --doctor    # copyable report: version + SHA, Blender installs, scripts,
+                         # file-picker tiers, audio device, GPU, storage, log paths
+```
+
+Logs live in `~/.local/share/render-night/logs/` (`event-trace.log`, `panic.log`).
+
+**Reporting a bug:** include the `--doctor` report, `render-night --version`, your distro
+and session (X11/Wayland), and the last lines of `event-trace.log`.
+
+**Platform status for this alpha:**
+
+| Platform | Package install | GUI interaction |
+| --- | --- | --- |
+| Debian / Ubuntu | tested in a clean container (`.deb` and AppImage) | tested headless in CI |
+| Arch / CachyOS | CI builds and installs in a clean Arch container; local package verified on CachyOS on 2026-12-22 (extracted and isolated pacman root; system-wide `pacman -U` not run locally) | headless X11 checks in CI and locally; Stage H passed against the local Arch package |
+| Windows | build only | not tested |
+| macOS | build only | not tested |
+
+Real-hardware checks on 2026-12-22 used CachyOS, an NVIDIA Quadro M5000M,
+Blender 5.3.1 and PipeWire 1.6.12. The GUI device badge (`GPU · Quadro M5000M`),
+a Cycles render started from the GUI and the PipeWire completion sound are
+verified with screenshots, logs and audio captures; see
+[docs/hardware-verification-2026-12-22.md](docs/hardware-verification-2026-12-22.md).
+The host session is Wayland and `--doctor` detects XWayland; GUI checks ran on a
+private Xvfb X11 display, so the live Wayland desktop GUI stays UNVERIFIED.
+Windows and macOS are still build-only and not tested on real machines.
 
 ### macOS Experimental Notes & Gatekeeper Notice
 
@@ -132,7 +250,10 @@ Render Night is written in pure Rust (2021 edition) and uses Cargo workspaces.
 - **Rust toolchain:** 1.80+ (`rustup default stable`)
 - **Linux dependencies:**
   ```bash
+  # Debian / Ubuntu
   sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev libxinerama-dev libxi-dev libxrandr-dev libasound2-dev
+  # Arch / CachyOS
+  sudo pacman -S --needed libx11 libxext libxcursor libxi libxrandr libxinerama libgl alsa-lib
   ```
 - **macOS / Windows:** No external C library dependencies required (bundled in toolchain).
 
@@ -142,7 +263,7 @@ Render Night is written in pure Rust (2021 edition) and uses Cargo workspaces.
 # Check compilation across all workspace crates
 cargo check --workspace
 
-# Run all 98 unit, integration, golden, and property tests
+# Run the workspace unit, integration, golden and property tests
 cargo test --workspace
 
 # Check formatting and clippy lints

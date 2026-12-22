@@ -1,0 +1,41 @@
+{
+  "single_l{
+  "single_line_ine_5es render line withsamples": [
+    {
+      "name"pected_kind": "progress",
+     ("expected_samples": [
+    {
+      "name": "Cycles render line with F   "expected.eevee.bloom", "reason": "Deprecated in Blender 2.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {\"type\":\"job_done\",\"completedFrames\":10,\"failedFrames\":0,\"durationSeconds\":42.5}",
+      "expected_kind": "event",
+      "expec{
+  "single_line_samples": [
+    {
+      "name": "Cycles render line  "line": "Saved: \"/path/to/render_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0005.exr",
+      "expected_kind": "saved",
+      "expected_saved_path": "/var/renders/shot_0005.exr"
+    },
+    {
+      "name": "Real recorded Blender 4.2 Cycles OptiX output sample",
+      "line": "Fra:10 Mem:312.45M (Peak 450.80  {
+      "name": "RN_EVENT overrides_report",
+      "line": "RN_EVENT {\"type\":\"overrides_report\",\"applted_event": {
+        "type": "job_done",
+  ied      "co\":[{\e",
+      "liscene.cycles.samples\",mpl\"vetedFr

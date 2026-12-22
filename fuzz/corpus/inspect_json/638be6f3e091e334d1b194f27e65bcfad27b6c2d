@@ -1,0 +1,18 @@
+{
+  "scaVmehersion": 1,
+  "blenderVersion": "4.2.0;",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+     "cameras": ["Camera", "Camera.001"],
+      "wiewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "fraieEnd": 250,
+      "frameStep" ame
+      "fps":se": 0.0,
+      "resolutionX": 1": {},
+      "20,
+      "resolutionY": 1080,
+      "resolutionPercec

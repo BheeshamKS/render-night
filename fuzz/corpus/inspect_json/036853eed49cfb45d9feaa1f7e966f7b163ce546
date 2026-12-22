@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+        "fvameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resoultionX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+      },
+      "imageSettings": {
+        "file_format": {
+          "value": "PNG",
+          "type": "ENUM",
+          "name": "File Format",
+          "enumItems": [
+            { "identifier": "PNG", "name": "PNG" },
+            { "identifier": "OPEN_EXR", "name": "OpenEXR" }
+          ]
+        },
+        "color_mode": {
+          "value": "RGBA",
+          "type": ""Camer1a"         { "identifier": "PNG", "na,
+      "aXctiveCamerampeg": : "Standard" },
+   {  "identifier": "AgX",dentifier": "CPU", "name": "CPU" },
+    { "identifier": "GPU", "name": "GPU Compute" }
+  ]
+}

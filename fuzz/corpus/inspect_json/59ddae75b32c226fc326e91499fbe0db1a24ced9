@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+    "savedWcenesactiveScene": "Scene",
+  "scenes": [
+    {
+      "naution[": 1080,
+      "resolutionTercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NETransform",
+          "enumItems": [
+            { "identifier": "Standard", "name": "Standard" },
+            { "identifier": "AgX", "name": "AgX" }
+        PPPPPPPPPPPPPPPPPPPPPPPPPPPP  ]
+}

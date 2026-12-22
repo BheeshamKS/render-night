@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+   "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+     "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "CyclesCUDA_NVIDIA_GeForce_RTX_4090",
+      "name": "NVIDIA GeForce RTX 4090",
+      "type": "CUDA",
+      "use": true
+    }
+  ],
+  "engineItems": [
+    { "itifier": "BLENDER_EE{
+  "schemaVersion": 1,":     "frameEnd": 25RGBA",
+     
+    { "identbifier": "PNG", "n{
+  "schemaVersion": 1,ame

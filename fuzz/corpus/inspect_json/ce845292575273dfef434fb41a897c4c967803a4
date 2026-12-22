@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Smera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLaye3s": ["ViewLayer"],
+      "frameStart": 1,
+      "fralesDevices": [
+    {
+      "id": "CUDA_NVIDIA_GeForce_RTX_8180",
+      "name": "NVIDIA GeForce RTX 4090",
+      "type": "CUDA",
+      "use": true
+    }
+  ],
+  "engineItems": [
+    { "identifier": "CYCLES", "name": "Cycles" },
+    { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+  ],
+  "formatItems": [
+    { "identifier": "PNG", "name": "PNG" },
+    { "identifier": "OPEN_EXR", "name": "OpenEXR" }
+  ],
+  "codecItems": [],
+  "viewTransformItems": [
+    { "identifier": "Standard", "name": "Standard" },
+    { "identifier": "AgX", "name": "AgX" }
+  ],
+  "lookItems": [
+    { "identifier": "None", "name": "None" }
+  ],
+  "deviceItems": [
+    { "identifier": "CPU", "name": "CPU" },
+    { "identifier": "GPU", "name": "GPU Compute" }
+  ]
+}

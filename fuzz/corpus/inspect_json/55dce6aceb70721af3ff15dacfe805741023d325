@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "viewSettingstaciveCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameS,ep": 1,
+      "fps": 20,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY"  "value": "//render/{project}/{scene}_{camera}_####.p": {
+        "file_format": {
+  "sche{
+          "value": "PNG",
+          "typUN E"e:"M",
+      maVersion": 1 ,
+  "blende   "n

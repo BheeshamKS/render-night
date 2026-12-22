@@ -1,0 +1,24 @@
+# Arch build environment for makepkg.
+# CI copies the checkout inside and runs makepkg as an unprivileged user,
+# because makepkg refuses to run as root.
+FROM archlinux:latest
+
+RUN pacman -Syu --noconfirm --needed \
+    base-devel \
+    rust \
+    cargo \
+    cmake \
+    ninja \
+    git \
+    zstd \
+    libx11 \
+    libxext \
+    libxcursor \
+    libxi \
+    libxrandr \
+    libxinerama \
+    libgl \
+    alsa-lib \
+    && rm -rf /var/cache/pacman/pkg/*
+
+WORKDIR /work

@@ -1,0 +1,7 @@
+{
+  "schemaVersioras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],    "device": {
+      " "     "value": "GPU",
+      " }
+  ]
+}

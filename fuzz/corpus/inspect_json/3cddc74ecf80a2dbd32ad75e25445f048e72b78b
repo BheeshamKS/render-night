@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "",
+          "tye": "File Format",
+          "enumItems": [
+            { "identifier": "PNG", "name": "PNG" },
+      { "identifier": "BLENDER_EEVCompute" }
+  ]
+}

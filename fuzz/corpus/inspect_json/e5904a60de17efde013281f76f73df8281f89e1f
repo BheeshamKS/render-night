@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "blender": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+    "resolutionX"    : 1920 p  "enumItems"e: [": "CYCLE0S", "name":

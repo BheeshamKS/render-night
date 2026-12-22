@@ -1,0 +1,5 @@
+{
+  "schemaVee": "/path",
+      "cameras": ["Camer2a", "Camera.001"],
+      "vieframeEnd": 250,
+      "frameStep": 

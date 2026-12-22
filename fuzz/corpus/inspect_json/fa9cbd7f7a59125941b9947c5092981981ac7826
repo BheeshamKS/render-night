@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.nd",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+    "nm  ae": "Scene",
+       "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 
+ ,1008     "resolutionPercentage": 100,
+      "render": {
+        "engientifier": "GPU", "name": "GPU Compute" }
+  ]
+}

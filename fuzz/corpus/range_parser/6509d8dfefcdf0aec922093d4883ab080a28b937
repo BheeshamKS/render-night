@@ -1,0 +1,66 @@
+{
+  "valid_cases": [
+    {
+      "name": "dedupes overlapping ranges (spec case: 50-200, 200-300)",
+      "input": "50-200, 200-300",
+      "expected_count": 251,
+      "expected_first": 50,
+      "expected_la00,
+        201,
+        300
+     121,
+        123
+      ]
+    },
+    {
+      "name": "handles reve      "expected_is_continuous": true
+    },
+    {
+      "mode": "simple",
+      "config": {
+        "mode": "simple",
+        "simple": {
+          "start": 1,
+          "end": 10,
+          "step": 2
+        }
+      },
+      "scene_defaults": {
+        "start": 1,
+        "end": 250,
+        "step": 1
+      },
+      "expected_frames": [
+        1,
+        3,
+        5,
+        7,
+        9
+      },
+      "scene_defaults": {
+        "start": 1,
+        "end": 250,
+        "step": 1
+      },
+      "expected_frames": [
+        42
+      ],
+      "expected_total_count": 1,
+      "expected_is_continuous": true
+    }
+  ],
+  "video_validation_cases": [
+    {
+      "forPEG",
+      "is_video": true,
+      "frames": [
+        4nuous": true,
+      "total_count": 1,
+      "expecte 10
+      ],
+      "is_continuous": false,
+      "total_count": 3,
+      "expected_valid": true
+    }
+  ]
+}

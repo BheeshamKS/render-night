@@ -1,0 +1,35 @@
+# Render Night Diagnostic Report (v0.1.0-alpha.7)
+
+*Generated: 2026-12-22T04:50:07.402583857+00:00*
+
+- Session: **Wayland (XWayland available)**
+
+## 1. Blender Installations
+- **Blender 5.3.1** (Default): `/usr/bin/blender` [Version: 5.3.1, Source: System]
+
+## 2. Bundled Python Scripts
+- Extracted Scripts Directory: `/home/bheeshamks/.local/share/render-night/0.1.0-alpha.7/scripts`
+- `inspect_blend.py`: Extracted = ✓ Yes, Hash Match = ✓ Yes
+- `render_runner.py`: Extracted = ✓ Yes, Hash Match = ✓ Yes
+
+## 3. File Picker Subsystem
+- Active Primary Tier: **Native File Dialog (rfd / xdg-desktop-portal)**
+- Native Portal (rfd / xdg-desktop-portal): ✓ Available
+- Zenity CLI Picker: ✓ Available
+- Kdialog CLI Picker: ✓ Available
+- Built-in In-App BUI Browser: ✓ Ready (Built-in)
+
+## 4. Audio Subsystem
+- Audio Backend: ALSA via rodio/cpal
+- Audio Device Output: ✓ Available (default)
+- Todung Chime Synthesizer: ✓ Ready (52920 PCM samples ready)
+
+## 5. GPU & Compute Device
+- GPU: **Quadro M5000M** via nvidia-smi
+- VRAM: Used: 1622 MB / Total: 8192 MB
+
+## 6. Output Storage & Filesystem
+- Path: `/mnt/SSD_Storage/Coding/Render-Night`
+- Space: 52.4 GB free / 172.7 GB total
+- Write Permissions: ✓ Writable
+

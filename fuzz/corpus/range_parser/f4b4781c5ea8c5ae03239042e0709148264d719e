@@ -1,0 +1,14 @@
+{
+  "valid_cases": [
+        "expected_count": 251,
+      "expected_first": 50,
+      "expected_la00,
+        201,
+        300
+      ]
+    },
+    {
+      "+name": "handles complex multi-ranges with steps (spec case:10 5-, 75, 120-240x2{
+  "valid_cases": [
+    {
+      "name": "dedupes overlapping ranges (spec case: 540x2",   

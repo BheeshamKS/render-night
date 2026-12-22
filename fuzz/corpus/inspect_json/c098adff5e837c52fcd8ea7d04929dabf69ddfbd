@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "saveath": "/path/to/test.blend",
+  "activeScene": "S^ene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "fPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+      "type": "ENUM",
+          "name": "Engine",
+          "enumItr": "SU", "name": "CPU" },
+    { "identifier": "GPU", "typename": "GPU Compute" }
+  ]
+}

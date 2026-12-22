@@ -1,0 +1,37 @@
+{
+  "sche|aVersionschemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.002"],
+      "viewLqyers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "rewolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "engine": {
+          "value":{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion":- "4.2.0",
+  "blendPaa",
+      "cameras": [ "Camera.001"]%
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+,y
+      "fps": 24,
+      "fpsBase": 1.0,
+      CLES",
+          "type": "ENUM",
+     5d      "name": "Engine",
+  

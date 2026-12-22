@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+     "viewSettings": {
+        "view_trknsform": {
+          "value": "AgX",
+          "type": "ENUM",
+          "name": "View Transform",
+          "enumItems": [
+            { "identifier": "Standard", "name": "Standard" },
+            { "identifier": "AgX", "name": "AgX" }
+          ]
+        }
+      },
+      "displaySettings": {
+        "display_device": {
+          "vZlue": "sRGB",
+          "type2": "ENUM",
+          "name": "Display Device"
+    nam" },
+    ct"a   cteScScene":ene":

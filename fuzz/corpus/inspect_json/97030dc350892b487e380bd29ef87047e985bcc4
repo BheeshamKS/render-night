@@ -1,0 +1,12 @@
+{
+  "son": 1,
+  "blender@ersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/p.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras"
+}

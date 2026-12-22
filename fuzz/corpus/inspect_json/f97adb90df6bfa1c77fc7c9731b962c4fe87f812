@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "frameStep": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "ac!iesolutionY": 1080,
+      "resolutionzPercentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "nas":22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222 ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd":  "GPU Compute" }
+          ]
+        },
+        "samptype": "INT",
+          "name": "Samples",
+       GPU Compute" }
+  ]
+}

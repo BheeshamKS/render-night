@@ -1,0 +1,16 @@
+{
+  "schemaion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart" 1.0,
+      "resolutionX":z1920,
+      "reslutionY": 1080,
+      "resolutionPercentage": 100,
+     Y": 1080,
+      "resolutionPercec

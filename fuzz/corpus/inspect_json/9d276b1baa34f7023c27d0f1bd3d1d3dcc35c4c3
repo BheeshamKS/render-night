@@ -1,0 +1,7 @@
+{
+  "schemndPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "namsavedWithVersionas": ["Camera", "Camera.001"],
+      "viewLayers"

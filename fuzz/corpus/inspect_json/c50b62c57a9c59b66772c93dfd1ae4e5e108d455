@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "CamLayer"],
+      "frameStart": 1,
+      "framion": "4.2.0",
+  "savedWithVersionblendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "CamLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep":{
+  "scaVmehersioolutionX": 1920,
+    "resolutionPerceconX": 192, 
+0     "resolutionY": 1080,
+      "resolutionPercentage"/: 100,engine": {
+   PNG", "name": "PNG" },
+            { "id  "file_format"e" }
+  ]
+}

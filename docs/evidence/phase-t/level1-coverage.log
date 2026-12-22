@@ -1,0 +1,17 @@
+=== coverage ===
+rn-core/src/render/stdout_parser.rs                  140                31    77.86%          22                 2    90.91%         139                31    77.70%           0                 0         -
+rn-core/src/render/supervisor.rs                     544               178    67.28%          35                16    54.29%         581               182    68.67%           0                 0         -
+rn-core/src/schemas/cli.rs                            21                21     0.00%           2                 2     0.00%          33                33     0.00%           0                 0         -
+rn-core/src/schemas/inspect.rs                        18                 0   100.00%           6                 0   100.00%          18                 0   100.00%           0                 0         -
+rn-core/src/schemas/override_schema.rs                19                10    47.37%           5                 2    60.00%          25                16    36.00%           0                 0         -
+rn-core/src/schemas/queue_state.rs                    59                 0   100.00%          11                 0   100.00%          68                 0   100.00%           0                 0         -
+rn-core/src/sound/sound_player.rs                    129                12    90.70%          13                 1    92.31%          98                 7    92.86%           0                 0         -
+rn-mock-blender/src/args.rs                          233                73    68.67%          12                 5    58.33%         171                51    70.18%           0                 0         -
+rn-mock-blender/src/fixtures.rs                      235                 2    99.15%           2                 0   100.00%         116                 1    99.14%           0                 0         -
+rn-mock-blender/src/inspector.rs                     126                15    88.10%          10                 1    90.00%         114                13    88.60%           0                 0         -
+rn-mock-blender/src/main.rs                           58                16    72.41%           2                 0   100.00%          54                13    75.93%           0                 0         -
+rn-mock-blender/src/runner.rs                        517                99    80.85%          16                 3    81.25%         386                67    82.64%           0                 0         -
+rn-mock-blender/src/scenarios.rs                     193                38    80.31%           9                 1    88.89%         160                22    86.25%           0                 0         -
+rn-spike/src/main.rs                                 379               379     0.00%          14                14     0.00%         338               338     0.00%           0                 0         -
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+TOTAL                                              13779              5364    61.07%        1177               486    58.71%       15434              5775    62.58%           0                 0         -

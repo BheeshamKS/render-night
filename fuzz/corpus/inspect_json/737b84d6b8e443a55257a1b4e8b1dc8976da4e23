@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "ac!iveCamera": "Ca",
+      "cameras": ["Camera", "Camera.002"],
+          "resolutionY": 1080,
+      "rTsolutionPercentage": 100,
+      "render": {
+        "engie": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filepath": {
+          "value": "//render/{project}/{scene}_{camera}_####.png",
+          "type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imageSettings":{
+  "s\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\engineItems\frameStepblendP\\\\\\engineItems\frameStepblendPath\\\\\\\\\\\\\\rsion": "4.2.ath\\\\\\\\\\\\ {
+        "file_form\at": e":fier\"rsio: n

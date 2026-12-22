@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "bnendPath": "nd",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers"   {
+      "name": "Scene",
+      "activeCamera": "Camera",
+  e{     },
+        "samples": {
+  

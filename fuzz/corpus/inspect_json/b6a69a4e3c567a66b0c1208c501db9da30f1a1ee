@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+    "render": {
+        "engine": {
+          "value": "CRI=NG",
+          "name": "File Path"
+        }
+      },
+      "imageSettings": {
+        "file_format": {
+          "type": "INT",
+          "name": "Samples",
+          "min": 0,
+          "max": 100000
+        }
+      },
+      "ewSetting",
+          "name": "View Transform",
+          "enumItems": [
+            {        "type": "ENUM",
+          "name": "Dentifier": "GPU", "name": "GPU Compute" }
+  ]
+}

@@ -7,7 +7,7 @@ use tracing::{debug, info};
 
 pub struct SleepBlockerManager {
     ref_count: Arc<AtomicUsize>,
-    awake_handle: Arc<Mutex<Option<keepawake::AwakeHandle>>>,
+    awake_handle: Arc<Mutex<Option<keepawake::KeepAwake>>>,
 }
 
 impl Default for SleepBlockerManager {
@@ -58,7 +58,7 @@ impl SleepBlockerManager {
 
 pub struct ReleaseGuard {
     ref_count: Arc<AtomicUsize>,
-    awake_handle: Arc<Mutex<Option<keepawake::AwakeHandle>>>,
+    awake_handle: Arc<Mutex<Option<keepawake::KeepAwake>>>,
 }
 
 impl Drop for ReleaseGuard {

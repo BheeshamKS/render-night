@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "blenderVertiveScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Cama",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["Layer"],
+      "frameStart"  "resolutionX": 1920,
+      "resolutionYdefault": 1080,
+      "   },
+        "sam"GPU Compute" }
+  ]
+}

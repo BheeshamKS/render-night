@@ -1,0 +1,132 @@
+{
+  "single_line_samples": [
+    {
+      "name": "Cyclnder_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "nsamples", "value"e": "Cycles render line  "line": "Saved: \"/path/to/render_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "nsamples", "value": 256 RN_EVENT{
+  "single_10a`d SamplRN_EVENT{
+  "single_}],
+        
+    {
+      "name": "Cycles render line  "line": "Saved: \"/path/to/render_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "e1xpected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "nsamples", "value"e": "Cycles render line  "line": "Saved: \"/path/to/render_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "expected_saved_path": "/tophat//render_0002.png"
+    },
+    {
+      "nsamples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee.bloom", "reason": "Deprecated in Blender 4.2" }]
+      }
+    },
+    {
+      ,
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0005.exr",
+      "expected_kind": "saved",
+      "expected_saved_path": "/var/renders/shot_0005.exr"
+    },
+    lender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {hot_0005.exr",
+      "expected_kind": "saved",
+      "expected_saved_path"},
+    {
+      "name": "Single-quoted Saved line",
+      "li: "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "e1xpected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "nsamples", "value"e": "Cycles render line  "line": "Saved: \"/path/to/render_0001.png\"",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0001.png"
+    },
+    {
+      "name": "Single- "Cycles renderne": "Saved: '/path/to/render_0003.png'",
+      "expected_kind": "saved",
+      "expected_saved_path": "/path/to/render_0002.png"
+    },
+    {
+      "nsamples", "value": 256 }],
+        "skipped": [{ "rnaPath": "scene.eevee    {
+      ,
+    {
+      "name": "Unquoted Saved line",
+      "line": "Saved: /var/renders/shot_0005.exr",
+      "r"
+    },
+    lender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {hot_0005.exr",
+      "expected_kind": "saved"
+      "line": "R_NEVENT {\"type\":\"job_done\",\"completedFrames\":10,\"failedFrames\":0,\"durationSeconds "progress",
+      "expected_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Time, Remaining, and Samples",
+      "lin: "/var/re0a`d Snders/shot_0005.exr"
+    },
+    lender 4.2" }]
+      }
+    },
+    {
+      "name": "RN_EVENT job_done",
+      "line": "R_NEVENT {\"type\":\"job_done\",\"completedFrames\":10,\"failedFrames\":0,\"durationSeconds "progress",
+      "expected_samples": [
+    {
+      "name": "Cycles render line with Fra, Mem, Time, Remaining, and Samples",
+      "line": "Fra:1 Mem:24.50M (Peak 25.10M) | Time:0les sample alternative format (Sample x/y)",
+      "line": "Fra:4  \":42.5}",
+      "expected_kind": "event",
+      "expected_event": {
+        "type": "job_done",
+        "comepletedFrames": 73,
+        "failedFrames": 0,
+        "durationSeconds": 42.5
+      }
+    },
+    {
+      "  "    build commit time: 06ple:190s",
+   

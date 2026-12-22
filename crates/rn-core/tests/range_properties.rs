@@ -64,3 +64,24 @@ proptest! {
         let _ = parse_custom_range(&s);
     }
 }
+
+// Regression for a cargo-fuzz crash: "0000-00000000800000" expanded to eight
+// million frames and allocated them all.
+#[test]
+fn huge_expansion_is_rejected() {
+    use rn_core::ranges::frame_range::{parse_custom_range, RangeParseError, MAX_CUSTOM_FRAMES};
+    assert!(matches!(
+        parse_custom_range("0000-00000000800000"),
+        Err(RangeParseError::TooManyFrames)
+    ));
+    assert!(matches!(
+        parse_custom_range(&format!("1-{}", MAX_CUSTOM_FRAMES + 1)),
+        Err(RangeParseError::TooManyFrames)
+    ));
+    assert_eq!(
+        parse_custom_range(&format!("1-{}", MAX_CUSTOM_FRAMES))
+            .unwrap()
+            .len(),
+        MAX_CUSTOM_FRAMES
+    );
+}

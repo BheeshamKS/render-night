@@ -1,0 +1,10 @@
+{
+  "scaVendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "actmera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers"ewLa@"],
+rameStart":      "resolutionPercec

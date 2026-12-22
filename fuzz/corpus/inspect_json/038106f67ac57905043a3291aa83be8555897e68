@@ -1,0 +1,10 @@
+{
+  "schemaVerlendPath" :"/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+          "cameras": ["Camera", "Camera.Engine",
+          "enumItemES", "na.2-0",
+  "savedWithVersionctiveScene":        ]
+}

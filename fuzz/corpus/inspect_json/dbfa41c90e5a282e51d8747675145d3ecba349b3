@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "nameCamera": "Ca,mera",
+      "#ameras": ["1"],
+      "viewLayers"          { "identifier": "CYCL/path/to	ier": "BLEN "cycles": {
+        "device": {
+     

@@ -1,0 +1,10 @@
+{
+  "sion": "4.2.0",
+  "blendPAath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "S]ene",
+     "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart":  !]}

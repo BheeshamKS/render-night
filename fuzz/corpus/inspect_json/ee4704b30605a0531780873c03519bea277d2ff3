@@ -1,0 +1,16 @@
+{
+  "schenAmersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbath": "/path/to/test.blen'd",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers":777777777777777777777777777777bbbbbbbath": "/path/to/test.blend"  
+ ,"  "fps": 24,
+er": "GPU", "name": "GPU Compute" }
+  ]
+}

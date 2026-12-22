@@ -1,0 +1,1 @@
+{"jobs": [{"id": "eevee", "blendPath": "/mnt/SSD_Storage/Coding/Render-Night/tests/fixtures/eevee-basic.blend", "range": {"start": 1, "end": 1, "step": 1}, "outputPattern": "target/manual-verify/eevee/frame_####.png"}]}

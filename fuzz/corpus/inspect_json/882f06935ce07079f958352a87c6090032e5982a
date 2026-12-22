@@ -1,0 +1,18 @@
+{
+  "blexderVersion": {
+  "schemaVersirsion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scehe",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": fa250,
+      "frameactiveS,eneStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolution       "enumA

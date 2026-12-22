@@ -1,0 +1,13 @@
+{
+  "single_line_samples": [
+    {
+      "nam
+        "Saved: \"/re    le 64/128",
+        "Fra:2 Mem:15.80M (Peak 25.10M) | Time:00:00.10 | Remaining:00:00.00 | Sample 128/128",
+        "Saved: \"/renders/scene_0002.png\"",
+        "RN_EVENT {\"type\":\"frame_done\",\"frame\":2,\"scene\":\"Sceeeene_004.2.0",
+      "expected_major": 4,
+      "expect
+    }
+  ]
+}

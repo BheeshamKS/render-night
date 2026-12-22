@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "rsion": "4.2.0",
+  "blendPath": "/path",
+      "cameras": ["C+amer2a", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 10      "file_format": {
+            "type": "ENUM",
+          "name}
+  ]
+}

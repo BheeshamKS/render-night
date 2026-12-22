@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "blenderV:rsion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+  {
+  "schemaVersion": 
+ 1, "blenderVersion": "4.2est.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "at": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+     RerVersion": "4.2o"en.0 

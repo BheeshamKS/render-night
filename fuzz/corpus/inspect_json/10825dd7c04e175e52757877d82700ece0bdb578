@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blcene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+     "cameras": ["Camera", "Camera.000"],
+      "viewLayers": ["ViewLayer"],
+      "frameStaDDDDDDDDDDDDDDDDDDDDDDDX": 1920,
+      "resolutionY": 1080,
+      "resolutionPercentage": 100,
+      "render": {
+        "efgine": {
+          "value": "CYCLES",
+          "type": "ENUM",
+          "name": "Engine",
+          "enumItems": [
+            { "identifier": "CYCLES", "name": "Cycles" },
+            { "identifier": "BLENDER_EEVEE_NEXT", "name": "EEVEE" }
+          ]
+        },
+        "filep\th": {
+          "value": "//render/{project}/{scen*e}
+      },
+     },
+ "identifier": "GPU", "name": "GPU Compute" }
+  ]
+}

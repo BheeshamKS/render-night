@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blend1ath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["Viyer"],
+      "frameStart"						   ]
+        },
+        "filepath": {
+          "value": "//render/{phh    "cameroject}/{sce.e}_{camera}_####.png",
+          {
+  "It"type": "STRING",
+          "name": "File Path"
+        }
+      },
+      "imagesettings": {
+        "file_format": {
+  "name": "File Path"
+        }
+      "enumIt		em	s": [
+           			

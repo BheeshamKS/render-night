@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 0,
+  "blenderVeVersion": "3.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScEne": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras"
+      "frameStart": 1,
+      "frameEnd": 25U", "name": "GPU Compute" }
+  ]
+}

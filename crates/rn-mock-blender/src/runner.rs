@@ -38,6 +38,14 @@ pub struct ControlCommand {
     pub command: String,
 }
 
+const MOCK_PNG_DATA: &[u8] = &[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0x64, 0xF8, 0xCF, 0x50,
+    0x0F, 0x00, 0x03, 0x86, 0x01, 0x80, 0x5A, 0x34, 0x7D, 0x6B, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+
 pub fn execute_render_runner(
     payload_path: &Path,
     scenario_override: Option<MockScenario>,
@@ -189,6 +197,62 @@ pub fn execute_render_runner(
         })
     );
 
+    // A frame error: Blender prints "Error:", writes no file and exits 0.
+    if scenario == MockScenario::FrameError {
+        let message = "Error: Cannot write file (simulated frame error)".to_string();
+        eprintln!("{message}");
+        for f in &frames {
+            println!(
+                "RN_EVENT {}",
+                json!({"type": "frame_error", "frame": f, "message": message})
+            );
+        }
+        println!(
+            "RN_EVENT {}",
+            json!({
+                "type": "job_done",
+                "completedFrames": 0,
+                "failedFrames": frames.len(),
+                "durationSeconds": 0.0
+            })
+        );
+        println!("Blender quit");
+        return Ok(());
+    }
+
+    // Blender 5 parses `{...}` in an output path as its own template expression
+    // and fails every frame with "Unknown variable referenced in template
+    // expression", then exits 0. Reproduce that so CI catches a brace that
+    // reaches Blender unexpanded.
+    if let Some(token) = payload
+        .output_pattern
+        .as_deref()
+        .and_then(unknown_brace_token)
+    {
+        let pattern = payload.output_pattern.clone().unwrap_or_default();
+        let message = format!("Unknown variable referenced in template expression '{token}'");
+        eprintln!("Error: Parse errors in path '{pattern}': {message}");
+        println!(
+            "RN_EVENT {}",
+            json!({
+                "type": "frame_error",
+                "frame": frames[0],
+                "message": message
+            })
+        );
+        println!(
+            "RN_EVENT {}",
+            json!({
+                "type": "job_done",
+                "completedFrames": 0,
+                "failedFrames": frames.len(),
+                "durationSeconds": 0.0
+            })
+        );
+        println!("Blender quit");
+        return Ok(());
+    }
+
     let t_start = Instant::now();
     let mut completed_count = 0;
     let failed_count = 0;
@@ -275,6 +339,25 @@ pub fn execute_render_runner(
             })
         );
 
+        // Stress the native stdout parser: a flood of non-metric noise first.
+        if scenario == MockScenario::HugeStdout && idx == 0 {
+            let lines: usize = std::env::var("RN_MOCK_NOISE_LINES")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(100_000);
+            for n in 0..lines {
+                println!("noise {n}: Fra: not a frame | Mem: ? | Time: ?? | Sample ?/?");
+            }
+        }
+        // Invalid UTF-8 must not panic the parser.
+        if scenario == MockScenario::NonUtf8 && idx == 0 {
+            use std::io::Write;
+            let out = std::io::stdout();
+            let mut lock = out.lock();
+            let _ = lock.write_all(b"Fra:1 \xff\xfe invalid \x80 bytes\n");
+            let _ = lock.flush();
+        }
+
         // Native Blender Progress
         println!(
             "Fra:{f} Mem:14.25M (Peak 25.10M) | Time:00:00.05 | Remaining:00:00.10 | Sample 64/128"
@@ -294,12 +377,27 @@ pub fn execute_render_runner(
             payload.output_pattern.as_deref(),
             payload.output_dir.as_deref(),
             f,
+            payload
+                .blend_path
+                .as_deref()
+                .map(std::path::Path::new)
+                .and_then(|p| p.parent()),
         );
 
         if let Some(parent) = saved_path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let _ = fs::write(&saved_path, b"MOCK_IMAGE_DATA");
+        let img_bytes = if saved_path.to_string_lossy().ends_with(".png") {
+            MOCK_PNG_DATA
+        } else {
+            b"MOCK_IMAGE_DATA"
+        };
+        // A real Blender fails the frame when it cannot write the output.
+        // The mock must do the same or a broken output path looks like success.
+        if let Err(e) = fs::write(&saved_path, img_bytes) {
+            eprintln!("Error: Could not write: {} ({e})", saved_path.display());
+            return Err(1);
+        }
 
         println!("Saved: \"{}\"", saved_path.display());
         println!(
@@ -364,11 +462,24 @@ pub fn execute_direct_render(args: &BlenderArgs, scenario: MockScenario) -> Resu
         }
         println!("Fra:{f} Mem:15.80M (Peak 25.10M) | Time:00:00.10 | Remaining:00:00.00 | Sample 128/128");
 
-        let saved = compute_saved_path(args.output_pattern.as_deref(), None, f);
+        let saved = compute_saved_path(
+            args.output_pattern.as_deref(),
+            None,
+            f,
+            args.blend_file
+                .as_deref()
+                .map(std::path::Path::new)
+                .and_then(|p| p.parent()),
+        );
         if let Some(p) = saved.parent() {
             let _ = fs::create_dir_all(p);
         }
-        let _ = fs::write(&saved, b"MOCK_IMAGE_DATA");
+        let img_bytes = if saved.to_string_lossy().ends_with(".png") {
+            MOCK_PNG_DATA
+        } else {
+            b"MOCK_IMAGE_DATA"
+        };
+        let _ = fs::write(&saved, img_bytes);
         println!("Saved: \"{}\"", saved.display());
     }
 
@@ -376,7 +487,21 @@ pub fn execute_direct_render(args: &BlenderArgs, scenario: MockScenario) -> Resu
     Ok(())
 }
 
-fn compute_saved_path(pattern: Option<&str>, output_dir: Option<&str>, frame: i32) -> PathBuf {
+/// The first `{...}` (or stray brace) left in a path, as Blender 5 reports it.
+fn unknown_brace_token(text: &str) -> Option<String> {
+    let start = text.find('{')?;
+    match text[start..].find('}') {
+        Some(rel) => Some(text[start..start + rel + 1].to_string()),
+        None => Some(text[start..].to_string()),
+    }
+}
+
+fn compute_saved_path(
+    pattern: Option<&str>,
+    output_dir: Option<&str>,
+    frame: i32,
+    blend_dir: Option<&std::path::Path>,
+) -> PathBuf {
     let default_file = format!("frame_{:04}.png", frame);
     let mut filename = if let Some(pat) = pattern {
         if pat.contains('#') {
@@ -388,8 +513,9 @@ fn compute_saved_path(pattern: Option<&str>, output_dir: Option<&str>, frame: i3
         default_file
     };
 
-    // Blender uses // to denote relative paths
-    if filename.starts_with("//") {
+    // Blender resolves // and plain relative paths against the .blend folder.
+    let relative_to_blend = filename.starts_with("//");
+    if relative_to_blend {
         filename = filename[2..].to_string();
     }
 
@@ -397,7 +523,19 @@ fn compute_saved_path(pattern: Option<&str>, output_dir: Option<&str>, frame: i3
     if p.is_absolute() {
         p
     } else if let Some(dir) = output_dir {
+        let dir = match dir.strip_prefix("//") {
+            Some(rest) => match blend_dir {
+                Some(base) => base.join(rest).to_string_lossy().to_string(),
+                None => rest.to_string(),
+            },
+            None => dir.to_string(),
+        };
         PathBuf::from(dir).join(filename)
+    } else if relative_to_blend {
+        if let Some(dir) = blend_dir {
+            return dir.join(filename);
+        }
+        PathBuf::from(filename)
     } else {
         std::env::current_dir()
             .unwrap_or_else(|_| PathBuf::from("."))
@@ -513,6 +651,33 @@ mod tests {
 
         let res_cpu = execute_render_runner(&payload_path_cpu, Some(MockScenario::GpuOom));
         assert!(res_cpu.is_ok());
+    }
+
+    #[test]
+    fn test_unexpanded_token_fails_like_blender_5() {
+        let dir = tempdir().unwrap();
+        let payload_path = dir.path().join("payload.json");
+        let payload = json!({
+            "frames": [1, 2, 3],
+            "scene": "Scene",
+            "camera": "Camera",
+            "outputPattern": "//{scene}_{camera}_####.png",
+        });
+        fs::write(&payload_path, payload.to_string()).unwrap();
+
+        // Blender 5 prints the error and exits 0, so the mock must succeed.
+        let res = execute_render_runner(&payload_path, Some(MockScenario::Normal));
+        assert!(res.is_ok());
+        assert!(!dir.path().join("Scene_Camera_0001.png").exists());
+    }
+
+    #[test]
+    fn test_unknown_brace_token() {
+        assert_eq!(
+            unknown_brace_token("//{scene}_####.png"),
+            Some("{scene}".to_string())
+        );
+        assert_eq!(unknown_brace_token("//shot_####.png"), None);
     }
 
     #[test]

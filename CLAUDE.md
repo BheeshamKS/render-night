@@ -17,7 +17,25 @@ QUALITY & RUST GATES
 - State assumptions at the end of each phase.
 - Unit tests for the range parser and stdout parser; use crates/rn-mock-blender for anything that would need a real render.
 
+BUILD DISK BUDGET
+- Run `tools/disk-guard.sh` before and after every long job (full test, fuzz, coverage, packaging). It fails under 15 GB free or when `target/` is over 12 GB.
+- Keep coverage, fuzz and soak builds in CI/nightly. If they must run locally: `cargo llvm-cov clean --workspace` after coverage and `rm -rf fuzz/target` after fuzzing.
+- `cargo sweep --time 3` for stale artifacts; `cargo clean -p <crate>` after a large change.
+- One build directory for all worktrees: `export CARGO_TARGET_DIR="$HOME/.cache/cargo-target/render-night"`. Do not create a second worktree or checkout without saying so.
+- Do not raise the debug level or split integration tests back into one file per test without a measured reason. Details in `docs/disk-usage.md`.
+
 GIT RULES
 - Local repo config: user.name "BheeshamKS", user.email "bheeshamkumarsajnani3@gmail.com". Never use any other author. No Co-authored-by trailers.
 - Branch `rust-rewrite`. After EACH completed feature (not each phase): run tests, then git add, commit with a Conventional Commit message (feat(queue): ..., fix(runner): ...) and git push. Never force-push.
 - Tag v0.1.0-alpha.N when I ask for a release.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

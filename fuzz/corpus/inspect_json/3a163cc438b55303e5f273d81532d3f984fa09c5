@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "nranderVersion": "4.(2.0",
+  "savedWithVeendPath": "/path/to/tesv.blend",
+  "activeScene": "Scene",
+  "scenes"	 [
+    {
+      "name": "Scene",
+      "activeCamera": "CamsBa{s

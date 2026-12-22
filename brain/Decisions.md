@@ -1,0 +1,36 @@
+# Decisions
+
+- 2026-11-11: Legacy TypeScript/Electron app launched as `0.1.0-alpha.1` through `alpha.6`; superseded by the Rust rewrite.
+- 2026-11-22: Go with Rust + BUI (`blenderui` 0.5.1) after Phase R0 spike; direct RGBA blit measured ~1465 FPS at 1080p; idle CPU 0.0%. (Phase R0)
+- 2026-11-22: Port all non-UI core logic to `rn-core`; keep CLI (`rn-cli`) and GUI (`rn-app` via BUI) thin consumers of typed events. (Phase R1)
+- 2026-11-22: No Node.js or Electron; tests use native `rn-mock-blender`. (Phase R1)
+- 2026-11-23: License is GPL-3.0-or-later because BUI is GPL and contains Blender code.
+- 2026-11-23: Overrides stay a diff against file defaults (`{rnaPath: value}`); Reset removes the key.
+- 2026-11-23: Blender stdout is parsed natively; runner emits only `RN_EVENT <json>` structured lines.
+- 2026-11-23: Pre-flight is never-block by default with only 3 hard blocks (missing Blender, missing blend, zero frames).
+- 2026-11-23: Post-actions are disarmed on crash, restore, resume or cancellation; 60 s cancel countdown.
+- 2026-11-23: GUI never opens Blender's UI and never modifies or saves `.blend` files.
+- 2026-11-27: Verification registry honesty reset: VERIFIED needs a committed artifact or CI URL; otherwise LOCAL-ONLY or UNVERIFIED. (Phase H)
+- 2026-11-29: No enforced window minimum size: BUI 0.5.1 breaks Windows resize; layout made resilient instead.
+- 2026-11-29: Drawer summary prefers overrides over inspected values; `apply_inspect_result` may only set Pending before a job starts.
+- 2026-12-10: Error log kept at `line-tables-only` and auto-deps at `debug = false`; integration tests merged into one binary per crate to save disk (`docs/disk-usage.md`).
+- 2026-12-10: One build directory for all worktrees: `CARGO_TARGET_DIR="$HOME/.cache/cargo-target/render-night"`; `tools/disk-guard.sh` before/after long jobs.
+- 2026-12-10: Custom ranges over `MAX_CUSTOM_FRAMES` (100 000) are rejected (fuzz finding).
+- 2026-12-10: Automation socket is Unix-only (`#[cfg(unix)]`); harness scripts are mode 755.
+- 2026-12-11: Huge/soak/fuzz runs stay in CI or nightly; local coverage/fuzz cleaned after use.
+- 2026-12-12: Output tokens `{project}`, `{scene}`, `{camera}` are expanded by one function before Blender; unknown `{...}` tokens block pre-flight (`OUTPUT_TOKEN_UNKNOWN`). (Phase F3)
+- 2026-12-12: Exit code 0 with no file is a frame error, not a crash; it is not retried.
+- 2026-12-12: Native file pickers only (portal → zenity → kdialog); no in-app file browser.
+- 2026-12-12: Tools tab shows only tools with a working handler; removed tools are documented in `docs/KNOWN_LIMITATIONS.md`.
+- 2026-12-12: History records every finished job including failed, survives restart, and Clear empties it.
+- 2026-12-12: Arch package builds without LTO because BUI's C library fails to link; build runs with bash and ships only the two binaries.
+- 2026-12-22: Quick Grade prompt pack lives in `docs/quick-grade-prompts.md` (LightCraft-based, replaces the earlier G0–G5 prompts). Reuse LightCraft's MIT OR Apache-2.0 engine crates, keep their license files and notices, and never copy their names, wordmarks or logos. Old G0–G5 prompt text was not in the repo, so no old copy was removed.
+- 2026-12-22: AUR candidate `render-night-bin` stays unpublished with `sha256sums=('SKIP')` until a real `v0.1.0-alpha.7` release asset exists; fill the real checksum from that asset before publishing. Source `packaging/arch/PKGBUILD` keeps `SKIP` because its tarball is generated from `HEAD` at build time by `build-arch-package.sh`.
+- 2026-12-22: The job device badge uses the inspected non-CPU `cyclesDevices` entry and the short form `GPU · <name>` with `NVIDIA ` and `GeForce ` stripped, so it fits a narrow row (`GPU · Quadro M5000M` on the test GPU).
+- 2026-12-22: Visual captures resize to the requested size before capture; the old baselines were all copies of 1280x800. Xvfb uses a 2000x1200 screen plus a matching RandR mode so xdotool can click past x=1279.
+- 2026-12-22: Stage H runs against the real packaged artifact (extract `.deb`/`.pkg.tar.zst`, run AppImage/executable) and checks provenance, doctor, title, add row, real click, rendered frames and PNG validity. Local Arch package run passed; CI packaged-e2e calls the same harness on the `.deb`.
+- 2026-12-22: Audio capture must target the default sink monitor by numeric PipeWire node ID. A source-name target fell back to the noisy analog input; that capture was discarded. The real capture has silence -> to-DUNG burst after completion -> silence.
+- 2026-12-22: Clipping audit covers every reachable dropdown at 1100x700, 1280x800 and 1920x1080; no tooltips exist and the context menu stays unreachable (BUG-11), both marked UNVERIFIED.
+- 2026-12-22: Release notes for the `0.1.0` line live in `docs/release-notes-0.1.0.md`; workspace version and local tag stay `0.1.0-alpha.7`. Tag is local only, not pushed; no GitHub release. AUR `sha256sums` stays `SKIP` until a real release AppImage asset exists.
+- 2026-12-22: `build-arch-package.sh` passes `--force` to `makepkg` so a local rebuild overwrites an older package in `target/arch`. Local build still needs `--nodeps` only because this host uses rustup and lacks pacman `rust`/`cargo`; CI installs the pacman packages.
+- Git rules: author `BheeshamKS <bheeshamkumarsajnani3@gmail.com>`, no Co-authored-by; commit each completed feature on `feat/arch-support-pr`; tag `v0.1.0-alpha.N` only on request.

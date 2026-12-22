@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "[name": "Scene",
+      "ac!iveCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "vAewLayers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+        "[name": "Scene",
+      "ac!iveCamera": "Ca]
+}

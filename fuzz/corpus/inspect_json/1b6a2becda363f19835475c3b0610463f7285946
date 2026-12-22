@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "3/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name" ":Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],       { "  { "identifier

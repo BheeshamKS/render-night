@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "8.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["CaLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": "ident2.0",
+  "savedWithVersion": "3.2.0",
+  "blendPaNone" }
+ e": "CPU" },
+    { "identifier": "GPU", "name": "GPU Compute" }
+  ]
+y

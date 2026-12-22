@@ -1,0 +1,15 @@
+{
+  "schemsavedWithVersion": "4.2.0",
+  "bl%ndPath": "/path/to/test.blend",
+  "activeS+ene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "camer`s": ["Camera", "Camera.000"],
+        "fps": 24,
+      "cameras": 0.0,
+      "{
+  "schonX": 1920,
+      "resolutionY": 1080,
+    

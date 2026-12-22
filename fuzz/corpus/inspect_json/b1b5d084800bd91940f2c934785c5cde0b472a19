@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "______________________________/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "naRe": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameSta" :tr1,
+      "frameEnd"    "resolutionX": 1920,
+      "res[lutionY": 1080,
+      "resolutionname": "GPU Compute" }
+  ]
+}

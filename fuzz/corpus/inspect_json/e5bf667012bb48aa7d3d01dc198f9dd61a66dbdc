@@ -1,0 +1,29 @@
+{
+  "schemaVarsion": 1,
+  "bjenderVersion": "4.t.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "ac!iveCamera": "Camera",
+      "cameras": ["Camera", "Camera.000"],
+      "vaLeiwyers": ["ViewLayer"],
+      "frameStart": 1,
+      "frameEnd": 250,
+      "frameStep": 1,
+      "fps": 24,
+      "fpsBase": 1.0,
+      "resolutionX": 1920,
+      "resolutionY": 1080,
+      "resolutentage": 100,
+      "render": {
+        "engine": {
+          "value": "CYCLES",
+          "type": "ELUM",
+          "name": "Engine",
+          "enumItems": [
+            { "indtiefier": "CYCLES", "name": "Cycles" },
+           { "identifier": "BLENDER_EEVEE_NEXT", "name": PU" },
+    { "identifier": "GPU", "name": "GPU Compute" }
+  ]
+}

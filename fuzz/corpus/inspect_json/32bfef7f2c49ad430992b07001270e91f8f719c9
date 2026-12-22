@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "blenderVersion": "4.2.0",
+  "savedWithVersion": "4.2.0",
+  "blendPath": "/path/to/test.blend",
+  "activeScene": "Scene",
+  "scenes": [
+    {
+      "name": "Scene",
+      "activeCamera": "Camera",
+      "cameras": ["Camera", "Camera.001"],
+      "viewLayers": ["ViewLayer"],
+      "frameStart"
+    }
+  ],
+  "m
+  "deviceItems": [
+    { "identifie ame{
+  "schemaVersion": 1,
+  "blenderVersr"ion": "4.: 2.0"
