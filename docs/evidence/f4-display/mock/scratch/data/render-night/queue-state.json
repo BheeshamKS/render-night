@@ -1,0 +1,1475 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "id": "job_1_1",
+      "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+      "name": "eevee-basic.blend",
+      "status": "done",
+      "range": {
+        "start": 1,
+        "end": 250,
+        "step": 1
+      },
+      "rangeConfig": {
+        "mode": "scene_default"
+      },
+      "renderMissingOnly": false,
+      "failedFrames": [],
+      "overrides": {},
+      "presets": [],
+      "outputDir": "//render/",
+      "outputPattern": "{scene}_{camera}_####.png",
+      "device": "GPU · RTX 4090",
+      "engine": "CYCLES",
+      "createdAt": 1732300000,
+      "progress": 1.0,
+      "lastFrame": 250,
+      "inspect": {
+        "activeScene": "Scene",
+        "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+        "blenderVersion": "4.2.0",
+        "codecItems": [],
+        "cyclesDevices": [
+          {
+            "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+            "name": "NVIDIA GeForce RTX 4090",
+            "type": "CUDA",
+            "use": true
+          }
+        ],
+        "deviceItems": [
+          {
+            "identifier": "CPU",
+            "name": "CPU"
+          },
+          {
+            "identifier": "GPU",
+            "name": "GPU Compute"
+          }
+        ],
+        "engineItems": [
+          {
+            "identifier": "CYCLES",
+            "name": "Cycles"
+          },
+          {
+            "identifier": "BLENDER_EEVEE_NEXT",
+            "name": "EEVEE"
+          }
+        ],
+        "formatItems": [
+          {
+            "identifier": "PNG",
+            "name": "PNG"
+          },
+          {
+            "identifier": "OPEN_EXR",
+            "name": "OpenEXR"
+          }
+        ],
+        "lookItems": [
+          {
+            "identifier": "None",
+            "name": "None"
+          }
+        ],
+        "missingFiles": [],
+        "savedWithVersion": "4.2.0",
+        "scenes": [
+          {
+            "activeCamera": "Camera",
+            "cameras": [
+              "Camera",
+              "Camera.001"
+            ],
+            "cycles": {
+              "device": {
+                "enumItems": [
+                  {
+                    "identifier": "CPU",
+                    "name": "CPU"
+                  },
+                  {
+                    "identifier": "GPU",
+                    "name": "GPU Compute"
+                  }
+                ],
+                "name": "Device",
+                "type": "ENUM",
+                "value": "GPU"
+              },
+              "samples": {
+                "max": 100000.0,
+                "min": 1.0,
+                "name": "Samples",
+                "type": "INT",
+                "value": 128
+              }
+            },
+            "displaySettings": {
+              "display_device": {
+                "name": "Display Device",
+                "type": "ENUM",
+                "value": "sRGB"
+              }
+            },
+            "eevee": {},
+            "ffmpeg": {},
+            "fps": 24.0,
+            "fpsBase": 1.0,
+            "frameEnd": 250,
+            "frameStart": 1,
+            "frameStep": 1,
+            "imageSettings": {
+              "color_mode": {
+                "name": "Color Mode",
+                "type": "ENUM",
+                "value": "RGBA"
+              },
+              "file_format": {
+                "enumItems": [
+                  {
+                    "identifier": "PNG",
+                    "name": "PNG"
+                  },
+                  {
+                    "identifier": "OPEN_EXR",
+                    "name": "OpenEXR"
+                  }
+                ],
+                "name": "File Format",
+                "type": "ENUM",
+                "value": "PNG"
+              }
+            },
+            "name": "Scene",
+            "render": {
+              "engine": {
+                "enumItems": [
+                  {
+                    "identifier": "CYCLES",
+                    "name": "Cycles"
+                  },
+                  {
+                    "identifier": "BLENDER_EEVEE_NEXT",
+                    "name": "EEVEE"
+                  }
+                ],
+                "name": "Engine",
+                "type": "ENUM",
+                "value": "CYCLES"
+              },
+              "filepath": {
+                "name": "File Path",
+                "type": "STRING",
+                "value": "//render/{project}/{scene}_{camera}_####.png"
+              }
+            },
+            "resolutionPercentage": 100.0,
+            "resolutionX": 1920,
+            "resolutionY": 1080,
+            "viewLayers": [
+              "ViewLayer"
+            ],
+            "viewSettings": {
+              "view_transform": {
+                "enumItems": [
+                  {
+                    "identifier": "Standard",
+                    "name": "Standard"
+                  },
+                  {
+                    "identifier": "AgX",
+                    "name": "AgX"
+                  }
+                ],
+                "name": "View Transform",
+                "type": "ENUM",
+                "value": "AgX"
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "viewTransformItems": [
+          {
+            "identifier": "Standard",
+            "name": "Standard"
+          },
+          {
+            "identifier": "AgX",
+            "name": "AgX"
+          }
+        ]
+      },
+      "isBasicMode": false,
+      "ignoreAllWarnings": false,
+      "ignoredWarningCodes": [],
+      "ignoredWarningIds": []
+    },
+    {
+      "id": "job_2_2",
+      "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+      "name": "eevee-basic.blend",
+      "status": "done",
+      "range": {
+        "start": 1,
+        "end": 250,
+        "step": 1
+      },
+      "rangeConfig": {
+        "mode": "scene_default"
+      },
+      "renderMissingOnly": false,
+      "failedFrames": [],
+      "overrides": {},
+      "presets": [],
+      "outputDir": "//render/",
+      "outputPattern": "{scene}_{camera}_####.png",
+      "device": "GPU · RTX 4090",
+      "engine": "CYCLES",
+      "createdAt": 1732300000,
+      "progress": 1.0,
+      "lastFrame": 250,
+      "inspect": {
+        "activeScene": "Scene",
+        "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+        "blenderVersion": "4.2.0",
+        "codecItems": [],
+        "cyclesDevices": [
+          {
+            "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+            "name": "NVIDIA GeForce RTX 4090",
+            "type": "CUDA",
+            "use": true
+          }
+        ],
+        "deviceItems": [
+          {
+            "identifier": "CPU",
+            "name": "CPU"
+          },
+          {
+            "identifier": "GPU",
+            "name": "GPU Compute"
+          }
+        ],
+        "engineItems": [
+          {
+            "identifier": "CYCLES",
+            "name": "Cycles"
+          },
+          {
+            "identifier": "BLENDER_EEVEE_NEXT",
+            "name": "EEVEE"
+          }
+        ],
+        "formatItems": [
+          {
+            "identifier": "PNG",
+            "name": "PNG"
+          },
+          {
+            "identifier": "OPEN_EXR",
+            "name": "OpenEXR"
+          }
+        ],
+        "lookItems": [
+          {
+            "identifier": "None",
+            "name": "None"
+          }
+        ],
+        "missingFiles": [],
+        "savedWithVersion": "4.2.0",
+        "scenes": [
+          {
+            "activeCamera": "Camera",
+            "cameras": [
+              "Camera",
+              "Camera.001"
+            ],
+            "cycles": {
+              "device": {
+                "enumItems": [
+                  {
+                    "identifier": "CPU",
+                    "name": "CPU"
+                  },
+                  {
+                    "identifier": "GPU",
+                    "name": "GPU Compute"
+                  }
+                ],
+                "name": "Device",
+                "type": "ENUM",
+                "value": "GPU"
+              },
+              "samples": {
+                "max": 100000.0,
+                "min": 1.0,
+                "name": "Samples",
+                "type": "INT",
+                "value": 128
+              }
+            },
+            "displaySettings": {
+              "display_device": {
+                "name": "Display Device",
+                "type": "ENUM",
+                "value": "sRGB"
+              }
+            },
+            "eevee": {},
+            "ffmpeg": {},
+            "fps": 24.0,
+            "fpsBase": 1.0,
+            "frameEnd": 250,
+            "frameStart": 1,
+            "frameStep": 1,
+            "imageSettings": {
+              "color_mode": {
+                "name": "Color Mode",
+                "type": "ENUM",
+                "value": "RGBA"
+              },
+              "file_format": {
+                "enumItems": [
+                  {
+                    "identifier": "PNG",
+                    "name": "PNG"
+                  },
+                  {
+                    "identifier": "OPEN_EXR",
+                    "name": "OpenEXR"
+                  }
+                ],
+                "name": "File Format",
+                "type": "ENUM",
+                "value": "PNG"
+              }
+            },
+            "name": "Scene",
+            "render": {
+              "engine": {
+                "enumItems": [
+                  {
+                    "identifier": "CYCLES",
+                    "name": "Cycles"
+                  },
+                  {
+                    "identifier": "BLENDER_EEVEE_NEXT",
+                    "name": "EEVEE"
+                  }
+                ],
+                "name": "Engine",
+                "type": "ENUM",
+                "value": "CYCLES"
+              },
+              "filepath": {
+                "name": "File Path",
+                "type": "STRING",
+                "value": "//render/{project}/{scene}_{camera}_####.png"
+              }
+            },
+            "resolutionPercentage": 100.0,
+            "resolutionX": 1920,
+            "resolutionY": 1080,
+            "viewLayers": [
+              "ViewLayer"
+            ],
+            "viewSettings": {
+              "view_transform": {
+                "enumItems": [
+                  {
+                    "identifier": "Standard",
+                    "name": "Standard"
+                  },
+                  {
+                    "identifier": "AgX",
+                    "name": "AgX"
+                  }
+                ],
+                "name": "View Transform",
+                "type": "ENUM",
+                "value": "AgX"
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "viewTransformItems": [
+          {
+            "identifier": "Standard",
+            "name": "Standard"
+          },
+          {
+            "identifier": "AgX",
+            "name": "AgX"
+          }
+        ]
+      },
+      "isBasicMode": false,
+      "ignoreAllWarnings": false,
+      "ignoredWarningCodes": [],
+      "ignoredWarningIds": []
+    },
+    {
+      "id": "job_3_3",
+      "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+      "name": "eevee-basic.blend",
+      "status": "done",
+      "range": {
+        "start": 1,
+        "end": 250,
+        "step": 1
+      },
+      "rangeConfig": {
+        "mode": "scene_default"
+      },
+      "renderMissingOnly": false,
+      "failedFrames": [],
+      "overrides": {},
+      "presets": [],
+      "outputDir": "//render/",
+      "outputPattern": "{scene}_{camera}_####.png",
+      "device": "GPU · RTX 4090",
+      "engine": "CYCLES",
+      "createdAt": 1732300000,
+      "progress": 1.0,
+      "lastFrame": 250,
+      "inspect": {
+        "activeScene": "Scene",
+        "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+        "blenderVersion": "4.2.0",
+        "codecItems": [],
+        "cyclesDevices": [
+          {
+            "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+            "name": "NVIDIA GeForce RTX 4090",
+            "type": "CUDA",
+            "use": true
+          }
+        ],
+        "deviceItems": [
+          {
+            "identifier": "CPU",
+            "name": "CPU"
+          },
+          {
+            "identifier": "GPU",
+            "name": "GPU Compute"
+          }
+        ],
+        "engineItems": [
+          {
+            "identifier": "CYCLES",
+            "name": "Cycles"
+          },
+          {
+            "identifier": "BLENDER_EEVEE_NEXT",
+            "name": "EEVEE"
+          }
+        ],
+        "formatItems": [
+          {
+            "identifier": "PNG",
+            "name": "PNG"
+          },
+          {
+            "identifier": "OPEN_EXR",
+            "name": "OpenEXR"
+          }
+        ],
+        "lookItems": [
+          {
+            "identifier": "None",
+            "name": "None"
+          }
+        ],
+        "missingFiles": [],
+        "savedWithVersion": "4.2.0",
+        "scenes": [
+          {
+            "activeCamera": "Camera",
+            "cameras": [
+              "Camera",
+              "Camera.001"
+            ],
+            "cycles": {
+              "device": {
+                "enumItems": [
+                  {
+                    "identifier": "CPU",
+                    "name": "CPU"
+                  },
+                  {
+                    "identifier": "GPU",
+                    "name": "GPU Compute"
+                  }
+                ],
+                "name": "Device",
+                "type": "ENUM",
+                "value": "GPU"
+              },
+              "samples": {
+                "max": 100000.0,
+                "min": 1.0,
+                "name": "Samples",
+                "type": "INT",
+                "value": 128
+              }
+            },
+            "displaySettings": {
+              "display_device": {
+                "name": "Display Device",
+                "type": "ENUM",
+                "value": "sRGB"
+              }
+            },
+            "eevee": {},
+            "ffmpeg": {},
+            "fps": 24.0,
+            "fpsBase": 1.0,
+            "frameEnd": 250,
+            "frameStart": 1,
+            "frameStep": 1,
+            "imageSettings": {
+              "color_mode": {
+                "name": "Color Mode",
+                "type": "ENUM",
+                "value": "RGBA"
+              },
+              "file_format": {
+                "enumItems": [
+                  {
+                    "identifier": "PNG",
+                    "name": "PNG"
+                  },
+                  {
+                    "identifier": "OPEN_EXR",
+                    "name": "OpenEXR"
+                  }
+                ],
+                "name": "File Format",
+                "type": "ENUM",
+                "value": "PNG"
+              }
+            },
+            "name": "Scene",
+            "render": {
+              "engine": {
+                "enumItems": [
+                  {
+                    "identifier": "CYCLES",
+                    "name": "Cycles"
+                  },
+                  {
+                    "identifier": "BLENDER_EEVEE_NEXT",
+                    "name": "EEVEE"
+                  }
+                ],
+                "name": "Engine",
+                "type": "ENUM",
+                "value": "CYCLES"
+              },
+              "filepath": {
+                "name": "File Path",
+                "type": "STRING",
+                "value": "//render/{project}/{scene}_{camera}_####.png"
+              }
+            },
+            "resolutionPercentage": 100.0,
+            "resolutionX": 1920,
+            "resolutionY": 1080,
+            "viewLayers": [
+              "ViewLayer"
+            ],
+            "viewSettings": {
+              "view_transform": {
+                "enumItems": [
+                  {
+                    "identifier": "Standard",
+                    "name": "Standard"
+                  },
+                  {
+                    "identifier": "AgX",
+                    "name": "AgX"
+                  }
+                ],
+                "name": "View Transform",
+                "type": "ENUM",
+                "value": "AgX"
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "viewTransformItems": [
+          {
+            "identifier": "Standard",
+            "name": "Standard"
+          },
+          {
+            "identifier": "AgX",
+            "name": "AgX"
+          }
+        ]
+      },
+      "isBasicMode": false,
+      "ignoreAllWarnings": false,
+      "ignoredWarningCodes": [],
+      "ignoredWarningIds": []
+    },
+    {
+      "id": "job_4_4",
+      "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+      "name": "eevee-basic.blend",
+      "status": "done",
+      "range": {
+        "start": 1,
+        "end": 250,
+        "step": 1
+      },
+      "rangeConfig": {
+        "mode": "scene_default"
+      },
+      "renderMissingOnly": false,
+      "failedFrames": [],
+      "overrides": {},
+      "presets": [],
+      "outputDir": "//render/",
+      "outputPattern": "{scene}_{camera}_####.png",
+      "device": "GPU · RTX 4090",
+      "engine": "CYCLES",
+      "createdAt": 1732300000,
+      "progress": 1.0,
+      "lastFrame": 250,
+      "inspect": {
+        "activeScene": "Scene",
+        "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend",
+        "blenderVersion": "4.2.0",
+        "codecItems": [],
+        "cyclesDevices": [
+          {
+            "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+            "name": "NVIDIA GeForce RTX 4090",
+            "type": "CUDA",
+            "use": true
+          }
+        ],
+        "deviceItems": [
+          {
+            "identifier": "CPU",
+            "name": "CPU"
+          },
+          {
+            "identifier": "GPU",
+            "name": "GPU Compute"
+          }
+        ],
+        "engineItems": [
+          {
+            "identifier": "CYCLES",
+            "name": "Cycles"
+          },
+          {
+            "identifier": "BLENDER_EEVEE_NEXT",
+            "name": "EEVEE"
+          }
+        ],
+        "formatItems": [
+          {
+            "identifier": "PNG",
+            "name": "PNG"
+          },
+          {
+            "identifier": "OPEN_EXR",
+            "name": "OpenEXR"
+          }
+        ],
+        "lookItems": [
+          {
+            "identifier": "None",
+            "name": "None"
+          }
+        ],
+        "missingFiles": [],
+        "savedWithVersion": "4.2.0",
+        "scenes": [
+          {
+            "activeCamera": "Camera",
+            "cameras": [
+              "Camera",
+              "Camera.001"
+            ],
+            "cycles": {
+              "device": {
+                "enumItems": [
+                  {
+                    "identifier": "CPU",
+                    "name": "CPU"
+                  },
+                  {
+                    "identifier": "GPU",
+                    "name": "GPU Compute"
+                  }
+                ],
+                "name": "Device",
+                "type": "ENUM",
+                "value": "GPU"
+              },
+              "samples": {
+                "max": 100000.0,
+                "min": 1.0,
+                "name": "Samples",
+                "type": "INT",
+                "value": 128
+              }
+            },
+            "displaySettings": {
+              "display_device": {
+                "name": "Display Device",
+                "type": "ENUM",
+                "value": "sRGB"
+              }
+            },
+            "eevee": {},
+            "ffmpeg": {},
+            "fps": 24.0,
+            "fpsBase": 1.0,
+            "frameEnd": 250,
+            "frameStart": 1,
+            "frameStep": 1,
+            "imageSettings": {
+              "color_mode": {
+                "name": "Color Mode",
+                "type": "ENUM",
+                "value": "RGBA"
+              },
+              "file_format": {
+                "enumItems": [
+                  {
+                    "identifier": "PNG",
+                    "name": "PNG"
+                  },
+                  {
+                    "identifier": "OPEN_EXR",
+                    "name": "OpenEXR"
+                  }
+                ],
+                "name": "File Format",
+                "type": "ENUM",
+                "value": "PNG"
+              }
+            },
+            "name": "Scene",
+            "render": {
+              "engine": {
+                "enumItems": [
+                  {
+                    "identifier": "CYCLES",
+                    "name": "Cycles"
+                  },
+                  {
+                    "identifier": "BLENDER_EEVEE_NEXT",
+                    "name": "EEVEE"
+                  }
+                ],
+                "name": "Engine",
+                "type": "ENUM",
+                "value": "CYCLES"
+              },
+              "filepath": {
+                "name": "File Path",
+                "type": "STRING",
+                "value": "//render/{project}/{scene}_{camera}_####.png"
+              }
+            },
+            "resolutionPercentage": 100.0,
+            "resolutionX": 1920,
+            "resolutionY": 1080,
+            "viewLayers": [
+              "ViewLayer"
+            ],
+            "viewSettings": {
+              "view_transform": {
+                "enumItems": [
+                  {
+                    "identifier": "Standard",
+                    "name": "Standard"
+                  },
+                  {
+                    "identifier": "AgX",
+                    "name": "AgX"
+                  }
+                ],
+                "name": "View Transform",
+                "type": "ENUM",
+                "value": "AgX"
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "viewTransformItems": [
+          {
+            "identifier": "Standard",
+            "name": "Standard"
+          },
+          {
+            "identifier": "AgX",
+            "name": "AgX"
+          }
+        ]
+      },
+      "isBasicMode": false,
+      "ignoreAllWarnings": false,
+      "ignoredWarningCodes": [],
+      "ignoredWarningIds": []
+    },
+    {
+      "id": "job_5_5",
+      "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_png.blend",
+      "name": "shot_png.blend",
+      "status": "done",
+      "range": {
+        "start": 1,
+        "end": 2,
+        "step": 1
+      },
+      "rangeConfig": {
+        "mode": "scene_default"
+      },
+      "renderMissingOnly": false,
+      "failedFrames": [],
+      "overrides": {},
+      "presets": [],
+      "outputDir": "//render/",
+      "outputPattern": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_####.png",
+      "device": "GPU · RTX 4090",
+      "engine": "CYCLES",
+      "createdAt": 1732300000,
+      "progress": 1.0,
+      "lastFrame": 2,
+      "inspect": {
+        "activeScene": "Scene",
+        "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_png.blend",
+        "blenderVersion": "4.2.0",
+        "codecItems": [],
+        "cyclesDevices": [
+          {
+            "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+            "name": "NVIDIA GeForce RTX 4090",
+            "type": "CUDA",
+            "use": true
+          }
+        ],
+        "deviceItems": [
+          {
+            "identifier": "CPU",
+            "name": "CPU"
+          },
+          {
+            "identifier": "GPU",
+            "name": "GPU Compute"
+          }
+        ],
+        "engineItems": [
+          {
+            "identifier": "CYCLES",
+            "name": "Cycles"
+          },
+          {
+            "identifier": "BLENDER_EEVEE_NEXT",
+            "name": "EEVEE"
+          }
+        ],
+        "formatItems": [
+          {
+            "identifier": "PNG",
+            "name": "PNG"
+          },
+          {
+            "identifier": "OPEN_EXR",
+            "name": "OpenEXR"
+          }
+        ],
+        "lookItems": [
+          {
+            "identifier": "None",
+            "name": "None"
+          }
+        ],
+        "missingFiles": [],
+        "savedWithVersion": "4.2.0",
+        "scenes": [
+          {
+            "activeCamera": "Camera",
+            "cameras": [
+              "Camera",
+              "Camera.001"
+            ],
+            "cycles": {
+              "device": {
+                "enumItems": [
+                  {
+                    "identifier": "CPU",
+                    "name": "CPU"
+                  },
+                  {
+                    "identifier": "GPU",
+                    "name": "GPU Compute"
+                  }
+                ],
+                "name": "Device",
+                "type": "ENUM",
+                "value": "GPU"
+              },
+              "samples": {
+                "max": 100000.0,
+                "min": 1.0,
+                "name": "Samples",
+                "type": "INT",
+                "value": 128
+              }
+            },
+            "displaySettings": {
+              "display_device": {
+                "name": "Display Device",
+                "type": "ENUM",
+                "value": "sRGB"
+              }
+            },
+            "eevee": {},
+            "ffmpeg": {},
+            "fps": 24.0,
+            "fpsBase": 1.0,
+            "frameEnd": 250,
+            "frameStart": 1,
+            "frameStep": 1,
+            "imageSettings": {
+              "color_mode": {
+                "name": "Color Mode",
+                "type": "ENUM",
+                "value": "RGBA"
+              },
+              "file_format": {
+                "enumItems": [
+                  {
+                    "identifier": "PNG",
+                    "name": "PNG"
+                  },
+                  {
+                    "identifier": "OPEN_EXR",
+                    "name": "OpenEXR"
+                  }
+                ],
+                "name": "File Format",
+                "type": "ENUM",
+                "value": "PNG"
+              }
+            },
+            "name": "Scene",
+            "render": {
+              "engine": {
+                "enumItems": [
+                  {
+                    "identifier": "CYCLES",
+                    "name": "Cycles"
+                  },
+                  {
+                    "identifier": "BLENDER_EEVEE_NEXT",
+                    "name": "EEVEE"
+                  }
+                ],
+                "name": "Engine",
+                "type": "ENUM",
+                "value": "CYCLES"
+              },
+              "filepath": {
+                "name": "File Path",
+                "type": "STRING",
+                "value": "//render/{project}/{scene}_{camera}_####.png"
+              }
+            },
+            "resolutionPercentage": 100.0,
+            "resolutionX": 1920,
+            "resolutionY": 1080,
+            "viewLayers": [
+              "ViewLayer"
+            ],
+            "viewSettings": {
+              "view_transform": {
+                "enumItems": [
+                  {
+                    "identifier": "Standard",
+                    "name": "Standard"
+                  },
+                  {
+                    "identifier": "AgX",
+                    "name": "AgX"
+                  }
+                ],
+                "name": "View Transform",
+                "type": "ENUM",
+                "value": "AgX"
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "viewTransformItems": [
+          {
+            "identifier": "Standard",
+            "name": "Standard"
+          },
+          {
+            "identifier": "AgX",
+            "name": "AgX"
+          }
+        ]
+      },
+      "isBasicMode": false,
+      "ignoreAllWarnings": false,
+      "ignoredWarningCodes": [],
+      "ignoredWarningIds": []
+    },
+    {
+      "id": "job_6_6",
+      "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_jpg.blend",
+      "name": "shot_jpg.blend",
+      "status": "done",
+      "range": {
+        "start": 1,
+        "end": 2,
+        "step": 1
+      },
+      "rangeConfig": {
+        "mode": "scene_default"
+      },
+      "renderMissingOnly": false,
+      "failedFrames": [],
+      "overrides": {},
+      "presets": [],
+      "outputDir": "//render/",
+      "outputPattern": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_####.jpg",
+      "device": "GPU · RTX 4090",
+      "engine": "CYCLES",
+      "createdAt": 1732300000,
+      "progress": 1.0,
+      "lastFrame": 2,
+      "inspect": {
+        "activeScene": "Scene",
+        "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_jpg.blend",
+        "blenderVersion": "4.2.0",
+        "codecItems": [],
+        "cyclesDevices": [
+          {
+            "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+            "name": "NVIDIA GeForce RTX 4090",
+            "type": "CUDA",
+            "use": true
+          }
+        ],
+        "deviceItems": [
+          {
+            "identifier": "CPU",
+            "name": "CPU"
+          },
+          {
+            "identifier": "GPU",
+            "name": "GPU Compute"
+          }
+        ],
+        "engineItems": [
+          {
+            "identifier": "CYCLES",
+            "name": "Cycles"
+          },
+          {
+            "identifier": "BLENDER_EEVEE_NEXT",
+            "name": "EEVEE"
+          }
+        ],
+        "formatItems": [
+          {
+            "identifier": "PNG",
+            "name": "PNG"
+          },
+          {
+            "identifier": "OPEN_EXR",
+            "name": "OpenEXR"
+          }
+        ],
+        "lookItems": [
+          {
+            "identifier": "None",
+            "name": "None"
+          }
+        ],
+        "missingFiles": [],
+        "savedWithVersion": "4.2.0",
+        "scenes": [
+          {
+            "activeCamera": "Camera",
+            "cameras": [
+              "Camera",
+              "Camera.001"
+            ],
+            "cycles": {
+              "device": {
+                "enumItems": [
+                  {
+                    "identifier": "CPU",
+                    "name": "CPU"
+                  },
+                  {
+                    "identifier": "GPU",
+                    "name": "GPU Compute"
+                  }
+                ],
+                "name": "Device",
+                "type": "ENUM",
+                "value": "GPU"
+              },
+              "samples": {
+                "max": 100000.0,
+                "min": 1.0,
+                "name": "Samples",
+                "type": "INT",
+                "value": 128
+              }
+            },
+            "displaySettings": {
+              "display_device": {
+                "name": "Display Device",
+                "type": "ENUM",
+                "value": "sRGB"
+              }
+            },
+            "eevee": {},
+            "ffmpeg": {},
+            "fps": 24.0,
+            "fpsBase": 1.0,
+            "frameEnd": 250,
+            "frameStart": 1,
+            "frameStep": 1,
+            "imageSettings": {
+              "color_mode": {
+                "name": "Color Mode",
+                "type": "ENUM",
+                "value": "RGBA"
+              },
+              "file_format": {
+                "enumItems": [
+                  {
+                    "identifier": "PNG",
+                    "name": "PNG"
+                  },
+                  {
+                    "identifier": "OPEN_EXR",
+                    "name": "OpenEXR"
+                  }
+                ],
+                "name": "File Format",
+                "type": "ENUM",
+                "value": "PNG"
+              }
+            },
+            "name": "Scene",
+            "render": {
+              "engine": {
+                "enumItems": [
+                  {
+                    "identifier": "CYCLES",
+                    "name": "Cycles"
+                  },
+                  {
+                    "identifier": "BLENDER_EEVEE_NEXT",
+                    "name": "EEVEE"
+                  }
+                ],
+                "name": "Engine",
+                "type": "ENUM",
+                "value": "CYCLES"
+              },
+              "filepath": {
+                "name": "File Path",
+                "type": "STRING",
+                "value": "//render/{project}/{scene}_{camera}_####.png"
+              }
+            },
+            "resolutionPercentage": 100.0,
+            "resolutionX": 1920,
+            "resolutionY": 1080,
+            "viewLayers": [
+              "ViewLayer"
+            ],
+            "viewSettings": {
+              "view_transform": {
+                "enumItems": [
+                  {
+                    "identifier": "Standard",
+                    "name": "Standard"
+                  },
+                  {
+                    "identifier": "AgX",
+                    "name": "AgX"
+                  }
+                ],
+                "name": "View Transform",
+                "type": "ENUM",
+                "value": "AgX"
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "viewTransformItems": [
+          {
+            "identifier": "Standard",
+            "name": "Standard"
+          },
+          {
+            "identifier": "AgX",
+            "name": "AgX"
+          }
+        ]
+      },
+      "isBasicMode": false,
+      "ignoreAllWarnings": false,
+      "ignoredWarningCodes": [],
+      "ignoredWarningIds": []
+    },
+    {
+      "id": "job_7_7",
+      "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_exr.blend",
+      "name": "shot_exr.blend",
+      "status": "done",
+      "range": {
+        "start": 1,
+        "end": 2,
+        "step": 1
+      },
+      "rangeConfig": {
+        "mode": "scene_default"
+      },
+      "renderMissingOnly": false,
+      "failedFrames": [],
+      "overrides": {},
+      "presets": [],
+      "outputDir": "//render/",
+      "outputPattern": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_####.exr",
+      "device": "GPU · RTX 4090",
+      "engine": "CYCLES",
+      "createdAt": 1732300000,
+      "startedAt": 1797971399575,
+      "completedAt": 1797971399619,
+      "progress": 100.0,
+      "inspect": {
+        "activeScene": "Scene",
+        "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_exr.blend",
+        "blenderVersion": "4.2.0",
+        "codecItems": [],
+        "cyclesDevices": [
+          {
+            "id": "CUDA_NVIDIA_GeForce_RTX_4090",
+            "name": "NVIDIA GeForce RTX 4090",
+            "type": "CUDA",
+            "use": true
+          }
+        ],
+        "deviceItems": [
+          {
+            "identifier": "CPU",
+            "name": "CPU"
+          },
+          {
+            "identifier": "GPU",
+            "name": "GPU Compute"
+          }
+        ],
+        "engineItems": [
+          {
+            "identifier": "CYCLES",
+            "name": "Cycles"
+          },
+          {
+            "identifier": "BLENDER_EEVEE_NEXT",
+            "name": "EEVEE"
+          }
+        ],
+        "formatItems": [
+          {
+            "identifier": "PNG",
+            "name": "PNG"
+          },
+          {
+            "identifier": "OPEN_EXR",
+            "name": "OpenEXR"
+          }
+        ],
+        "lookItems": [
+          {
+            "identifier": "None",
+            "name": "None"
+          }
+        ],
+        "missingFiles": [],
+        "savedWithVersion": "4.2.0",
+        "scenes": [
+          {
+            "activeCamera": "Camera",
+            "cameras": [
+              "Camera",
+              "Camera.001"
+            ],
+            "cycles": {
+              "device": {
+                "enumItems": [
+                  {
+                    "identifier": "CPU",
+                    "name": "CPU"
+                  },
+                  {
+                    "identifier": "GPU",
+                    "name": "GPU Compute"
+                  }
+                ],
+                "name": "Device",
+                "type": "ENUM",
+                "value": "GPU"
+              },
+              "samples": {
+                "max": 100000.0,
+                "min": 1.0,
+                "name": "Samples",
+                "type": "INT",
+                "value": 128
+              }
+            },
+            "displaySettings": {
+              "display_device": {
+                "name": "Display Device",
+                "type": "ENUM",
+                "value": "sRGB"
+              }
+            },
+            "eevee": {},
+            "ffmpeg": {},
+            "fps": 24.0,
+            "fpsBase": 1.0,
+            "frameEnd": 250,
+            "frameStart": 1,
+            "frameStep": 1,
+            "imageSettings": {
+              "color_mode": {
+                "name": "Color Mode",
+                "type": "ENUM",
+                "value": "RGBA"
+              },
+              "file_format": {
+                "enumItems": [
+                  {
+                    "identifier": "PNG",
+                    "name": "PNG"
+                  },
+                  {
+                    "identifier": "OPEN_EXR",
+                    "name": "OpenEXR"
+                  }
+                ],
+                "name": "File Format",
+                "type": "ENUM",
+                "value": "PNG"
+              }
+            },
+            "name": "Scene",
+            "render": {
+              "engine": {
+                "enumItems": [
+                  {
+                    "identifier": "CYCLES",
+                    "name": "Cycles"
+                  },
+                  {
+                    "identifier": "BLENDER_EEVEE_NEXT",
+                    "name": "EEVEE"
+                  }
+                ],
+                "name": "Engine",
+                "type": "ENUM",
+                "value": "CYCLES"
+              },
+              "filepath": {
+                "name": "File Path",
+                "type": "STRING",
+                "value": "//render/{project}/{scene}_{camera}_####.png"
+              }
+            },
+            "resolutionPercentage": 100.0,
+            "resolutionX": 1920,
+            "resolutionY": 1080,
+            "viewLayers": [
+              "ViewLayer"
+            ],
+            "viewSettings": {
+              "view_transform": {
+                "enumItems": [
+                  {
+                    "identifier": "Standard",
+                    "name": "Standard"
+                  },
+                  {
+                    "identifier": "AgX",
+                    "name": "AgX"
+                  }
+                ],
+                "name": "View Transform",
+                "type": "ENUM",
+                "value": "AgX"
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "viewTransformItems": [
+          {
+            "identifier": "Standard",
+            "name": "Standard"
+          },
+          {
+            "identifier": "AgX",
+            "name": "AgX"
+          }
+        ]
+      },
+      "isBasicMode": false,
+      "ignoreAllWarnings": false,
+      "ignoredWarningCodes": [],
+      "ignoredWarningIds": []
+    }
+  ],
+  "settings": {
+    "concurrentJobs": 1,
+    "stopOnFailure": false,
+    "closeAppOnCompletion": false,
+    "closeAppOnCompletionMode": "last",
+    "soundOnCompletion": true,
+    "soundOnFailure": true,
+    "powerMode": "none",
+    "pauseOnBattery": false,
+    "resumeOnAc": false,
+    "maxConcurrentFrames": 1,
+    "postAction": "none",
+    "sound": {
+      "enabled": true,
+      "volume": 100,
+      "playOnFailure": false
+    },
+    "preflightMode": "never_block",
+    "preflightCountdownSeconds": 30
+  }
+}

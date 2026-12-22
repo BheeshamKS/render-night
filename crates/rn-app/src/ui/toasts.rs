@@ -1,7 +1,6 @@
 // Render Night - Floating Toast Notifications with Undo
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::window::Context;
@@ -49,7 +48,8 @@ pub fn render_toasts(state: &AppState, cx: &Context<AppView>) -> blenderui::elem
                 .items_center()
                 .gap(px(8.0))
                 .cursor_pointer()
-                .on_click(cx.listener(|this, _e, _w, cx| {
+                .on_click(cx.listener(|this, _e, w, cx| {
+                    w.focus_id("app-root");
                     this.state.dismiss_older_toasts(VISIBLE_TOASTS);
                     cx.notify();
                 }))
@@ -96,7 +96,8 @@ fn render_toast(toast: &ToastNotification, cx: &Context<AppView>) -> blenderui::
         .justify_between()
         .gap(px(10.0))
         .cursor_pointer()
-        .on_click(cx.listener(move |this, _e, _w, cx| {
+        .on_click(cx.listener(move |this, _e, w, cx| {
+            w.focus_id("app-root");
             this.state.dismiss_toast(&toast_id);
             cx.notify();
         }))
@@ -109,15 +110,27 @@ fn render_toast(toast: &ToastNotification, cx: &Context<AppView>) -> blenderui::
 
     let mut controls = div().flex().flex_row().items_center().gap(px(6.0));
 
+    // Plain clickable elements, not BUI buttons: a Button takes keyboard focus,
+    // and removing a focused toast would leave focus on a dead node, which
+    // swallows the next Esc. Clickable divs never take focus.
     for (index, action) in toast.actions.iter().enumerate() {
         let tid = toast.id.clone();
         let button_id = format!("btn-toast-action-{}-{}", toast.id, action.id);
         controls = controls.child(
-            Button()
+            div()
                 .id(button_id)
+                .cursor_pointer()
+                .px(px(6.0))
+                .py(px(2.0))
+                .rounded_sm()
+                .bg(theme::BG_PANEL_ALT)
+                .border_1()
+                .border_color(theme::BORDER_LIGHT)
                 .text_xs()
+                .text_color(theme::TEXT_PRIMARY)
                 .child(action.label.clone())
-                .on_click(cx.listener(move |this, _e, _w, cx| {
+                .on_click(cx.listener(move |this, _e, w, cx| {
+                    w.focus_id("app-root");
                     this.state.dispatch_toast_action(&tid, index);
                     cx.notify();
                 })),
@@ -125,11 +138,20 @@ fn render_toast(toast: &ToastNotification, cx: &Context<AppView>) -> blenderui::
     }
 
     controls = controls.child(
-        Button()
+        div()
             .id(format!("btn-toast-close-{}", toast.id))
+            .cursor_pointer()
+            .px(px(6.0))
+            .py(px(1.0))
+            .rounded_sm()
+            .bg(theme::BG_PANEL_ALT)
+            .border_1()
+            .border_color(theme::BORDER_LIGHT)
             .text_xs()
+            .text_color(theme::TEXT_PRIMARY)
             .child("×")
-            .on_click(cx.listener(move |this, _e, _w, cx| {
+            .on_click(cx.listener(move |this, _e, w, cx| {
+                w.focus_id("app-root");
                 this.state.dismiss_toast(&toast_id_close);
                 cx.notify();
             })),

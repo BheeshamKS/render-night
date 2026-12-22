@@ -1,0 +1,38 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 8.6 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  7.9G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     72 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+launch: /tmp/rn-f4-display-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/scratch/automation.sock (DISPLAY=:99)
+shot: 00-initial.png
+add->state took 0.03s
+shot: 01-toast-visible.png
+shot: 02-toast-after-idle-5.5s.png
+shot: preview-png.png
+shot: preview-jpg.png
+shot: preview-exr.png
+shot: preview-sequence-player-open.png
+launch: /tmp/rn-f4-display-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/scratch/automation.sock (DISPLAY=:99)
+shot: real-blender-preview.png
+PASS 10 checks; report: /home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/report.json
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 8.9 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  8.1G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     72 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK

@@ -119,6 +119,11 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | Menus and all reachable dropdowns are not clipped at 1100x700, 1280x800 and 1920x1080 | VERIFIED | [clipping audit report](evidence/clipping-audit-2026-12-22/report.json), [screenshots and notes](clipping-audit-2026-12-22.md) — 24 captures |
 | Tooltip and right-click context-menu clipping | UNVERIFIED | no tooltip widgets exist; context menu is not reachable in BUI (BUG-11) |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
+| Toasts: info auto-dismisses after idle, warning/error stay, close button, click-to-dismiss and Esc work; stack collapses to 3 | VERIFIED — LOCAL-ONLY (Xvfb `:99`, 2026-12-22) | [unit test log](evidence/f4-display/unit-f4-display.log) `f4_display_test` (6 passed); [e2e report](evidence/f4-display/mock/report.json) 10 checks; [toast before](evidence/f4-display/mock/01-toast-visible.png), [after 5.5 s idle](evidence/f4-display/mock/02-toast-after-idle-5.5s.png) |
+| Preview dock shows last finished frame with frame number and file name; PNG, JPEG and EXR (tone-mapped label) | VERIFIED — LOCAL-ONLY (Xvfb `:99`, 2026-12-22, rn-mock-blender) | [PNG](evidence/f4-display/mock/preview-png.png), [JPEG](evidence/f4-display/mock/preview-jpg.png), [EXR tone-mapped](evidence/f4-display/mock/preview-exr.png), [e2e report](evidence/f4-display/mock/report.json) |
+| Click on Preview dock opens Sequence Player at that frame | VERIFIED — LOCAL-ONLY (Xvfb `:99`, 2026-12-22) | [screenshot](evidence/f4-display/mock/preview-sequence-player-open.png) — Frame 2 of 2 |
+| Real Blender 5.3.1 CPU 16x16 render (2 frames, `-t 2`) shows the last frame in Preview | VERIFIED — LOCAL-ONLY (Xvfb `:99`, 2026-12-22) | [screenshot](evidence/f4-display/mock/real/real-blender-preview.png), [frames](evidence/f4-display/mock/real/real_frames/) |
+| Video job shows waiting copy then ffmpeg thumbnail | VERIFIED — LOCAL-ONLY (unit test with real ffmpeg) | [unit test log](evidence/f4-display/unit-f4-display.log) `video_job_shows_waiting_then_extracts_a_thumbnail_with_ffmpeg` |
 
 ## 6. Corrections made in this reset
 

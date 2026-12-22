@@ -1,0 +1,15 @@
+[2026-12-22T20:29:58.138557472+00:00] [stdout] RN_EVENT {"computeDeviceType":"OPTIX","devices":[{"name":"NVIDIA RTX Mock 4090","type":"OPTIX","use":true}],"engine":"CYCLES","fallbackToCpu":false,"mode":"GPU","requestedGpu":true,"threads":16,"type":"device_report"}
+[2026-12-22T20:29:58.138779953+00:00] [stdout] RN_EVENT {"applied":[],"skipped":[],"type":"overrides_report"}
+[2026-12-22T20:29:58.138861646+00:00] [stdout] RN_EVENT {"camera":"Camera","engine":"CYCLES","frames":[1,2],"scene":"Scene","totalFrames":2,"type":"job_start"}
+[2026-12-22T20:29:58.138958439+00:00] [stdout] RN_EVENT {"frame":1,"frameIndex":0,"scene":"Scene","totalFrames":2,"type":"frame_start"}
+[2026-12-22T20:29:58.139287795+00:00] [stdout] Fra:1 Mem:14.25M (Peak 25.10M) | Time:00:00.05 | Remaining:00:00.10 | Sample 64/128
+[2026-12-22T20:29:58.148575666+00:00] [stdout] Fra:1 Mem:15.80M (Peak 25.10M) | Time:00:00.10 | Remaining:00:00.00 | Sample 128/128
+[2026-12-22T20:29:58.149462072+00:00] [stdout] Saved: "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_0001.png"
+[2026-12-22T20:29:58.149601252+00:00] [stdout] RN_EVENT {"frame":1,"peakMemory":"25.10M","saved":"/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_0001.png","scene":"Scene","timeSeconds":0.1,"type":"frame_done"}
+[2026-12-22T20:29:58.149705239+00:00] [stdout] RN_EVENT {"frame":2,"frameIndex":1,"scene":"Scene","totalFrames":2,"type":"frame_start"}
+[2026-12-22T20:29:58.149772470+00:00] [stdout] Fra:2 Mem:14.25M (Peak 25.10M) | Time:00:00.05 | Remaining:00:00.10 | Sample 64/128
+[2026-12-22T20:29:58.159020697+00:00] [stdout] Fra:2 Mem:15.80M (Peak 25.10M) | Time:00:00.10 | Remaining:00:00.00 | Sample 128/128
+[2026-12-22T20:29:58.159458296+00:00] [stdout] Saved: "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_0002.png"
+[2026-12-22T20:29:58.159591930+00:00] [stdout] RN_EVENT {"frame":2,"peakMemory":"25.10M","saved":"/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_0002.png","scene":"Scene","timeSeconds":0.1,"type":"frame_done"}
+[2026-12-22T20:29:58.159851979+00:00] [stdout] RN_EVENT {"completedFrames":2,"durationSeconds":0.02,"failedFrames":0,"type":"job_done"}
+[2026-12-22T20:29:58.159928966+00:00] [stdout] Blender quit

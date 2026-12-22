@@ -47,6 +47,36 @@ impl AppView {
     }
 }
 
+fn dispatch_key(
+    view: &mut AppView,
+    event: &blenderui::events::KeyDownEvent,
+    cx: &mut Context<AppView>,
+) {
+    let ks = &event.keystroke;
+    crate::trace_event!(
+        "INPUT",
+        "key down key='{}' char={:?} ctrl={} shift={} alt={}",
+        ks.key,
+        ks.key_char,
+        ks.modifiers.control,
+        ks.modifiers.shift,
+        ks.modifiers.alt
+    );
+    let key = match ks.key.as_str() {
+        "Return" => "Enter".to_string(),
+        "BackSpace" => "Backspace".to_string(),
+        "Escape" | "Delete" | "Tab" => ks.key.clone(),
+        _ => ks.key_char.clone().unwrap_or_else(|| ks.key.clone()),
+    };
+    view.state.handle_key_event(
+        &key,
+        ks.modifiers.control,
+        ks.modifiers.shift,
+        ks.modifiers.alt,
+    );
+    cx.notify();
+}
+
 impl Render for AppView {
     fn render(
         &mut self,
@@ -61,6 +91,12 @@ impl Render for AppView {
         self.state.poll_preview_decode();
         html()
             .styled()
+            // Every key event bubbles to the html root when a hovered or
+            // focused element exists, and the root itself is the target when
+            // none does. One listener here covers all cases exactly once.
+            .on_key_down(cx.listener(|this, event: &blenderui::events::KeyDownEvent, _w, cx| {
+                dispatch_key(this, event, cx);
+            }))
             .child(
                 head()
                     .child(title().child("Render Night"))
@@ -70,6 +106,7 @@ impl Render for AppView {
             )
             .child(
                 body()
+                    .id("app-root")
                     .styled()
                     .w_full()
                     .h_full()
@@ -78,22 +115,6 @@ impl Render for AppView {
                     .flex_col()
                     .overflow_hidden()
                     .relative()
-                    .on_key_down(cx.listener(|this, event: &blenderui::events::KeyDownEvent, _window, cx| {
-                        let ks = &event.keystroke;
-                        let key = match ks.key.as_str() {
-                            "Return" => "Enter".to_string(),
-                            "BackSpace" => "Backspace".to_string(),
-                            "Escape" | "Delete" | "Tab" => ks.key.clone(),
-                            _ => ks.key_char.clone().unwrap_or_else(|| ks.key.clone()),
-                        };
-                        this.state.handle_key_event(
-                            &key,
-                            ks.modifiers.control,
-                            ks.modifiers.shift,
-                            ks.modifiers.alt,
-                        );
-                        cx.notify();
-                    }))
                     // Top Toolbar
                     .child(render_toolbar(&self.state, cx))
                     // Center Work Area (Nav Rail + Queue / History / Tools / Settings OR Sequence Player)

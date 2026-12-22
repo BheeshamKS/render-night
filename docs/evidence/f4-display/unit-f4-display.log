@@ -1,0 +1,42 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 9.3 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  8.6G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     71 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+    Blocking waiting for file lock on build directory
+   Compiling rn-core v0.1.0 (/home/bheeshamks/rn-worktrees/f4-display/crates/rn-core)
+   Compiling rn-app v0.1.0 (/home/bheeshamks/rn-worktrees/f4-display/crates/rn-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 03s
+     Running tests/f4_display_test.rs (/home/bheeshamks/.cache/cargo-target/render-night/debug/build/rn-app/3c06edc5523bcd14/out/f4_display_test-3c06edc5523bcd14)
+
+running 6 tests
+test escape_dismisses_one_toast_at_a_time_and_stack_collapses ... ok
+test info_warning_and_error_toasts_have_the_right_lifecycle ... ok
+test preview_starts_waiting_then_click_opens_the_sequence_player_at_that_frame ... ok
+test toast_actions_are_kept_and_undo_works_through_the_action_dispatch ... ok
+test png_jpeg_and_exr_frames_decode_off_the_ui_thread_into_the_preview ... ok
+test video_job_shows_waiting_then_extracts_a_thumbnail_with_ffmpeg ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 9.8 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  9.0G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     71 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
