@@ -329,23 +329,29 @@ fn test_all_interactive_buttons_wire_and_dispatch() {
         // well past that window: on a loaded Windows runner 450 ms was not
         // enough and the pause click was swallowed.
         std::thread::sleep(std::time::Duration::from_millis(800));
-        let btn_pause = cx
-            .element_bounds(win_id, "btn-pause-queue")
-            .expect("btn-pause-queue must exist when running");
-        cx.simulate_click(win_id, btn_pause.origin.x + 5.0, btn_pause.origin.y + 5.0);
-        cx.draw(win_id);
         // The click handler can be delivered on the next event cycle on a
-        // loaded Windows runner, so wait for the state instead of reading it
-        // in the same frame (same class as the picker race above).
+        // loaded Windows runner, and the Pause button replaces Start in the
+        // same spot only after this frame. Read fresh bounds and retry the
+        // click a few times, bounded, before failing.
         let mut paused = false;
-        for _ in 0..100 {
-            view_handle.update(cx, |this, _window, _cx| {
-                paused = this.state.queue_status == QueueStatus::Paused;
-            });
+        for _attempt in 0..5 {
+            let btn_pause = cx
+                .element_bounds(win_id, "btn-pause-queue")
+                .expect("btn-pause-queue must exist when running");
+            cx.simulate_click(win_id, btn_pause.origin.x + 5.0, btn_pause.origin.y + 5.0);
+            cx.draw(win_id);
+            for _ in 0..25 {
+                view_handle.update(cx, |this, _window, _cx| {
+                    paused = this.state.queue_status == QueueStatus::Paused;
+                });
+                if paused {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
             if paused {
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(20));
         }
         assert!(paused, "pause click must put the queue in Paused");
 
