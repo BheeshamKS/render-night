@@ -390,3 +390,58 @@ Findings and decisions:
     flicker test with real EEVEE frames, patch 1 implementation, GPU tests are
     local-only (no GPU in CI), cargo-deny advisories are not enabled in the CI
     job, and no UI was built or viewed (G2+).
+
+## 13. G2 engine items (2026-12-22)
+
+- **GradeSettings (versioned wrapper):** `crates/rn-grade/src/settings.rs`.
+  JSON shape `{ schema_version: 1, upstream_commit, settings: <upstream
+  DevelopSettings> }`; serde + schemars (`GradeSettings::json_schema()`; the
+  nested develop settings field is a documented object because upstream types
+  do not derive JsonSchema; the control contract is
+  `docs/lightcraft-controls.json`). v0 migration accepts a bare upstream
+  settings object or `{ upstream_commit, settings }` without
+  `schema_version`; unknown newer versions are rejected. `.save`/`.load` and
+  `from_json`/`to_json` round-trip. Errors gain `Settings`, `Sidecar`,
+  `Preset`, `Sequence` variants.
+- **Sidecar (`crates/rn-grade/src/sidecar.rs`):**
+  `<sequence_dir>/.rn-grade/<name>.json` (`v1.json`, `v2.json`, ...) each holds
+  `{ schema_version: 1, name, upstream_commit, a: GradeSettings, b: GradeSettings|null,
+  active: "a"|"b" }`. `GradeSidecar` has `load`, `save`, `list_versions`,
+  `next_version_name`, `create_version`, `save_settings(name, slot, grade)`,
+  `set_active`, `try_load`; version names are validated (no path traversal).
+  Legacy v0 files (bare grade/settings or unversioned `a`/`b`) migrate on read.
+  Source frames are never modified; only `.rn-grade/` is written.
+- **Auto device benchmark and cache (`device.rs`, `lib.rs`):** on the first Auto
+  render at a `(width, height)`, the GPU gets one untimed warm-up, then CPU and
+  GPU are timed once each; the faster device is cached for that resolution and
+  reused without re-timing. `device_decision(w, h)`, `device_decisions()` and
+  `clear_device_cache()` expose the cache; `set_gpu_enabled` and `shutdown_gpu`
+  clear it. GPU unavailable/failure reports the CPU fallback reason and caches
+  the CPU decision for that size. Measured with the edited grade in
+  `docs/grade-perf.md`: 480x320 picks CPU (42.5 vs 45.6 ms), 1280x720 picks GPU
+  (58.6 vs 186.2 ms), 1080p GPU (75.1 vs 392.0 ms), 4K GPU (160.0 vs 1769.1
+  ms). Benchmark cost is paid once per size (e.g. ~2.1 s once at 4K).
+- **Sequence discovery, grain seed, presets:** `discover.rs` scans a folder for
+  PNG/JPEG/TIFF/EXR frames (case-insensitive), skips hidden files and
+  `.rn-grade`, extracts trailing frame numbers, sorts numbered then unnumbered
+  naturally, tolerates non-ASCII and odd names, and reports missing frame
+  ranges. `RenderOptions.frame_number` sets `grain.seed` per frame (same frame
+  identical, different frames differ). `presets.rs` reads/writes LightCraft
+  `.lcpreset` (wrapper/array/bare forms, `lightcraft.preset` format) using
+  upstream `Preset::apply_on` for amount 0..200 %, and our `.rngrade` grade
+  file (`render-night.grade`, version 1, pin + GradeSettings); legacy v0 import
+  is accepted. Native picker UI is G2 UI work, not built here. Grade
+  convenience render functions take `GradeSettings`.
+- **Tests/checks:** `cargo test -p rn-grade` has 3 unit + 9 integration tests
+  (`tests/engine.rs`) + 7 settings/sidecar tests + 7 sequence/preset/flicker/
+  grain tests + 2 Auto/fallback tests, all pass locally; `cargo fmt --check`
+  and `cargo clippy --all-targets -- -D warnings` pass; `cargo-deny check
+  licenses bans sources` passes; logs in
+  `docs/evidence/grade-g2/checks.txt`. Performance log:
+  `docs/evidence/grade-g2/perf.log` and `docs/grade-perf.md`.
+- **Not done / later (G3+):** BUI edit panel, timeline/playback, CLI, export
+  job/video; LightCraft's 41 built-in presets (they live in the unvendored
+  engine crate); patch 1 frozen dehaze/hs_range/NR (only Auto WB is frozen in
+  the flicker test; dehaze/hs/extras still per-frame); golden images; real
+  EEVEE/Cycles fixtures; 16-bit PNG/TIFF export; Auto benchmark is not
+  persisted and does not re-time when settings change; UI not viewed.
