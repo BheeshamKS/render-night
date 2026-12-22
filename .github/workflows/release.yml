@@ -158,7 +158,12 @@ jobs:
       - name: Build Package as a Non-Root User
         run: |
           mkdir -p arch-dist
+          # Root cannot trust the builder-owned checkout for git rev-parse, so
+          # pass the short SHA from the host checkout into verification.
+          EXPECTED_SHA="$(git rev-parse --short HEAD)"
+          test -n "${EXPECTED_SHA}"
           docker run --rm \
+            -e RN_EXPECTED_SHA="${EXPECTED_SHA}" \
             -v "$PWD:/src:ro" \
             -v "$PWD/arch-dist:/out" \
             rn-arch-build bash -c '
