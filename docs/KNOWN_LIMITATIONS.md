@@ -31,9 +31,22 @@ room below. Modal, toast and context-menu layers now sit above virtual-list
 rows; job rows ellipsize long text and preflight warnings wrap. See
 [docs/clipping-audit-2026-12-22.md](clipping-audit-2026-12-22.md).
 
-There are no tooltip widgets in the current UI. The right-click context menu is
-still not reachable in BUI (BUG-11), so tooltip and context-menu clipping stay
-UNVERIFIED.
+BUI 0.5.1 has no tooltip widget, so icon-only buttons use a custom overlay
+(`crates/rn-app/src/ui/tooltip.rs`): 450 ms hover delay, placed below/above or
+beside the control, clamped inside the window with a 6 px gap and never covering
+the control. Tooltips exist only on icon-only buttons (toolbar overflow, row
+select tick, row remove, modal close); labelled buttons and kit `<select>` /
+checkbox widgets have none.
+
+The right-click context menu now works on job rows (BUG-11 fixed): right-click
+on the row body or any painted row control opens a six-item menu clamped inside
+the window; Escape or a left click outside closes it. BUI kit `<button>` widgets
+still swallow right-click and hover, so job row action buttons and modal close
+buttons are painted `div()` buttons. Menus exist only for job rows. Verified at
+1280x800 by `tools/e2e/menus-e2e.py` (24/24 checks); flip placement and tiny
+windows are unit-tested.
+
+See also [docs/evidence/f4-menus/README.md](evidence/f4-menus/README.md).
 
 ## Known issues from 0.1.0 manual test (2026-12-22)
 

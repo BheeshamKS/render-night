@@ -117,7 +117,7 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | A job with 0 frames produced shows `Failed (no frames produced)` | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) `a_job_that_produced_nothing_is_marked_failed_not_done` |
 | Tools tab ships only tools with a working handler | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
 | Menus and all reachable dropdowns are not clipped at 1100x700, 1280x800 and 1920x1080 | VERIFIED | [clipping audit report](evidence/clipping-audit-2026-12-22/report.json), [screenshots and notes](clipping-audit-2026-12-22.md) — 24 captures |
-| Tooltip and right-click context-menu clipping | UNVERIFIED | no tooltip widgets exist; context menu is not reachable in BUI (BUG-11) |
+| Tooltip and right-click context-menu clipping | VERIFIED (1280x800) | [evidence/f4-menus](evidence/f4-menus/README.md), [report.json](evidence/f4-menus/verify/report.json) — 24/24 real-click checks: menu on row body and Edit button, all items, actions, right-edge clamp, Escape/outside dismiss, tooltip delay/hide, no overlap, window bounds; unit tests cover flip placement and tiny windows |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
 
 ## 6. Corrections made in this reset
