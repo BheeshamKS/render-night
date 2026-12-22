@@ -77,3 +77,23 @@
 - Stage 6 docs: `docs/KNOWN_LIMITATIONS.md` rewritten to current truth,
   `docs/verification.md` updated, `docs/needs-user.md` has merge commands and
   the open items.
+
+### Lead follow-up: stale baseline was a real paint bug, not just a test flake
+
+- `rn/f4-integrate` refreshed baselines at `72f4fd5` captured a broken frame:
+  with the top-centre toast visible, the job row title line and the nav Queue
+  badge were missing on the first frame after "Add .blend" (BUI 0.5.1 repaints
+  the bounding box of an absolutely positioned overlay from the window
+  background; the old stack was a transparent full-width box). It cleared on
+  toast expiry and reappeared in the display branch evidence.
+- Fix `a46b88c`: the toast stack is a 420 px column centred from the window
+  width, so its box equals the opaque toast. Checked on Xvfb `:99` at
+  1280x800 (with-toast frame now shows the full row and nav badge), refreshed
+  the 7 affected baselines, `gui-e2e.py --mode verify` printed
+  `VISUAL REGRESSION PASSED`. `cargo check -p rn-app --all-targets`,
+  `f4_display_test` (6 passed) and `test_all_interactive_buttons_wire_and_dispatch`
+  pass locally.
+- `Test Workspace (windows-latest)` on the earlier run failed
+  `test_all_interactive_buttons_wire_and_dispatch` ("pause click must put the
+  queue in Paused") twice; recorded as open in `docs/verification.md` until a
+  new CI run shows the result.
