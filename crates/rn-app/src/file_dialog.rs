@@ -20,12 +20,50 @@ fn automation_mode() -> bool {
     std::env::var("RN_AUTOMATION").is_ok() || std::env::args().any(|a| a == "--automation")
 }
 
+/// Quiet-mode rule 2: automated runs pick files through `RN_TEST_FILES`
+/// (a path list) instead of opening a native dialog. Only honored in
+/// automation or test mode, never in a normal user run.
+fn test_files_override() -> Option<Vec<PathBuf>> {
+    if !(automation_mode() || crate::guards::test_mode_enabled()) {
+        return None;
+    }
+    let raw = std::env::var("RN_TEST_FILES").ok()?;
+    let files: Vec<PathBuf> = std::env::split_paths(&raw)
+        .filter(|p| !p.as_os_str().is_empty())
+        .collect();
+    if files.is_empty() {
+        None
+    } else {
+        Some(files)
+    }
+}
+
+fn test_folder_override() -> Option<PathBuf> {
+    if !(automation_mode() || crate::guards::test_mode_enabled()) {
+        return None;
+    }
+    let dir = std::env::var("RN_TEST_FOLDER").ok()?;
+    if dir.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(dir))
+    }
+}
+
 /// Real native dialog implementation using `rfd` with CLI fallback chain (zenity / kdialog)
 #[derive(Debug, Default)]
 pub struct NativeFileDialog;
 
 impl FileDialogService for NativeFileDialog {
     fn pick_blend_files(&self) -> Option<Vec<PathBuf>> {
+        if let Some(files) = test_files_override() {
+            crate::trace_event!(
+                "FILE_PICKER",
+                "RN_TEST_FILES override returned {} file(s)",
+                files.len()
+            );
+            return Some(files);
+        }
         crate::trace_event!(
             "FILE_PICKER",
             "trying tier 1: rfd::FileDialog (native/portal)"
@@ -130,12 +168,8 @@ impl FileDialogService for NativeFileDialog {
     }
 
     fn pick_output_folder(&self) -> Option<PathBuf> {
-        if automation_mode() {
-            if let Ok(dir) = std::env::var("RN_TEST_FOLDER") {
-                if !dir.is_empty() {
-                    return Some(PathBuf::from(dir));
-                }
-            }
+        if let Some(dir) = test_folder_override() {
+            return Some(dir);
         }
 
         crate::trace_event!("FILE_PICKER", "trying tier 1: rfd folder dialog");
