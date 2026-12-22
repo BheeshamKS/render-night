@@ -24,4 +24,6 @@
 - 2026-12-12: Tools tab shows only tools with a working handler; removed tools are documented in `docs/KNOWN_LIMITATIONS.md`.
 - 2026-12-12: History records every finished job including failed, survives restart, and Clear empties it.
 - 2026-12-12: Arch package builds without LTO because BUI's C library fails to link; build runs with bash and ships only the two binaries.
+- 2026-12-22: Quick Grade prompt pack lives in `docs/quick-grade-prompts.md` (LightCraft-based, replaces the earlier G0–G5 prompts). Reuse LightCraft's MIT OR Apache-2.0 engine crates, keep their license files and notices, and never copy their names, wordmarks or logos. Old G0–G5 prompt text was not in the repo, so no old copy was removed.
+- 2026-12-22: AUR candidate `render-night-bin` stays unpublished with `sha256sums=('SKIP')` until a real `v0.1.0-alpha.7` release asset exists; fill the real checksum from that asset before publishing. Source `packaging/arch/PKGBUILD` keeps `SKIP` because its tarball is generated from `HEAD` at build time by `build-arch-package.sh`.
 - Git rules: author `BheeshamKS <bheeshamkumarsajnani3@gmail.com>`, no Co-authored-by; commit each completed feature on branch `rust-rewrite`; tag `v0.1.0-alpha.N` only on request.
