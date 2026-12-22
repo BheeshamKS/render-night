@@ -10,9 +10,20 @@ use super::theme;
 use super::AppView;
 use crate::state::{AppState, ToastNotification, ToastSeverity, VISIBLE_TOASTS};
 
+/// Width of the top-center toast column; the stack is centered on it.
+/// BUI 0.5.1 repaints the bounding box of an absolutely positioned overlay
+/// from the window background, so the stack must hug the opaque toast boxes.
+/// A transparent full-width wrapper erased every row under it until toast
+/// expiry (seen on the first frame after "Add .blend").
+const STACK_W: f32 = 420.0;
+
 /// Toasts sit top-center under the toolbar: never over the Render Metrics box
 /// (bottom-right of the dock) or the primary toolbar controls.
-pub fn render_toasts(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+pub fn render_toasts(
+    state: &AppState,
+    cx: &Context<AppView>,
+    viewport_w: f32,
+) -> blenderui::element::Div {
     if state.toasts.is_empty() {
         return div();
     }
@@ -21,16 +32,17 @@ pub fn render_toasts(state: &AppState, cx: &Context<AppView>) -> blenderui::elem
     let older_count = len.saturating_sub(VISIBLE_TOASTS);
     let recent = &state.toasts[older_count..];
 
+    let w = STACK_W.min((viewport_w - 24.0).max(200.0));
+    let left = ((viewport_w - w) / 2.0).max(8.0);
     let mut stack = div()
         .styled()
         .absolute()
         .top(px(52.0))
-        .left(px(0.0))
-        .right(px(0.0))
+        .left(px(left))
+        .w(px(w))
         .z_index(40)
         .flex()
         .flex_col()
-        .items_center()
         .gap(px(6.0));
 
     if older_count > 0 {
@@ -84,6 +96,7 @@ fn render_toast(toast: &ToastNotification, cx: &Context<AppView>) -> blenderui::
     let mut row = div()
         .id(format!("toast-{}", toast.id))
         .p(px(10.0))
+        .w_full()
         .min_w(px(280.0))
         .max_w(px(420.0))
         .bg(theme::BG_PANEL)

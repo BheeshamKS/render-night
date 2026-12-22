@@ -94,6 +94,7 @@ impl Render for AppView {
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
         self.state.poll_preview_decode();
+        let viewport_w = window.viewport_size().width.0;
         html()
             .styled()
             // Every key event bubbles to the html root when a hovered or
@@ -172,7 +173,7 @@ impl Render for AppView {
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state, cx.weak_entity()))
                     // Floating Toasts with Undo (if any)
-                    .child(render_toasts(&self.state, cx))
+                    .child(render_toasts(&self.state, cx, viewport_w))
                     // Top-Level Modal Dialogs (if any)
                     .child(render_modal_overlay(&self.state, cx))
                     // Icon tooltip layer, above popups and modals, inside window bounds
