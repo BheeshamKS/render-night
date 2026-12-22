@@ -21,3 +21,15 @@
   right-click and hover reach BUI (select tick, Edit, remove, Basic mode and
   warning chips, Resume, modal close buttons). Visual baselines (if any check
   these screens) may need regeneration on the integration branch.
+- **Visual baselines are stale on `main` and on `rn/f4-menus`.**
+  `gh workflow run ci.yml --ref rn/f4-menus` (run 51165118654): every job and
+  step passed except "Verify Visual Baselines" in GUI E2E + Visual Regression.
+  The committed baselines show the pre-0.1.0 version label
+  (`v0.1.0-alpha.7`), which shifts the toolbar buttons, so `main` at `a95d2d0`
+  already fails this step; our painted row buttons add diffs in
+  `queued-jobs` and `job-editor`. Refresh `tests/visual/baseline` once on
+  `rn/f4-integrate` after merging the layout/display workers
+  (`tools/e2e/gui-e2e.py --mode baseline`).
+- **CI does not trigger on `rn/**` branches.** Only `main`, `fix/**`,
+  `feat/**`, `chore/**`, `release/**` and PRs to `main` run CI; workers must
+  dispatch with `gh workflow run ci.yml --ref <branch>`.

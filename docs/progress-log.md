@@ -30,3 +30,15 @@
 - Docs updated: `docs/KNOWN_LIMITATIONS.md`, `docs/verification.md`,
   `docs/clipping-audit-2026-12-22.md`, `fixed.md`,
   `docs/evidence/f4-menus/README.md`, `docs/needs-user.md`.
+- Pushed `rn/f4-menus`: `233805b` fix, `e05de3c` e2e + evidence, `35b1719`
+  docs. CI does not trigger on `rn/**` pushes, so CI was run with
+  `gh workflow run ci.yml --ref rn/f4-menus` (run [51165118654](https://github.com/BheeshamKS/render-night/actions/runs/51165118654)).
+  Result: all jobs passed except **GUI E2E + Visual Regression** step
+  "Verify Visual Baselines". The GUI E2E (headless X) step itself passed; the
+  baseline compare failed because the committed baselines were captured before
+  the 0.1.0 version bump (version label now `v0.1.0`, baseline shows
+  `v0.1.0-alpha.7`, shifting the toolbar buttons) and because the row action
+  buttons are now painted `div()` buttons. `main` at `a95d2d0` is also red with
+  the same visual-baseline failure (run created 2026-12-22T19:15:09Z);
+  baselines were not regenerated here to avoid conflicting with the layout
+  worker's changes — refresh them once on `rn/f4-integrate`.
