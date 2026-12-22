@@ -23,7 +23,14 @@ The preview in the job editor expands `{project}`, `{scene}` and `{camera}`
 from the blend file name and the job overrides. A token inside a path that came
 straight from the `.blend` is left for Blender, as the file intended.
 
-## Clipping
+## Clipping and popups
 
-Menus, dropdowns and tooltips were reported clipped by the user. The popup
-layer fix is not done in this phase; the audit and baselines are still open.
+The 2026-12-22 audit covers every reachable dropdown at 1100x700, 1280x800 and
+1920x1080; all popups stay inside the window and flip upward when there is no
+room below. Modal, toast and context-menu layers now sit above virtual-list
+rows; job rows ellipsize long text and preflight warnings wrap. See
+[docs/clipping-audit-2026-12-22.md](clipping-audit-2026-12-22.md).
+
+There are no tooltip widgets in the current UI. The right-click context menu is
+still not reachable in BUI (BUG-11), so tooltip and context-menu clipping stay
+UNVERIFIED.

@@ -1,8 +1,11 @@
 # Manual verification - CachyOS, Quadro M5000M, Blender 5.3.0
 
-Status: **UNVERIFIED**. This file is the checklist. Fill in the results, add
-screenshots and logs under `docs/evidence/manual-2026-12-11/`, commit, and then
-change the matching rows in `docs/verification.md`.
+Status: **UNVERIFIED** (original checklist). The checks that were done on
+2026-12-22 are recorded in
+[hardware-verification-2026-12-22.md](hardware-verification-2026-12-22.md);
+this file stays as the checklist template. Fill in the results, add screenshots
+and logs under `docs/evidence/manual-2026-12-11/`, commit, and then change the
+matching rows in `docs/verification.md`.
 
 A claim gets VERIFIED only when this file and the evidence it links exist.
 

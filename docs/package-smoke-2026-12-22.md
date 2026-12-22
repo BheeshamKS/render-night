@@ -21,11 +21,12 @@ Whitespace and size listing: [artifact-sizes.txt](evidence/pkg-smoke-2026-12-22/
 Build log tails: [arch-build-tail.log](evidence/pkg-smoke-2026-12-22/arch-build-tail.log),
 [appimage-build-tail.log](evidence/pkg-smoke-2026-12-22/appimage-build-tail.log).
 
-There is no Linux `.tar.gz` packaging script in the repository. `docs/RELEASING.md`
-is still the legacy electron-builder guide and states that Linux ships AppImage
-and `.deb` only; the current Rust packaging scripts are `packaging/arch/PKGBUILD`,
-`packaging/build-deb.sh` and `packaging/build-appimage.sh`. The temporary source
-tarball made by `git archive` for the Arch build was deleted after the build.
+There is no Linux `.tar.gz` release artifact; Linux ships `.deb`, AppImage and
+the native Arch package. The current Rust packaging scripts are
+`packaging/arch/PKGBUILD`, `packaging/build-deb.sh` and
+`packaging/build-appimage.sh`; `docs/RELEASING.md` now documents these and the
+no-`.tar.gz` rule. The temporary source tarball made by `git archive` for the
+Arch build was deleted after the build.
 
 ## What was run
 

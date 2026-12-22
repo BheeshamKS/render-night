@@ -22,6 +22,11 @@ electron-builder step.
 | Arch | Native package | Arch build container | `render-night-<pkgver>-1-x86_64.pkg.tar.zst` |
 | macOS | DMG (arm64 / x64) | `macos-latest` (experimental) | `Render-Night-<version>-macos-arm64.dmg`, `Render-Night-<version>-macos-x64.dmg` |
 
+There is no Linux `.tar.gz` build target or packaging script. Linux ships the
+`.deb`, the AppImage and the native Arch package only. The source tarball that
+`build-arch-package.sh` makes with `git archive` is temporary and is deleted
+when the build ends.
+
 Notes:
 
 - `<version>` is the workspace version from `Cargo.toml` (for example
@@ -94,6 +99,12 @@ cargo build --release --locked --workspace
 packaging/arch/build-arch-package.sh
 packaging/arch/verify-arch-package.sh target/arch/render-night-*.pkg.tar.zst
 
+# Stage H packaged-artifact harness (extracts .deb/.pkg.tar.zst or runs
+# AppImage/executable; checks provenance, doctor, title, add row, real click and
+# rendered frames). Add --expected-sha when the package was built from another commit.
+python3 tools/test-packaged-app.py --artifact target/arch/render-night-*.pkg.tar.zst \
+  --out target/e2e/stage-h
+
 # Windows portable ZIP and NSIS installer are assembled by the release workflow;
 # the installer script is packaging/nsis/installer.nsi.
 
@@ -103,6 +114,14 @@ packaging/arch/verify-arch-package.sh target/arch/render-night-*.pkg.tar.zst
 
 The compatibility note for Blender is in the README: 3.6 LTS, 4.2 LTS and
 current 4.x / 5.x.
+
+Release notes for the `0.1.0` line are in
+[release-notes-0.1.0.md](release-notes-0.1.0.md). The local tag prepared on
+2026-12-22 is `v0.1.0-alpha.7`; it is not pushed and no GitHub release exists
+until the user approves it. `packaging/arch/aur/render-night-bin/PKGBUILD`
+keeps `sha256sums=('SKIP')` because the release AppImage asset it points to does
+not exist yet; replace `SKIP` with the checksum of the published asset before
+submitting that AUR package.
 
 ---
 

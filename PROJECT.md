@@ -82,9 +82,19 @@ The native Python scripts and the completion sound are shipped in
 - Latest full CI: [run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218)
   — 22/22 jobs success on `feat/arch-support-pr` (head `060d54c`).
 - Stage H (automation harness for packaged artifacts driven by real OS input):
-  not started. See `docs/KNOWN_LIMITATIONS.md` for current limits.
-- Latest published release is `v0.1.0-alpha.6`. `v0.1.0-alpha.7` has no tag and
-  no release.
+  done. `tools/test-packaged-app.py` extracts a `.deb`/`.pkg.tar.zst`, runs an
+  AppImage or executable, checks provenance and drives the GUI with real X11
+  input. Local run against the Arch package from head `591db67` passed: 12
+  Stage H checks, 16 GUI checks and 250 valid PNG frames; see
+  [the Stage H report](docs/evidence/stage-h-2026-12-22/report.json). See
+  `docs/KNOWN_LIMITATIONS.md` for current limits.
+- Real hardware checks on 2026-12-22 (CachyOS, Quadro M5000M, Blender 5.3.1):
+  GUI badge, Cycles from the GUI and the PipeWire completion sound are verified;
+  see [hardware verification](docs/hardware-verification-2026-12-22.md).
+- Latest published release is `v0.1.0-alpha.6`. The local tag
+  `v0.1.0-alpha.7` is prepared for the user to approve; it is not pushed and no
+  GitHub release exists. Release notes for the 0.1.0 line are in
+  [docs/release-notes-0.1.0.md](docs/release-notes-0.1.0.md).
 
 ## Original Rust milestones
 

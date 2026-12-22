@@ -20,10 +20,11 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | CI builds the `.deb` and AppImage from the commit under test | VERIFIED | [CI run 46063992630](https://github.com/BheeshamKS/render-night/actions/runs/46063992630) `Package Linux` job |
 | Package filename version == binary version == commit SHA | VERIFIED | [CI run 46063992630](https://github.com/BheeshamKS/render-night/actions/runs/46063992630) — `verify-packages: version=0.1.0-alpha.7 sha=2c3ca60 … OK`, artifact 15229309765 |
 | `.deb`/AppImage install and run in clean Ubuntu 22.04 / 24.04 containers | VERIFIED | [CI run 46069712350](https://github.com/BheeshamKS/render-night/actions/runs/46069712350) — all six legs; committed logs in [docs/evidence](docs/evidence/22.04-deb-minimal/install.log) |
-| Real-OS-input e2e against the packaged artifacts | UNVERIFIED | Stage H automation harness not implemented |
+| Real-OS-input e2e against the packaged artifacts | VERIFIED | [Stage H Arch report](evidence/stage-h-2026-12-22/report.json) — real `.pkg.tar.zst` from head `591db67`; 12 Stage H checks, 16 GUI checks, 250 valid PNG frames |
 | Arch package builds with `makepkg` and installs in a clean Arch container | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — `Arch Package (makepkg, native)` and `Clean Container (Arch · installed package)` |
 | Installed Arch package passes `render-night --doctor` and the GUI e2e | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — container installs the built package and runs the GUI e2e |
-| Draft release `v0.1.0-alpha.7` | UNVERIFIED | no tag, no release |
+| Local annotated tag `v0.1.0-alpha.7` | LOCAL-ONLY — 2026-12-22, prepared on the final docs commit; not pushed | [release notes](release-notes-0.1.0.md) |
+| GitHub draft release `v0.1.0-alpha.7` | UNVERIFIED | no pushed tag and no GitHub release; needs user approval |
 
 ---
 
@@ -49,7 +50,7 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | Built `.deb` passes the provenance assertion | VERIFIED | [CI run 46063992630](https://github.com/BheeshamKS/render-night/actions/runs/46063992630) |
 | Built AppImage passes the provenance assertion | VERIFIED | [CI run 46063992630](https://github.com/BheeshamKS/render-night/actions/runs/46063992630) |
 | Window title is set to "Render Night" in source | VERIFIED | [crates/rn-app/src/main.rs](crates/rn-app/src/main.rs) |
-| Packaged window actually shows "Render Night" | UNVERIFIED | needs packaged-artifact e2e |
+| Packaged window actually shows "Render Night" | VERIFIED | [Stage H GUI report](evidence/stage-h-2026-12-22/gui/report.json) — window title check passed on the extracted Arch package |
 
 ## 3. Packaged artifacts (the user-visible failures)
 
@@ -61,28 +62,32 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | Packaged window title is "Render Night" | VERIFIED | [window.txt](docs/evidence/22.04-deb-minimal/window.txt) |
 | No large white/unpainted area at 1280x800, 1100x700 and 1280x800 after a resize | VERIFIED | [launch](docs/evidence/22.04-deb-minimal/01-launch.png), [resized](docs/evidence/22.04-deb-minimal/02-resized.png), [again](docs/evidence/22.04-deb-minimal/03-1280x800.png) |
 | `render-night --doctor` runs inside the installed package | VERIFIED | [doctor.txt](docs/evidence/22.04-deb-minimal/doctor.txt) |
-| `--doctor` names the audio backend and the session (X11 / Wayland) | LOCAL-ONLY — 2026-12-11, CachyOS host; `render-night --doctor` |  |
+| `--doctor` names the audio backend and the session (X11 / Wayland) | VERIFIED | [doctor.txt](evidence/hardware-2026-12-22/doctor.txt) — `Wayland (XWayland available)`, `Audio Backend: ALSA via rodio/cpal`, `Audio Device Output: Available` |
 | `pkg.tar.zst` filename version == binary version == commit SHA | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218), `packaging/arch/verify-arch-package.sh` |
 | Arch package installs with `sudo pacman -U` on a clean Arch container | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — `Clean Container (Arch · installed package)` success; [in-container-arch.sh](../tools/e2e/in-container-arch.sh) installs with `pacman -U` and checks `--doctor` and the installed GUI e2e |
 | The in-app file browser no longer exists (UI, state, renderer, tests) | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) `test_no_in_app_file_browser_exists`, CI `cargo test` |
-| Add `.blend` produces a row in a packaged build | UNVERIFIED | needs the Stage H automation harness |
+| Add `.blend` produces a row in a packaged build | VERIFIED | [Stage H Arch report](evidence/stage-h-2026-12-22/report.json) — add row and job completion checks passed |
+| Wayland session is detected and `xorg-xwayland` is installed | VERIFIED | [host.txt](evidence/hardware-2026-12-22/host.txt) and [doctor.txt](evidence/hardware-2026-12-22/doctor.txt) — Wayland session, `xorg-xwayland 26.1.0-1.1` |
+| GUI opens and resizes on the live Wayland desktop | UNVERIFIED | GUI checks ran on a private Xvfb X11 display; live desktop was not driven |
 | Native folder picker sets the job output folder | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) `test_output_folder_picker_sets_the_job_folder` |
 | No native dialog backend shows the distro install command, and opens no browser | VERIFIED | [stage_c_file_selection_test.rs](../crates/rn-app/tests/stage_c_file_selection_test.rs) `test_output_folder_picker_without_backend_shows_install_hint` |
 | Native folder picker exercised on a real desktop | UNVERIFIED | needs the GUI e2e on the packaged build |
 
 ## 4. Real Blender
 
-The real-hardware evidence so far comes from one machine: **CachyOS, an NVIDIA
-Quadro M5000M and Blender 5.3.0**. Anything seen only there stays LOCAL-ONLY
-until it is reproduced in CI or recorded with evidence in the repository.
+The real-hardware evidence comes from one machine: **CachyOS, an NVIDIA
+Quadro M5000M and Blender 5.3.0 / 5.3.1**. The 2026-12-22 checks have committed
+evidence under `docs/evidence/hardware-2026-12-22/`; anything seen only on that
+host stays LOCAL-ONLY unless it has that evidence or CI proof.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
 | 10-frame EEVEE render on 32×32 `eevee-basic` produced valid PNGs | LOCAL-ONLY — 2026-11-23, CachyOS, Flatpak Blender 5.3.0; `cargo test -p rn-cli --test real_blender_e2e_test -- --nocapture` |  |
 | GPU telemetry reported a real device (Quadro M5000M) | LOCAL-ONLY — 2026-11-23, CachyOS, Quadro M5000M |  |
-| GUI device badge shows the real GPU (Quadro M5000M) | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
-| A Cycles render started from the GUI completes | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
-| The completion sound plays through PipeWire | UNVERIFIED | steps in [manual verification](manual-verification-2026-12-11.md) |
+| GUI device badge shows the real GPU (Quadro M5000M) | VERIFIED | [badge screenshot](evidence/hardware-2026-12-22/02-queued-badge.png), [queue-state.json](evidence/hardware-2026-12-22/queue-state.json) — `GPU · Quadro M5000M` |
+| A Cycles render started from the GUI completes | VERIFIED | [job log](evidence/hardware-2026-12-22/job-1_1.log), [history](evidence/hardware-2026-12-22/history.jsonl), [frames](evidence/hardware-2026-12-22/render/) — 3 frames, 32x32, 1 sample, `mode: GPU`, `computeDeviceType: NONE` (no preference passed), Quadro M5000M CUDA/OPTIX enabled |
+| The completion sound plays through PipeWire | VERIFIED | [sound analysis](evidence/hardware-2026-12-22/sound-analysis.txt), [queue-sound.wav](evidence/hardware-2026-12-22/queue-sound.wav) — default sink monitor node 53; silence, to-DUNG burst after completion, silence; peak 23363 |
+| Test Sound button plays the chime | VERIFIED | [sound analysis](evidence/hardware-2026-12-22/sound-analysis.txt), [test-sound.wav](evidence/hardware-2026-12-22/test-sound.wav), [screenshot](evidence/hardware-2026-12-22/06-settings-test-sound.png) — peak 23363, RMS 3660.9 |
 | Real-Blender CI exercises the packaged `.deb` with Cycles-CPU fixtures | UNVERIFIED | not implemented |
 | Blender 5.3.0 rejects an unexpanded `{scene}`/`{camera}` output path (root cause) | VERIFIED | [blender5-brace-error.log](evidence/f3/blender5-brace-error.log), root cause in [f3-repro.md](f3-repro.md) |
 | EEVEE, 3 frames, default `{scene}_{camera}_####.png` renders on Blender 5.3.0 | LOCAL-ONLY — 2026-12-12, CachyOS, Blender 5.3.0; CLI queue run | [eevee-default-pattern.log](evidence/f3/eevee-default-pattern.log) |
@@ -111,7 +116,8 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | History survives a restart and Clear empties the store | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) |
 | A job with 0 frames produced shows `Failed (no frames produced)` | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) `a_job_that_produced_nothing_is_marked_failed_not_done` |
 | Tools tab ships only tools with a working handler | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
-| Menus, dropdowns and tooltips are never clipped at the window edges | UNVERIFIED | Stage 4 (clipping audit) not done; no screenshots |
+| Menus and all reachable dropdowns are not clipped at 1100x700, 1280x800 and 1920x1080 | VERIFIED | [clipping audit report](evidence/clipping-audit-2026-12-22/report.json), [screenshots and notes](clipping-audit-2026-12-22.md) — 24 captures |
+| Tooltip and right-click context-menu clipping | UNVERIFIED | no tooltip widgets exist; context menu is not reachable in BUI (BUG-11) |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
 
 ## 6. Corrections made in this reset
