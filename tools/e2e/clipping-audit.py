@@ -5,7 +5,7 @@
 
 Run it under tools/e2e/xvfb-session.sh:
 
-  tools/e2e/xvfb-session.sh --display :97 -- \\
+  tools/e2e/xvfb-session.sh --display :99 -- \\
     python3 tools/e2e/clipping-audit.py --out target/e2e/clipping-audit
 
 The screenshots are the evidence for the clipping audit. The script also

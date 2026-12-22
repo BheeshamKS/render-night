@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "fix/**", "feat/**", "chore/**", "release/**"]
+    branches: [main, "fix/**", "feat/**", "chore/**", "release/**", "rn/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,6 +20,9 @@ concurrency:
 # waste. See docs/disk-usage.md and the build disk budget in CLAUDE.md.
 env:
   CARGO_INCREMENTAL: "0"
+  # Quiet-mode rules: tests never play audio on a device or run real power actions.
+  RN_AUDIO: "off"
+  RN_POWER_DRYRUN: "1"
 
 jobs:
   fmt:
@@ -46,6 +49,21 @@ jobs:
 
       - name: Check Docs Evidence Rules
         run: ./tools/check-docs.sh
+
+  quiet-rules:
+    name: Quiet-Mode Rules Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check quiet-mode rules (own-PID kills only, no audio device, no power actions, private DISPLAY only)
+        run: python3 tools/check-quiet-rules.py
 
   clippy:
     name: Clippy Lint (-D warnings)
@@ -327,7 +345,7 @@ jobs:
       - name: Run Stage H Packaged-Artifact Harness
         run: |
           python3 tools/test-packaged-app.py --artifact dist/render-night_*.deb \
-            --out target/e2e/packaged/stage-h --display :98
+            --out target/e2e/packaged/stage-h --display :99
 
       - name: Upload Packaged Evidence
         if: always()
