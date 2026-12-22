@@ -111,6 +111,9 @@
   `Build Application (macos-latest)` cancelled because no hosted macOS runner
   was acquired after 15 minutes (runner capacity, not code). Recorded in
   `docs/verification.md`.
+- Docs-only commit `4bd571d` ran as CI run 51197276747 and finished **success**:
+  every job green, including Windows tests, Linux packages, packaged GUI e2e,
+  `Build Application (macos-latest)` and the clean-container legs.
 - `docs/needs-user.md` rewritten: fixed/proven list, open list, partial
   branches left unmerged, merge commands for `main`, and the exact desktop
   check commands (no `--layout-lint` on this branch).
