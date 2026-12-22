@@ -359,20 +359,13 @@ fn render_grade_top_bar(g: &GradeSession, cx: &Context<AppView>) -> blenderui::e
                         ""
                     },
                 ))
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child(format!(
-                            "{} · {:.0} ms",
-                            if g.preview_device.is_empty() {
-                                "preview"
-                            } else {
-                                &g.preview_device
-                            },
-                            g.preview_elapsed_ms
-                        )),
-                )
+                .child(span().text_xs().text_color(theme::TEXT_SECONDARY).child(
+                    if g.preview_device.is_empty() {
+                        "preview".to_string()
+                    } else {
+                        g.preview_device.clone()
+                    },
+                ))
                 .child(
                     Dropdown()
                         .id("grade-device")
@@ -998,6 +991,7 @@ fn render_viewer_column(
                 .border_color(theme::BORDER)
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .gap(px(4.0))
                 .child(
@@ -1106,9 +1100,9 @@ fn render_viewer_column(
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
                         .child(if fit {
-                            format!("Fit · {:.0} ms", g.preview_elapsed_ms)
+                            "Fit".to_string()
                         } else {
-                            format!("{:.0}% · {:.0} ms", g.zoom * 100.0, g.preview_elapsed_ms)
+                            format!("{:.0}%", g.zoom * 100.0)
                         }),
                 ),
         )
@@ -1917,7 +1911,7 @@ fn slider_row_inner(
         .attr("title", title.clone())
         .child(
             span()
-                .w(px(88.0))
+                .w(px(106.0))
                 .text_xs()
                 .text_color(theme::TEXT_SECONDARY)
                 .truncate()

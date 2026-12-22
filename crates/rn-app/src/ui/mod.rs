@@ -61,6 +61,8 @@ impl Render for AppView {
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
         self.state.poll_grade_preview();
+        let now = std::time::Instant::now();
+        self.state.toasts.retain(|t| t.expires_at > now);
         html()
             .styled()
             .child(

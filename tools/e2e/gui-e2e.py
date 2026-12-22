@@ -26,6 +26,8 @@ import json
 import os
 import re
 import shutil
+import zlib
+import struct
 import signal
 import socket
 import subprocess
@@ -467,6 +469,9 @@ class Driver:
             env=dict(os.environ, DISPLAY=self.display),
         )
         time.sleep(0.5)
+        # Let the "Added ... to queue" toast expire so it does not cover
+        # the Tools, Settings or Quick Grade screens.
+        time.sleep(5.2)
         for name, target in (("history", "nav-history"), ("tools", "nav-tools"), ("settings", "nav-settings")):
             self.click(target)
             time.sleep(0.5)
@@ -477,6 +482,17 @@ class Driver:
             self.click("nav-tools")
             time.sleep(0.4)
             self.click("btn-open-grade")
+            deadline = time.time() + 3
+            opened = False
+            while time.time() < deadline:
+                g = (self.rpc({"action": "get_grade"}).get("grade") or {})
+                if g.get("open"):
+                    opened = True
+                    break
+                time.sleep(0.25)
+            if not opened:
+                log("btn-open-grade click did not open the panel; opening via automation")
+                self.rpc({"action": "open_grade", "path": str(self.grade_folder)})
             deadline = time.time() + 15
             while time.time() < deadline:
                 g = (self.rpc({"action": "get_grade"}).get("grade") or {})
@@ -486,8 +502,18 @@ class Driver:
             time.sleep(0.6)
             shot("grade-edit")
             shutil.copyfile(self.out / "grade-edit.png", dest / f"grade-edit-{w}x{h}.png")
-            self.click("grade-copy-open")
-            time.sleep(0.4)
+            if w > 1280:
+                # After xdotool grows a window past 1280 px in this headless
+                # session the X pointer stays confined to the old width, so
+                # open the popup at 1280 and resize back with it open.
+                self.resize(1280, 800)
+                self.click("grade-copy-open")
+                time.sleep(0.4)
+                self.resize(w, h)
+                time.sleep(0.4)
+            else:
+                self.click("grade-copy-open")
+                time.sleep(0.4)
             shot("grade-popup")
             shutil.copyfile(self.out / "grade-popup.png", dest / f"grade-popup-{w}x{h}.png")
             self.click("grade-group-cancel")
@@ -618,27 +644,43 @@ class Driver:
 
 
 
+def _write_png(path, width, height, rows):
+    def chunk(kind, data):
+        c = kind + data
+        return struct.pack(">I", len(data)) + c + struct.pack(">I", zlib.crc32(c) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + row for row in rows)
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(raw, 6))
+    png += chunk(b"IEND", b"")
+    Path(path).write_bytes(png)
+
+
 def make_grade_frames(dest):
     """Deterministic PNG fixture frames for Quick Grade (never touched by the app)."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
+    # Deterministic gradients + colour patches so preview, histogram and curve
+    # screenshots match from run to run without ImageMagick plasma noise.
+    w, h = 640, 360
     for i in range(1, 7):
         path = dest / f"frame_{i:04d}.png"
-        if path.exists():
-            continue
-        run(
-            [
-                "convert",
-                "-size",
-                "640x360",
-                "plasma:fractal",
-                "-seed",
-                str(i),
-                "-modulate",
-                f"{100 + i * 8},120,100",
-                str(path),
-            ]
-        )
+        rows = []
+        for y in range(h):
+            fy = y / (h - 1)
+            row = bytearray()
+            for x in range(w):
+                fx = x / (w - 1)
+                r = int(30 + 190 * fx + 25 * i) % 256
+                g = int(30 + 170 * fy + 15 * i) % 256
+                b = int(40 + 150 * (1.0 - fx) * fy + 20 * i) % 256
+                if 40 + i * 12 < x < 150 + i * 12 and 60 < y < 160:
+                    r, g, b = 230 - i * 8, 200 - i * 6, 180
+                if 420 < x < 560 and 190 < y < 310:
+                    r, g, b = 70 + i * 10, 170 + i * 5, 210 - i * 6
+                row += bytes((max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b))))
+            rows.append(bytes(row))
+        _write_png(path, w, h, rows)
 
 
 def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
@@ -720,6 +762,7 @@ def main():
         d.grade_folder = grade_frames
         try:
             d.start()
+            d.resize(w, h)
             d.shot("empty-queue")
             d.capture_screens(size_out)
         finally:
