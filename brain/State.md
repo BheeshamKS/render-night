@@ -2,6 +2,8 @@
 
 ## What exists now (2026-12-20)
 
+- 2026-12-22: Local package smoke on CachyOS (`rn/pkg-smoke` @ `e7316c3`): built Arch package (7.4 MB), .deb (6.6 MB) and AppImage (11 MB); `--doctor` and GUI e2e passed from isolated package installs; system-wide `pacman -U` not done (admin approval timed out); report in `docs/package-smoke-2026-12-22.md`.
+- 2026-12-22: Fixed `packaging/verify-packages.sh` to accept absolute artifact paths; no app code changed.
 - 2026-12-12: Last commit `f3ea960` — "docs(verification): mark the Arch package and container jobs verified".
 - 2026-12-12: Phase F3 is done: output token expansion fix, runner frame-error fix, history fix, native pickers only, tools tab trimmed, Arch package and CI.
 - 2026-12-11: Real Blender 5.3.0 check on CachyOS (Quadro M5000M): doctor, inspect and one EEVEE frame pass. GUI device badge, Cycles from GUI and sound are unverified.

@@ -1,0 +1,10 @@
+Embedding ELF...
+Marking the AppImage as executable...
+Embedding MD5 digest
+Success
+
+Please consider submitting your AppImage to AppImageHub, the crowd-sourced
+central directory of available AppImages, by opening a pull request
+at https://github.com/AppImage/appimage.github.io
+/home/bheeshamks/rn-worktrees/pkg-smoke/target/arch-build/render-night/src/target/appimage/RenderNight.AppDir should be packaged as /home/bheeshamks/rn-worktrees/pkg-smoke/target/arch-build/render-night/src/target/release/Render-Night-0.1.0-alpha.7-x86_64.AppImage
+build-appimage: wrote /home/bheeshamks/rn-worktrees/pkg-smoke/target/arch-build/render-night/src/target/release/Render-Night-0.1.0-alpha.7-x86_64.AppImage

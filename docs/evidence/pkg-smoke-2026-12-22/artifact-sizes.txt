@@ -1,0 +1,3 @@
+target/arch/render-night-0.1.0_alpha.7-1-x86_64.pkg.tar.zst 7671642 bytes
+target/arch-build/render-night/src/target/release/render-night_0.1.0-alpha.7_amd64.deb 6839116 bytes
+target/arch-build/render-night/src/target/release/Render-Night-0.1.0-alpha.7-x86_64.AppImage 10540224 bytes

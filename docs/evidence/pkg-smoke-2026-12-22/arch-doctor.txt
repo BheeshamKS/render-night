@@ -1,0 +1,35 @@
+# Render Night Diagnostic Report (v0.1.0-alpha.7)
+
+*Generated: 2026-12-22T02:02:43.344002849+00:00*
+
+- Session: **Wayland (XWayland available)**
+
+## 1. Blender Installations
+- **Blender 5.3.1** (Default): `/usr/bin/blender` [Version: 5.3.1, Source: System]
+
+## 2. Bundled Python Scripts
+- Extracted Scripts Directory: `/tmp/rn-smoke-home-arch/.local/share/render-night/0.1.0-alpha.7/scripts`
+- `inspect_blend.py`: Extracted = ✗ No, Hash Match = ✗ No
+- `render_runner.py`: Extracted = ✗ No, Hash Match = ✗ No
+
+## 3. File Picker Subsystem
+- Active Primary Tier: **Native File Dialog (rfd / xdg-desktop-portal)**
+- Native Portal (rfd / xdg-desktop-portal): ✓ Available
+- Zenity CLI Picker: ✓ Available
+- Kdialog CLI Picker: ✓ Available
+- Built-in In-App BUI Browser: ✓ Ready (Built-in)
+
+## 4. Audio Subsystem
+- Audio Backend: ALSA via rodio/cpal
+- Audio Device Output: ✓ Available (default)
+- Todung Chime Synthesizer: ✓ Ready (52920 PCM samples ready)
+
+## 5. GPU & Compute Device
+- GPU: **Quadro M5000M** via nvidia-smi
+- VRAM: Used: 906 MB / Total: 8192 MB
+
+## 6. Output Storage & Filesystem
+- Path: `/home/bheeshamks/rn-worktrees/pkg-smoke`
+- Space: 74.5 GB free / 147.2 GB total
+- Write Permissions: ✓ Writable
+
