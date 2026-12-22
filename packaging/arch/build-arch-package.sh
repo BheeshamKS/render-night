@@ -58,7 +58,7 @@ echo "build-arch-package: building ${VERSION} at commit ${SHA}"
     PKGDEST="${ROOT_DIR}/target/arch" \
         BUILDDIR="${ROOT_DIR}/target/arch-build" \
         RN_GIT_SHA="${SHA}" \
-        makepkg --noconfirm --cleanbuild
+        makepkg --noconfirm --cleanbuild --force
 )
 
 echo "build-arch-package: wrote $(ls "${ROOT_DIR}"/target/arch/render-night-*.pkg.tar.zst)"
