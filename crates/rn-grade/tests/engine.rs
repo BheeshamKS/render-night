@@ -97,6 +97,7 @@ fn default_settings_identity_does_not_skip_when_a_plan_is_active() {
         device: DevicePreference::Cpu,
         sequence_stable: true,
         plan: Some(plan),
+        frame_number: None,
     };
     let out = render_bytes(&png, &DevelopSettings::default(), &opts).expect("render with plan");
     assert!(
@@ -179,16 +180,30 @@ fn gpu_matches_cpu_when_available() {
         },
     )
     .expect("Auto render");
+    let decision = rn_grade::device_decision(64, 48).expect("Auto caches a decision");
+    assert_eq!(decision.device, auto.device_used);
     if auto.device_used == DeviceUsed::Gpu {
         assert_eq!(auto.fallback_reason, None);
+        assert!(decision.gpu_ms.is_some());
         assert!(
             max_channel_diff(&cpu.image, &auto.image) <= 1,
             "GPU and CPU must agree within 1/255"
         );
     } else {
-        // CI has no GPU: Auto reports the CPU fallback reason.
-        assert!(auto.fallback_reason.is_some());
         assert_eq!(auto.image.data, cpu.image.data);
+        if gpu_available() {
+            // Auto benchmark chose CPU deliberately; CPU was not slower.
+            assert_eq!(auto.fallback_reason, None);
+            assert!(decision.reason.is_none());
+            assert!(
+                decision.cpu_ms <= decision.gpu_ms.unwrap_or(f64::INFINITY),
+                "CPU chosen but slower: {decision:?}"
+            );
+        } else {
+            // CI has no GPU: Auto reports the CPU fallback reason.
+            assert!(auto.fallback_reason.is_some());
+            assert!(decision.reason.is_some());
+        }
     }
 }
 
@@ -306,6 +321,7 @@ fn sequence_stable_plan_freezes_auto_white_balance() {
         device: DevicePreference::Cpu,
         sequence_stable: true,
         plan: Some(plan),
+        frame_number: None,
     };
     let a = render_working(&warm, &info, &settings, &opts_stable).expect("warm");
     let b = render_working(&cool, &info, &settings, &opts_stable).expect("cool");
@@ -317,6 +333,7 @@ fn sequence_stable_plan_freezes_auto_white_balance() {
         device: DevicePreference::Cpu,
         sequence_stable: false,
         plan: None,
+        frame_number: None,
     };
     let c = render_working(&cool, &info, &settings, &opts_unstable).expect("cool unstable");
     assert_eq!(c.device_used, DeviceUsed::Cpu);

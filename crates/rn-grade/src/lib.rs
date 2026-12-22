@@ -7,16 +7,22 @@
 //!   8-bit PNG/TIFF/JPEG decode bit-for-bit),
 //! - EXR input and output with the `exr` crate (upstream codecs does not open EXR),
 //! - CPU/GPU device selection with a reported CPU fallback (and `set_gpu_enabled(false)`),
-//! - the sequence-stable plan hook (`SequenceStablePlan`, patch 1 stubbed with TODO).
-//!
-//! The skeleton renders a single frame/sequence. Settings versioning, sidecars,
-//! migrations and the full test matrix are later G1 work.
+//!   plus Auto benchmark and per-resolution cache,
+//! - the sequence-stable plan hook (`SequenceStablePlan`, patch 1 stubbed with TODO),
+//! - versioned `GradeSettings` with migrations, named-version sidecars (A/B),
+//!   sequence discovery, per-frame grain seed, and `.rngrade`/`.lcpreset` files.
 
+pub mod device;
+pub mod discover;
 pub mod exr;
+pub mod presets;
 pub mod sequence;
+pub mod settings;
+pub mod sidecar;
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 use lightcraft_develop::DevelopSettings;
 use lightcraft_pipeline::output::{DeepSamples, OutputDepth};
@@ -24,7 +30,15 @@ use lightcraft_pipeline::{RenderRequest, SourceInfo};
 use lightcraft_raster::{Rgb32f, Rgba8};
 use serde::{Deserialize, Serialize};
 
+pub use device::{clear_device_cache, device_decision, device_decisions, DeviceDecision};
+pub use discover::{discover_sequence, DiscoveredSequence, FrameEntry};
+pub use presets::{
+    apply_preset, apply_preset_to_grade, export_lcpreset, export_rngrade, import_lcpreset,
+    import_rngrade, parse_lcpreset, parse_rngrade, preset_from_settings, to_lcpreset, to_rngrade,
+};
 pub use sequence::SequenceStablePlan;
+pub use settings::{GradeSettings, GRADE_SCHEMA_VERSION};
+pub use sidecar::{AbSlot, GradeSidecar, GradeVersionFile};
 
 /// Vendored LightCraft version and commit.
 pub const UPSTREAM_VERSION: &str = "0.23.0";
@@ -43,6 +57,14 @@ pub enum GradeError {
     Exr(String),
     #[error("render failed: {0}")]
     Render(String),
+    #[error("settings error: {0}")]
+    Settings(String),
+    #[error("sidecar error: {0}")]
+    Sidecar(String),
+    #[error("preset error: {0}")]
+    Preset(String),
+    #[error("sequence error: {0}")]
+    Sequence(String),
 }
 
 pub type Result<T> = std::result::Result<T, GradeError>;
@@ -51,7 +73,8 @@ pub type Result<T> = std::result::Result<T, GradeError>;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DevicePreference {
-    /// Try the GPU, fall back to the CPU, and report which one ran.
+    /// Benchmark CPU and GPU once per pixel size, cache the faster device,
+    /// and fall back to the CPU when the GPU is unavailable or fails.
     #[default]
     Auto,
     /// Prefer the GPU, still fall back to the CPU on any wgpu error.
@@ -87,6 +110,9 @@ pub struct RenderOptions {
     pub sequence_stable: bool,
     /// Frozen analysis from the sequence's reference frame.
     pub plan: Option<SequenceStablePlan>,
+    /// Frame number for deterministic per-frame film grain (`grain.seed`).
+    /// `None` keeps the seed stored in the settings (default 0).
+    pub frame_number: Option<u64>,
 }
 
 impl Default for RenderOptions {
@@ -95,6 +121,7 @@ impl Default for RenderOptions {
             device: DevicePreference::Auto,
             sequence_stable: true,
             plan: None,
+            frame_number: None,
         }
     }
 }
@@ -147,10 +174,32 @@ fn resolved_settings<'a>(
     settings: &'a DevelopSettings,
     options: &'a RenderOptions,
 ) -> std::borrow::Cow<'a, DevelopSettings> {
-    match (&options.plan, options.sequence_stable) {
+    let mut resolved = match (&options.plan, options.sequence_stable) {
         (Some(plan), true) => std::borrow::Cow::Owned(plan.apply(settings, info)),
         _ => std::borrow::Cow::Borrowed(settings),
+    };
+    if let Some(frame) = options.frame_number {
+        let seed = u32::try_from(frame).unwrap_or(u32::MAX);
+        resolved.to_mut().grain.seed = seed;
     }
+    resolved
+}
+
+fn gpu_failure_reason(fallback: &lightcraft_gpu::Fallback) -> String {
+    match fallback.reason() {
+        Some(text) => text.to_string(),
+        None => lightcraft_gpu::unavailable_reason()
+            .unwrap_or_else(|| "GPU not tried for this request".to_string()),
+    }
+}
+
+fn render_cpu_image(
+    arc: &Arc<Rgb32f>,
+    info: &SourceInfo,
+    settings: &DevelopSettings,
+    req: &RenderRequest,
+) -> Rgba8 {
+    lightcraft_pipeline::render(arc, info, settings, req).image
 }
 
 fn render_request(width: usize, height: usize) -> RenderRequest {
@@ -165,33 +214,176 @@ fn render_working_inner(
     req: &RenderRequest,
 ) -> RenderOutcome {
     let arc = Arc::new(source.clone());
-    let mut fallback_reason = None;
-    if options.device != DevicePreference::Cpu {
-        match lightcraft_gpu::try_render(&arc, info, settings, req, None) {
-            Ok(r) => {
-                return RenderOutcome {
+    match options.device {
+        DevicePreference::Cpu => RenderOutcome {
+            image: render_cpu_image(&arc, info, settings, req),
+            device_used: DeviceUsed::Cpu,
+            fallback_reason: None,
+            identity_pass_through: false,
+        },
+        DevicePreference::Gpu => {
+            match lightcraft_gpu::try_render(&arc, info, settings, req, None) {
+                Ok(r) => RenderOutcome {
                     image: r.image,
                     device_used: DeviceUsed::Gpu,
                     fallback_reason: None,
                     identity_pass_through: false,
-                };
-            }
-            Err(fallback) => {
-                let reason = match fallback.reason() {
-                    Some(text) => text.to_string(),
-                    None => lightcraft_gpu::unavailable_reason()
-                        .unwrap_or_else(|| "GPU not tried for this request".to_string()),
-                };
-                fallback_reason = Some(reason);
+                },
+                Err(fallback) => RenderOutcome {
+                    image: render_cpu_image(&arc, info, settings, req),
+                    device_used: DeviceUsed::Cpu,
+                    fallback_reason: Some(gpu_failure_reason(&fallback)),
+                    identity_pass_through: false,
+                },
             }
         }
+        DevicePreference::Auto => render_auto(&arc, info, settings, req),
     }
-    let rendered = lightcraft_pipeline::render(&arc, info, settings, req);
-    RenderOutcome {
-        image: rendered.image,
-        device_used: DeviceUsed::Cpu,
-        fallback_reason,
-        identity_pass_through: false,
+}
+
+/// Auto: use the cached per-resolution decision, or benchmark once.
+fn render_auto(
+    arc: &Arc<Rgb32f>,
+    info: &SourceInfo,
+    settings: &DevelopSettings,
+    req: &RenderRequest,
+) -> RenderOutcome {
+    let key = (arc.width, arc.height);
+    let mut decision = device::lookup(key.0, key.1);
+    if decision.is_none() {
+        let _guard = device::bench_lock();
+        decision = device::lookup(key.0, key.1);
+        if decision.is_none() {
+            return benchmark_auto(arc, info, settings, req, key);
+        }
+    }
+    let decision = decision.expect("decision checked above");
+    match decision.device {
+        DeviceUsed::Cpu => RenderOutcome {
+            image: render_cpu_image(arc, info, settings, req),
+            device_used: DeviceUsed::Cpu,
+            fallback_reason: decision.reason,
+            identity_pass_through: false,
+        },
+        DeviceUsed::Gpu => match lightcraft_gpu::try_render(arc, info, settings, req, None) {
+            Ok(r) => RenderOutcome {
+                image: r.image,
+                device_used: DeviceUsed::Gpu,
+                fallback_reason: None,
+                identity_pass_through: false,
+            },
+            Err(fallback) => {
+                let reason = gpu_failure_reason(&fallback);
+                let cpu_ms = decision.cpu_ms;
+                device::store(
+                    key.0,
+                    key.1,
+                    DeviceDecision {
+                        device: DeviceUsed::Cpu,
+                        cpu_ms,
+                        gpu_ms: decision.gpu_ms,
+                        reason: Some(reason.clone()),
+                    },
+                );
+                RenderOutcome {
+                    image: render_cpu_image(arc, info, settings, req),
+                    device_used: DeviceUsed::Cpu,
+                    fallback_reason: Some(reason),
+                    identity_pass_through: false,
+                }
+            }
+        },
+    }
+}
+
+/// Benchmark both devices once for a new pixel size and cache the faster one.
+/// The GPU gets one untimed warm-up render first (shader/module upload) so the
+/// timed comparison reflects steady-state grading of a sequence.
+fn benchmark_auto(
+    arc: &Arc<Rgb32f>,
+    info: &SourceInfo,
+    settings: &DevelopSettings,
+    req: &RenderRequest,
+    key: (usize, usize),
+) -> RenderOutcome {
+    let warm = lightcraft_gpu::try_render(arc, info, settings, req, None);
+    match warm {
+        Ok(_) => {
+            let cpu_start = Instant::now();
+            let cpu_image = render_cpu_image(arc, info, settings, req);
+            let cpu_ms = cpu_start.elapsed().as_secs_f64() * 1e3;
+
+            let gpu_start = Instant::now();
+            let timed_gpu = lightcraft_gpu::try_render(arc, info, settings, req, None);
+            let gpu_ms = gpu_start.elapsed().as_secs_f64() * 1e3;
+            match timed_gpu {
+                Ok(gpu) => {
+                    let use_gpu = gpu_ms < cpu_ms;
+                    let decision = DeviceDecision {
+                        device: if use_gpu {
+                            DeviceUsed::Gpu
+                        } else {
+                            DeviceUsed::Cpu
+                        },
+                        cpu_ms,
+                        gpu_ms: Some(gpu_ms),
+                        reason: None,
+                    };
+                    device::store(key.0, key.1, decision);
+                    RenderOutcome {
+                        image: if use_gpu { gpu.image } else { cpu_image },
+                        device_used: if use_gpu {
+                            DeviceUsed::Gpu
+                        } else {
+                            DeviceUsed::Cpu
+                        },
+                        fallback_reason: None,
+                        identity_pass_through: false,
+                    }
+                }
+                Err(fallback) => {
+                    let reason = gpu_failure_reason(&fallback);
+                    device::store(
+                        key.0,
+                        key.1,
+                        DeviceDecision {
+                            device: DeviceUsed::Cpu,
+                            cpu_ms,
+                            gpu_ms: None,
+                            reason: Some(reason.clone()),
+                        },
+                    );
+                    RenderOutcome {
+                        image: cpu_image,
+                        device_used: DeviceUsed::Cpu,
+                        fallback_reason: Some(reason),
+                        identity_pass_through: false,
+                    }
+                }
+            }
+        }
+        Err(fallback) => {
+            let reason = gpu_failure_reason(&fallback);
+            let cpu_start = Instant::now();
+            let cpu_image = render_cpu_image(arc, info, settings, req);
+            let cpu_ms = cpu_start.elapsed().as_secs_f64() * 1e3;
+            device::store(
+                key.0,
+                key.1,
+                DeviceDecision {
+                    device: DeviceUsed::Cpu,
+                    cpu_ms,
+                    gpu_ms: None,
+                    reason: Some(reason.clone()),
+                },
+            );
+            RenderOutcome {
+                image: cpu_image,
+                device_used: DeviceUsed::Cpu,
+                fallback_reason: Some(reason),
+                identity_pass_through: false,
+            }
+        }
     }
 }
 
@@ -324,8 +516,10 @@ pub fn render_file_to_exr(
 /// Allow or forbid GPU rendering in this process (the app's GPU preference).
 /// `false` forces the CPU path; `try_render` returns `NotTried` and renders fall
 /// back with a reason. `true` allows the GPU again when it is otherwise usable.
+/// Clears the Auto benchmark cache because device availability changed.
 pub fn set_gpu_enabled(enabled: bool) {
     lightcraft_gpu::set_enabled(enabled);
+    device::clear_device_cache();
 }
 
 /// Whether the GPU path is currently available.
@@ -344,10 +538,59 @@ pub fn gpu_unavailable_reason() -> Option<String> {
 }
 
 /// Stop GPU worker threads and wait for GPU work to finish (call at exit).
-/// Returns true when GPU work is idle within the timeout.
+/// Returns true when GPU work is idle within the timeout. Clears the Auto cache.
 pub fn shutdown_gpu() -> bool {
     lightcraft_gpu::begin_shutdown();
-    lightcraft_gpu::wait_idle(std::time::Duration::from_secs(10))
+    let idle = lightcraft_gpu::wait_idle(std::time::Duration::from_secs(10));
+    clear_device_cache();
+    idle
+}
+
+/// Render a working-space frame with a versioned [`GradeSettings`].
+pub fn render_working_grade(
+    source: &Rgb32f,
+    info: &SourceInfo,
+    grade: &GradeSettings,
+    options: &RenderOptions,
+) -> Result<RenderOutcome> {
+    render_working(source, info, &grade.settings, options)
+}
+
+/// Render encoded image bytes with a versioned [`GradeSettings`].
+pub fn render_bytes_grade(
+    bytes: &[u8],
+    grade: &GradeSettings,
+    options: &RenderOptions,
+) -> Result<RenderOutcome> {
+    render_bytes(bytes, &grade.settings, options)
+}
+
+/// Read an image file and render it with a versioned [`GradeSettings`].
+pub fn render_file_grade(
+    path: &Path,
+    grade: &GradeSettings,
+    options: &RenderOptions,
+) -> Result<RenderOutcome> {
+    render_file(path, &grade.settings, options)
+}
+
+/// Render to linear float EXR bytes with a versioned [`GradeSettings`].
+pub fn render_exr_bytes_grade(
+    input: &[u8],
+    grade: &GradeSettings,
+    options: &RenderOptions,
+) -> Result<Vec<u8>> {
+    render_exr_bytes(input, &grade.settings, options)
+}
+
+/// Render an image file to a linear float EXR file with a versioned [`GradeSettings`].
+pub fn render_file_to_exr_grade(
+    input: &Path,
+    output: &Path,
+    grade: &GradeSettings,
+    options: &RenderOptions,
+) -> Result<()> {
+    render_file_to_exr(input, output, &grade.settings, options)
 }
 
 #[cfg(test)]

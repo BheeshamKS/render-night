@@ -20,6 +20,7 @@ lightcraft-codecs = { path = "../../third_party/lightcraft/crates/codecs", defau
 lightcraft-pipeline = { path = "../../third_party/lightcraft/crates/pipeline" }
 lightcraft-gpu = { path = "../../third_party/lightcraft/crates/gpu" }
 exr = "1.73"
+schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

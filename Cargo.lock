@@ -3523,6 +3523,7 @@ dependencies = [
  "lightcraft-gpu",
  "lightcraft-pipeline",
  "lightcraft-raster",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",
