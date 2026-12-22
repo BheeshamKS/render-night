@@ -203,7 +203,7 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
                 .p(px(8.0))
                 .overflow_y_scroll()
                 .child(match state.active_dock_tab {
-                    DockTab::Preview => render_preview_tab(state),
+                    DockTab::Preview => render_preview_tab(state, cx),
                     DockTab::FrameTimes => render_sparkline(&state.frame_times),
                     DockTab::Console => render_console_tab(state),
                 }),
@@ -245,7 +245,7 @@ fn render_dock_tab(
         )
 }
 
-fn render_preview_tab(state: &AppState) -> blenderui::element::Div {
+fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let frame_str = match state.current_frame {
         Some((cur, tot)) => format!("Frame {} of {}", cur, tot),
         None => "Frame 88 of 250".to_string(),
@@ -254,6 +254,7 @@ fn render_preview_tab(state: &AppState) -> blenderui::element::Div {
         Some((cur, tot)) => format!("Sample {}/{}", cur, tot),
         None => "Sample 45/128".to_string(),
     };
+    let last_frames = state.last_frames_dir.clone();
 
     div()
         .styled()
@@ -301,6 +302,35 @@ fn render_preview_tab(state: &AppState) -> blenderui::element::Div {
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
                         .child(format!("{} · {}", frame_str, sample_str)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(
+                            Button()
+                                .id("btn-preview-choose-frames")
+                                .child("Choose Frames Folder…")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.state.prompt_sequence_folder();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(if last_frames.is_some() {
+                            Button()
+                                .id("btn-preview-view-frames")
+                                .child("View Frames")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(dir) = this.state.last_frames_dir.clone() {
+                                        this.state.open_sequence_folder(&dir);
+                                    }
+                                    cx.notify();
+                                }))
+                        } else {
+                            Button().hidden()
+                        }),
                 ),
         )
         // Meta Inspector Sidebar

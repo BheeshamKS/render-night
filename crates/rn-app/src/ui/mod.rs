@@ -50,13 +50,21 @@ impl AppView {
 impl Render for AppView {
     fn render(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
         crate::watchdog::record_ui_tick();
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
+        self.state.prune_expired_toasts();
+        // The Sequence Player advances on display refresh while it is open.
+        if self.state.is_sequence_player_open {
+            if let Some(player) = self.state.sequence_player.as_mut() {
+                player.tick(std::time::Instant::now());
+            }
+            window.request_animation_frame();
+        }
         html()
             .styled()
             .child(
@@ -80,15 +88,11 @@ impl Render for AppView {
                     .child(render_toolbar(&self.state, cx))
                     // Center Work Area (Nav Rail + Queue / History / Tools / Settings OR Sequence Player)
                     .child(if self.state.is_sequence_player_open {
-                        if let Some(ref player) = self.state.sequence_player {
-                            div()
-                                .flex_1()
-                                .w_full()
-                                .h_full()
-                                .child(render_sequence_player_view(player))
-                        } else {
-                            div()
-                        }
+                        div()
+                            .flex_1()
+                            .w_full()
+                            .h_full()
+                            .child(render_sequence_player_view(&self.state, cx))
                     } else {
                         div()
                             .flex_1()
@@ -109,7 +113,7 @@ impl Render for AppView {
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state))
                     // Floating Toasts with Undo (if any)
-                    .child(render_toasts(&self.state))
+                    .child(render_toasts(&self.state, cx))
                     // Top-Level Modal Dialogs (if any)
                     .child(render_modal_overlay(&self.state, cx)),
             )

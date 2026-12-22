@@ -13,6 +13,9 @@ pub trait FileDialogService: Send + Sync + Debug {
     /// replacement: when no backend works this returns None and the caller
     /// shows the install command.
     fn pick_output_folder(&self) -> Option<PathBuf>;
+    /// Native folder picker for a rendered frame sequence (Sequence Player
+    /// and Converter). Same fallback chain as `pick_output_folder`.
+    fn pick_frame_folder(&self) -> Option<PathBuf>;
 }
 
 /// True in `--automation` runs, where a picker is never shown.
@@ -130,59 +133,80 @@ impl FileDialogService for NativeFileDialog {
     }
 
     fn pick_output_folder(&self) -> Option<PathBuf> {
-        if automation_mode() {
-            if let Ok(dir) = std::env::var("RN_TEST_FOLDER") {
-                if !dir.is_empty() {
-                    return Some(PathBuf::from(dir));
-                }
-            }
-        }
-
-        crate::trace_event!("FILE_PICKER", "trying tier 1: rfd folder dialog");
-        if let Some(dir) = rfd::FileDialog::new()
-            .set_title("Choose output folder")
-            .pick_folder()
-        {
-            return Some(dir);
-        }
-
-        #[cfg(all(unix, not(target_os = "macos")))]
-        {
-            crate::trace_event!("FILE_PICKER", "trying tier 2a: zenity folder picker");
-            let mut cmd = std::process::Command::new("zenity");
-            sanitize_child_env(&mut cmd);
-            cmd.arg("--file-selection")
-                .arg("--directory")
-                .arg("--title=Choose output folder");
-            if let Ok(out) = cmd.output() {
-                if out.status.success() {
-                    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                    if !text.is_empty() {
-                        return Some(PathBuf::from(text));
-                    }
-                }
-            }
-
-            crate::trace_event!("FILE_PICKER", "trying tier 2b: kdialog folder picker");
-            let mut cmd = std::process::Command::new("kdialog");
-            sanitize_child_env(&mut cmd);
-            cmd.arg("--getexistingdirectory")
-                .arg(".")
-                .arg("--title")
-                .arg("Choose output folder");
-            if let Ok(out) = cmd.output() {
-                if out.status.success() {
-                    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                    if !text.is_empty() {
-                        return Some(PathBuf::from(text));
-                    }
-                }
-            }
-        }
-
-        crate::trace_event!("FILE_PICKER", "no native folder picker backend available");
-        None
+        pick_native_folder("Choose output folder")
     }
+
+    fn pick_frame_folder(&self) -> Option<PathBuf> {
+        pick_native_folder("Choose frames folder")
+    }
+}
+
+/// Native folder picker chain: automation override -> rfd -> zenity -> kdialog.
+fn pick_native_folder(title: &str) -> Option<PathBuf> {
+    if automation_mode() {
+        if let Ok(dir) = std::env::var("RN_TEST_FOLDER") {
+            if !dir.is_empty() {
+                return Some(PathBuf::from(dir));
+            }
+        }
+        // RN_TEST_FILES is a `:`-separated list of frames. The folder is the
+        // parent of the first frame; a bare directory is accepted too.
+        if let Ok(files) = std::env::var("RN_TEST_FILES") {
+            if let Some(first) = files.split(':').find(|s| !s.is_empty()) {
+                let p = PathBuf::from(first);
+                if p.is_dir() {
+                    return Some(p);
+                }
+                if let Some(parent) = p.parent() {
+                    if parent.is_dir() {
+                        return Some(parent.to_path_buf());
+                    }
+                }
+            }
+        }
+    }
+
+    crate::trace_event!("FILE_PICKER", "trying tier 1: rfd folder dialog ({title})");
+    if let Some(dir) = rfd::FileDialog::new().set_title(title).pick_folder() {
+        return Some(dir);
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        crate::trace_event!("FILE_PICKER", "trying tier 2a: zenity folder picker");
+        let mut cmd = std::process::Command::new("zenity");
+        sanitize_child_env(&mut cmd);
+        cmd.arg("--file-selection")
+            .arg("--directory")
+            .arg(format!("--title={title}"));
+        if let Ok(out) = cmd.output() {
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !text.is_empty() {
+                    return Some(PathBuf::from(text));
+                }
+            }
+        }
+
+        crate::trace_event!("FILE_PICKER", "trying tier 2b: kdialog folder picker");
+        let mut cmd = std::process::Command::new("kdialog");
+        sanitize_child_env(&mut cmd);
+        cmd.arg("--getexistingdirectory")
+            .arg(".")
+            .arg("--title")
+            .arg(title);
+        if let Ok(out) = cmd.output() {
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !text.is_empty() {
+                    return Some(PathBuf::from(text));
+                }
+            }
+        }
+    }
+
+    crate::trace_event!("FILE_PICKER", "no native folder picker backend available");
+    None
 }
 
 /// Helper function to sanitize environment before spawning desktop CLI file dialogs
@@ -296,9 +320,11 @@ pub struct MockFileDialog {
     pub blend_files_queue: Mutex<Vec<Vec<PathBuf>>>,
     pub blender_executable: Mutex<Option<PathBuf>>,
     pub output_folder: Mutex<Option<PathBuf>>,
+    pub frame_folder: Mutex<Option<PathBuf>>,
     pub pick_blend_called: Mutex<usize>,
     pub pick_blender_called: Mutex<usize>,
     pub pick_folder_called: Mutex<usize>,
+    pub pick_frame_folder_called: Mutex<usize>,
 }
 
 impl MockFileDialog {
@@ -337,6 +363,14 @@ impl MockFileDialog {
     pub fn pick_folder_calls(&self) -> usize {
         *self.pick_folder_called.lock().unwrap()
     }
+
+    pub fn set_frame_folder(&self, dir: Option<PathBuf>) {
+        *self.frame_folder.lock().unwrap() = dir;
+    }
+
+    pub fn pick_frame_folder_calls(&self) -> usize {
+        *self.pick_frame_folder_called.lock().unwrap()
+    }
 }
 
 impl FileDialogService for MockFileDialog {
@@ -361,6 +395,12 @@ impl FileDialogService for MockFileDialog {
         let mut count = self.pick_folder_called.lock().unwrap();
         *count += 1;
         self.output_folder.lock().unwrap().clone()
+    }
+
+    fn pick_frame_folder(&self) -> Option<PathBuf> {
+        let mut count = self.pick_frame_folder_called.lock().unwrap();
+        *count += 1;
+        self.frame_folder.lock().unwrap().clone()
     }
 }
 
