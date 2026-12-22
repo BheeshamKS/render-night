@@ -164,14 +164,20 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                         .bg(theme::BG_INPUT)
                         .border_1()
                         .border_color(theme::BORDER)
-                        .child(
-                            span()
+                        .child({
+                            let mut target = span()
+                                .flex()
+                                .flex_col()
+                                .justify_center()
                                 .text_xs()
                                 .font_semibold()
                                 .text_color(theme::TEXT_PRIMARY)
-                                .truncate()
-                                .child(format!("Target: {}", job.name)),
-                        ),
+                                .truncate();
+                            if job.name.chars().any(|c| (c as u32) > 0x0590) {
+                                target = target.font_family("arabic");
+                            }
+                            target.child(format!("Target: {}", job.name))
+                        }),
                 )
                 // SECTION 1: ESSENTIALS
                 .child(

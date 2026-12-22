@@ -20,6 +20,7 @@ pub fn render_modal_overlay(state: &AppState, cx: &Context<AppView>) -> blenderu
         .styled()
         .absolute()
         .inset_0()
+        .z_index(50)
         .w_full()
         .h_full()
         .bg(theme::OVERLAY_DIM)
