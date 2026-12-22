@@ -1,0 +1,23 @@
+headless session ready on :95 (2000x1200)
+launch: /mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/scratch/automation.sock (DISPLAY=:95)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot 01-empty: captured on attempt 1
+shot 01-empty.png mean=0.186 sd=0.047
+add_blend {'ok': True, 'latency_ms': 3.928596, 'jobs_count': 1, 'queue_status': 'Idle', 'when_finished': 'None'}
+device badge: None
+shot 02-queued-badge: captured on attempt 1
+shot 02-queued-badge.png mean=0.188 sd=0.047
+click btn-start-queue at screen (776,230) rect={'id': 'btn-start-queue', 'found': True, 'x': 358.0, 'y': 12.0, 'w': 115.0, 'h': 20.0}
+shot 03-running: captured on attempt 1
+shot 03-running.png mean=0.188 sd=0.047
+shot 04-done: captured on attempt 1
+shot 04-done.png mean=0.190 sd=0.053
+click nav-settings at screen (399,483) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot 05-settings: captured on attempt 1
+shot 05-settings.png mean=0.195 sd=0.085
+shot 06-settings-test-sound: captured on attempt 1
+shot 06-settings-test-sound.png mean=0.195 sd=0.085
+click btn-test-sound at screen (1546,788) rect={'id': 'btn-test-sound', 'found': True, 'x': 1130.0, 'y': 570.0, 'w': 113.0, 'h': 20.0}
+shot 07-after-test-sound: captured on attempt 1
+shot 07-after-test-sound.png mean=0.195 sd=0.085

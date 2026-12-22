@@ -1,0 +1,17 @@
+[2026-12-22T04:55:40.084474311+00:00] [stdout] 00:04.920  blend            | Read blend: "/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/cycles-gui.blend"
+[2026-12-22T04:55:40.159694233+00:00] [stdout] RN_EVENT {"type": "overrides_report", "applied": [], "skipped": []}
+[2026-12-22T04:55:40.327559946+00:00] [stdout] 00:05.165  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+[2026-12-22T04:55:40.337818226+00:00] [stdout] RN_EVENT {"type": "device_report", "computeDeviceType": "NONE", "engine": "CYCLES", "mode": "GPU", "devices": [{"name": "Quadro M5000M", "type": "CUDA", "use": true}, {"name": "Intel Core i7-6820HQ CPU @ 2.70GHz", "type": "CPU", "use": false}, {"name": "Quadro M5000M", "type": "OPTIX", "use": true}], "requestedGpu": true, "fallbackToCpu": false, "threads": 8}
+[2026-12-22T04:55:40.340363303+00:00] [stdout] RN_EVENT {"type": "job_start", "totalFrames": 3, "frames": [1, 2, 3], "scene": "Scene", "camera": "Camera", "engine": "CYCLES"}
+[2026-12-22T04:55:40.340560994+00:00] [stdout] RN_EVENT {"type": "frame_start", "frame": 1, "scene": "Scene", "frameIndex": 0, "totalFrames": 3}
+[2026-12-22T04:55:41.323587574+00:00] [stdout] 00:06.162  render           | Saved: '/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/render/Scene_Camera_0001.png'
+[2026-12-22T04:55:41.323948355+00:00] [stdout] RN_EVENT {"type": "frame_done", "frame": 1, "scene": "Scene", "saved": "/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/render/Scene_Camera_0001.png", "timeSeconds": 0.98}
+[2026-12-22T04:55:41.324107290+00:00] [stdout] RN_EVENT {"type": "frame_start", "frame": 2, "scene": "Scene", "frameIndex": 1, "totalFrames": 3}
+[2026-12-22T04:55:41.544372849+00:00] [stdout] 00:06.381  render           | Saved: '/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/render/Scene_Camera_0002.png'
+[2026-12-22T04:55:41.544583310+00:00] [stdout] RN_EVENT {"type": "frame_done", "frame": 2, "scene": "Scene", "saved": "/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/render/Scene_Camera_0002.png", "timeSeconds": 0.22}
+[2026-12-22T04:55:41.544684582+00:00] [stdout] RN_EVENT {"type": "frame_start", "frame": 3, "scene": "Scene", "frameIndex": 2, "totalFrames": 3}
+[2026-12-22T04:55:41.760560042+00:00] [stdout] 00:06.598  render           | Saved: '/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/render/Scene_Camera_0003.png'
+[2026-12-22T04:55:41.760738579+00:00] [stdout] RN_EVENT {"type": "frame_done", "frame": 3, "scene": "Scene", "saved": "/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/render/Scene_Camera_0003.png", "timeSeconds": 0.22}
+[2026-12-22T04:55:41.760838784+00:00] [stdout] RN_EVENT {"type": "job_done", "completedFrames": 3, "failedFrames": 0, "durationSeconds": 1.42}
+[2026-12-22T04:55:41.986235378+00:00] [stdout] Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+[2026-12-22T04:55:41.990841500+00:00] [stdout] Blender quit
