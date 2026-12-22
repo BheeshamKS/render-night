@@ -77,6 +77,9 @@ pub fn display_spec(id: &str) -> ControlSpec {
             min: k_to_rel(s.min),
             max: k_to_rel(s.max),
             default: k_to_rel(s.default),
+            // Upstream's 50 K step is on the Kelvin scale; on the relative
+            // mired-like display scale it is about 1 unit near 6500 K.
+            step: 1.0,
             ..s
         },
         "wb.tint" => ControlSpec {
@@ -1198,7 +1201,7 @@ impl GradeSession {
         let mut sum = [0.0f64; 3];
         let mut sum_luma = 0.0f64;
         let mut n = 0.0f64;
-        for px in rgba.chunks_exact(4).step_by(4) {
+        for px in rgba.as_chunks::<4>().0.iter().step_by(4) {
             let r = srgb_to_linear(px[0]);
             let g = srgb_to_linear(px[1]);
             let b = srgb_to_linear(px[2]);
@@ -1296,7 +1299,7 @@ impl GradeSession {
         let rgba = Arc::clone(&img.rgba);
         let mut sum = [0.0f64; 3];
         let mut n = 0.0f64;
-        for px in rgba.chunks_exact(4).step_by(4) {
+        for px in rgba.as_chunks::<4>().0.iter().step_by(4) {
             sum[0] += srgb_to_linear(px[0]);
             sum[1] += srgb_to_linear(px[1]);
             sum[2] += srgb_to_linear(px[2]);
@@ -1656,12 +1659,10 @@ impl GradeSession {
         } else {
             key.to_string()
         };
-        let ch = key_char.or_else(|| if key.len() == 1 { Some(key) } else { None });
-        if self.group_popup.is_some() {
-            if k == "escape" {
-                self.group_popup = None;
-                return true;
-            }
+        let ch = key_char.or(if key.len() == 1 { Some(key) } else { None });
+        if self.group_popup.is_some() && k == "escape" {
+            self.group_popup = None;
+            return true;
         }
         if ctrl {
             match (k.as_str(), shift, alt) {

@@ -61,7 +61,7 @@ impl Default for Histogram {
 impl Histogram {
     pub fn from_rgba(rgba: &[u8]) -> Self {
         let mut h = Histogram::default();
-        for px in rgba.chunks_exact(4) {
+        for px in rgba.as_chunks::<4>().0 {
             let (r, g, b) = (px[0], px[1], px[2]);
             h.r[r as usize] += 1;
             h.g[g as usize] += 1;
@@ -241,7 +241,12 @@ fn decode_proxy(bytes: &[u8], max_edge: u32) -> Result<(u32, u32, Vec<u8>, Vec<u
 
 fn clipping_overlay(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     let mut out = vec![0u8; width as usize * height as usize * 4];
-    for (px, dst) in rgba.chunks_exact(4).zip(out.chunks_exact_mut(4)) {
+    for (px, dst) in rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(out.as_chunks_mut::<4>().0.iter_mut())
+    {
         let (r, g, b) = (px[0], px[1], px[2]);
         let max = r.max(g).max(b);
         let min = r.min(g).min(b);

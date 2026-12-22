@@ -1511,13 +1511,10 @@ fn render_edit_panel(
                 body.push(render_slider_row(cx, id));
             }
             body.push(sub_title("Color Mixer"));
-            for band in 0..8 {
+            for (band, key) in MIXER_BAND_KEYS.iter().enumerate() {
                 body.push(mixer_band_header(band));
                 for kind in ["hue", "sat", "lum"] {
-                    body.push(render_slider_row(
-                        cx,
-                        mixer_control_id(MIXER_BAND_KEYS[band], kind),
-                    ));
+                    body.push(render_slider_row(cx, mixer_control_id(key, kind)));
                 }
             }
             body.push(sub_title("Color Grading"));
@@ -2437,7 +2434,7 @@ fn draw_curve(
         let mut dense = Vec::with_capacity(128);
         for i in 0..=100 {
             let u = i as f64 / 100.0;
-            let v = interp_points(&pts, u);
+            let v = interp_points(pts, u);
             dense.push((x0 + u as f32 * w, y0 + (1.0 - v) as f32 * h));
         }
         p.line(&dense, color, 2.0);
