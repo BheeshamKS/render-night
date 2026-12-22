@@ -97,3 +97,22 @@
   `test_all_interactive_buttons_wire_and_dispatch` ("pause click must put the
   queue in Paused") twice; recorded as open in `docs/verification.md` until a
   new CI run shows the result.
+
+### Lead: Windows test fix and final docs
+
+- `5cc6dd0`: `Test Workspace (windows-latest)` failed after the merge at
+  `test_all_interactive_buttons_wire_and_dispatch` ("pause click must put the
+  queue in Paused") in runs 51174135162 and 51190519738. The test now reads new
+  bounds and retries the pause click up to 5 times (500 ms each, same
+  assertion). In run 51192473089 the Windows leg passed; every test and e2e
+  job passed. The cause of the dropped click on Windows is unknown; it was
+  never reproduced on Linux.
+- Run 51192473089 ended with conclusion **failure**: 22 jobs success, and
+  `Build Application (macos-latest)` cancelled because no hosted macOS runner
+  was acquired after 15 minutes (runner capacity, not code). Recorded in
+  `docs/verification.md`.
+- `docs/needs-user.md` rewritten: fixed/proven list, open list, partial
+  branches left unmerged, merge commands for `main`, and the exact desktop
+  check commands (no `--layout-lint` on this branch).
+- `docs/evidence/f4-display/README.md`: `mock/01-toast-visible.png` is marked
+  as a pre-fix screenshot (taken before `a46b88c`).

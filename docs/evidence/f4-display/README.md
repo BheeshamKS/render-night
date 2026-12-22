@@ -19,6 +19,12 @@ Result: PASS, 10 checks (`mock/report.json`). Screenshots were opened and checke
 
 - `mock/01-toast-visible.png` / `mock/02-toast-after-idle-5.5s.png` — info toast appears
   top-center under the toolbar and is gone after a 5.5 s idle wait with no input.
+  **`01-toast-visible.png` is a PRE-FIX screenshot:** it was taken on
+  `rn/f4-display` before the toast repaint fix `a46b88c` (the full-width
+  transparent toast stack erased the job row title line and the nav badge
+  while the toast showed in that frame). Do not read it as the current state;
+  the current toast-visible frame is
+  `tests/visual/baseline/queued-jobs-1280x800.png`.
 - `mock/preview-png.png`, `mock/preview-jpg.png` — "Last finished frame", "Frame 2 of 2",
   file name, "Click to open in Sequence Player".
 - `mock/preview-exr.png` — "Last finished frame · tone-mapped preview", frame and file name.
