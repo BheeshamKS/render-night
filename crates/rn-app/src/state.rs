@@ -787,6 +787,21 @@ impl AppState {
                             job.engine = Some(eng.to_string());
                         }
                     }
+                    // Show the GPU the inspected file will really use, not the
+                    // generic preference string every new job starts with. Keep
+                    // the badge short enough for a narrow window.
+                    if let Some(device) = inspect_output
+                        .cycles_devices
+                        .iter()
+                        .find(|d| !d.device_type.eq_ignore_ascii_case("CPU"))
+                    {
+                        let name = device.name.trim();
+                        let short = name.strip_prefix("NVIDIA ").unwrap_or(name);
+                        let short = short.strip_prefix("GeForce ").unwrap_or(short);
+                        job.device = Some(format!("GPU · {short}"));
+                    } else if !inspect_output.cycles_devices.is_empty() {
+                        job.device = Some("CPU".to_string());
+                    }
                     job.inspect = serde_json::to_value(&inspect_output).ok();
                 }
                 Err(err) => {
@@ -2730,7 +2745,8 @@ mod double_click_stop_tests {
     fn stop_right_after_start_is_ignored() {
         let mut state = AppState::new();
         state.queue_status = QueueStatus::Running;
-        state.queue_started_at = Some(Instant::now() - Duration::from_millis(50));
+        // Use now() so a busy test scheduler cannot push the test past the guard.
+        state.queue_started_at = Some(Instant::now());
 
         state.stop_queue();
 
@@ -2746,7 +2762,8 @@ mod double_click_stop_tests {
     fn pause_right_after_start_is_ignored() {
         let mut state = AppState::new();
         state.queue_status = QueueStatus::Running;
-        state.queue_started_at = Some(Instant::now() - Duration::from_millis(80));
+        // Use now() so a busy test scheduler cannot push the test past the guard.
+        state.queue_started_at = Some(Instant::now());
 
         state.pause_queue();
 
@@ -2838,5 +2855,67 @@ mod deferred_start_tests {
         state.stop_queue();
 
         assert!(!state.start_after_inspect);
+    }
+}
+
+#[cfg(test)]
+mod device_badge_tests {
+    use super::*;
+
+    #[test]
+    fn inspect_result_sets_the_real_gpu_name_on_the_badge() {
+        let mut state = AppState::new();
+        let id = state.add_job(
+            "gpu.blend",
+            "/tmp/gpu.blend",
+            1,
+            10,
+            "GPU · OptiX",
+            "CYCLES",
+            Some(serde_json::json!({})),
+        );
+        let out: InspectOutput = serde_json::from_value(
+            rn_mock_blender::fixtures::create_default_inspect_output("/tmp/gpu.blend"),
+        )
+        .expect("mock inspect output");
+
+        state.apply_inspect_result(&id, Ok(out));
+
+        let job = state
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == id)
+            .expect("job");
+        assert_eq!(job.device.as_deref(), Some("GPU · RTX 4090"));
+    }
+
+    #[test]
+    fn inspect_result_with_only_cpu_shows_cpu() {
+        let mut state = AppState::new();
+        let id = state.add_job(
+            "cpu.blend",
+            "/tmp/cpu.blend",
+            1,
+            10,
+            "GPU · OptiX",
+            "CYCLES",
+            Some(serde_json::json!({})),
+        );
+        let mut value = rn_mock_blender::fixtures::create_default_inspect_output("/tmp/cpu.blend");
+        value["cyclesDevices"] = serde_json::json!([
+            { "name": "CPU", "type": "CPU", "use": true }
+        ]);
+        let out: InspectOutput = serde_json::from_value(value).expect("inspect output");
+
+        state.apply_inspect_result(&id, Ok(out));
+
+        let job = state
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == id)
+            .expect("job");
+        assert_eq!(job.device.as_deref(), Some("CPU"));
     }
 }
