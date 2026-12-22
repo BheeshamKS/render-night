@@ -18,6 +18,7 @@ pub mod theme;
 pub mod toasts;
 pub mod toolbar;
 pub mod tools_view;
+pub mod tooltip;
 
 use blenderui::html::*;
 use blenderui::window::{Context, Render, Window};
@@ -35,6 +36,7 @@ use settings_view::render_settings_view;
 use toasts::render_toasts;
 use toolbar::render_toolbar;
 use tools_view::render_tools_view;
+use tooltip::render_tooltip;
 
 /// Root desktop application view
 pub struct AppView {
@@ -50,10 +52,13 @@ impl AppView {
 impl Render for AppView {
     fn render(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
         crate::watchdog::record_ui_tick();
+        if tooltip::tooltip_delay_pending(&self.state) {
+            window.request_animation_frame();
+        }
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
@@ -68,6 +73,7 @@ impl Render for AppView {
             )
             .child(
                 body()
+                    .id("app-root")
                     .styled()
                     .w_full()
                     .h_full()
@@ -76,6 +82,25 @@ impl Render for AppView {
                     .flex_col()
                     .overflow_hidden()
                     .relative()
+                    .on_key_down(cx.listener(
+                        |this, e: &blenderui::events::KeyDownEvent, window, cx| {
+                            if e.keystroke.key == "Escape" && this.state.context_menu.is_some() {
+                                this.state.close_context_menu();
+                                window.refresh();
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    // A left click anywhere dismisses the context menu. Right
+                    // clicks never produce a click event, and a click on a
+                    // menu item runs its own handler first (it also closes).
+                    .on_click(cx.listener(|this, _e, window, cx| {
+                        if this.state.context_menu.is_some() {
+                            this.state.close_context_menu();
+                            window.refresh();
+                            cx.notify();
+                        }
+                    }))
                     // Top Toolbar
                     .child(render_toolbar(&self.state, cx))
                     // Center Work Area (Nav Rail + Queue / History / Tools / Settings OR Sequence Player)
@@ -107,11 +132,13 @@ impl Render for AppView {
                     // Bottom Slim Monitor Bar or Full Dock
                     .child(render_monitor_dock(&self.state, cx))
                     // Floating Context Menu (if any)
-                    .child(render_context_menu(&self.state))
+                    .child(render_context_menu(&self.state, cx.weak_entity()))
                     // Floating Toasts with Undo (if any)
                     .child(render_toasts(&self.state))
                     // Top-Level Modal Dialogs (if any)
-                    .child(render_modal_overlay(&self.state, cx)),
+                    .child(render_modal_overlay(&self.state, cx))
+                    // Icon tooltip layer, above popups and modals, inside window bounds
+                    .child(render_tooltip(&self.state, window)),
             )
     }
 }

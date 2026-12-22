@@ -8,6 +8,7 @@ use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::tooltip::attach_tooltip;
 use super::AppView;
 use crate::state::{AppState, ModalState};
 
@@ -783,15 +784,27 @@ fn render_job_warnings(
                                 .child(format!("Pre-Flight Warnings: {}", job_name)),
                         ),
                 )
-                .child(
-                    Button()
+                .child(attach_tooltip(
+                    div()
                         .id("btn-close-warnings-modal-x")
+                        .cursor_pointer()
+                        .text_xs()
+                        .px(px(9.0))
+                        .py(px(2.0))
+                        .rounded_sm()
+                        .bg(theme::BG_PANEL_ALT)
+                        .border_1()
+                        .border_color(theme::BORDER_LIGHT)
+                        .text_color(theme::TEXT_PRIMARY)
                         .child("×")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.state.active_modal = None;
                             cx.notify();
                         })),
-                ),
+                    cx.weak_entity(),
+                    "btn-close-warnings-modal-x",
+                    "Close",
+                )),
         )
         // Subtitle / Policy explanation
         .child(
@@ -1029,15 +1042,27 @@ fn render_diagnostics_report(
                                 .child("Self-check results for Blender, scripts, pickers, audio, GPU, and storage."),
                         ),
                 )
-                .child(
-                    Button()
+                .child(attach_tooltip(
+                    div()
                         .id("btn-close-diagnostics-top")
+                        .cursor_pointer()
+                        .text_xs()
+                        .px(px(9.0))
+                        .py(px(2.0))
+                        .rounded_sm()
+                        .bg(theme::BG_PANEL_ALT)
+                        .border_1()
+                        .border_color(theme::BORDER_LIGHT)
+                        .text_color(theme::TEXT_PRIMARY)
                         .child("✕")
                         .on_click(cx.listener(|this, _event, _window, cx| {
                             this.state.active_modal = None;
                             cx.notify();
                         })),
-                ),
+                    cx.weak_entity(),
+                    "btn-close-diagnostics-top",
+                    "Close",
+                )),
         )
         // Report text content
         .child(
