@@ -42,3 +42,38 @@
   the same visual-baseline failure (run created 2026-12-22T19:15:09Z);
   baselines were not regenerated here to avoid conflicting with the layout
   worker's changes — refresh them once on `rn/f4-integrate`.
+
+## Lead — base, Stage 0 repro, integration (branch `rn/f4-integrate`)
+
+- Base pushed to origin: `rn/f4-base` = `8d84fb5`, `rn/f4-integrate` carries
+  `e7a8127` (quiet-run + quiet-rules lint + CI job), `0dd9483` (app guards:
+  RN_TEST_MODE display check, RN_AUDIO=off honouring + test, RN_POWER_DRYRUN
+  trait), `da96e08` (RN_TEST_FILES picker override, quiet-run Xft.dpi note),
+  `8d84fb5` (Stage 0 repro + evidence). The workers' local untracked
+  `tools/quiet-run.sh` is replaced by the committed one.
+- F4 repro (`docs/f4-repro.md`, `docs/evidence/f4-repro/`): reproduced the
+  user's 0.1.0 desktop clipping on private Xvfb at 1280x800, 96 dpi, scale
+  1.0. Root causes: bulk bar cannot shrink/wrap (Deselect 36 px under the
+  drawer at 1280x800, 216 px at 1100x700), fixed 240 px dock clips Render
+  Metrics, work area missing `min_h(0)`, toast had no lifetime, preview was a
+  placeholder, modal overlay painted under Settings kit widgets. Desktop and
+  Xvfb share the same 96 dpi / scale 1.0 / fonts; the old audit never selected
+  a job, opened Job Settings and expanded the dock together.
+- Merged `rn/f4-menus` (`d35b7ae`) and `rn/f4-display` (`06378ef`) into
+  `rn/f4-integrate`. Two text conflicts only: the Escape-order comment in
+  `state.rs` and `prune_toasts()` vs tooltip animation frame in `ui/mod.rs`;
+  both sides' code kept.
+- Visual baselines refreshed once on `rn/f4-integrate` (`72f4fd5`), then
+  `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`.
+- Local focused tests via `tools/quiet-run.sh`: `rn-app --lib` tooltip +
+  context_menu + guards 12 passed; `f4_display_test` 6 passed.
+- Worker 1 (`rn/f4-layout`) has no pushed commits; its layout lint and
+  clipping fixes are uncommitted in its worktree. No `--layout-lint` exists on
+  `rn/f4-integrate`; tooltip/popup and preview/toast states are not wired into
+  a layout lint. Recorded in `docs/needs-user.md`.
+- `rn/f4-tools` (`6580145`) and `rn/f4-convert` (`c6d7bd2`) hold partial
+  pushed work, not merged. Recorded in `docs/needs-user.md` for the user to
+  decide.
+- Stage 6 docs: `docs/KNOWN_LIMITATIONS.md` rewritten to current truth,
+  `docs/verification.md` updated, `docs/needs-user.md` has merge commands and
+  the open items.

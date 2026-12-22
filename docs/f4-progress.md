@@ -43,3 +43,17 @@ App-side guards (soon on `rn/f4-integrate`):
   the dry-run backend only logs/records them (`crates/rn-core/src/power/post_actions.rs`).
 - `python3 tools/check-quiet-rules.py` fails on `pkill`/`killall`, real audio
   device use, real power commands, or a `DISPLAY` outside `:99-:120`.
+
+## Integration status (2026-12-22, lead)
+
+- Base and guards are on origin: `rn/f4-base` = `8d84fb5`, `rn/f4-integrate`.
+- `rn/f4-menus` and `rn/f4-display` are merged into `rn/f4-integrate`
+  (`d35b7ae`, `06378ef`), baselines refreshed (`72f4fd5`).
+- Stage 0 repro: `docs/f4-repro.md`, `docs/evidence/f4-repro/`.
+- Worker 1 (`rn/f4-layout`): no pushed commits; layout lint and clipping fixes
+  are uncommitted in its worktree. No `--layout-lint` on the integration
+  branch.
+- Worker 3 (`rn/f4-tools`, `6580145`) and Worker 4 (`rn/f4-convert`,
+  `c6d7bd2`): partial pushed work, not merged.
+- Open items and merge commands: `docs/needs-user.md`.
+- Current truth: `docs/KNOWN_LIMITATIONS.md`, `docs/verification.md`.

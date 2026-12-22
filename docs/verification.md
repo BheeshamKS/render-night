@@ -23,6 +23,7 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | Real-OS-input e2e against the packaged artifacts | VERIFIED | [Stage H Arch report](evidence/stage-h-2026-12-22/report.json) — real `.pkg.tar.zst` from head `591db67`; 12 Stage H checks, 16 GUI checks, 250 valid PNG frames |
 | Arch package builds with `makepkg` and installs in a clean Arch container | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — `Arch Package (makepkg, native)` and `Clean Container (Arch · installed package)` |
 | Installed Arch package passes `render-night --doctor` and the GUI e2e | VERIFIED | [CI run 49001482218](https://github.com/BheeshamKS/render-night/actions/runs/49001482218) — container installs the built package and runs the GUI e2e |
+| Phase F4 integration (`rn/f4-integrate`: quiet base, menus, preview/toast, refreshed baselines) | VERIFIED — run [51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162): fmt, docs, quiet-rules, clippy, ubuntu tests, coverage, CLI e2e, GUI e2e and visual baselines all success; Windows leg flaked on one timing test and passed on rerun of the failed job | [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162) |
 | Release tag `v0.1.0` | UNVERIFIED — pending push and the release workflow | [release notes](release-notes-0.1.0.md) |
 | GitHub release `v0.1.0` (latest, not pre-release) | UNVERIFIED — pending release workflow and publication | [release notes](release-notes-0.1.0.md) |
 
@@ -37,6 +38,12 @@ using a developer-host log or an absolute developer-host path has been downgrade
 | Workspace tests pass on ubuntu-latest and windows-latest | VERIFIED | [CI run 45247578588](https://github.com/BheeshamKS/render-night/actions/runs/45247578588) |
 | Release binaries build and `--smoke-test` exits 0 in CI | VERIFIED | [CI run 45247578588](https://github.com/BheeshamKS/render-night/actions/runs/45247578588) |
 | Real-Blender workflow passes | VERIFIED | [E2E Real Blender run 45247578475](https://github.com/BheeshamKS/render-night/actions/runs/45247578475) |
+| Quiet-mode rules lint (`tools/check-quiet-rules.py`): no kill by name, no real audio device, no real power commands, DISPLAY only in `:99-:120` | VERIFIED — CI job `Quiet-Mode Rules Lint` | [tools/check-quiet-rules.py](../tools/check-quiet-rules.py), [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162) |
+| `tools/quiet-run.sh` isolates runs (private Xvfb `:99-:120`, private D-Bus, isolated HOME/XDG, `RN_AUDIO=off`, `RN_POWER_DRYRUN=1` required, systemd scope caps + nice/ionice, disk guard before/after, own-PID kills) | VERIFIED — script and rule lint in CI; no script uses kill-by-name or a public DISPLAY | [tools/quiet-run.sh](../tools/quiet-run.sh), [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162) |
+| `RN_TEST_MODE=1` refuses to start unless `DISPLAY` equals `RN_TEST_DISPLAY` in `:99-:120` and `WAYLAND_DISPLAY` is unset | VERIFIED — 4 unit tests in `guards.rs` | [guards.rs](../crates/rn-app/src/guards.rs), [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162) |
+| `RN_AUDIO=off` logs "audio disabled" and opens no audio device | VERIFIED — unit test `test_rn_audio_off_opens_no_audio_device` counts device-open attempts | [sound_player.rs](../crates/rn-core/src/sound/sound_player.rs), [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162) |
+| Power actions are behind `PowerBackend`; `RN_POWER_DRYRUN=1` selects the dry-run backend that only logs/records | VERIFIED — unit tests in `post_actions.rs` | [post_actions.rs](../crates/rn-core/src/power/post_actions.rs), [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162) |
+| Visual baselines match the merged F4 build at 1100x700, 1280x800, 1920x1080 | VERIFIED — CI `GUI E2E + Visual Regression` job; locally `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED` | [tests/visual/baseline](../tests/visual/baseline), [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162), [progress-log](progress-log.md) |
 
 ## 2. Version and provenance
 
@@ -100,7 +107,7 @@ host stays LOCAL-ONLY unless it has that evidence or CI proof.
 
 ## 5. UI, queue and pre-flight behaviour (automated suites)
 
-These are covered by tests that ran in the CI run above. They prove the logic, not the packaged binary.
+These are covered by tests that ran in the CI run above (F4 rows: [CI run 51174135162](https://github.com/BheeshamKS/render-night/actions/runs/51174135162)). They prove the logic, not the packaged binary.
 
 | Item | Status | Evidence |
 | --- | --- | --- |
@@ -116,9 +123,14 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | History survives a restart and Clear empties the store | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) |
 | A job with 0 frames produced shows `Failed (no frames produced)` | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) `a_job_that_produced_nothing_is_marked_failed_not_done` |
 | Tools tab ships only tools with a working handler | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
-| Menus and all reachable dropdowns are not clipped at 1100x700, 1280x800 and 1920x1080 | VERIFIED | [clipping audit report](evidence/clipping-audit-2026-12-22/report.json), [screenshots and notes](clipping-audit-2026-12-22.md) — 24 captures |
+| Reachable dropdown popups are not clipped at 1100x700, 1280x800 and 1920x1080 (popup audit only; it did not open the selected-job + Job Settings + expanded-dock state) | VERIFIED | [clipping audit report](evidence/clipping-audit-2026-12-22/report.json), [screenshots and notes](clipping-audit-2026-12-22.md) — 24 captures |
 | Tooltip and right-click context-menu clipping | VERIFIED (1280x800) | [evidence/f4-menus](evidence/f4-menus/README.md), [report.json](evidence/f4-menus/verify/report.json) — 24/24 real-click checks: menu on row body and Edit button, all items, actions, right-edge clamp, Escape/outside dismiss, tooltip delay/hide, no overlap, window bounds; unit tests cover flip placement and tiny windows |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
+| Heavy UI clipping/overlap fixed (selected job + bulk bar + Job Settings + expanded dock; Render Metrics; modal over Settings kit controls) at 1100x700 and 1280x800 | UNVERIFIED — still open; root cause reproduced on Xvfb | [f4-repro.md](f4-repro.md), [evidence/f4-repro](evidence/f4-repro/), [needs-user.md](needs-user.md) |
+| Automatic layout lint over the size/scale matrix (`render-night-gui --layout-lint --out <report.json>`) | UNVERIFIED — harness not pushed on `rn/f4-integrate` | [needs-user.md](needs-user.md) |
+| Real-session layout lint report from the user's KDE desktop | UNVERIFIED — needs the layout lint and the user's run | [needs-user.md](needs-user.md) |
+| Tools page discoverability, Tools card grid, grading entry point | UNVERIFIED — not in `rn/f4-integrate`; partial work on `rn/f4-tools` | [needs-user.md](needs-user.md) |
+| Sequence Player loaded from a frame folder and Format & Proxy Converter job (stitch to MP4) | UNVERIFIED — not in `rn/f4-integrate`; partial work on `rn/f4-tools` and `rn/f4-convert` | [needs-user.md](needs-user.md) |
 | Toasts: info auto-dismisses after idle, warning/error stay, close button, click-to-dismiss and Esc work; stack collapses to 3 | VERIFIED — LOCAL-ONLY (Xvfb `:99`, 2026-12-22) | [unit test log](evidence/f4-display/unit-f4-display.log) `f4_display_test` (6 passed); [e2e report](evidence/f4-display/mock/report.json) 10 checks; [toast before](evidence/f4-display/mock/01-toast-visible.png), [after 5.5 s idle](evidence/f4-display/mock/02-toast-after-idle-5.5s.png) |
 | Preview dock shows last finished frame with frame number and file name; PNG, JPEG and EXR (tone-mapped label) | VERIFIED — LOCAL-ONLY (Xvfb `:99`, 2026-12-22, rn-mock-blender) | [PNG](evidence/f4-display/mock/preview-png.png), [JPEG](evidence/f4-display/mock/preview-jpg.png), [EXR tone-mapped](evidence/f4-display/mock/preview-exr.png), [e2e report](evidence/f4-display/mock/report.json) |
 | Click on Preview dock opens Sequence Player at that frame | VERIFIED — LOCAL-ONLY (Xvfb `:99`, 2026-12-22) | [screenshot](evidence/f4-display/mock/preview-sequence-player-open.png) — Frame 2 of 2 |

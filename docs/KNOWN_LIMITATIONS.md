@@ -1,21 +1,71 @@
 # Known limitations
 
-Features that are **not** in the build, with what they need to come back.
-Nothing here is a hidden stub: the UI no longer shows a button that does nothing.
+Current truth for `rn/f4-integrate` on 2026-12-22 (after Phase F4). Nothing
+here is a hidden stub: the UI does not show a button that does nothing.
 
-## Tools tab
+## Still open after F4
 
-The Tools tab used to list three cards. Two had no handler at all, so the
-buttons did nothing. They are removed from the UI (Phase F3, stage 6).
+### Heavy UI clipping and overlapping (UNVERIFIED fix, root cause known)
 
-| Removed tool | Why it is not in this build | What it needs |
+The 0.1.0 manual-test clipping on the user's KDE desktop is reproduced on
+private Xvfb and documented with the root causes in [f4-repro.md](f4-repro.md).
+No layout fix is in `rn/f4-integrate`: worker 1's layout lint and clipping
+fixes were never pushed (uncommitted in the `f4-layout` worktree). Still
+broken at 1280x800 and 1100x700 when a job is selected and Job Settings is open:
+
+- The bulk bar label `✓ 1 job(s) selected` wraps to three lines and the bulk
+  buttons paint under the Job Settings drawer (`Deselect` is 36 px under the
+  drawer at 1280x800 and 216 px at 1100x700).
+- The expanded dock header covers the lower Job Settings / Settings content;
+  the work area is missing `min_h(0)` so it does not shrink above the dock.
+- The Render Metrics box is clipped at the bottom of the fixed 240 px dock at
+  every size, including 1920x1080.
+- On the Keyboard Shortcuts sheet, Settings page kit controls (sliders, the
+  Crash Retry Policy dropdown, `Clear Ignored`) paint on top of the opaque
+  modal panel.
+- At `BUI_UI_SCALE` 1.25 / 1.5 / 2.0 the logical window shrinks while fixed
+  heights stay, so the overlap gets worse. The user's desktop runs scale 1.0.
+
+Reproduction evidence: [docs/evidence/f4-repro/](evidence/f4-repro/)
+(`96dpi-1280x800/03-editor-and-dock.png`, `96dpi-1100x700/03-editor-and-dock.png`,
+`scale1.5-1280x800/03-editor-and-dock.png`, `05-shortcuts-sheet.png`).
+
+### No automatic layout lint yet
+
+`render-night-gui --layout-lint --out <report.json>` does not exist on
+`rn/f4-integrate`. Worker 1's harness is uncommitted in the `f4-layout`
+worktree. Therefore:
+
+- the size/scale matrix has no automatic lint;
+- tooltip and context-menu bounds are covered by unit tests
+  (`crates/rn-app/src/ui/tooltip.rs`, `ui/context_menu.rs`) and
+  `tools/e2e/menus-e2e.py` (1280x800), not by a layout lint;
+- preview and toast states are covered by `f4_display_test` and
+  `tools/e2e/f4-display-e2e.py`, not by a layout lint;
+- the real-desktop layout check stays UNVERIFIED.
+
+### Tools page discoverability and the grading page
+
+The user could not find the Tools page or the grading page from the main
+screen. No Tools-grid or navigation change is in `rn/f4-integrate` (worker 3's
+Tools grid is on the unmerged partial branch `rn/f4-tools`, commit `6580145`).
+Quick Grade / the grading page is not in this build; `rn/grade-g0` was not
+touched.
+
+### Sequence Player and Format & Proxy Converter
+
+Neither is in `rn/f4-integrate`. They were removed from the Tools tab in Phase
+F3 when they had no handler.
+
+| Tool | Why it is not in this branch | Where partial work is |
 | --- | --- | --- |
-| Sequence Player | `AppState::open_sequence_player` exists, but nothing ever loads a frame folder into it, so it would open an empty player. | A "choose frame folder" step (native folder picker) plus loading the decoded frames, then an e2e that steps through real PNGs. |
-| Format & Proxy Converter | The transcoder was never implemented: no ffmpeg call, no progress, no cancel, no output path. | An ffmpeg worker with a job queue entry, progress and cancel, and a fixture-based e2e. ffmpeg is already detected by `--doctor`. |
-| Render Presets Manager | **Kept.** It is real: create, export, import and copy overrides, all driven by `state.presets`. | Nothing. |
+| Sequence Player | Nothing loads frames into it on this branch. | Unmerged branch `rn/f4-tools` (`6580145`): folder scan + player loading, new e2e not run on the integration branch. |
+| Format & Proxy Converter | No ffmpeg job kind on this branch. | Unmerged branch `rn/f4-convert` (`c6d7bd2`): real ffmpeg convert job kind, progress/cancel, stitch-to-MP4 post-step, converter modal. |
+| Render Presets Manager | **Kept.** Real: create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
 
-The Tools tab now shows only the presets manager and names the two removed
-tools so the limit is visible in the app, not only here.
+The two unmerged branches are listed with their open files in
+[needs-user.md](needs-user.md) section 3; the user decides whether to finish
+and merge them.
 
 ## Output path previews
 
@@ -23,79 +73,42 @@ The preview in the job editor expands `{project}`, `{scene}` and `{camera}`
 from the blend file name and the job overrides. A token inside a path that came
 straight from the `.blend` is left for Blender, as the file intended.
 
-## Clipping and popups
+## Popups, tooltips and context menu
 
-The 2026-12-22 audit covers every reachable dropdown at 1100x700, 1280x800 and
-1920x1080; all popups stay inside the window and flip upward when there is no
-room below. Modal, toast and context-menu layers now sit above virtual-list
-rows; job rows ellipsize long text and preflight warnings wrap. See
-[docs/clipping-audit-2026-12-22.md](clipping-audit-2026-12-22.md).
+The 2026-12-22 clipping audit ([notes](clipping-audit-2026-12-22.md),
+[report](evidence/clipping-audit-2026-12-22/report.json)) covers only the
+reachable dropdown popups at 1100x700, 1280x800 and 1920x1080. It does not
+cover the selected-job + Job Settings + expanded-dock state, which is the
+clipping reported above.
 
-BUI 0.5.1 has no tooltip widget, so icon-only buttons use a custom overlay
-(`crates/rn-app/src/ui/tooltip.rs`): 450 ms hover delay, placed below/above or
-beside the control, clamped inside the window with a 6 px gap and never covering
-the control. Tooltips exist only on icon-only buttons (toolbar overflow, row
-select tick, row remove, modal close); labelled buttons and kit `<select>` /
-checkbox widgets have none.
+- **Right-click context menu (BUG-11) fixed.** Right-click on a job row body
+  or any painted row control opens a six-item menu clamped inside the window;
+  Escape or a left click outside closes it. BUI kit `<button>` widgets swallow
+  right-click and hover, so job row action buttons and modal close buttons are
+  painted `div()` buttons. Menus exist only for job rows. Verified at 1280x800
+  by `tools/e2e/menus-e2e.py` (24/24 checks); flip placement and tiny windows
+  are unit-tested. See [evidence/f4-menus](evidence/f4-menus/README.md).
+- **Tooltips.** BUI 0.5.1 has no tooltip widget, so icon-only buttons use a
+  custom overlay (`crates/rn-app/src/ui/tooltip.rs`): 450 ms hover delay,
+  placed below/above or beside the control, clamped inside the window with a
+  6 px gap and never covering the control. Tooltips exist only on icon-only
+  buttons (toolbar overflow, row select tick, row remove, modal close);
+  labelled buttons and kit `<select>` / checkbox widgets have none.
+- The context menu and tooltip overlays themselves can still be covered by
+  page kit controls in the same way the modal is (open above), because BUI
+  paints kit controls in scroll containers above later canvas layers.
 
-The right-click context menu now works on job rows (BUG-11 fixed): right-click
-on the row body or any painted row control opens a six-item menu clamped inside
-the window; Escape or a left click outside closes it. BUI kit `<button>` widgets
-still swallow right-click and hover, so job row action buttons and modal close
-buttons are painted `div()` buttons. Menus exist only for job rows. Verified at
-1280x800 by `tools/e2e/menus-e2e.py` (24/24 checks); flip placement and tiny
-windows are unit-tested.
+## Resolved from the 0.1.0 manual test (2026-12-22)
 
-See also [docs/evidence/f4-menus/README.md](evidence/f4-menus/README.md).
-
-## Known issues from 0.1.0 manual test (2026-12-22)
-
-The user ran the 0.1.0 GUI from `main` (commit `6c97ac3`) on a CachyOS Linux
-desktop. These issues are recorded for a later fix. The UI code is not changed
-in this pass.
-
-Screenshots:
+The user ran the 0.1.0 GUI from `main` (`6c97ac3`) on a CachyOS KDE desktop.
+Ground truth screenshots:
 [Queue screen with Job Settings open](evidence/manual-ui-2026-12-22/01-queue-ui-clipping-job-settings.png),
 [Settings screen with Keyboard Shortcuts sheet open](evidence/manual-ui-2026-12-22/02-settings-keyboard-shortcuts-clipping.png).
 
-### Heavy UI clipping and overlapping on Linux
-
-At about 1280x800 and 1100x700 the UI draws buttons, labels and panels on top of
-each other. Seen in the 0.1.0 GUI:
-
-- The Queue toolbar row (**Set Cycles**, **Set EEVEE**, **Samples**, **Res**,
-  **Reset Overrides**, **Remove Selected**, **Deselect**) overlaps the job card
-  below it.
-- The selected job card's toolbar row collides with the next row.
-- The job card's left buttons overlap each other.
-- On Settings, the Keyboard Shortcuts sheet sits over the settings rows, and its
-  buttons collide with the text.
-- In the Render Metrics box, the text `Resolution 1920 x 1080 (100%) Engine:
-  Cycles · OptiX Memory...` is cut off at the bottom.
-- The Preview dock title bar overlaps the bottom of the Settings content.
-
-This contradicts the 2026-12-22 clipping audit above, which checked only
-reachable dropdown popups and job rows on Xvfb. The manual test shows the
-layout breaks at these sizes on the live desktop.
-
-### Notification toast placement and limits
-
-Not a blocker. Toasts now auto-dismiss (info about 4 s, warning about 8 s, errors
-stay until closed), and can be closed with the x button, a click, or Esc. They sit
-top-center under the toolbar so they do not cover Render Metrics or primary
-controls. At most 3 are shown; older ones collapse into one clickable row. A toast
-still covers the top queue rows while it is visible.
-
-### Tools screen discoverability
-
-The user could not find the Tools page or the grading page from the main
-screen. Grading should be easy to reach inside Tools, and there should be an
-easy way to go to the grading page after a render.
-
-### Preview dock updates on frame completion, not live samples
-
-The Preview dock now shows the last finished frame (PNG/JPEG/WebP/BMP/TGA/TIFF
-natively, EXR tone-mapped to sRGB and labelled). There is no live sample buffer
-during a render; the image updates when a frame finishes. Video output shows
-"Video output: preview after the job finishes" and then the first frame extracted
-by ffmpeg after the job completes.
+| Manual-test issue | Status | Evidence |
+| --- | --- | --- |
+| Notification toast ("Added 1 .blend file(s) to queue") stayed on screen | **Fixed** on `rn/f4-display`, merged in `rn/f4-integrate`. Info toasts auto-dismiss after about 4 s, warning after about 8 s, errors stay until closed; close button, click and Esc dismiss; at most 3 show, older ones collapse; toasts sit top-centre under the toolbar. A toast still covers the top queue rows while visible. | [before](evidence/f4-display/mock/01-toast-visible.png), [after 5.5 s idle](evidence/f4-display/mock/02-toast-after-idle-5.5s.png), [e2e report](evidence/f4-display/mock/report.json), [unit log](evidence/f4-display/unit-f4-display.log) |
+| Preview dock showed a placeholder instead of the frame | **Fixed** on `rn/f4-display`, merged. The dock shows the last finished frame (PNG/JPEG/WebP/BMP/TGA/TIFF natively, EXR tone-mapped and labelled); video shows a waiting text then an ffmpeg thumbnail after completion. No live sample buffer during a render; the image updates when a frame finishes. | [PNG](evidence/f4-display/mock/preview-png.png), [EXR](evidence/f4-display/mock/preview-exr.png), [real Blender frame](evidence/f4-display/mock/real/real-blender-preview.png), [README](evidence/f4-display/README.md) |
+| Right-click context menu unreachable in BUI (BUG-11) | **Fixed** on `rn/f4-menus`, merged. | [evidence/f4-menus](evidence/f4-menus/README.md) |
+| Heavy UI clipping and overlapping on Linux | **Open** (see the first section). | [f4-repro.md](f4-repro.md), [evidence/f4-repro](evidence/f4-repro/) |
+| Tools page / grading page hard to find | **Open** (see above). | [needs-user.md](needs-user.md) |
