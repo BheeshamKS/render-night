@@ -1,0 +1,3 @@
+ace13f6f6237dddfb0356fdab55468da92fb2425774b7ee3ef8ede49b96f3359  target/arch/render-night-0.1.0_alpha.7-1-x86_64.pkg.tar.zst
+9f72fbbf9c3933f277eb87b44fb23437ea352127420f99118e20cd6866f6c35a  target/arch-build/render-night/src/target/release/render-night_0.1.0-alpha.7_amd64.deb
+9296a929edfcb887e1912f8d3c9e5de49a2a5e59593751ed7de37db83c26cc13  target/arch-build/render-night/src/target/release/Render-Night-0.1.0-alpha.7-x86_64.AppImage

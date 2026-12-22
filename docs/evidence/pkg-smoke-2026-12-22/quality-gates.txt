@@ -1,0 +1,3 @@
+cargo fmt --check: OK
+cargo clippy --all-targets -- -D warnings: OK
+xvfb-run --auto-servernum cargo test --workspace: OK (35 test result lines, 0 failed)

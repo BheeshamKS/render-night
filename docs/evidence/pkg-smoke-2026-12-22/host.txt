@@ -1,0 +1,9 @@
+commit: e7316c3
+host: CachyOS 7.3.9-1-cachyos x86_64
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05)
+render-night installed system-wide: render-night 0.1.0-alpha.7 (sha ff9704a)
+system dpkg: error: package 'dpkg' was not found
+docker: missing
+podman: missing
+fuse2: fuse2 2.9.9-6

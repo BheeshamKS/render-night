@@ -1,0 +1,6 @@
+verify-packages: version=0.1.0-alpha.7 sha=e7316c3
+verify-packages: deb render-night -> render-night 0.1.0-alpha.7 (sha e7316c3)
+verify-packages: deb render-night-gui -> render-night-gui 0.1.0-alpha.7 (sha e7316c3)
+verify-packages: appimage render-night -> render-night 0.1.0-alpha.7 (sha e7316c3)
+verify-packages: appimage render-night-gui -> render-night-gui 0.1.0-alpha.7 (sha e7316c3)
+verify-packages: OK
