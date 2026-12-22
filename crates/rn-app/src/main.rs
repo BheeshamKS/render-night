@@ -18,6 +18,12 @@ struct CloseHook {
 }
 
 fn main() {
+    // Quiet-mode guard: RN_TEST_MODE=1 may only draw on the private Xvfb display
+    // named by RN_TEST_DISPLAY. Never touch the user's real session.
+    if let Err(msg) = rn_app::enforce_test_display_guard() {
+        eprintln!("{msg}");
+        std::process::exit(2);
+    }
     rn_app::install_panic_hook();
     rn_app::EventTracer::init();
     rn_app::trace_event!(
