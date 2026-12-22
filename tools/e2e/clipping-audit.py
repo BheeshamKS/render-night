@@ -63,23 +63,37 @@ def main():
             d.resize(w, h)
             d.shot("00-base")
 
-            def open_dropdown(test_id, name, scroll=0):
-                if scroll:
-                    # Scroll inside the main content area before looking for the control.
-                    run_x = [
-                        "xdotool",
-                        "mousemove",
-                        "--sync",
-                        "640",
-                        "400",
-                    ]
-                    subprocess.run(run_x, env=env, check=False)
-                    for _ in range(scroll):
+            def open_dropdown(test_id, name, allow_scroll=False):
+                rect = {}
+                # Keep clear of the bottom monitor dock (~30 px) so a click
+                # lands on the control and not on the dock.
+                max_bottom = d.height - 60
+                if allow_scroll:
+                    wx, wy = d.geometry()
+                    subprocess.run(
+                        ["xdotool", "mousemove", "--sync", str(wx + 500), str(wy + 300)],
+                        env=env,
+                        check=False,
+                    )
+                    for _ in range(25):
+                        res = d.layout([test_id])
+                        rect = (res.get("layout") or [{}])[0]
+                        if (
+                            rect.get("found")
+                            and rect.get("y", -1) >= 0
+                            and rect.get("y", 0) + rect.get("h", 0) <= max_bottom
+                        ):
+                            break
                         subprocess.run(["xdotool", "click", "5"], env=env, check=False)
-                    time.sleep(0.4)
-                res = d.layout([test_id])
-                rect = (res.get("layout") or [{}])[0]
-                if not rect.get("found"):
+                        time.sleep(0.15)
+                else:
+                    res = d.layout([test_id])
+                    rect = (res.get("layout") or [{}])[0]
+                if not (
+                    rect.get("found")
+                    and rect.get("y", -1) >= 0
+                    and rect.get("y", 0) + rect.get("h", 0) <= max_bottom
+                ):
                     opened.append({"id": test_id, "opened": False, "reason": "not visible"})
                     return
                 d.click(test_id)
@@ -112,9 +126,13 @@ def main():
 
             d.click("nav-settings")
             time.sleep(0.6)
-            for test_id in ("dd-device-preference", "dd-crash-policy", "dd-settings-post-action"):
-                open_dropdown(test_id, f"05-settings-{test_id}")
-            open_dropdown("dd-preflight-mode", "06-settings-preflight-scrolled", scroll=6)
+            for test_id in (
+                "dd-device-preference",
+                "dd-crash-policy",
+                "dd-settings-post-action",
+                "dd-preflight-mode",
+            ):
+                open_dropdown(test_id, f"05-settings-{test_id}", allow_scroll=True)
             d.shot("07-settings-scrolled")
         finally:
             d.stop(graceful=False)
