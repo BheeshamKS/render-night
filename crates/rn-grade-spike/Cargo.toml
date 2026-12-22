@@ -1,0 +1,19 @@
+[package]
+name = "rn-grade-spike"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[dependencies]
+lightcraft-develop = { path = "../../../../src/lightcraft/crates/develop" }
+lightcraft-color = { path = "../../../../src/lightcraft/crates/color" }
+lightcraft-geom = { path = "../../../../src/lightcraft/crates/geom" }
+lightcraft-raster = { path = "../../../../src/lightcraft/crates/raster" }
+lightcraft-codecs = { path = "../../../../src/lightcraft/crates/codecs", default-features = false, features = ["parallel"] }
+lightcraft-pipeline = { path = "../../../../src/lightcraft/crates/pipeline" }
+lightcraft-gpu = { path = "../../../../src/lightcraft/crates/gpu" }
+serde_json = "1"
+exr = "1.73"

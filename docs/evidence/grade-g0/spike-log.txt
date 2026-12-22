@@ -1,0 +1,80 @@
+== rn-grade-spike: LightCraft Quick Grade G0 ==
+upstream commit: 6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025
+out dir: docs/evidence/grade-g0
+repo fixtures: /mnt/SSD_Storage/Coding/Render-Night
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25)
+
+-- device --
+gpu available: true
+gpu adapter: Some("Quadro M5000M (Vulkan)")
+gpu unavailable reason: None
+
+-- c) identity: default settings reproduce 8-bit PNG --
+default process: ProcessVersion(28)
+cycles-frame-0001.png (32x32, 1958): input bits 8, float=false, space SourceSpace { named: Some(Srgb), to_xyz_d50: Mat3([[0.43603515625, 0.385101318359375, 0.14306640625], [0.222442626953125, 0.7169342041015625, 0.0606231689453125], [0.0139007568359375, 0.097076416015625, 0.71392822265625]]), trc: Some([Parametric([2.4000397, 0.9478607, 0.052139282, 0.07739258, 0.04045105]), Parametric([2.4000397, 0.9478607, 0.052139282, 0.07739258, 0.04045105]), Parametric([2.4000397, 0.9478607, 0.052139282, 0.07739258, 0.04045105])]), origin: IccMatrixTrc }
+  CPU vs decoded sRGB: max diff 0/255, channels >1: 0, differing pixels 0/32x32
+  GPU vs decoded sRGB: max diff 0, >1: 0, differing pixels 0
+  CPU encode PNG -> decode vs input: max diff 0, >1: 0, differing pixels 0
+frame_0001.png (32x32, 1635): input bits 8, float=false, space SourceSpace { named: Some(Srgb), to_xyz_d50: Mat3([[0.43603515625, 0.385101318359375, 0.14306640625], [0.222442626953125, 0.7169342041015625, 0.0606231689453125], [0.0139007568359375, 0.097076416015625, 0.71392822265625]]), trc: Some([Parametric([2.4000397, 0.9478607, 0.052139282, 0.07739258, 0.04045105]), Parametric([2.4000397, 0.9478607, 0.052139282, 0.07739258, 0.04045105]), Parametric([2.4000397, 0.9478607, 0.052139282, 0.07739258, 0.04045105])]), origin: IccMatrixTrc }
+  CPU vs decoded sRGB: max diff 0/255, channels >1: 0, differing pixels 0/32x32
+  GPU vs decoded sRGB: max diff 0, >1: 0, differing pixels 0
+  CPU encode PNG -> decode vs input: max diff 0, >1: 0, differing pixels 0
+frame_0001.png (1920x1080, 252898): input bits 8, float=false, space SourceSpace { named: Some(Srgb), to_xyz_d50: Mat3([[0.43606574687426936, 0.3851515095901599, 0.1430784199651387], [0.22249317711056515, 0.7168870130944827, 0.06061980979495238], [0.013923921463169377, 0.09708132423141017, 0.7140993568158811]]), trc: Some([Srgb, Srgb, Srgb]), origin: Untagged }
+  CPU vs decoded sRGB: max diff 1/255, channels >1: 0, differing pixels 5266/1920x1080
+  GPU vs decoded sRGB: max diff 1, >1: 0, differing pixels 5338
+  CPU encode PNG -> decode vs input: max diff 1, >1: 0, differing pixels 5266
+
+-- a) Render Night PNG through upstream pipeline: CPU vs wgpu GPU --
+frame_0001.png (1920x1080): decode 17.8 ms; CPU render [71.3, 71.0, 71.5] ms; GPU cold 1699.5 ms, warm [1732.8, 1732.2, 1734.3] ms
+  CPU vs GPU: max diff 1/255, channels >1: 0, differing pixels 74/2073600
+frame_0002.png (1920x1080): decode 18.7 ms; CPU render [73.2, 71.7, 72.6] ms; GPU cold 1735.2 ms, warm [1768.0, 1746.6, 1753.3] ms
+  CPU vs GPU: max diff 1/255, channels >1: 0, differing pixels 49/2073600
+frame_0001.png (3840x2160): decode 78.5 ms; CPU render [285.9, 280.7, 281.2] ms; GPU cold 215.1 ms, warm [83.3, 82.4, 80.2] ms
+  CPU vs GPU: max diff 1/255, channels >1: 0, differing pixels 168/8294400
+graded 1080p (contrast+20, highlights-35, shadows+30, vibrance+25, clarity+20, dehaze+15, grain 30): CPU 332.9 ms, GPU 1792.6 ms, max diff 1/255, >1: 0, differing pixels 1409
+
+-- b2) scene-linear vs display-referred input --
+  default (raw=false, display-referred source): input [0.0, 0.18, 0.5, 1.0, 2.0, 4.0] -> 8-bit sRGB [0, 117, 187, 255, 255, 255]
+  default (raw=true, camera-referred): input [0.0, 0.18, 0.5, 1.0, 2.0, 4.0] -> 8-bit sRGB [0, 120, 183, 234, 248, 252]
+  exposure +1 EV (raw=false, V22+ shoulder): input [0.0, 0.18, 0.5, 1.0, 2.0, 4.0] -> 8-bit sRGB [0, 161, 228, 255, 255, 255]
+  exposure +1 EV (raw=true): input [0.0, 0.18, 0.5, 1.0, 2.0, 4.0] -> 8-bit sRGB [0, 160, 234, 248, 252, 253]
+  exposure -2 EV (raw=false): input [0.0, 0.18, 0.5, 1.0, 2.0, 4.0] -> 8-bit sRGB [0, 59, 99, 136, 187, 255]
+
+-- b) EXR handling --
+EXR fixture: 24900872 bytes, header starts [118, 47, 49, 1]
+lightcraft_codecs::sniff: None
+lightcraft_codecs::decode: Err(unrecognised image format)
+exr header: size 1920x1080, compression Uncompressed, channels [exr::Text("B"), exr::Text("G"), exr::Text("R")], chromaticities None
+exr read: 1920x1080, channels [exr::Text("B"), exr::Text("G"), exr::Text("R")], linear RGB min 0.0000, max 1.0000, mean 0.4983, non-finite 0
+exr default render 1920x1080: CPU 72.7 ms, GPU 1719.1 ms, CPU/GPU max diff 1/255, >1: 0, differing pixels 299
+exr graded render (exposure +0.5, contrast +15, vibrance +20): CPU 165.8 ms (1920x1080)
+
+-- d) temporal stability audit: 24 consecutive noisy static frames --
+frames: 480x320, 24 frames, static scene + per-frame linear noise +/-0.004
+  default (no image analysis): max adjacent luma drift 0.010 levels, max adjacent channel drift 0.014, luma range 0.011, mean per-pixel adjacent drift 1.152 levels, frame0-vs-frame23 max pixel diff 22 (>1: 122622, differing 130189)
+  dehaze +50 (per-frame airlight estimate): max adjacent luma drift 0.007 levels, max adjacent channel drift 0.012, luma range 0.011, mean per-pixel adjacent drift 1.300 levels, frame0-vs-frame23 max pixel diff 20 (>1: 138344, differing 134225)
+  highlights -50 (V18+ per-frame tonal range): max adjacent luma drift 0.015 levels, max adjacent channel drift 0.020, luma range 0.018, mean per-pixel adjacent drift 1.139 levels, frame0-vs-frame23 max pixel diff 22 (>1: 119872, differing 129488)
+  NR color 50 + luminance 50 (per-frame noise fit): max adjacent luma drift 0.010 levels, max adjacent channel drift 0.013, luma range 0.012, mean per-pixel adjacent drift 0.403 levels, frame0-vs-frame23 max pixel diff 17 (>1: 20114, differing 92176)
+  clarity +40 + texture +20 (local spatial only): max adjacent luma drift 0.009 levels, max adjacent channel drift 0.014, luma range 0.011, mean per-pixel adjacent drift 1.579 levels, frame0-vs-frame23 max pixel diff 23 (>1: 183622, differing 136045)
+  Auto WB per frame: temp range 3.00 K (min 12379.0, max 12382.0), tint range 0.000
+  Auto tone per frame: exposure range 0.0000 EV, contrast range 0.00, highlights range 0.00, shadows range 0.00; auto BW mix max range 0.00
+  Auto Fix per frame (WB+tone applied): max adjacent luma drift 0.013 levels, max adjacent channel drift 0.023, luma range 0.017, frame0-vs-frame23 max pixel diff 22 (>1: 127018, differing 131141)
+  Auto Fix frozen from frame 0 (applied to all 24): max adjacent luma drift 0.013 levels, max adjacent channel drift 0.021, luma range 0.017
+
+-- e) film grain seeding --
+default grain.seed = 0
+seed 0 rendered twice: byte-identical = true
+seed 0 vs seed 1: max pixel diff 25, channels >1: 135585, differing pixels 71562, mean abs diff 2.466 levels
+GPU grain seed 0 vs CPU: max pixel diff 1/255, channels >1: 0, differing pixels 11
+GPU grain seed 1 vs CPU: max pixel diff 1/255, channels >1: 0, differing pixels 16
+
+-- f) CPU fallback (GPU disabled) --
+after set_enabled(false): available=false, unavailable_reason=Some("disabled by the GPU rendering preference (app.gpu)"), enabled=false
+gpu::try_render fallback: NotTried
+CPU fallback render 1280x720: 45.7 ms, 1280x720
+restored set_enabled(true): available=true, unavailable_reason=None
+
+
+-- shutdown --
+gpu idle after shutdown: true
+== done ==

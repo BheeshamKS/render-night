@@ -1,0 +1,17 @@
+== offline vendored rebuild check ==
+date: 2026-12-22T02:42:44Z
+crate: crates/rn-grade-spike (path deps into ~/src/lightcraft @ 6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025)
+vendor: cargo vendor --locked (262M)
+env: CARGO_HOME=/tmp/vendor-offline/cargo-home (empty), CARGO_TARGET_DIR=/tmp/vendor-offline/target, CARGO_PROFILE_RELEASE_DEBUG=0, LTO=off, CODEGEN_UNITS=16, JOBS=4
+command: cargo build --release --offline --locked --config /tmp/vendor-offline/config.toml
+
+   Compiling craft-gainmap v0.1.0 (https://github.com/storytold/craft-libs?rev=ef61dfcc77558e2c2caea9664c19b35c31a54456#ef61dfcc)
+   Compiling pollster v1.0.3
+   Compiling craft-sniff v0.1.0 (https://github.com/storytold/craft-libs?rev=ef61dfcc77558e2c2caea9664c19b35c31a54456#ef61dfcc)
+   Compiling lightcraft-codecs v0.23.0 (/home/bheeshamks/src/lightcraft/crates/codecs)
+   Compiling lightcraft-gpu v0.23.0 (/home/bheeshamks/src/lightcraft/crates/gpu)
+   Compiling rn-grade-spike v0.1.0 (/home/bheeshamks/rn-worktrees/grade-g0/crates/rn-grade-spike)
+    Finished `release` profile [optimized] target(s) in 6m 47s
+exit=0
+
+binary: 34176232 bytes

@@ -29,6 +29,23 @@ GIT RULES
 - Branch `rust-rewrite`. After EACH completed feature (not each phase): run tests, then git add, commit with a Conventional Commit message (feat(queue): ..., fix(runner): ...) and git push. Never force-push.
 - Tag v0.1.0-alpha.N when I ask for a release.
 
+## Grade rules
+
+Quick Grade reuses LightCraft's engine crates behind a thin `rn-grade` adapter
+(see `docs/adr/grade-lightcraft.md` and `docs/lightcraft-port-matrix.md`).
+
+- GIT: same GIT RULES as the project (author BheeshamKS, commit per item, watch CI before the next push). Do NOT merge any PR. Before opening a PR print its base and head; branch from the tip of the branch holding the latest work.
+- Evidence rule: nothing is done without proof (a screenshot you LOOKED at, a passing test, or a log excerpt linked by a relative path). Otherwise UNVERIFIED.
+- Time-box: if a step runs past ~20 minutes, stop and report where it stands. After each step print a 3-line status.
+- Use graphify first (query the graph) to find existing code before writing anything: sequence player, queue engine, history, native pickers, popup layer, e2e harness.
+- Native file/folder pickers only. NO file browser of our own.
+- Never modify source frames. Output always goes to a new folder; refuse to write into the source folder.
+- Disk budget (it was a real problem): build only the crates we need, line-tables-only debug info, no full-workspace builds of LightCraft, run tools/disk-guard.sh before/after long builds, keep any upstream checkout OUTSIDE the repo and its target dir separate.
+- Arch/CachyOS: the packaging build must keep `!lto` and must not use -flto for C parts; check that dependency builds (wgpu stack, LightCraft crates) work under makepkg with the PKGBUILD's flags. Upstream reports rustc SIGILL with ThinLTO + target-cpu=native on Arch: avoid both for our build, and build with limited jobs if RAM is tight.
+- Licensing: keep upstream LICENSE-MIT / LICENSE-APACHE / NOTICE, add THIRD_PARTY_LICENSES entries and per-file headers on copied code, record the pinned upstream commit SHA, add cargo-deny to CI. Never copy ArtCraft/LightCraft logos or wordmarks.
+- UI quality gates from earlier phases still apply: every popup/menu checked with real clicks at 1100x700, 1280x800, 1920x1080; stable test ids; visual-regression baselines; automation e2e via real OS input.
+- Never-block philosophy: warnings, not hard blocks, except impossible conditions.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
