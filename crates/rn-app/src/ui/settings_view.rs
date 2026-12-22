@@ -49,7 +49,7 @@ pub fn render_settings_view(state: &AppState, cx: &Context<AppView>) -> blenderu
         // 3. Performance & Memory Section
         .child(render_performance_section(state))
         // 4. Sound & Audio Alerts Section
-        .child(render_sound_section(state))
+        .child(render_sound_section(state, cx))
         // 5. Power & Safety Section
         .child(render_power_safety_section(state))
         // 6. Pre-flight Safety Checks Section
@@ -217,6 +217,7 @@ fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
                         )
                         .child(
                             Dropdown()
+                                .id("dd-device-preference")
                                 .child(
                                     option()
                                         .value("gpu_optix")
@@ -242,6 +243,7 @@ fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
                         )
                         .child(
                             Dropdown()
+                                .id("dd-crash-policy")
                                 .child(
                                     option()
                                         .value("retry_cpu")
@@ -328,7 +330,7 @@ fn render_performance_section(state: &AppState) -> blenderui::element::Div {
         )
 }
 
-fn render_sound_section(state: &AppState) -> blenderui::element::Div {
+fn render_sound_section(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w_full()
@@ -386,7 +388,14 @@ fn render_sound_section(state: &AppState) -> blenderui::element::Div {
                                 .child("Mute Audio Alerts"),
                         ),
                 )
-                .child(Button().child("▶ Test Sound")),
+                .child(
+                    Button()
+                        .id("btn-test-sound")
+                        .child("▶ Test Sound")
+                        .on_click(cx.listener(|this, _event, _window, _cx| {
+                            this.state.play_test_sound();
+                        })),
+                ),
         )
 }
 
@@ -428,6 +437,7 @@ fn render_power_safety_section(state: &AppState) -> blenderui::element::Div {
                         )
                         .child(
                             Dropdown()
+                                .id("dd-settings-post-action")
                                 .child(
                                     option()
                                         .value("none")
@@ -541,6 +551,7 @@ fn render_preflight_section(state: &AppState) -> blenderui::element::Div {
                         )
                         .child(
                             Dropdown()
+                                .id("dd-preflight-mode")
                                 .child(
                                     option()
                                         .value("never_block")

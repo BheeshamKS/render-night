@@ -78,6 +78,7 @@ pub fn render_history_view(state: &AppState, cx: &Context<AppView>) -> blenderui
                         )
                         .child(
                             Dropdown()
+                                .id("dd-history-filter")
                                 .child(
                                     option()
                                         .value("all")
