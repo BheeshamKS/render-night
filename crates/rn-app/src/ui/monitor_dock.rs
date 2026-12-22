@@ -203,7 +203,7 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
                 .p(px(8.0))
                 .overflow_y_scroll()
                 .child(match state.active_dock_tab {
-                    DockTab::Preview => render_preview_tab(state),
+                    DockTab::Preview => render_preview_tab(state, cx),
                     DockTab::FrameTimes => render_sparkline(&state.frame_times),
                     DockTab::Console => render_console_tab(state),
                 }),
@@ -245,14 +245,180 @@ fn render_dock_tab(
         )
 }
 
-fn render_preview_tab(state: &AppState) -> blenderui::element::Div {
-    let frame_str = match state.current_frame {
-        Some((cur, tot)) => format!("Frame {} of {}", cur, tot),
-        None => "Frame 88 of 250".to_string(),
-    };
-    let sample_str = match state.current_sample {
-        Some((cur, tot)) => format!("Sample {}/{}", cur, tot),
-        None => "Sample 45/128".to_string(),
+fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+    let preview = &state.preview;
+    let sample_str = state
+        .current_sample
+        .map(|(cur, tot)| format!("Sample {}/{}", cur, tot));
+
+    let mut canvas = div()
+        .id("preview-frame")
+        .flex_1()
+        .min_w(px(0.0))
+        .h_full()
+        .bg(theme::BG_INPUT)
+        .border_1()
+        .border_color(theme::BORDER)
+        .rounded_sm()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .p(px(8.0))
+        .gap(px(4.0));
+
+    if let Some(image) = &preview.image {
+        canvas = canvas.on_click(cx.listener(|this, _e, _w, cx| {
+            this.state.open_preview_in_sequence_player(None);
+            cx.notify();
+        }));
+        canvas = canvas.child(
+            img()
+                .image(image.clone())
+                .w_full()
+                .h(px(120.0))
+                .style("object-fit: contain;"),
+        );
+        let label = if preview.is_video {
+            "Video preview (first frame, extracted with ffmpeg)"
+        } else {
+            "Last finished frame"
+        };
+        let mut title = span()
+            .text_xs()
+            .font_bold()
+            .text_color(theme::TEXT_PRIMARY)
+            .child(label);
+        if preview.tone_mapped && !preview.is_video {
+            title = title.child(" · tone-mapped preview");
+        }
+        canvas = canvas.child(title);
+        let mut detail = preview
+            .file_name
+            .clone()
+            .unwrap_or_else(|| "frame".to_string());
+        if !preview.is_video {
+            if let Some(frame) = preview.frame {
+                let total = preview
+                    .total_frames
+                    .map(|t| format!(" of {}", t))
+                    .unwrap_or_default();
+                detail = format!("Frame {}{} · {}", frame, total, detail);
+            }
+        }
+        if let Some(sample) = &sample_str {
+            detail = format!("{} · {}", detail, sample);
+        }
+        canvas = canvas.child(span().text_xs().text_color(theme::TEXT_MUTED).child(detail));
+        canvas = canvas.child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .child("Click to open in Sequence Player"),
+        );
+    } else {
+        let status = if preview.is_video && !preview.video_finished {
+            "Video output: preview after the job finishes".to_string()
+        } else if preview.decoding {
+            match (preview.frame, &preview.file_name) {
+                (Some(f), Some(name)) if f != crate::state::VIDEO_THUMB_FRAME => {
+                    format!("Decoding frame {}: {}", f, name)
+                }
+                _ if preview.video_finished => {
+                    "Extracting video thumbnail with ffmpeg...".to_string()
+                }
+                _ => "Decoding preview frame...".to_string(),
+            }
+        } else if let Some(err) = &preview.error {
+            format!("Preview unavailable: {}", err)
+        } else {
+            "Waiting for the first frame".to_string()
+        };
+        canvas = canvas.child(
+            span()
+                .text_xs()
+                .font_bold()
+                .text_color(theme::TEXT_PRIMARY)
+                .child(status),
+        );
+        if let Some(name) = &preview.file_name {
+            canvas = canvas.child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .child(name.clone()),
+            );
+        }
+        if let Some(sample) = &sample_str {
+            canvas = canvas.child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .child(sample.clone()),
+            );
+        }
+    }
+
+    // Real values only: no frame buffer exists in Blender background mode.
+    let resolution = preview
+        .resolution
+        .map(|(w, h)| format!("Resolution: {} x {}", w, h))
+        .unwrap_or_else(|| "Resolution: --".to_string());
+    let engine = preview
+        .engine
+        .clone()
+        .map(|e| format!("Engine: {}", e))
+        .unwrap_or_else(|| "Engine: --".to_string());
+    let job_name = preview
+        .job_name
+        .clone()
+        .unwrap_or_else(|| "No active job".to_string());
+    let metrics = div()
+        .id("render-metrics")
+        .w(px(220.0))
+        .h_full()
+        .bg(theme::BG_PANEL)
+        .border_1()
+        .border_color(theme::BORDER)
+        .rounded_sm()
+        .p(px(8.0))
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .child(
+            span()
+                .text_xs()
+                .font_bold()
+                .text_color(theme::TEXT_PRIMARY)
+                .child("Render Metrics"),
+        )
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .child(format!("Job: {}", job_name)),
+        )
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .child(resolution),
+        )
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .child(engine),
+        );
+    let metrics = if let Some((cur, tot)) = state.current_sample {
+        metrics.child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .child(format!("Sample {}/{}", cur, tot)),
+        )
+    } else {
+        metrics
     };
 
     div()
@@ -262,92 +428,8 @@ fn render_preview_tab(state: &AppState) -> blenderui::element::Div {
         .flex()
         .flex_row()
         .gap(px(12.0))
-        // Preview Frame Canvas / Placeholder
-        .child(
-            div()
-                .flex_1()
-                .h_full()
-                .bg(theme::BG_INPUT)
-                .border_1()
-                .border_color(theme::BORDER)
-                .rounded_sm()
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .p(px(10.0))
-                .gap(px(6.0))
-                .child(
-                    div()
-                        .w(px(28.0))
-                        .h(px(20.0))
-                        .rounded_sm()
-                        .border_2()
-                        .border_color(theme::TEXT_MUTED)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(div().w(px(12.0)).h(px(8.0)).bg(theme::BG_PANEL_ALT)),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .font_bold()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .child("Live Render Buffer (1920x1080 · RGBA 32-bit float)"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child(format!("{} · {}", frame_str, sample_str)),
-                ),
-        )
-        // Meta Inspector Sidebar
-        .child(
-            div()
-                .w(px(220.0))
-                .h_full()
-                .bg(theme::BG_PANEL)
-                .border_1()
-                .border_color(theme::BORDER)
-                .rounded_sm()
-                .p(px(8.0))
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .child(
-                    span()
-                        .text_xs()
-                        .font_bold()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .child("Render Metrics"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child("Resolution: 1920 x 1080 (100%)"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child("Engine: Cycles · OptiX"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child("Memory: 142.5 MB (Peak 182.4 MB)"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child("Tiles: 128 / 128 rendered"),
-                ),
-        )
+        .child(canvas)
+        .child(metrics)
 }
 
 fn render_console_tab(state: &AppState) -> blenderui::element::Div {

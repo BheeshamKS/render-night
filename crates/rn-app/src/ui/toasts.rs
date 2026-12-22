@@ -4,56 +4,137 @@
 use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
+use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
-use crate::state::AppState;
+use super::AppView;
+use crate::state::{AppState, ToastNotification, ToastSeverity, VISIBLE_TOASTS};
 
-pub fn render_toasts(state: &AppState) -> blenderui::element::Div {
+/// Toasts sit top-center under the toolbar: never over the Render Metrics box
+/// (bottom-right of the dock) or the primary toolbar controls.
+pub fn render_toasts(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     if state.toasts.is_empty() {
         return div();
     }
 
-    div()
+    let len = state.toasts.len();
+    let older_count = len.saturating_sub(VISIBLE_TOASTS);
+    let recent = &state.toasts[older_count..];
+
+    let mut stack = div()
         .styled()
         .absolute()
+        .top(px(52.0))
+        .left(px(0.0))
+        .right(px(0.0))
         .z_index(40)
-        .bottom(px(45.0))
-        .right(px(20.0))
         .flex()
         .flex_col()
-        .gap(px(8.0))
-        .children(state.toasts.iter().map(|toast| {
-            let has_undo = toast.undo_jobs.is_some();
+        .items_center()
+        .gap(px(6.0));
 
+    if older_count > 0 {
+        stack = stack.child(
             div()
-                .p(px(12.0))
-                .min_w(px(280.0))
-                .max_w(px(400.0))
-                .bg(theme::BG_PANEL)
+                .id("toast-older-group")
+                .px(px(10.0))
+                .py(px(4.0))
+                .bg(theme::BG_PANEL_ALT)
                 .rounded_md()
                 .border_1()
-                .border_color(theme::ACCENT_BLUE)
+                .border_color(theme::BORDER)
                 .flex()
                 .flex_row()
                 .items_center()
-                .justify_between()
-                .gap(px(12.0))
+                .gap(px(8.0))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    this.state.dismiss_older_toasts(VISIBLE_TOASTS);
+                    cx.notify();
+                }))
                 .child(
-                    div()
+                    span()
                         .text_xs()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .child(toast.message.clone()),
-                )
-                .child(if has_undo {
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(Button().child("Undo"))
-                } else {
-                    div()
-                })
+                        .text_color(theme::TEXT_MUTED)
+                        .child(format!(
+                            "{} older notification(s) — click to clear",
+                            older_count
+                        )),
+                ),
+        );
+    }
+
+    for toast in recent {
+        stack = stack.child(render_toast(toast, cx));
+    }
+
+    stack
+}
+
+fn render_toast(toast: &ToastNotification, cx: &Context<AppView>) -> blenderui::element::Div {
+    let accent = match toast.severity {
+        ToastSeverity::Info => theme::ACCENT_BLUE,
+        ToastSeverity::Warning => theme::ACCENT_ORANGE,
+        ToastSeverity::Error => theme::ACCENT_RED,
+    };
+    let toast_id = toast.id.clone();
+    let toast_id_close = toast.id.clone();
+
+    let mut row = div()
+        .id(format!("toast-{}", toast.id))
+        .p(px(10.0))
+        .min_w(px(280.0))
+        .max_w(px(420.0))
+        .bg(theme::BG_PANEL)
+        .rounded_md()
+        .border_1()
+        .border_color(accent)
+        .flex()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap(px(10.0))
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, _e, _w, cx| {
+            this.state.dismiss_toast(&toast_id);
+            cx.notify();
         }))
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_PRIMARY)
+                .child(toast.message.clone()),
+        );
+
+    let mut controls = div().flex().flex_row().items_center().gap(px(6.0));
+
+    for (index, action) in toast.actions.iter().enumerate() {
+        let tid = toast.id.clone();
+        let button_id = format!("btn-toast-action-{}-{}", toast.id, action.id);
+        controls = controls.child(
+            Button()
+                .id(button_id)
+                .text_xs()
+                .child(action.label.clone())
+                .on_click(cx.listener(move |this, _e, _w, cx| {
+                    this.state.dispatch_toast_action(&tid, index);
+                    cx.notify();
+                })),
+        );
+    }
+
+    controls = controls.child(
+        Button()
+            .id(format!("btn-toast-close-{}", toast.id))
+            .text_xs()
+            .child("×")
+            .on_click(cx.listener(move |this, _e, _w, cx| {
+                this.state.dismiss_toast(&toast_id_close);
+                cx.notify();
+            })),
+    );
+
+    row = row.child(controls);
+    row
 }

@@ -2444,6 +2444,8 @@ dependencies = [
 name = "rn-mock-blender"
 version = "0.1.0"
 dependencies = [
+ "exr",
+ "image",
  "serde",
  "serde_json",
  "tempfile",

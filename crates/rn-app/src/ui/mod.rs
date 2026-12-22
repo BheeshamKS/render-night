@@ -54,9 +54,11 @@ impl Render for AppView {
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
         crate::watchdog::record_ui_tick();
+        self.state.prune_toasts();
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
+        self.state.poll_preview_decode();
         html()
             .styled()
             .child(
@@ -76,6 +78,22 @@ impl Render for AppView {
                     .flex_col()
                     .overflow_hidden()
                     .relative()
+                    .on_key_down(cx.listener(|this, event: &blenderui::events::KeyDownEvent, _window, cx| {
+                        let ks = &event.keystroke;
+                        let key = match ks.key.as_str() {
+                            "Return" => "Enter".to_string(),
+                            "BackSpace" => "Backspace".to_string(),
+                            "Escape" | "Delete" | "Tab" => ks.key.clone(),
+                            _ => ks.key_char.clone().unwrap_or_else(|| ks.key.clone()),
+                        };
+                        this.state.handle_key_event(
+                            &key,
+                            ks.modifiers.control,
+                            ks.modifiers.shift,
+                            ks.modifiers.alt,
+                        );
+                        cx.notify();
+                    }))
                     // Top Toolbar
                     .child(render_toolbar(&self.state, cx))
                     // Center Work Area (Nav Rail + Queue / History / Tools / Settings OR Sequence Player)
@@ -109,7 +127,7 @@ impl Render for AppView {
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state))
                     // Floating Toasts with Undo (if any)
-                    .child(render_toasts(&self.state))
+                    .child(render_toasts(&self.state, cx))
                     // Top-Level Modal Dialogs (if any)
                     .child(render_modal_overlay(&self.state, cx)),
             )

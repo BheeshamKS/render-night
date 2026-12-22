@@ -42,6 +42,14 @@ pub enum QueueEvent {
         progress: f64,
         eta_seconds: Option<u64>,
     },
+    /// One frame finished and was saved at `saved_path`. The UI decodes that
+    /// file off-thread for the preview dock.
+    FrameDone {
+        job_id: String,
+        frame: i32,
+        saved_path: Option<String>,
+        eta_seconds: Option<u64>,
+    },
     JobDone {
         job_id: String,
         status: HistoryResult,
@@ -447,7 +455,10 @@ impl QueueEngine {
                     });
                 }
                 SupervisorEvent::FrameDone {
-                    frame, eta_seconds, ..
+                    frame,
+                    saved_path,
+                    eta_seconds,
+                    ..
                 } => {
                     let _ = self.event_tx.send(QueueEvent::JobProgress {
                         job_id: job.id.clone(),
@@ -455,6 +466,12 @@ impl QueueEngine {
                         sample_current: None,
                         sample_total: None,
                         progress: 100.0,
+                        eta_seconds,
+                    });
+                    let _ = self.event_tx.send(QueueEvent::FrameDone {
+                        job_id: job.id.clone(),
+                        frame,
+                        saved_path,
                         eta_seconds,
                     });
                 }
