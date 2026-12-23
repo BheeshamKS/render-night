@@ -439,3 +439,33 @@ async fn blender_job_with_stitch_to_mp4_produces_a_probed_mp4() {
     assert_eq!(frames, 2, "stitched frames");
     assert!((fps - 24.0).abs() < 0.05, "stitched fps {fps}");
 }
+
+#[test]
+fn converter_cancel_token_kills_ffmpeg_and_removes_output() {
+    if !ffmpeg_available() {
+        eprintln!("SKIP: ffmpeg missing; install with: {}", ffmpeg_install_command());
+        return;
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("seq");
+    write_ppm_frames(&input, 48, 160, 120);
+    let out = temp.path().join("cancel.webm");
+    let mut cfg = base_config(&input, ConvertPreset::WebM, out.clone());
+    cfg.frame_count = 48;
+    let token = CancelToken::new();
+    let cancel_from_progress = token.clone();
+    let mut cancelled_on_first_progress = false;
+    let outcome = run_convert(&cfg, &token, |_p| {
+        if !cancelled_on_first_progress {
+            cancelled_on_first_progress = true;
+            cancel_from_progress.cancel();
+        }
+    })
+    .expect("cancel is an outcome, not an error");
+    assert!(cancelled_on_first_progress, "progress must fire before cancel");
+    assert_eq!(outcome.status, ConvertOutcomeStatus::Canceled);
+    assert!(
+        !out.exists(),
+        "a canceled conversion must not leave a half-written output"
+    );
+}
