@@ -234,7 +234,11 @@
   the 4 s "Added 1 .blend file(s) to queue" toast mid-expiry that had expired
   locally. `gui-e2e.py` now waits for toasts to clear before canonical shots;
   `queued-jobs-*` and `job-editor-{1100x700,1280x800}` baselines refreshed,
-  local verify prints `VISUAL REGRESSION PASSED` again, and CI was re-run.
+  local verify prints `VISUAL REGRESSION PASSED` again. Re-run CI
+  [51411373345](https://github.com/BheeshamKS/render-night/actions/runs/51411373345) on `fcbed26`: **success**, every job passed
+  (Layout Lint, Test Workspace ubuntu+windows, GUI E2E + Visual Regression,
+  Build Application ubuntu/windows/macos, packaging, packaged GUI e2e, all
+  clean containers).
 - Open: real desktop native folder picker UNVERIFIED (overrides in e2e);
   Converter conversion is Worker 4's `rn/f4-convert`; Quick Grade is not in
   this build; real-desktop layout remains UNVERIFIED.
