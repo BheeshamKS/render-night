@@ -352,3 +352,29 @@ pushed; the branch is not merged into `rn/f4-integrate` or `main`.
 51430589537; every other job in that run passed. Merge notes and the overlap
 with `rn/f4-tools` are in [needs-user.md](needs-user.md) section 8 and
 [f4-tools-interface.md](f4-tools-interface.md).
+
+## 2026-12-23 · Phase F4 · Merge `rn/f4-convert` into `rn/f4-integrate`
+
+- Merged `rn/f4-convert` (`4ddc986`, docs `874dcd1`) into `rn/f4-integrate`
+  keeping the post-`00a6e3e` work (Tools grid, Sequence Player, tooltip
+  screen, menu rule-e) and taking the converter side for converter code and
+  screens. Resolved overlaps in `file_dialog.rs` (both `pick_input_folder`
+  and `pick_frame_folder`), `state.rs` (both picker result kinds and fields;
+  Convert to video opens the converter modal), `ui/tools_view.rs` (worker 3's
+  three-card grid), `tests/tools_tab_test.rs`, and `layout_lint.rs` (19
+  screen states: 17 + `converter` + `converter-no-ffmpeg`).
+- Updated `f4_tools_test.rs` to the merged converter behaviour (Convert to
+  video opens the modal with the frames folder; Tools card opens the modal
+  and the modal uses `pick_input_folder`).
+- Fixed `tools/e2e/gui-e2e.py` not to override a caller's `RN_TEST_FOLDER`
+  (`setdefault`), so `f4-converter-gui.py` writes to its own output folder;
+  the toast Convert click now uses the merged button id
+  `btn-toast-convert-<index>`.
+- Refreshed the three `job-editor` visual baselines (1100x700, 1280x800,
+  1920x1080) for the new "Stitch to MP4 when finished" toggle; no other
+  baseline changed.
+- Local checks: fmt, clippy `-j 4 --all-targets -D warnings`, `cargo test -j 4
+  --workspace` (all pass, real ffmpeg converter/stitch tests pass locally),
+  reduced layout lint (19 screens, 114 runs + 4 too-small, 0 issues), `gui-e2e.py
+  --mode verify`, `menus-e2e.py --phase verify`, `f4-converter-gui.py`,
+  `tools/check-docs.sh`, `tools/check-quiet-rules.py`.

@@ -1,11 +1,10 @@
 # Items needing a decision or follow-up (Phase F4)
 
-Status on 2026-12-23 (lead, branch `rn/f4-integrate`). Phase F4 was cut down
-after the laptop hit out-of-memory kills. Four workers finished
-(`rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools`); their
-branches are merged into `rn/f4-integrate`. Worker 4 is still working on
-`rn/f4-convert` (converter job kind, stitch-to-MP4); that branch is **not**
-merged yet. Nothing is merged into `main`.
+Status on 2026-12-23 (lead, after merging `rn/f4-integrate` into `main`).
+Phase F4 was cut down after the laptop hit out-of-memory kills. All five
+branches (`rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools`,
+`rn/f4-convert`) are merged into `main`. What is left is the real KDE desktop
+check and the local ffmpeg setup on your machine (section 3 and section 4).
 
 ## 1. What is fixed and proven on `rn/f4-integrate`
 
@@ -16,7 +15,9 @@ merged yet. Nothing is merged into `main`.
 | Preview dock real frame (PNG/JPEG/EXR tone-mapped, video thumbnail), click opens Sequence Player at that frame | Fixed, proven locally (mock + real Blender CPU) | [PNG](evidence/f4-display/mock/preview-png.png), [EXR](evidence/f4-display/mock/preview-exr.png), [real frame](evidence/f4-display/mock/real/real-blender-preview.png) |
 | Right-click context menu and icon tooltips (BUG-11), Escape/outside dismiss, edge clamp | Fixed, proven locally | [menus evidence](evidence/f4-menus/README.md), [report.json](evidence/f4-menus/verify/report.json) |
 | Quiet harness and guards (`tools/quiet-run.sh`, `RN_AUDIO=off`, `RN_POWER_DRYRUN=1`, `RN_TEST_MODE` display guard, `quiet-rules` CI job) | Fixed, in CI | [f4-progress.md](f4-progress.md) |
-| `render-night-gui --layout-lint` (headless matrix, single screen, real-window mode) with rules a-f over 17 screen states, including `context-menu` and `tooltip` | Fixed, proven locally; CI job `Layout Lint` runs the reduced matrix | [f4-layout README](evidence/f4-layout/README.md), [f4-tools layout-lint report](evidence/f4-tools/layout-lint/report.json) |
+| `render-night-gui --layout-lint` (headless matrix, single screen, real-window mode) with rules a-f over 19 screen states, including `context-menu`, `tooltip`, `converter` and `converter-no-ffmpeg` | Fixed, proven locally; CI job `Layout Lint` runs the reduced matrix | [f4-layout README](evidence/f4-layout/README.md), [f4-tools layout-lint report](evidence/f4-tools/layout-lint/report.json), [converter layout-lint report](evidence/f4-convert/layout-lint-reduced-report.json) |
+| Format & Proxy Converter: real ffmpeg job kind (`kind: convert`) for MP4 H.264/H.265, ProRes, WebM and 1280 px proxy, progress/ETA, Stop cancels ffmpeg, persisted job, history entry, missing-ffmpeg hint with `sudo pacman -S ffmpeg`, modal from Tools card / finish toast Convert to video / History Re-add, native folder pickers (`pick_input_folder` and `pick_frame_folder`) | Fixed, proven locally (Xvfb + real ffmpeg); ffmpeg tests skip on CI runners because they lack ffmpeg | [f4-convert report](evidence/f4-convert/report.json), [converter_e2e.rs](../crates/rn-core/tests/converter_e2e.rs), [converter UI report](evidence/f4-convert/report.json) |
+| Optional "Stitch to MP4 when finished" toggle for Blender jobs, off by default; fixed at 24 fps / CRF 18 H.264 | Fixed, proven locally (mock Blender + ffprobe) | [converter_e2e.rs](../crates/rn-core/tests/converter_e2e.rs) `blender_job_with_stitch_to_mp4_produces_a_probed_mp4`, [converter_ui_test.rs](../crates/rn-app/tests/converter_ui_test.rs) |
 | Queue bulk bar wraps and no longer paints under the Job Settings drawer; queue/history lists and dock have `min_w/min_h(0)` | Fixed, proven by lint and screenshots | [1100x700 editor + dock](evidence/f4-layout/96dpi-1100x700/03-editor-and-dock.png), [1280x800 editor + dock](evidence/f4-layout/96dpi-1280x800/03-editor-and-dock.png) |
 | Toast moved to bottom-centre above the dock (no longer covers the bulk bar / top queue row) | Fixed, proven by lint and e2e | [1100x700 selected + toast](evidence/f4-layout/96dpi-1100x700/01-selected-toast.png) |
 | Render Metrics scrolls/wraps and stays inside the 240 px dock; expanded dock no longer covers Settings or the editor | Fixed, proven by lint and screenshots | [1100x700 settings](evidence/f4-layout/96dpi-1100x700/04-settings.png), [1920x1080 settings](evidence/f4-layout/96dpi-1920x1080/04-settings.png) |
@@ -38,21 +39,9 @@ Linux.
 
 ## 2. Merge commands for `main`
 
-`rn/f4-integrate` is based on `main` at `a95d2d0` and contains
-`rn/f4-menus`, `rn/f4-display`, `rn/f4-layout` and `rn/f4-tools`, plus the
-tooltip clear fix. Merge the tip of `rn/f4-integrate` (see the run link in
-[verification.md](verification.md)).
-
-```bash
-git checkout main
-git pull --ff-only origin main
-git merge --no-ff rn/f4-integrate -m "Merge rn/f4-integrate: F4 quiet base, menus, preview/toast, layout lint, Tools and Sequence Player"
-# gates
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test --workspace
-git push origin main
-```
+`rn/f4-integrate` (with `rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`,
+`rn/f4-tools` and `rn/f4-convert` merged) is already merged into `main` by
+the lead. See the final run link in [verification.md](verification.md).
 
 Base and head to use if you open a PR instead: base `main`, head
 `rn/f4-integrate`.
@@ -82,21 +71,20 @@ Xvfb. The 0.1.0 desktop clipping is reproduced on Xvfb
 ([f4-repro.md](f4-repro.md)) and the fixes pass the automatic lint on Xvfb,
 but nobody has looked at your KDE desktop yet.
 
-- **Layout lint is available** on `rn/f4-integrate`:
+- **Layout lint is available** on `main`:
   `render-night-gui --layout-lint --out <report.json>` opens the normal window
   on the current display and runs the size matrix in real windows;
   `--layout-lint --headless --screen all --size 1280x800 --scale 1.0 --out ...`
-  runs the headless lint. The headless full matrix (5 sizes x 4 scales x 17
-  screens plus below-minimum checks) passed locally on `rn/f4-layout` before
-  the `tooltip` screen was added; CI runs the reduced matrix (3 sizes x 2
-  scales) in the `Layout Lint` job. The nightly workflow has a full-matrix
-  job, but **that nightly run has not run yet**.
+  runs the headless lint. The reduced matrix (3 sizes x 2 scales x 19 screens,
+  0 issues) runs locally and in CI (`Layout Lint` job). The full matrix
+  (5 sizes x 4 scales x 19 screens) and the nightly workflow job have **not
+  run yet**.
 - **Exact command on your real KDE desktop** (KDE Wayland or X11, 1920x1080,
   scale 1, `Xft.dpi: 96`):
 
   ```bash
   cd ~/path/to/Render-Night
-  git checkout rn/f4-integrate && git pull --ff-only origin rn/f4-integrate
+  git checkout main && git pull --ff-only origin main
   cargo build -p rn-app -p rn-mock-blender
   RN_BLENDER_BIN="$PWD/target/debug/rn-mock-blender" ./target/debug/render-night-gui
   ```
@@ -114,10 +102,20 @@ but nobody has looked at your KDE desktop yet.
      click a hovered control and confirm its tooltip disappears at once.
   5. Open Tools and the Sequence Player with a real frames folder (native
      folder dialog). Step, play, scrub and return to Queue.
-  6. Run a 2-frame Cycles CPU render and confirm the last frame shows in the
+  6. Open Tools -> Converter with the native folder pickers, run a short
+     sequence (MP4 H.264) and check progress, Stop cancel and output. Turn on
+     "Stitch to MP4 when finished" in Job Settings for a Blender job and run a
+     2-frame render.
+  7. Run a 2-frame Cycles CPU render and confirm the last frame shows in the
      Preview dock and the completion toast View Frames opens the sequence.
-  7. Shrink the window below 1000x640; confirm the "Window is too small" hint
+  8. Shrink the window below 1000x640; confirm the "Window is too small" hint
      with the current size.
+
+  Layout lint on the real desktop (optional):
+
+  ```bash
+  ./target/debug/render-night-gui --layout-lint --out /tmp/rn-layout-desktop.json
+  ```
 
   To capture the same reference screenshots as `docs/evidence/f4-layout/` on
   your desktop (needs X11/xdotool; on Wayland use an X11 session):
@@ -134,35 +132,51 @@ but nobody has looked at your KDE desktop yet.
   when you want that evidence: `tools/manual-verify.sh` (real audio + GPU
   render) and a tiny CPU render with `-t 2`.
 
-## 4. Worker branch still in progress (not merged)
+## 4. Install ffmpeg on this machine for the converter
 
-Worker 4 is still working on the converter. When it finishes, its branch is
-integrated into `rn/f4-integrate` and this file is updated.
+The converter needs `ffmpeg` (and `ffprobe` for output checks) on `PATH`. On
+this CachyOS/Arch machine run:
+
+```bash
+sudo pacman -S ffmpeg
+ffmpeg -version | head -1
+```
+
+Without it, the GUI shows the install hint in the converter modal and CI skips
+the real ffmpeg tests. All other features do not need ffmpeg.
+
+## 5. Worker branches (all merged)
 
 | Branch | Worker | Scope |
 | --- | --- | --- |
-| `rn/f4-convert` | Worker 4 | Converter job kind (ffmpeg MP4/ProRes/WebM/proxy), progress/cancel, stitch-to-MP4, converter modal. |
+| `rn/f4-menus` | Worker 5 | Context menu and tooltips |
+| `rn/f4-display` | Worker 2 | Preview dock, toasts |
+| `rn/f4-layout` | Worker 1 | Layout lint and clipping fixes |
+| `rn/f4-tools` | Worker 3 | Tools grid, Sequence Player, toast actions |
+| `rn/f4-convert` | Worker 4 | Converter job kind (ffmpeg MP4/ProRes/WebM/proxy), progress/cancel, stitch-to-MP4, converter modal |
 
-`rn/f4-tools` is merged; the Converter is an entry point only on
-`rn/f4-integrate` (the Tools card, toast Convert to video and row/history
-Convert store the request and show a "not in this build yet" toast).
+All are merged into `main`; no worker branch is left to merge.
 
-## 5. Still open in the product (not fixed in F4)
+## 6. Still open in the product (not fixed in F4)
 
-- **Real-desktop layout and clipping:** fixed and lint-clean on Xvfb;
-  **UNVERIFIED** on the real desktop.
+- **Real-desktop layout and clipping:** fixed and lint-clean on Xvfb (19
+  screen states, 0 issues); **UNVERIFIED** on the real KDE desktop.
 - **Nightly full layout lint matrix:** job exists in `nightly.yml`, not run
   yet.
-- **Real desktop native folder picker** for a frames folder: UNVERIFIED
-  (e2e uses `RN_TEST_FOLDER` / `RN_TEST_FILES`).
+- **Real desktop native folder picker** (frames folder, converter input and
+  output folders): UNVERIFIED (e2e uses `RN_TEST_FOLDER` / `RN_TEST_FILES`).
+- **Real ffmpeg output on CI:** CI runners lack ffmpeg, so the real converter
+  and stitch tests skip there. Real output is proven locally only
+  (MP4 H.264/H.265, ProRes, WebM, 1280 px proxy, stitch 24 fps CRF 18).
+- **Stitch to MP4 when finished** is fixed at 24 fps / CRF 18 H.264; not
+  editable per job.
 - **Grading page:** not in this build because the base has no Grade screen
   (`rn/grade-g0` was not touched). `QUICK_GRADE_ENTRY_AVAILABLE = false`
   reserves the entry point; no Grade card is shown.
-- **Converter job** (ffmpeg convert, progress/cancel, stitch to MP4) is not in
-  `rn/f4-integrate` yet; worker 4 is adding it on `rn/f4-convert`.
-- **Layout lint covers Converter only when that screen lands** (worker 4).
+- **Converter job that was Active at quit** comes back Pending and converts
+  again on restart.
 
-## 6. Worker 5 notes (kept for history, mostly resolved by the base)
+## 7. Worker 5 notes (kept for history, mostly resolved by the base)
 
 - **Shared base on origin now exists.** `rn/f4-base` (= `8d84fb5`) and
   `rn/f4-integrate` are on origin with the committed `tools/quiet-run.sh`.

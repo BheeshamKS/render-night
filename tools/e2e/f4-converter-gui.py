@@ -195,7 +195,8 @@ def main() -> int:
             )
             if toast is not None:
                 d3.shot("07-finished-toast")
-                d3.click(f"btn-toast-action-{toast['id']}-convert")
+                convert_index = list(toast.get("actions") or []).index("Convert to video")
+                d3.click(f"btn-toast-convert-{convert_index}")
                 opened = False
                 lay = {}
                 deadline = time.time() + 8

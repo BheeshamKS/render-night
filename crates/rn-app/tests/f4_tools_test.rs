@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rn_app::state::{AppState, NavItem, ToastActionKind};
+use rn_app::state::{AppState, ModalState, NavItem, ToastActionKind};
 use rn_app::MockFileDialog;
 use rn_core::queue::QueueEvent;
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
@@ -184,11 +184,11 @@ fn job_done_toast_shows_actions_and_view_frames_loads_sequence() {
         .position(|a| matches!(a.kind, ToastActionKind::ConvertToVideo { .. }))
         .unwrap();
     state.dispatch_toast_action(&convert_toast.id, convert_idx);
-    assert_eq!(state.converter_request.as_deref(), Some(out_dir.as_path()));
-    assert!(state
-        .toasts
-        .iter()
-        .any(|t| t.message.contains("Converter source set")));
+    assert_eq!(state.active_modal, Some(ModalState::Converter));
+    assert_eq!(
+        state.converter.input_dir.as_deref(),
+        Some(out_dir.as_path())
+    );
 }
 
 #[test]
@@ -272,9 +272,14 @@ fn converter_entry_point_uses_the_native_folder_picker() {
         .with_app_data_dir(tmp.path().join("data"))
         .with_file_dialog(dialog);
 
+    // The Tools card opens the converter modal; the modal picks the input
+    // folder through the native input-folder picker.
     state.open_converter();
+    assert_eq!(state.active_modal, Some(ModalState::Converter));
+    state.prompt_convert_input_folder();
     state.wait_for_file_picker();
-    assert_eq!(state.converter_request.as_deref(), Some(frames.as_path()));
+    assert_eq!(state.converter.input_dir.as_deref(), Some(frames.as_path()));
+    assert_eq!(state.converter.frame_count, 1);
 }
 
 #[test]

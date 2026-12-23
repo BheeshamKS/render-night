@@ -54,7 +54,6 @@ fn every_tools_card_has_a_real_handler() {
     assert!(kinds.contains("btn-open-converter"));
     assert!(kinds.contains("\"Format & Proxy Converter\""));
 
-
     // Every Button in this view must carry an on_click.
     for chunk in src.split("Button()").skip(1) {
         let head = &chunk[..chunk.len().min(400)];

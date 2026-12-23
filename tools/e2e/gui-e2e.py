@@ -146,7 +146,8 @@ class Driver:
         env["HOME"] = str(self.scratch / "home")
         env["RN_E2E"] = "1"
         # Native folder picker target for the Sequence Player / Converter.
-        env["RN_TEST_FOLDER"] = str(self.frames_dir)
+        # A caller (f4-converter-gui.py) can set its own output folder.
+        env.setdefault("RN_TEST_FOLDER", str(self.frames_dir))
         if self.blender:
             env["RN_BLENDER_BIN"] = str(self.blender)
         elif self.mock:
