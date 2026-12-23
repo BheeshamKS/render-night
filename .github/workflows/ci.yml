@@ -300,6 +300,48 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  layout-lint:
+    name: Layout Lint (reduced size x scale matrix)
+    runs-on: ubuntu-latest
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
+            cmake ninja-build xvfb x11-xserver-utils dbus-x11
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build GUI binary
+        run: cargo build -p rn-app --bin render-night-gui
+
+      - name: Run layout lint (headless, reduced matrix)
+        run: |
+          tools/quiet-run.sh python3 tools/e2e/layout-lint.py \
+            --binary target/debug/render-night-gui \
+            --matrix reduced --out target/e2e/layout-lint
+
+      - name: Upload Layout Lint Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-lint-report
+          path: target/e2e/layout-lint/
+          if-no-files-found: warn
+          retention-days: 14
+
   packaged-e2e:
     name: Packaged GUI E2E (.deb, level 4)
     needs: [package-linux, gui-e2e]
