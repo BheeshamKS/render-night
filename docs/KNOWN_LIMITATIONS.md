@@ -1,6 +1,6 @@
 # Known limitations
 
-Current truth for `rn/f4-integrate` (with `rn/f4-layout` and `rn/f4-tools` merged) on 2026-12-23.
+Current truth for `rn/f4-integrate` (with `rn/f4-layout`, `rn/f4-tools` and `rn/f4-convert` merged) on 2026-12-23.
 Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
 ## Layout lint and clipping fixes (merged from `rn/f4-layout`)
@@ -10,10 +10,11 @@ private Xvfb and documented with the root causes in [f4-repro.md](f4-repro.md).
 `rn/f4-layout` (merged into `rn/f4-integrate`) adds
 `render-night-gui --layout-lint` and fixes the bugs it found:
 
-- **Layout lint:** `--layout-lint` checks 17 screen states (queue empty, queue
+- **Layout lint:** `--layout-lint` checks 18 screen states (queue empty, queue
   with 3 jobs, job editor, render metrics, dock console, dock frame times,
   Settings, Settings + dock, Keyboard Shortcuts, History, Tools, context menu,
-  tooltip, Sequence Player, modal, toast, selected + toast) over a size x scale matrix
+  tooltip, Sequence Player, converter, converter-no-ffmpeg, modal, toast,
+  selected + toast) over a size x scale matrix
   and below-minimum sizes. Rules: control overlap, child outside parent, text
   overflow/wrap/ellipsis, paint outside the window, floating layer stacking
   (modal above page controls, toast over queue rows only and never the dock,
@@ -50,10 +51,17 @@ Limitations that remain:
 - The lint checks geometry and paint order, not pixels. Visual regressions are
   covered by `tools/e2e/gui-e2e.py --mode verify` against the baselines in
   `tests/visual/baseline/`.
-- The lint does not have a Converter screen because no converter exists on
-  `rn/f4-integrate` (it is on the unmerged branch `rn/f4-convert`).
 - The nightly full headless matrix job exists in `nightly.yml` but has not run
   yet. CI runs the reduced matrix.
+- Real ffmpeg tests skip when ffmpeg is not installed. CI runners do not ship
+  ffmpeg, so the real converter output (MP4 H.264/H.265, ProRes, WebM, 1280 px
+  proxy, stitch to MP4) is proven locally only; CI checks the code paths that
+  do not need ffmpeg.
+- **Stitch to MP4 when finished** (optional, off by default) is fixed at
+  24 fps, H.264, CRF 18. The converter modal exposes fps and CRF; the stitch
+  post-step does not.
+- A converter job that was Active when the app quit comes back as Pending and
+  converts again on restart.
 - Headless lint opens one window per process (`tools/e2e/layout-lint.py`).
   Opening many headless windows in one process keeps each window's decoder
   threads and a state runtime alive, and BUI text layout of a later screen
@@ -64,12 +72,14 @@ Limitations that remain:
 
 Tools is reachable from the main screen: Tools is a top-level nav item and a
 first-run Queue hint points to the Tools page. The Tools page has three real
-cards. See [f4-tools.md](f4-tools.md).
+cards: Sequence Player, Format & Proxy Converter and Render Presets Manager.
+See [f4-tools.md](f4-tools.md) and [f4-tools-interface.md](f4-tools-interface.md).
 
-| Tool | State | What remains |
+| Tool | State | Notes |
 | --- | --- | --- |
 | Sequence Player | **Real.** Native folder picker loads a frame folder; prefix/digit-width/suffix pattern detection; decode pool, ring buffer, RAM cache; step, play/pause, scrub timeline, HUD, Fit/100%. Opens from Tools, Preview dock (frame click at that frame, and Choose Frames Folder), completion toast View Frames, History row, finished job row. | Real desktop native dialog is UNVERIFIED (e2e uses `RN_TEST_FOLDER` / `RN_TEST_FILES`). |
-| Format & Proxy Converter | **Entry point only.** Tools card, toast Convert to video, History and job-row Convert all call `open_converter_for_folder` and store `converter_request`; a toast says conversion is not in this build yet. | Worker 4's `rn/f4-convert` branch is not merged. It holds the ffmpeg job kind, progress/cancel, stitch-to-MP4 and converter modal. |
+| Format & Proxy Converter | **Real.** ffmpeg job kind (`kind: convert`): MP4 H.264/H.265, ProRes, WebM and 1280 px H.264 proxy; native folder pickers (`pick_input_folder` / `pick_frame_folder`); progress and ETA; Stop cancels ffmpeg; persisted queue job; history entry; missing ffmpeg shows the distro install command (`sudo pacman -S ffmpeg`). The modal opens from the Tools card, the finish toast "Convert to video" and history Re-add. | Needs `ffmpeg` on PATH. The GUI offers only presets whose encoder the local ffmpeg lists. fps and CRF are the quality controls. Real desktop folder dialog is UNVERIFIED. |
+| Stitch to MP4 when finished | **Working, optional, off by default.** Job Settings toggle `btn-toggle-stitch-mp4`; after a Blender job renders its frames, the same converter code path makes `<project>.mp4` in the output folder before the job is Done. | Fixed at 24 fps, H.264, CRF 18 (not editable per job). |
 | Render Presets Manager | **Real.** Create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
 
 Quick Grade / the grading page is **not in this build** because base has no

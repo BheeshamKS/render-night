@@ -585,7 +585,34 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                                         },
                                     ))
                             },
-                        )),
+                        ))
+                        // Optional post-step: stitch the rendered frames to MP4.
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .justify_between()
+                                .gap(px(8.0))
+                                .child(
+                                    span()
+                                        .text_xs()
+                                        .font_medium()
+                                        .text_color(theme::TEXT_SECONDARY)
+                                        .child("Stitch to MP4 when finished"),
+                                )
+                                .child({
+                                    let j = job_id.clone();
+                                    let next = !job.stitch_to_mp4;
+                                    Button()
+                                        .id("btn-toggle-stitch-mp4")
+                                        .child(if job.stitch_to_mp4 { "On" } else { "Off" })
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.state.set_job_stitch_to_mp4(&j, next);
+                                            cx.notify();
+                                        }))
+                                }),
+                        ),
                 )
                 // SECTION 2: ALL SETTINGS (SCHEMA-DRIVEN RNA METADATA - COLLAPSED)
                 .child(

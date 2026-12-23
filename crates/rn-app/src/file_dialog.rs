@@ -13,9 +13,11 @@ pub trait FileDialogService: Send + Sync + Debug {
     /// replacement: when no backend works this returns None and the caller
     /// shows the install command.
     fn pick_output_folder(&self) -> Option<PathBuf>;
-    /// Native folder picker for a rendered frame sequence (Sequence Player
-    /// and Converter). Same fallback chain as `pick_output_folder`.
+    /// Native folder picker for a rendered frame sequence (Sequence Player).
+    /// Same fallback chain as `pick_output_folder`.
     fn pick_frame_folder(&self) -> Option<PathBuf>;
+    /// Native folder picker for an input sequence folder (converter).
+    fn pick_input_folder(&self) -> Option<PathBuf>;
 }
 
 /// True in `--automation` runs, where a picker is never shown.
@@ -176,6 +178,24 @@ impl FileDialogService for NativeFileDialog {
 
     fn pick_frame_folder(&self) -> Option<PathBuf> {
         pick_native_folder("Choose frames folder")
+    }
+
+    fn pick_input_folder(&self) -> Option<PathBuf> {
+        // RN_TEST_FILES names the input (a sequence folder, or a file inside
+        // it); RN_TEST_FOLDER stays the output/frames folder picker.
+        if let Some(files) = test_files_override() {
+            if let Some(first) = files.first() {
+                if first.is_dir() {
+                    return Some(first.clone());
+                }
+                if let Some(parent) = first.parent() {
+                    if !parent.as_os_str().is_empty() {
+                        return Some(parent.to_path_buf());
+                    }
+                }
+            }
+        }
+        pick_native_folder("Choose input frames folder")
     }
 }
 
@@ -360,11 +380,13 @@ pub struct MockFileDialog {
     pub blend_files_queue: Mutex<Vec<Vec<PathBuf>>>,
     pub blender_executable: Mutex<Option<PathBuf>>,
     pub output_folder: Mutex<Option<PathBuf>>,
+    pub input_folder: Mutex<Option<PathBuf>>,
     pub pick_blend_called: Mutex<usize>,
     pub pick_blender_called: Mutex<usize>,
     pub pick_folder_called: Mutex<usize>,
     pub frame_folder: Mutex<Option<PathBuf>>,
     pub pick_frame_folder_called: Mutex<usize>,
+    pub pick_input_calls: Mutex<usize>,
 }
 
 impl MockFileDialog {
@@ -400,6 +422,10 @@ impl MockFileDialog {
         *self.output_folder.lock().unwrap() = dir;
     }
 
+    pub fn set_input_folder(&self, dir: Option<PathBuf>) {
+        *self.input_folder.lock().unwrap() = dir;
+    }
+
     pub fn pick_folder_calls(&self) -> usize {
         *self.pick_folder_called.lock().unwrap()
     }
@@ -410,6 +436,10 @@ impl MockFileDialog {
 
     pub fn pick_frame_folder_calls(&self) -> usize {
         *self.pick_frame_folder_called.lock().unwrap()
+    }
+
+    pub fn picker_input_calls(&self) -> usize {
+        *self.pick_input_calls.lock().unwrap()
     }
 }
 
@@ -441,6 +471,15 @@ impl FileDialogService for MockFileDialog {
         let mut count = self.pick_frame_folder_called.lock().unwrap();
         *count += 1;
         self.frame_folder.lock().unwrap().clone()
+    }
+
+    fn pick_input_folder(&self) -> Option<PathBuf> {
+        let mut count = self.pick_input_calls.lock().unwrap();
+        *count += 1;
+        let input = self.input_folder.lock().unwrap().clone();
+        input
+            .or_else(|| self.frame_folder.lock().unwrap().clone())
+            .or_else(|| self.output_folder.lock().unwrap().clone())
     }
 }
 

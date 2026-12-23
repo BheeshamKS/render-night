@@ -287,3 +287,68 @@
   **complete success, all 24 jobs green**, including Layout Lint (17 screens),
   GUI E2E + Visual Regression, Test Workspace ubuntu + windows, packaged GUI
   E2E, Build Application ubuntu/windows/macOS and all clean-container legs.
+## Worker 4: Format & Proxy Converter on `rn/f4-convert` (2026-12-23)
+
+- Synced `rn/f4-convert` with `rn/f4-integrate` (`00a6e3e`) and `rn/f4-layout`
+  (`53a9e9d`) by merge commits (no force-push) and re-applied the converter
+  work on that tree.
+- Core: `rn_core::schemas::convert` (`ConvertPreset`, `ConvertJobConfig`),
+  `rn_core::convert` (ffmpeg/ffprobe detection, install command, sequence
+  detection, `build_ffmpeg_args`, `run_convert` with `-progress pipe:1`,
+  ETA, `CancelToken`), `JobKind::Convert`, `Job.stitch_to_mp4`.
+- Engine: `execute_convert_job` (progress, history, persist, Stop cancels
+  ffmpeg), `stitch_job_output` post-step for Blender jobs before Done.
+- App: `ui/converter.rs` modal, `tool_kinds.rs` registry (`TOOL_SPECS`),
+  Tools card wiring, `open_converter` / `open_converter_for_folder` /
+  `prompt_converter_folder` / `ConverterFolder` picker / `ConvertToVideo`
+  toast handler / finish-toast Convert button, `btn-toggle-stitch-mp4` in
+  Job Settings, `pick_input_folder` in `file_dialog.rs`.
+- Layout lint: added `converter` and `converter-no-ffmpeg` screens to
+  `LintScreen::ALL` (now 18 screens); both are clean on the reduced matrix.
+- Baselines: refreshed `tools-*`, `job-editor-*`, `queued-jobs-*` (toasts now
+  clear before captures via worker 3's `wait_toasts_clear` idea);
+  `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`.
+- Checks on this branch: `cargo fmt --all --check` clean;
+  `cargo clippy -j 4 --workspace --all-targets -- -D warnings` clean;
+  `cargo test -j 4 --workspace` all green; `tools/check-docs.sh` clean;
+  `tools/check-quiet-rules.py` clean; `layout-lint.py --matrix reduced`
+  passed (18 screens, 0 issues), report copied to
+  `docs/evidence/f4-convert/layout-lint-reduced-report.json`.
+- GUI e2e (`tools/e2e/f4-converter-gui.py`): converter job Done, ffprobe
+  frames=6 fps=24, missing-ffmpeg install hint, finish toast Convert button
+  opens the converter with 250 frames detected. Evidence in
+  `docs/evidence/f4-convert/`.
+- CI results on `rn/f4-convert` (branch runs, no PR):
+  - Run 51426464267 (`e5e9a71`): format, clippy, docs, quiet rules and Layout
+    Lint green; Test Workspace (ubuntu, windows) and coverage failed in
+    `converter_form_adds_a_persisted_convert_job` because the CI runners have no
+    ffmpeg and the test ran while another test had `RN_FFMPEG_BIN` set.
+  - Run 51428431927 (`a70ff5f`): clippy failed (`MutexGuard` held across await
+    in two async converter tests); coverage failed for the same missing-ffmpeg
+    test.
+  - Run 51429690651 (`230591c`): every job green except Windows Test Workspace:
+    `args_choose_the_preset_encoder` compared `-i /in/f_%04d.png` with a
+    backslash path on Windows.
+  - Run [51430589537](https://github.com/BheeshamKS/render-night/actions/runs/51430589537)
+    (`874dcd1`): every code job passed — Code Formatting, Clippy, Documentation
+    Rules, Quiet-Mode Rules, Layout Lint (reduced), Unit + Property +
+    Coverage, CLI E2E, Test Workspace ubuntu and windows, GUI E2E + Visual
+    Regression (one rerun; first attempt timed out waiting 25 s for the app
+    window to map at launch), Packaged GUI E2E, Package Linux, Arch Package,
+    all six Clean Container legs, Build Application ubuntu and windows. The
+    run ended `failure` only because `Build Application (macos-latest)` was
+    cancelled while queued for a hosted macOS runner (runner capacity, not
+    code; not retried).
+- CI fixes while watching: serialize the env-mutating converter tests, skip the
+  ffmpeg-dependent UI test when ffmpeg is absent (skip message includes the
+  install hint), hold the test env lock outside a current-thread runtime, and
+  use `Path::join` in the argument unit test.
+
+### Worker 4 close-out (2026-12-23)
+
+Branch `rn/f4-convert` head `874dcd1` (then a docs-only commit). Everything is
+pushed; the branch is not merged into `rn/f4-integrate` or `main`.
+`Build Application (macos-latest)` was cancelled while queued on run
+51430589537; every other job in that run passed. Merge notes and the overlap
+with `rn/f4-tools` are in [needs-user.md](needs-user.md) section 8 and
+[f4-tools-interface.md](f4-tools-interface.md).

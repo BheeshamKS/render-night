@@ -7,12 +7,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 
+use crate::convert::{run_convert, CancelToken, ConvertOutcomeStatus, ConvertProgress};
 use crate::history::HistoryStore;
 use crate::persistence::{QueuePersistence, SessionLockData, SessionLockManager};
 use crate::ranges::{resolve_frame_range, FrameRangeConfig, FrameRangeMode};
 use crate::render::{RunnerSupervisor, SupervisorEvent, SupervisorHandle, SupervisorJobConfig};
+use crate::schemas::convert::{ConvertJobConfig, ConvertPreset};
 use crate::schemas::history::{HistoryEntry, HistoryResult};
-use crate::schemas::queue_state::{Job, JobStatus, QueueState};
+use crate::schemas::queue_state::{Job, JobKind, JobStatus, QueueState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -148,6 +150,8 @@ pub struct QueueEngine {
     status: Arc<Mutex<QueueStatus>>,
     active_job_id: Arc<Mutex<Option<String>>>,
     active_supervisor: Arc<Mutex<Option<SupervisorHandle>>>,
+    /// Cancel token of the running ffmpeg child (converter job or stitch step).
+    active_convert_cancel: Arc<Mutex<Option<CancelToken>>>,
     event_tx: broadcast::Sender<QueueEvent>,
     stop_flag: Arc<AtomicBool>,
     pause_flag: Arc<AtomicBool>,
@@ -171,6 +175,7 @@ impl QueueEngine {
         let status = Arc::new(Mutex::new(QueueStatus::Idle));
         let active_job_id = Arc::new(Mutex::new(None));
         let active_supervisor = Arc::new(Mutex::new(None));
+        let active_convert_cancel = Arc::new(Mutex::new(None));
         let stop_flag = Arc::new(AtomicBool::new(false));
         let pause_flag = Arc::new(AtomicBool::new(false));
         let runner_alive = Arc::new(AtomicBool::new(false));
@@ -190,6 +195,7 @@ impl QueueEngine {
             status: status.clone(),
             active_job_id: active_job_id.clone(),
             active_supervisor: active_supervisor.clone(),
+            active_convert_cancel: active_convert_cancel.clone(),
             event_tx: event_tx.clone(),
             stop_flag: stop_flag.clone(),
             pause_flag: pause_flag.clone(),
@@ -243,6 +249,12 @@ impl QueueEngine {
                         engine_runner.stop_flag.store(true, Ordering::SeqCst);
                         if let Some(ref handle) = *engine_runner.active_supervisor.lock().await {
                             handle.stop();
+                        }
+                        // Stop a running ffmpeg child too (converter / stitch).
+                        if let Some(token) =
+                            engine_runner.active_convert_cancel.lock().await.clone()
+                        {
+                            token.cancel();
                         }
                         // Only a live queue task reports Idle once it drains.
                         // With nothing running there is no such task, and
@@ -365,6 +377,10 @@ impl QueueEngine {
     }
 
     async fn execute_job(&self, job: &Job) {
+        if job.kind == JobKind::Convert {
+            self.execute_convert_job(job).await;
+            return;
+        }
         let range_config = job.range_config.clone().unwrap_or(FrameRangeConfig {
             mode: FrameRangeMode::Simple,
             simple: Some(job.range.clone()),
@@ -513,11 +529,24 @@ impl QueueEngine {
 
         *self.active_supervisor.lock().await = None;
 
+        // Optional post-step: stitch the rendered sequence to an H.264 MP4.
+        // It runs before the job is marked Done so Done means the video exists.
+        if job.stitch_to_mp4
+            && matches!(
+                run_result,
+                Ok(HistoryResult::Completed)
+                    | Ok(HistoryResult::CompletedWithWarnings)
+                    | Ok(HistoryResult::CompletedWithErrors)
+            )
+        {
+            self.stitch_job_output(job).await;
+        }
+
         // Update job status in persistent state
         let mut state_guard = self.state.lock().await;
         if let Some(j) = state_guard.jobs.iter_mut().find(|j| j.id == job.id) {
             j.completed_at = Some(chrono::Utc::now().timestamp_millis() as u64);
-            match run_result {
+            match &run_result {
                 Ok(HistoryResult::Completed) | Ok(HistoryResult::CompletedWithWarnings) => {
                     j.status = JobStatus::Done;
                     j.progress = 100.0;
@@ -534,6 +563,320 @@ impl QueueEngine {
             }
         }
         let _ = self.persistence.save_state(&state_guard);
+    }
+
+    async fn mark_convert_job_done(&self, job_id: &str, result: HistoryResult) {
+        let mut state_guard = self.state.lock().await;
+        if let Some(j) = state_guard.jobs.iter_mut().find(|j| j.id == job_id) {
+            j.completed_at = Some(chrono::Utc::now().timestamp_millis() as u64);
+            j.progress = if result == HistoryResult::Completed {
+                100.0
+            } else {
+                0.0
+            };
+            j.status = match result {
+                HistoryResult::Completed
+                | HistoryResult::CompletedWithWarnings
+                | HistoryResult::CompletedWithErrors => JobStatus::Done,
+                HistoryResult::Canceled => JobStatus::Canceled,
+                HistoryResult::Failed => JobStatus::Failed,
+            };
+        }
+        let _ = self.persistence.save_state(&state_guard);
+    }
+
+    async fn execute_convert_job(&self, job: &Job) {
+        let Some(cfg) = job.convert.clone() else {
+            self.convert_log(&job.id, "Conversion job has no converter settings.", true);
+            self.finish_convert_job(job, None, HistoryResult::Failed, 0, 0.0, 0.0);
+            self.mark_convert_job_done(&job.id, HistoryResult::Failed)
+                .await;
+            return;
+        };
+        let total = cfg.frame_count;
+        let frames: Vec<i32> = (1..=total as i32).collect();
+        let _ = self.event_tx.send(QueueEvent::JobStart {
+            job_id: job.id.clone(),
+            total_frames: total as usize,
+            frames,
+        });
+
+        let token = CancelToken::new();
+        *self.active_convert_cancel.lock().await = Some(token.clone());
+
+        let job_id = job.id.clone();
+        let event_tx = self.event_tx.clone();
+        let cfg_for_run = cfg.clone();
+        let token_for_run = token.clone();
+        let started = std::time::Instant::now();
+        let result = tokio::task::spawn_blocking(move || {
+            run_convert(&cfg_for_run, &token_for_run, |p: ConvertProgress| {
+                let _ = event_tx.send(QueueEvent::JobProgress {
+                    job_id: job_id.clone(),
+                    frame: Some(p.frames_done as i32),
+                    sample_current: None,
+                    sample_total: None,
+                    progress: p.percent,
+                    eta_seconds: p.eta_seconds,
+                });
+            })
+        })
+        .await
+        .unwrap_or_else(|e| Err(format!("Converter task failed: {e}")));
+
+        *self.active_convert_cancel.lock().await = None;
+        let elapsed = started.elapsed().as_secs_f64();
+
+        match result {
+            Ok(outcome) => {
+                let result = if outcome.status == ConvertOutcomeStatus::Completed {
+                    self.convert_log(
+                        &job.id,
+                        &format!(
+                            "Converted {} frame(s) to {} with {}",
+                            outcome.frames_done,
+                            outcome.output_path.display(),
+                            cfg.preset.label()
+                        ),
+                        false,
+                    );
+                    HistoryResult::Completed
+                } else {
+                    self.convert_log(&job.id, "Conversion canceled", false);
+                    HistoryResult::Canceled
+                };
+                self.finish_convert_job(
+                    job,
+                    Some(&cfg),
+                    result,
+                    outcome.frames_done,
+                    elapsed,
+                    outcome.elapsed_seconds,
+                );
+                self.mark_convert_job_done(&job.id, result).await;
+            }
+            Err(err) => {
+                self.convert_log(&job.id, &err, true);
+                self.finish_convert_job(
+                    job,
+                    Some(&cfg),
+                    HistoryResult::Failed,
+                    0,
+                    elapsed,
+                    elapsed,
+                );
+                self.mark_convert_job_done(&job.id, HistoryResult::Failed)
+                    .await;
+            }
+        }
+    }
+
+    fn convert_log(&self, job_id: &str, line: &str, is_error: bool) {
+        let _ = self.event_tx.send(QueueEvent::LogLine {
+            job_id: job_id.to_string(),
+            stream: if is_error { "stderr" } else { "stdout" }.to_string(),
+            line: line.to_string(),
+            is_error,
+        });
+    }
+
+    /// Write a history entry for a converter job (or stitch step) and set the
+    /// final job status.
+    #[allow(clippy::too_many_arguments)]
+    fn finish_convert_job(
+        &self,
+        job: &Job,
+        cfg: Option<&ConvertJobConfig>,
+        result: HistoryResult,
+        completed_frames: u32,
+        job_wall_seconds: f64,
+        encode_seconds: f64,
+    ) {
+        let total_seconds = if encode_seconds > 0.0 {
+            encode_seconds
+        } else {
+            job_wall_seconds
+        };
+        let avg = if completed_frames > 0 {
+            total_seconds / completed_frames as f64
+        } else {
+            0.0
+        };
+        let preset = cfg.map(|c| c.preset).unwrap_or_default();
+        let entry = HistoryEntry {
+            id: format!("hist_{}_{}", job.id, chrono::Utc::now().timestamp_millis()),
+            job_id: job.id.clone(),
+            file_path: cfg
+                .map(|c| c.input_dir.clone())
+                .unwrap_or_else(|| job.blend_path.clone()),
+            file_name: job.name.clone(),
+            project: None,
+            scene: "Format & Proxy Converter".to_string(),
+            camera: if job.kind == JobKind::Convert {
+                "FFmpeg".to_string()
+            } else {
+                "Stitch".to_string()
+            },
+            frame_count: completed_frames,
+            total_time_seconds: total_seconds,
+            average_frame_time_seconds: avg,
+            engine: format!("convert:{}", preset.id()),
+            device: "ffmpeg".to_string(),
+            result,
+            failed_frames: Vec::new(),
+            output_path: cfg
+                .map(|c| c.output_path.clone())
+                .unwrap_or_else(|| job.output_dir.clone().unwrap_or_default()),
+            timestamp: chrono::Utc::now().timestamp_millis() as u64,
+        };
+        let _ = self.history_store.append_entry(&entry);
+        let _ = self.event_tx.send(QueueEvent::JobHistory(Box::new(entry)));
+        let _ = self.event_tx.send(QueueEvent::JobDone {
+            job_id: job.id.clone(),
+            status: result,
+            completed_frames: completed_frames as usize,
+            failed_frames: 0,
+        });
+    }
+
+    /// Post-step for a Blender image-sequence job: stitch the frames into an
+    /// H.264 MP4 with the same converter code path.
+    async fn stitch_job_output(&self, job: &Job) {
+        let blend = PathBuf::from(&job.blend_path);
+        let ctx = crate::ranges::context_for(&blend, None, None);
+        let pattern = job
+            .output_pattern
+            .clone()
+            .unwrap_or_else(|| "frame_####.png".to_string());
+        let expanded_pattern = match crate::ranges::expand_output_pattern(&pattern, &ctx) {
+            Ok(p) => p,
+            Err(tokens) => {
+                self.convert_log(
+                    &job.id,
+                    &format!(
+                        "Stitch to MP4 skipped: output pattern has unknown token {}",
+                        tokens.join(", ")
+                    ),
+                    true,
+                );
+                return;
+            }
+        };
+        let out_dir_raw = job
+            .output_dir
+            .clone()
+            .unwrap_or_else(|| "//render/".to_string());
+        let out_dir = if let Some(rest) = out_dir_raw.strip_prefix("//") {
+            blend
+                .parent()
+                .unwrap_or_else(|| std::path::Path::new("."))
+                .join(rest)
+        } else {
+            PathBuf::from(&out_dir_raw)
+        };
+        let full = if expanded_pattern.starts_with("//")
+            || std::path::Path::new(&expanded_pattern).is_absolute()
+        {
+            PathBuf::from(&expanded_pattern)
+        } else {
+            out_dir.join(&expanded_pattern)
+        };
+        let Some(file_name) = full
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|s| s.to_string())
+        else {
+            self.convert_log(&job.id, "Stitch to MP4 skipped: no output file name", true);
+            return;
+        };
+        let Some((prefix, ext)) = file_name.rsplit_once('.') else {
+            self.convert_log(
+                &job.id,
+                "Stitch to MP4 skipped: output pattern has no extension",
+                true,
+            );
+            return;
+        };
+        let input_dir = full
+            .parent()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let frame_count = crate::ranges::resolve_frame_range(
+            &job.range_config.clone().unwrap_or(FrameRangeConfig {
+                mode: FrameRangeMode::Simple,
+                simple: Some(job.range.clone()),
+                ..Default::default()
+            }),
+            job.range.start,
+            job.range.end,
+            job.range.step,
+        )
+        .map(|r| r.frames.len() as u32)
+        .unwrap_or(1);
+        let stem = blend
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "render".to_string());
+        let cfg = ConvertJobConfig {
+            input_dir,
+            input_pattern: format!("{prefix}.{ext}"),
+            start_number: job.range.start,
+            frame_count,
+            fps: 24.0,
+            preset: ConvertPreset::Mp4H264,
+            quality: 18,
+            output_path: out_dir
+                .join(format!("{stem}.mp4"))
+                .to_string_lossy()
+                .to_string(),
+        };
+        self.convert_log(
+            &job.id,
+            &format!("Stitching frames to MP4: {}", cfg.output_path),
+            false,
+        );
+        let token = CancelToken::new();
+        *self.active_convert_cancel.lock().await = Some(token.clone());
+        let job_id = job.id.clone();
+        let event_tx = self.event_tx.clone();
+        let cfg_for_run = cfg.clone();
+        let token_for_run = token.clone();
+        let started = std::time::Instant::now();
+        let result = tokio::task::spawn_blocking(move || {
+            run_convert(&cfg_for_run, &token_for_run, |p: ConvertProgress| {
+                let _ = event_tx.send(QueueEvent::JobProgress {
+                    job_id: job_id.clone(),
+                    frame: Some(p.frames_done as i32),
+                    sample_current: None,
+                    sample_total: None,
+                    progress: p.percent,
+                    eta_seconds: p.eta_seconds,
+                });
+            })
+        })
+        .await
+        .unwrap_or_else(|e| Err(format!("Stitch task failed: {e}")));
+        *self.active_convert_cancel.lock().await = None;
+        let elapsed = started.elapsed().as_secs_f64();
+        match result {
+            Ok(outcome) if outcome.status == ConvertOutcomeStatus::Completed => {
+                self.convert_log(
+                    &job.id,
+                    &format!("Stitched video: {}", outcome.output_path.display()),
+                    false,
+                );
+                self.finish_convert_job(
+                    job,
+                    Some(&cfg),
+                    HistoryResult::Completed,
+                    outcome.frames_done,
+                    elapsed,
+                    outcome.elapsed_seconds,
+                );
+            }
+            Ok(_) => self.convert_log(&job.id, "Stitch to MP4 canceled", false),
+            Err(err) => self.convert_log(&job.id, &format!("Stitch to MP4 failed: {err}"), true),
+        }
     }
 }
 
@@ -554,6 +897,7 @@ impl Clone for QueueEngine {
             status: self.status.clone(),
             active_job_id: self.active_job_id.clone(),
             active_supervisor: self.active_supervisor.clone(),
+            active_convert_cancel: self.active_convert_cancel.clone(),
             event_tx: self.event_tx.clone(),
             stop_flag: self.stop_flag.clone(),
             pause_flag: self.pause_flag.clone(),

@@ -166,6 +166,7 @@ async fn test_real_blender_e2e_render_pipeline() {
     let mut state = QueueState::default();
     state.jobs.push(Job {
         id: "real-e2e-job-1".to_string(),
+        kind: rn_core::schemas::queue_state::JobKind::Blender,
         blend_path: test_blend.to_string_lossy().to_string(),
         name: "cube_scene.blend".to_string(),
         status: JobStatus::Pending,
@@ -198,6 +199,8 @@ async fn test_real_blender_e2e_render_pipeline() {
         ignored_warning_codes: None,
         ignored_warning_ids: None,
         missing_path_remaps: None,
+        stitch_to_mp4: false,
+        convert: None,
     });
     persistence.save_state(&state).unwrap();
 
