@@ -1,0 +1,30 @@
+{
+  "mode": "headless",
+  "matrix": "single",
+  "platform": "linux-x86_64",
+  "screens": [
+    "dock-frametimes"
+  ],
+  "sizes": [
+    [
+      1100.0,
+      700.0
+    ]
+  ],
+  "scales": [
+    1.0
+  ],
+  "runs": [
+    {
+      "screen": "dock-frametimes",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 355,
+      "issues": []
+    }
+  ],
+  "too_small": [],
+  "total_issues": 0,
+  "passed": true
+}

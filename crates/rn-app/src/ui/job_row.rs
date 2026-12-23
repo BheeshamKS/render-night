@@ -423,7 +423,7 @@ pub fn render_job_row(
                                 }),
                         ),
                 )
-                // Line 2: Effective-settings summary
+                // Line 2: Effective-settings summary, plus finished-job actions
                 .child(
                     div()
                         .flex()
@@ -431,6 +431,7 @@ pub fn render_job_row(
                         .items_center()
                         .flex_1()
                         .min_w(px(0.0))
+                        .gap(px(6.0))
                         .pl(px(26.0))
                         .child(
                             span()
@@ -443,7 +444,61 @@ pub fn render_job_row(
                                 .text_color(theme::TEXT_MUTED)
                                 .truncate()
                                 .child(summary),
-                        ),
+                        )
+                        .child(if job.status == JobStatus::Done {
+                            let jid = job.id.clone();
+                            let out_dir = AppState::output_dir_for_job(job);
+                            let mut actions = div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(px(4.0))
+                                .flex_none();
+                            let open_dir = out_dir.clone();
+                            actions = actions.child(
+                                Button()
+                                    .id(format!("btn-job-open-folder-{}", job.id))
+                                    .child("Folder")
+                                    .on_click(move |_e, _window, app| {
+                                        let dir = open_dir.to_string_lossy().to_string();
+                                        weak.update(app, |this, _cx| {
+                                            this.state.reveal_in_file_manager(&dir);
+                                        });
+                                        app.notify_all();
+                                    }),
+                            );
+                            let view_dir = out_dir.clone();
+                            actions = actions.child(
+                                Button()
+                                    .id(format!("btn-job-view-frames-{}", job.id))
+                                    .child("Frames")
+                                    .on_click(move |_e, _window, app| {
+                                        let dir = view_dir.clone();
+                                        weak.update(app, |this, cx| {
+                                            this.state.open_sequence_folder(&dir);
+                                            cx.notify();
+                                        });
+                                        app.notify_all();
+                                    }),
+                            );
+                            let convert_dir = out_dir;
+                            actions = actions.child(
+                                Button()
+                                    .id(format!("btn-job-convert-{}", job.id))
+                                    .child("Convert")
+                                    .on_click(move |_e, _window, app| {
+                                        let dir = convert_dir.clone();
+                                        weak.update(app, |this, _cx| {
+                                            this.state.open_converter_for_folder(&dir);
+                                        });
+                                        app.notify_all();
+                                    }),
+                            );
+                            let _ = jid;
+                            actions
+                        } else {
+                            div()
+                        }),
                 ),
         )
         // Bottom edge progress bar: only shown once the job has actually

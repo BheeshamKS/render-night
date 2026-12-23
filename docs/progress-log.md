@@ -194,32 +194,69 @@
   nightly full headless matrix has not run yet (new job in `nightly.yml`);
   `rn/f4-layout` is not merged into `rn/f4-integrate` or `main`.
 
+## 2026-12-23 · Phase F4 · Worker 3 (`rn/f4-tools`)
+
+- Branch: merged `rn/f4-integrate` (`00a6e3e`, includes `rn/f4-menus` and
+  `rn/f4-display`) and `rn/f4-layout` (`53a9e9d`) into `rn/f4-tools`; kept the
+  good worker-3 pieces from the earlier `6580145` work and adapted them to the
+  new base (toast action dispatch, preview dock, layout lint).
+- Tools discoverability: Tools nav item, first-run Queue hint (dismissible),
+  real Tools card grid (Sequence Player, Converter entry point, Presets).
+  No Grade card: base has no Grade screen; `QUICK_GRADE_ENTRY_AVAILABLE = false`
+  reserves the entry point; `rn/grade-g0` untouched.
+- Sequence Player: native folder picker (`RN_TEST_FOLDER` / `RN_TEST_FILES`
+  in automation/test mode), frame pattern scan (`player/scan.rs`), real PNG
+  decode/step/play/pause/scrub, 16 ms repaint thread, clear Back to Queue.
+  Opens from Tools, Preview dock (frame click at that frame and Choose Frames
+  Folder), completion toast View Frames, History row, finished job row.
+- Toast actions filled in: Open Folder, View Frames (opens the rendered
+  sequence), Convert to video (routes to converter entry point and shows a
+  "not in this build" hint until `rn/f4-convert` lands). Same entry point from
+  Tools card, History Convert and job-row Convert.
+- Layout lint: added `tooltip` screen state (now 17 states) and rule-e checks
+  `e:tooltip-covers-control` and `e:menu-above-modal`; `context-menu` and
+  `tooltip` are both linted. Local headless reduced matrix, 102 runs + 4
+  too-small checks, 0 issues: `docs/evidence/f4-tools/layout-lint/`.
+- Evidence: GUI e2e PASSED (`docs/evidence/f4-tools/e2e/gui.log`), 12 visual
+  baselines refreshed (empty-queue, queued-jobs, job-editor, tools at
+  1100x700, 1280x800, 1920x1080), `gui-e2e.py --mode verify` printed
+  `VISUAL REGRESSION PASSED` (`docs/evidence/f4-tools/verify/gui.log`).
+- Fixed in the merge: picker thread now asks for one frame after a dialog
+  result, so the chosen frames folder loads without a mouse move.
+- Gates through `tools/quiet-run.sh`: `cargo fmt --all --check` exit 0,
+  `cargo clippy -j 4 --all-targets -- -D warnings` exit 0,
+  `cargo test -j 4 --workspace` exit 0 (37 test binaries, 281 tests ok,
+  0 failed), `tools/check-docs.sh` OK (31 files).
+- Tests: `f4_tools_test` 7 passed, `tools_tab_test` 3 passed,
+  `f4_display_test` 6 passed, `layout_lint` unit tests 8 passed.
+- CI run 51405611357: all jobs passed except GUI E2E visual verify
+  (`job-editor-1920x1080.png`: 2809 px differ) because the fast runner caught
+  the 4 s "Added 1 .blend file(s) to queue" toast mid-expiry that had expired
+  locally. `gui-e2e.py` now waits for toasts to clear before canonical shots;
+  `queued-jobs-*` and `job-editor-{1100x700,1280x800}` baselines refreshed,
+  local verify prints `VISUAL REGRESSION PASSED` again. Re-run CI
+  [51411373345](https://github.com/BheeshamKS/render-night/actions/runs/51411373345) on `fcbed26`: **success**, every job passed
+  (Layout Lint, Test Workspace ubuntu+windows, GUI E2E + Visual Regression,
+  Build Application ubuntu/windows/macos, packaging, packaged GUI e2e, all
+  clean containers).
+- Open: real desktop native folder picker UNVERIFIED (overrides in e2e);
+  Converter conversion is Worker 4's `rn/f4-convert`; Quick Grade is not in
+  this build; real-desktop layout remains UNVERIFIED.
+
 ## Lead — F4 layout merge and tooltip clear (branch `rn/f4-integrate`)
 
-- Merged `rn/f4-layout` into `rn/f4-integrate` (`0adb67d`, no merge conflicts):
-  `--layout-lint`, clipping and modal-stacking fixes, vendored BUI patch,
-  refreshed baselines, `Layout Lint` CI job and nightly full-matrix job.
-- Cleared the open tooltip linger item (`153f6cc`): the tooltip now clears on
-  any mouse press, on window focus loss, on a key press, when its control is
-  removed from the layout, and after a 5 s timeout, in addition to pointer
-  leave. `tools/e2e/menus-e2e.py` checks click-clear and timeout; unit test
-  `ui::tooltip::tests::tooltip_expires_after_visible_window`.
-- Marked `tools/e2e/layout-lint.sh`, `layout-lint.py` and
-  `layout-lint-real-dpi.sh` executable; they were mode 644 and `./layout-lint.sh`
-  failed with exit 126.
-- Local checks through `tools/quiet-run.sh` with an isolated
-  `CARGO_TARGET_DIR=$PWD/target`: `cargo fmt --all --check` OK,
-  `cargo clippy -j 4 --all-targets -- -D warnings` OK, `cargo test -j 4
-  --workspace` RC=0 (36 test binaries), layout lint reduced PASSED (96 runs +
-  4 too-small, 0 issues), `gui-e2e.py --mode verify` printed
-  `VISUAL REGRESSION PASSED`, `menus-e2e.py --phase verify` 24/24 checks
-  (including `tooltip clears on click` and `tooltip appears then times out
-  without pointer motion`). The shared `~/.cache/cargo-target/render-night`
-  held another worker's binary during the first attempt (Tools page showed the
-  Converter), so the lead's checks use the project `target` directory.
-- Visual verify while workers 3 and 4 are building can miss the "Added 1
-  .blend" toast in the job-editor baseline (wall-clock toast TTL); a rerun
-  without heavy builds passed. Not a product regression.
-- Docs updated: `docs/needs-user.md`, `docs/verification.md`,
-  `docs/KNOWN_LIMITATIONS.md`, this log.
-- CI for head `31eee1c` (run [51422451044](https://github.com/BheeshamKS/render-night/actions/runs/51422451044)): attempt 1 failed only on `GUI E2E + Visual Regression`. The app started and the automation socket listened, but `xdotool search --sync --onlyvisible --name '^Render Night$'` timed out after 25 s on the first launch; the artifact had only the startup trace. `gh run rerun --failed` (attempt 2) passed GUI E2E + Visual Regression, Packaged GUI E2E and Build Application (ubuntu, windows, macOS): **all jobs success**. The cause of the missed first window on that runner was not reproduced locally; it is logged as a CI flake, not a product regression.
+- Merged `rn/f4-layout` into `rn/f4-integrate` (`0adb67d`): `--layout-lint`,
+  clipping and modal-stacking fixes, vendored BUI patch, refreshed baselines,
+  `Layout Lint` CI job and nightly full-matrix job.
+- Cleared the tooltip linger item (`153f6cc`): the tooltip clears on any mouse
+  press, window focus loss, key press, removed control and after a 5 s timeout,
+  in addition to pointer leave. `menus-e2e.py` checks click-clear and timeout.
+- Local checks with isolated `CARGO_TARGET_DIR=$PWD/target`: fmt, clippy,
+  workspace tests RC=0, layout lint reduced PASSED, visual verify PASSED,
+  menus e2e 24/24. CI run [51422451044](https://github.com/BheeshamKS/render-night/actions/runs/51422451044)
+  head `31eee1c`: attempt 1 failed only on GUI E2E first-launch window timeout
+  (25 s xdotool wait, app trace showed normal start); `gh run rerun --failed`
+  attempt 2 was **all jobs success**. Docs-only head `7321cf0` (run
+  [51427422369](https://github.com/BheeshamKS/render-night/actions/runs/51427422369))
+  had every job success except `Build Application (macos-latest)` cancelled
+  while queued for a macos runner (runner capacity).

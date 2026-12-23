@@ -24,7 +24,8 @@ use serde::Serialize;
 
 use crate::player::SequencePlayer;
 use crate::state::{
-    AppState, ConsoleLogLine, ContextMenuState, DockTab, FrameTimeSample, ModalState, NavItem,
+    AppState, ConsoleLogLine, ContextMenuState, DockTab, FrameTimeSample, HoveredTooltip,
+    ModalState, NavItem,
 };
 use crate::ui::AppView;
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
@@ -63,6 +64,7 @@ pub enum LintScreen {
     History,
     Tools,
     ContextMenu,
+    Tooltip,
     SequencePlayer,
     Modal,
     Toast,
@@ -83,6 +85,7 @@ impl LintScreen {
         LintScreen::History,
         LintScreen::Tools,
         LintScreen::ContextMenu,
+        LintScreen::Tooltip,
         LintScreen::SequencePlayer,
         LintScreen::Modal,
         LintScreen::Toast,
@@ -107,6 +110,7 @@ impl LintScreen {
             LintScreen::History => "history",
             LintScreen::Tools => "tools",
             LintScreen::ContextMenu => "context-menu",
+            LintScreen::Tooltip => "tooltip",
             LintScreen::SequencePlayer => "sequence-player",
             LintScreen::Modal => "modal",
             LintScreen::Toast => "toast",
@@ -218,6 +222,15 @@ impl LintScreen {
                     job_id,
                     x: 320.0,
                     y: 180.0,
+                });
+            }
+            LintScreen::Tooltip => {
+                state.load_acceptance_scenario();
+                // Hover the toolbar overflow button; the delay has elapsed.
+                state.hovered_tooltip = Some(HoveredTooltip {
+                    target_id: "btn-overflow-menu".to_string(),
+                    text: "Keyboard shortcuts (?)".to_string(),
+                    hover_started: std::time::Instant::now() - std::time::Duration::from_secs(1),
                 });
             }
             LintScreen::SequencePlayer => {
@@ -680,6 +693,58 @@ pub fn lint_nodes(nodes: &[LayoutNode], viewport: (f32, f32), screen: &str) -> V
                     });
                 }
             }
+        }
+    }
+    // Tooltip overlay (rn/f4-menus): must stay inside the window (rule d) and
+    // must not cover any interactive control, including its own target.
+    if let Some(ti) = nodes
+        .iter()
+        .position(|n| n.id.as_deref() == Some("tooltip-overlay") && n.visible)
+    {
+        if let Some(tr) = painted_rect(&nodes[ti], viewport) {
+            for (i, n) in nodes.iter().enumerate() {
+                if !n.interactive
+                    || i == ti
+                    || layer_of(i).is_some()
+                    || n.id.as_deref() == Some("app-root")
+                {
+                    continue;
+                }
+                let Some(nr) = painted_rect(n, viewport) else {
+                    continue;
+                };
+                let inter = intersect(tr, nr);
+                if inter.2 > 1.0 && inter.3 > 1.0 {
+                    issues.push(LintIssue {
+                        rule: "e:tooltip-covers-control",
+                        detail: format!(
+                            "tooltip covers {} by {:.0}x{:.0}",
+                            node_label(n),
+                            inter.2,
+                            inter.3
+                        ),
+                        node: "tooltip-overlay".to_string(),
+                        other: Some(node_label(n)),
+                        bounds: [inter.0, inter.1, inter.2, inter.3],
+                    });
+                }
+            }
+        }
+    }
+    // Context menu (rn/f4-menus): a popup must paint below modals and inside
+    // the window. Rule (d) covers the window; this covers layer order.
+    if let (Some(ci), Some(mi)) = (find_layer("context-menu"), find_layer("layer-modal")) {
+        if nodes[ci].paint_order > nodes[mi].paint_order {
+            issues.push(LintIssue {
+                rule: "e:menu-above-modal",
+                detail: format!(
+                    "context menu paints above the modal layer (order {} > {})",
+                    nodes[ci].paint_order, nodes[mi].paint_order
+                ),
+                node: "context-menu".to_string(),
+                other: Some("layer-modal".to_string()),
+                bounds: nodes[ci].bounds,
+            });
         }
     }
     let _ = screen;
@@ -1453,6 +1518,41 @@ mod tests {
         let issues = lint_nodes(&nodes, (1280.0, 800.0), "test");
         assert!(
             !rules(&issues).contains(&"e:toast-covers-dock"),
+            "{issues:?}"
+        );
+    }
+
+    #[test]
+    fn rule_e_tooltip_must_not_cover_a_control() {
+        let mut nodes = vec![
+            root(),
+            node(
+                1,
+                Some(0),
+                Some("btn-target"),
+                "element",
+                [100.0, 100.0, 40.0, 28.0],
+            ),
+            node(
+                2,
+                Some(0),
+                Some("tooltip-overlay"),
+                "element",
+                [100.0, 100.0, 100.0, 22.0],
+            ),
+        ];
+        nodes[1].interactive = true;
+        nodes[2].z_index = Some(60);
+        let issues = lint_nodes(&nodes, (1280.0, 800.0), "test");
+        assert!(
+            rules(&issues).contains(&"e:tooltip-covers-control"),
+            "{issues:?}"
+        );
+        // Placed below the control: no finding.
+        nodes[2].bounds = [100.0, 134.0, 100.0, 22.0];
+        let issues = lint_nodes(&nodes, (1280.0, 800.0), "test");
+        assert!(
+            !rules(&issues).contains(&"e:tooltip-covers-control"),
             "{issues:?}"
         );
     }

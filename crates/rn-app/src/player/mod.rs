@@ -6,6 +6,7 @@ pub mod decoder;
 pub mod lru_cache;
 pub mod proxy;
 pub mod ring_buffer;
+pub mod scan;
 pub mod watcher;
 
 use std::path::{Path, PathBuf};
@@ -240,11 +241,7 @@ impl SequencePlayer {
             return PathBuf::from(format!("frame_{:04}.png", frame));
         };
 
-        let file_name = if self.file_pattern.contains("####") {
-            self.file_pattern.replace("####", &format!("{:04}", frame))
-        } else {
-            format!("frame_{:04}.png", frame)
-        };
+        let file_name = scan::expand_frame_pattern(&self.file_pattern, frame);
 
         dir.join(file_name)
     }
@@ -281,13 +278,9 @@ impl SequencePlayer {
             let pat = self.file_pattern.clone();
             self.missing_frames.retain(|&f| {
                 let path = if let Some(ref dir) = seq_dir {
-                    if pat.contains("####") {
-                        dir.join(pat.replace("####", &format!("{:04}", f)))
-                    } else {
-                        dir.join(format!("frame_{:04}.png", f))
-                    }
+                    dir.join(scan::expand_frame_pattern(&pat, f))
                 } else {
-                    PathBuf::from(format!("frame_{:04}.png", f))
+                    PathBuf::from(scan::expand_frame_pattern(&pat, f))
                 };
                 !path.exists()
             });

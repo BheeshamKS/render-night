@@ -1,0 +1,1855 @@
+{
+  "mode": "headless",
+  "matrix": "reduced",
+  "platform": "linux",
+  "screens": [
+    "context-menu",
+    "dock-console",
+    "dock-frametimes",
+    "history",
+    "job-editor",
+    "modal",
+    "queue-3-jobs",
+    "queue-3-jobs@too-small",
+    "queue-empty",
+    "render-metrics",
+    "selected-toast",
+    "sequence-player",
+    "settings",
+    "settings-dock",
+    "settings-shortcuts",
+    "toast",
+    "tools",
+    "tooltip"
+  ],
+  "sizes": [
+    [
+      1100,
+      700
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1920,
+      1080
+    ]
+  ],
+  "scales": [
+    1.0,
+    1.5
+  ],
+  "dpi_tag": null,
+  "cells": [
+    {
+      "cell": "headless-1100x700@1.0:queue-empty",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-empty --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:queue-3-jobs",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:job-editor",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen job-editor --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:render-metrics",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen render-metrics --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:dock-console",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-console --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:dock-frametimes",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-frametimes --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:settings",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:settings-dock",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-dock --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:settings-shortcuts",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-shortcuts --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:history",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen history --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:tools",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tools --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:context-menu",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen context-menu --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:tooltip",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tooltip --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:sequence-player",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen sequence-player --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:modal",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen modal --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen toast --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.0:selected-toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen selected-toast --size 1100x700 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:queue-empty",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-empty --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:queue-3-jobs",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:job-editor",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen job-editor --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:render-metrics",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen render-metrics --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:dock-console",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-console --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:dock-frametimes",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-frametimes --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:settings",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:settings-dock",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-dock --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:settings-shortcuts",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-shortcuts --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:history",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen history --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:tools",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tools --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:context-menu",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen context-menu --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:tooltip",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tooltip --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:sequence-player",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen sequence-player --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:modal",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen modal --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen toast --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.0:selected-toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen selected-toast --size 1280x800 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:queue-empty",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-empty --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:queue-3-jobs",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:job-editor",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen job-editor --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:render-metrics",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen render-metrics --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:dock-console",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-console --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:dock-frametimes",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-frametimes --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:settings",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:settings-dock",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-dock --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:settings-shortcuts",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-shortcuts --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:history",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen history --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:tools",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tools --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:context-menu",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen context-menu --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:tooltip",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tooltip --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:sequence-player",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen sequence-player --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:modal",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen modal --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen toast --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.0:selected-toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen selected-toast --size 1920x1080 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-900x600@1.0-too-small",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs@too-small --size 900x600 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 0,
+      "too_small": 1,
+      "issues": 0
+    },
+    {
+      "cell": "headless-800x500@1.0-too-small",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs@too-small --size 800x500 --scale 1.0",
+      "returncode": 0,
+      "ok": true,
+      "runs": 0,
+      "too_small": 1,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:queue-empty",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-empty --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:queue-3-jobs",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:job-editor",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen job-editor --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:render-metrics",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen render-metrics --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:dock-console",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-console --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:dock-frametimes",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-frametimes --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:settings",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:settings-dock",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-dock --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:settings-shortcuts",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-shortcuts --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:history",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen history --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:tools",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tools --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:context-menu",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen context-menu --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:tooltip",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tooltip --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:sequence-player",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen sequence-player --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:modal",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen modal --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen toast --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1100x700@1.5:selected-toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen selected-toast --size 1100x700 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:queue-empty",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-empty --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:queue-3-jobs",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:job-editor",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen job-editor --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:render-metrics",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen render-metrics --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:dock-console",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-console --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:dock-frametimes",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-frametimes --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:settings",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:settings-dock",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-dock --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:settings-shortcuts",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-shortcuts --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:history",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen history --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:tools",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tools --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:context-menu",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen context-menu --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:tooltip",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tooltip --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:sequence-player",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen sequence-player --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:modal",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen modal --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen toast --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1280x800@1.5:selected-toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen selected-toast --size 1280x800 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:queue-empty",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-empty --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:queue-3-jobs",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:job-editor",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen job-editor --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:render-metrics",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen render-metrics --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:dock-console",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-console --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:dock-frametimes",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen dock-frametimes --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:settings",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:settings-dock",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-dock --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:settings-shortcuts",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen settings-shortcuts --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:history",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen history --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:tools",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tools --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:context-menu",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen context-menu --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:tooltip",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen tooltip --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:sequence-player",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen sequence-player --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:modal",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen modal --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen toast --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-1920x1080@1.5:selected-toast",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen selected-toast --size 1920x1080 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 1,
+      "too_small": 0,
+      "issues": 0
+    },
+    {
+      "cell": "headless-900x600@1.5-too-small",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs@too-small --size 900x600 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 0,
+      "too_small": 1,
+      "issues": 0
+    },
+    {
+      "cell": "headless-800x500@1.5-too-small",
+      "command": "/tmp/rn-f4-tools-bin/render-night-gui --layout-lint --headless --screen queue-3-jobs@too-small --size 800x500 --scale 1.5",
+      "returncode": 0,
+      "ok": true,
+      "runs": 0,
+      "too_small": 1,
+      "issues": 0
+    }
+  ],
+  "runs": [
+    {
+      "screen": "queue-empty",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 112,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 342,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 344,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 507,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 355,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 253,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 169,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 130,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 229,
+      "issues": []
+    },
+    {
+      "screen": "tooltip",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 217,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 110,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 232,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 234,
+      "issues": []
+    },
+    {
+      "screen": "queue-empty",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 112,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 342,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 344,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 507,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 355,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 253,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 169,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 130,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 229,
+      "issues": []
+    },
+    {
+      "screen": "tooltip",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 217,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 110,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 232,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 234,
+      "issues": []
+    },
+    {
+      "screen": "queue-empty",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 112,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 342,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 344,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 507,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 355,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 253,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 169,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 130,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 229,
+      "issues": []
+    },
+    {
+      "screen": "tooltip",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 217,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 110,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 232,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 234,
+      "issues": []
+    },
+    {
+      "screen": "queue-empty",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 112,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 342,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 344,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 507,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 355,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 253,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 169,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 130,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 229,
+      "issues": []
+    },
+    {
+      "screen": "tooltip",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 217,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 110,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 232,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.5,
+      "nodes": 234,
+      "issues": []
+    },
+    {
+      "screen": "queue-empty",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 112,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 342,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 344,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 507,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 355,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 253,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 169,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 130,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 229,
+      "issues": []
+    },
+    {
+      "screen": "tooltip",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 217,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 110,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 232,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.5,
+      "nodes": 234,
+      "issues": []
+    },
+    {
+      "screen": "queue-empty",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 112,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 342,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 344,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 507,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 355,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 253,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 169,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 130,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 229,
+      "issues": []
+    },
+    {
+      "screen": "tooltip",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 217,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 110,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 232,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 216,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.5,
+      "nodes": 234,
+      "issues": []
+    }
+  ],
+  "too_small": [
+    {
+      "screen": "queue-3-jobs@too-small",
+      "width": 900.0,
+      "height": 600.0,
+      "scale": 1.0,
+      "nodes": 7,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs@too-small",
+      "width": 800.0,
+      "height": 500.0,
+      "scale": 1.0,
+      "nodes": 7,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs@too-small",
+      "width": 900.0,
+      "height": 600.0,
+      "scale": 1.5,
+      "nodes": 7,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs@too-small",
+      "width": 800.0,
+      "height": 500.0,
+      "scale": 1.5,
+      "nodes": 7,
+      "issues": []
+    }
+  ],
+  "total_issues": 0,
+  "failed_cells": 0,
+  "passed": true
+}

@@ -44,6 +44,7 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .flex_col()
                 .overflow_hidden()
                 .child(render_preflight_banner(state, cx))
+                .child(render_tools_hint(state, cx))
                 .child(render_bulk_bar(state, cx))
                 .child(if !has_jobs {
                     div()
@@ -85,6 +86,61 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         } else {
             div()
         })
+}
+
+/// First-run hint on the Queue screen: the Tools page holds Sequence Player,
+/// Converter and Presets Manager.
+fn render_tools_hint(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+    if state.tools_hint_dismissed {
+        return div();
+    }
+    div()
+        .id("tools-hint")
+        .styled()
+        .w_full()
+        .mb(px(8.0))
+        .px(px(10.0))
+        .py(px(6.0))
+        .bg(theme::BG_PANEL_ALT)
+        .border_1()
+        .border_color(theme::ACCENT_BLUE)
+        .rounded_sm()
+        .flex()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap(px(8.0))
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .child("New: the Tools page has Sequence Player, Converter and Presets Manager."),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    Button()
+                        .id("btn-open-tools-hint")
+                        .child("Open Tools")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.state.set_nav_item(crate::state::NavItem::Tools);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("btn-dismiss-tools-hint")
+                        .child("×")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.state.dismiss_tools_hint();
+                            cx.notify();
+                        })),
+                ),
+        )
 }
 
 fn render_empty_drop_zone(cx: &Context<AppView>) -> blenderui::element::Div {

@@ -1,0 +1,19 @@
+1798047704.704 window 4194305 appeared after 0.08s (candidates=['4194305'])
+1798047704.715 window 4194305 mapped (Map State: IsViewable) after 0.01s
+1798047706.871 shot 01-empty: captured on attempt 1
+1798047709.326 shot 01b-tools-cards: captured on attempt 1
+1798047711.961 shot 01c-sequence-frame-1: captured on attempt 1
+1798047714.515 shot 01d-sequence-frame-2: captured on attempt 1
+1798047718.586 shot 01e-sequence-playing: captured on attempt 1
+1798047722.950 shot 01f-preview-dock-player: captured on attempt 1
+1798047726.893 shot 02-queued: captured on attempt 1
+1798047729.280 shot 03-running: captured on attempt 1
+1798047731.953 shot 04-done: captured on attempt 1
+1798047733.653 shot 04a-toast-actions: captured on attempt 1
+1798047735.939 shot 04b-toast-view-frames-player: captured on attempt 1
+1798047739.517 shot 04c-history-view-frames-player: captured on attempt 1
+1798047743.039 shot 04d-job-row-view-frames-player: captured on attempt 1
+1798047749.789 shot 05-1100x700: captured on attempt 1
+1798047752.377 shot 05-1280x800: captured on attempt 1
+1798047756.024 shot 05-1920x1080: captured on attempt 1
+1798047759.042 WM_DELETE sent to window 4194305 rc=0 stderr=''

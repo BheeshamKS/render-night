@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use rn_core::blender::discovery::BlenderInstallation;
@@ -256,6 +256,17 @@ pub struct AppState {
     // Phase F4 Preview dock
     pub preview: PreviewDockState,
     pub preview_decode_pool: Option<crate::player::DecodePool>,
+    /// Output folder of the last finished job; the Preview dock, the
+    /// completion toast and the Tools page route "View frames" here.
+    pub last_frames_dir: Option<PathBuf>,
+    /// First-run hint on the Queue view that points at the Tools page.
+    pub tools_hint_dismissed: bool,
+    /// Source folder picked for the Converter tool. Worker 4 owns the
+    /// conversion job (`rn.f4-convert`); every entry point calls
+    /// `open_converter_for_folder`.
+    pub converter_request: Option<PathBuf>,
+    /// Stop flag for the Sequence Player repaint thread (one tick per frame).
+    pub sequence_tick_stop: Option<Arc<AtomicBool>>,
 
     // Services & Engine
     /// Where queue state, logs and history live. Injectable for tests.
@@ -287,6 +298,8 @@ pub enum PickerResultMsg {
         job_id: Option<String>,
         path: Option<PathBuf>,
     },
+    FrameFolder(Option<PathBuf>),
+    ConverterFolder(Option<PathBuf>),
 }
 
 pub type PickerReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<PickerResultMsg>>>;
@@ -556,6 +569,10 @@ impl AppState {
             // Phase F4 defaults
             preview: PreviewDockState::default(),
             preview_decode_pool: None,
+            last_frames_dir: None,
+            tools_hint_dismissed: false,
+            converter_request: None,
+            sequence_tick_stop: None,
 
             // Services & Engine
             app_data_dir,
@@ -2091,10 +2108,31 @@ impl AppState {
             }
             ToastActionKind::OpenFolder { path } => self.reveal_in_file_manager(&path),
             ToastActionKind::ViewFrames { frame } => {
-                self.open_preview_in_sequence_player(frame.or(self.preview.frame));
+                if self.preview.file_path.is_some() {
+                    self.open_preview_in_sequence_player(frame.or(self.preview.frame));
+                } else if let Some(dir) = self.last_frames_dir.clone() {
+                    self.open_sequence_folder(&dir);
+                }
             }
-            // Wired by worker 3 when those tools land.
-            ToastActionKind::ConvertToVideo { .. } | ToastActionKind::Grade { .. } => {}
+            ToastActionKind::ConvertToVideo { job_id } => {
+                let dir = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .map(Self::output_dir_for_job)
+                    .or_else(|| self.last_frames_dir.clone());
+                if let Some(dir) = dir {
+                    self.open_converter_for_folder(&dir);
+                } else {
+                    self.add_toast(
+                        "Converter: no frames folder yet. Worker 4's converter (rn.f4-convert) is not in this build.",
+                        None,
+                    );
+                }
+            }
+            // No Grade screen exists in this base (see QUICK_GRADE_ENTRY_AVAILABLE).
+            ToastActionKind::Grade { .. } => {}
         }
         self.dismiss_toast(toast_id);
     }
@@ -2284,6 +2322,25 @@ impl AppState {
         );
     }
 
+    /// Pick a frames folder with the native folder picker and load it into
+    /// the Sequence Player.
+    pub fn prompt_sequence_folder(&mut self) {
+        self.start_picker(
+            "rn-frame-folder-picker",
+            PickerResultMsg::FrameFolder(None),
+            |dialog| PickerResultMsg::FrameFolder(dialog.pick_frame_folder()),
+        );
+    }
+
+    /// Pick the Converter source frames folder with the native folder picker.
+    pub fn prompt_converter_folder(&mut self) {
+        self.start_picker(
+            "rn-convert-folder-picker",
+            PickerResultMsg::ConverterFolder(None),
+            |dialog| PickerResultMsg::ConverterFolder(dialog.pick_frame_folder()),
+        );
+    }
+
     /// Pick the job's output folder with the native folder dialog.
     pub fn prompt_output_folder(&mut self, job_id: &str) {
         let id = job_id.to_string();
@@ -2364,12 +2421,18 @@ impl AppState {
         self.picker_in_flight = true;
         let dialog = self.file_dialog.clone();
         let tx = self.picker_tx.clone();
+        let frame_sender = self.frame_sender.clone();
         let spawned = std::thread::Builder::new()
             .name(thread_name.to_string())
             .spawn(move || {
                 let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
                     .unwrap_or(cancelled);
                 let _ = tx.send(msg);
+                // The window has no input while the dialog is open, so ask for
+                // one frame to deliver the picker result now.
+                if let Some(FrameSender(s)) = frame_sender {
+                    let _ = s.send(|app| app.notify_all());
+                }
             });
         if spawned.is_err() {
             self.picker_in_flight = false;
@@ -2447,6 +2510,18 @@ impl AppState {
                 );
             }
             PickerResultMsg::OutputFolder { .. } => {}
+            PickerResultMsg::FrameFolder(Some(dir)) => {
+                self.open_sequence_folder(&dir);
+            }
+            PickerResultMsg::FrameFolder(None) => {
+                self.add_toast("No frames folder selected.", None);
+            }
+            PickerResultMsg::ConverterFolder(Some(dir)) => {
+                self.open_converter_for_folder(&dir);
+            }
+            PickerResultMsg::ConverterFolder(None) => {
+                self.add_toast("No frames folder selected.", None);
+            }
         }
     }
 
@@ -2569,6 +2644,34 @@ impl AppState {
         let player = crate::player::SequencePlayer::new(start, end, fps);
         self.sequence_player = Some(player);
         self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
+    }
+
+    /// Repaint the window while the Sequence Player is open so playback and
+    /// decode-pool results advance without waiting for mouse movement.
+    fn start_sequence_tick_thread(&mut self) {
+        self.stop_sequence_tick_thread();
+        let Some(sender) = self.frame_sender.clone() else {
+            return;
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_c = Arc::clone(&stop);
+        self.sequence_tick_stop = Some(stop);
+        std::thread::Builder::new()
+            .name("rn-sequence-repaint".to_string())
+            .spawn(move || {
+                while !stop_c.load(Ordering::Relaxed) {
+                    let _ = sender.0.send(|app| app.notify_all());
+                    std::thread::sleep(std::time::Duration::from_millis(16));
+                }
+            })
+            .ok();
+    }
+
+    fn stop_sequence_tick_thread(&mut self) {
+        if let Some(stop) = self.sequence_tick_stop.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
     }
 
     /// Click on the preview frame: open the Sequence Player at that frame.
@@ -2611,10 +2714,211 @@ impl AppState {
         player.seek_and_load(frame.clamp(start, end));
         self.sequence_player = Some(player);
         self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
+    }
+
+    /// Detect the image sequence in `dir` and load it into the Sequence Player
+    /// (decode pool, read-ahead ring buffer, LRU frame cache). Returns false
+    /// and shows a message when the folder has no image frames.
+    pub fn open_sequence_folder(&mut self, dir: &Path) -> bool {
+        let Some(seq) = crate::player::scan::detect_sequence(dir) else {
+            self.add_toast(&format!("No image frames found in {}", dir.display()), None);
+            return false;
+        };
+        let fps = 24.0;
+        let mut player = crate::player::SequencePlayer::new(seq.start, seq.end, fps);
+        player.load_sequence(dir, &seq.pattern, seq.start, seq.end, fps);
+        self.sequence_player = Some(player);
+        self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
+        crate::trace_event!(
+            "UI_EVENT",
+            "Sequence Player loaded dir='{}' pattern='{}' frames {}..{} ({})",
+            dir.display(),
+            seq.pattern,
+            seq.start,
+            seq.end,
+            seq.frame_count
+        );
+        true
+    }
+
+    /// Open the Sequence Player on a finished job's output folder.
+    pub fn open_sequence_for_job(&mut self, job_id: &str) -> bool {
+        let Some(dir) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .map(Self::output_dir_for_job)
+        else {
+            self.add_toast("Job not found.", None);
+            return false;
+        };
+        self.open_sequence_folder(&dir)
+    }
+
+    /// Open the Sequence Player on a History entry's output folder.
+    pub fn open_sequence_for_history(&mut self, entry_id: &str) -> bool {
+        let Some(dir) = self
+            .history_entries
+            .iter()
+            .find(|e| e.id == entry_id)
+            .map(Self::output_dir_for_history)
+        else {
+            self.add_toast("History entry not found.", None);
+            return false;
+        };
+        self.open_sequence_folder(&dir)
+    }
+
+    /// Resolve `raw` (Blender `//` paths included) against the .blend folder.
+    fn resolve_blend_relative(blend_dir: &Path, raw: &str) -> PathBuf {
+        if let Some(rest) = raw.strip_prefix("//") {
+            blend_dir.join(rest)
+        } else {
+            let p = Path::new(raw);
+            if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                blend_dir.join(p)
+            }
+        }
+    }
+
+    /// Folder where a job's frames land, using the same rules as the runner.
+    pub fn output_dir_for_job(job: &Job) -> PathBuf {
+        let scene_owned = job
+            .overrides
+            .get("scene.name")
+            .and_then(|v| v.as_str())
+            .map(String::from)
+            .or_else(|| {
+                job.inspect.as_ref().and_then(|v| {
+                    let out: InspectOutput = serde_json::from_value(v.clone()).ok()?;
+                    out.scenes.into_iter().next().map(|s| s.name)
+                })
+            });
+        let camera_owned = job
+            .overrides
+            .get("camera")
+            .and_then(|v| v.as_str())
+            .map(String::from);
+        let raw_dir = job.output_dir.as_deref().unwrap_or("//render/");
+        let pattern = job
+            .output_pattern
+            .as_deref()
+            .unwrap_or("{scene}_{camera}_####.png");
+        Self::resolve_output_dir(
+            &job.blend_path,
+            raw_dir,
+            pattern,
+            scene_owned.as_deref(),
+            camera_owned.as_deref(),
+        )
+    }
+
+    /// Folder where a History entry's frames landed.
+    pub fn output_dir_for_history(entry: &HistoryEntry) -> PathBuf {
+        let raw = if entry.output_path.is_empty() {
+            "//render/"
+        } else {
+            entry.output_path.as_str()
+        };
+        Self::resolve_output_dir(
+            &entry.file_path,
+            raw,
+            "frame_####.png",
+            Some(entry.scene.as_str()),
+            Some(entry.camera.as_str()),
+        )
+    }
+
+    fn resolve_output_dir(
+        blend_path: &str,
+        raw_dir: &str,
+        pattern: &str,
+        scene: Option<&str>,
+        camera: Option<&str>,
+    ) -> PathBuf {
+        let blend = Path::new(blend_path);
+        let blend_dir = blend.parent().unwrap_or_else(|| Path::new("."));
+        let base = Self::resolve_blend_relative(blend_dir, raw_dir);
+        let ctx = rn_core::ranges::context_for(blend, scene, camera);
+        let expanded = rn_core::ranges::expand_output_pattern(pattern, &ctx)
+            .unwrap_or_else(|_| pattern.to_string());
+        // Same join as the supervisor: a relative pattern is joined to the
+        // raw output dir before the runner sees it.
+        let runner_pattern = if !expanded.is_empty()
+            && !expanded.starts_with("//")
+            && !Path::new(&expanded).is_absolute()
+        {
+            Path::new(raw_dir)
+                .join(&expanded)
+                .to_string_lossy()
+                .to_string()
+        } else {
+            expanded
+        };
+        let filename = runner_pattern
+            .strip_prefix("//")
+            .unwrap_or(runner_pattern.as_str())
+            .to_string();
+        let full = if Path::new(&filename).is_absolute() {
+            PathBuf::from(&filename)
+        } else {
+            base.join(&filename)
+        };
+        let parent = match full.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => base.clone(),
+        };
+        // The runner may resolve a `//` dir once or twice (Blender vs mock),
+        // so pick the folder that actually holds frames.
+        for candidate in [&parent, &base] {
+            if crate::player::scan::detect_sequence(candidate).is_some() {
+                return candidate.clone();
+            }
+        }
+        if parent.exists() {
+            parent
+        } else {
+            base
+        }
+    }
+
+    /// Converter entry point. Every converter button routes through here.
+    /// Worker 4 owns the implementation behind job kind `rn.f4-convert`;
+    /// until that lands this records the chosen source folder and says so.
+    pub fn open_converter(&mut self) {
+        self.prompt_converter_folder();
+    }
+
+    /// Route a frame folder to the Converter tool.
+    pub fn open_converter_for_folder(&mut self, dir: &Path) {
+        crate::trace_event!(
+            "UI_EVENT",
+            "converter request for '{}' (job kind rn.f4-convert)",
+            dir.display()
+        );
+        self.converter_request = Some(dir.to_path_buf());
+        self.add_toast(
+            &format!(
+                "Converter source set: {}. Conversion (rn.f4-convert) is not in this build yet.",
+                dir.display()
+            ),
+            None,
+        );
+    }
+
+    /// Dismiss the Queue first-run hint that points at the Tools page.
+    pub fn dismiss_tools_hint(&mut self) {
+        self.tools_hint_dismissed = true;
     }
 
     /// Close sequence player
     pub fn close_sequence_player(&mut self) {
+        self.stop_sequence_tick_thread();
         self.is_sequence_player_open = false;
         self.sequence_player = None;
     }
@@ -2994,6 +3298,7 @@ impl AppState {
                 failed_frames,
                 ..
             } => {
+                let mut done_info: Option<(String, PathBuf)> = None;
                 if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
                     job.status = if failed_frames == 0 || completed_frames > 0 {
                         JobStatus::Done
@@ -3003,8 +3308,37 @@ impl AppState {
                     // Progress is frames produced, so a job that produced
                     // nothing shows "Failed (no frames produced)".
                     job.progress = if completed_frames == 0 { 0.0 } else { 1.0 };
+                    if job.status == JobStatus::Done {
+                        done_info = Some((job.name.clone(), Self::output_dir_for_job(job)));
+                    }
                 }
                 self.current_sample = None;
+                if let Some((name, dir)) = done_info {
+                    self.last_frames_dir = Some(dir.clone());
+                    let dir_str = dir.to_string_lossy().to_string();
+                    self.add_toast_with_actions(
+                        &format!("Finished: {name}"),
+                        vec![
+                            ToastAction {
+                                id: "open-folder".to_string(),
+                                label: "Open Folder".to_string(),
+                                kind: ToastActionKind::OpenFolder { path: dir_str },
+                            },
+                            ToastAction {
+                                id: "view-frames".to_string(),
+                                label: "View Frames".to_string(),
+                                kind: ToastActionKind::ViewFrames { frame: None },
+                            },
+                            ToastAction {
+                                id: "convert".to_string(),
+                                label: "Convert to video".to_string(),
+                                kind: ToastActionKind::ConvertToVideo {
+                                    job_id: job_id.clone(),
+                                },
+                            },
+                        ],
+                    );
+                }
                 let job = self
                     .queue_state
                     .jobs

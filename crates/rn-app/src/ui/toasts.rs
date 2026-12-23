@@ -143,7 +143,7 @@ fn render_toast(toast: &ToastNotification, cx: &Context<AppView>) -> blenderui::
     // swallows the next Esc. Clickable divs never take focus.
     for (index, action) in toast.actions.iter().enumerate() {
         let tid = toast.id.clone();
-        let button_id = format!("btn-toast-action-{}-{}", toast.id, action.id);
+        let button_id = format!("btn-toast-{}-{}", action.id, index);
         controls = controls.child(
             div()
                 .id(button_id)

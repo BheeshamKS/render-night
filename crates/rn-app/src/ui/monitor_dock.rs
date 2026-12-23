@@ -266,6 +266,7 @@ fn render_dock_tab(
 
 fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let preview = &state.preview;
+    let last_frames = state.last_frames_dir.clone();
     let sample_str = state
         .current_sample
         .map(|(cur, tot)| format!("Sample {}/{}", cur, tot));
@@ -385,6 +386,29 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                     .child(sample.clone()),
             );
         }
+        let mut browse = div().flex().flex_row().items_center().gap(px(6.0)).child(
+            Button()
+                .id("btn-preview-choose-frames")
+                .child("Choose Frames Folder…")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    this.state.prompt_sequence_folder();
+                    cx.notify();
+                })),
+        );
+        if last_frames.is_some() {
+            browse = browse.child(
+                Button()
+                    .id("btn-preview-view-frames")
+                    .child("View Frames")
+                    .on_click(cx.listener(|this, _e, _w, cx| {
+                        if let Some(dir) = this.state.last_frames_dir.clone() {
+                            this.state.open_sequence_folder(&dir);
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        canvas = canvas.child(browse);
     }
 
     // Real values only: no frame buffer exists in Blender background mode.

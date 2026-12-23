@@ -1,0 +1,83 @@
+{
+  "mode": "verify",
+  "display": ":100",
+  "binary": "/tmp/rn-f4-tools-bin/render-night-gui",
+  "compare-1100x700": [
+    {
+      "screen": "empty-queue-1100x700.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "queued-jobs-1100x700.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "job-editor-1100x700.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "history-1100x700.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "tools-1100x700.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "settings-1100x700.png",
+      "diff_pixels": 0
+    }
+  ],
+  "compare-1280x800": [
+    {
+      "screen": "empty-queue-1280x800.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "queued-jobs-1280x800.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "job-editor-1280x800.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "history-1280x800.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "tools-1280x800.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "settings-1280x800.png",
+      "diff_pixels": 0
+    }
+  ],
+  "compare-1920x1080": [
+    {
+      "screen": "empty-queue-1920x1080.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "queued-jobs-1920x1080.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "job-editor-1920x1080.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "history-1920x1080.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "tools-1920x1080.png",
+      "diff_pixels": 0
+    },
+    {
+      "screen": "settings-1920x1080.png",
+      "diff_pixels": 0
+    }
+  ]
+}
