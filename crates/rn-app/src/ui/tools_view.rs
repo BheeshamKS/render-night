@@ -16,6 +16,8 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
     div()
         .styled()
         .flex_1()
+        .min_w(px(0.0))
+        .min_h(px(0.0))
         .h_full()
         .p(px(24.0))
         .flex()
@@ -97,19 +99,22 @@ fn render_tool_card(
         .p(px(18.0))
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
-        .gap(px(24.0))
+        .gap(px(16.0))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(6.0))
                 .flex_1()
+                .min_w(px(220.0))
                 .child(
                     div()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
                         .child(
@@ -136,6 +141,7 @@ fn render_tool_card(
                         .text_xs()
                         .text_color(theme::TEXT_SECONDARY)
                         .max_w(px(680.0))
+                        .min_w(px(0.0))
                         .child(description.to_string()),
                 ),
         )

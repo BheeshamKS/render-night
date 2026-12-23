@@ -17,12 +17,16 @@ use crate::state::{AppState, ToastNotification, ToastSeverity, VISIBLE_TOASTS};
 /// expiry (seen on the first frame after "Add .blend").
 const STACK_W: f32 = 420.0;
 
-/// Toasts sit top-center under the toolbar: never over the Render Metrics box
-/// (bottom-right of the dock) or the primary toolbar controls.
+/// Toasts sit bottom-centre just above the monitor dock: never over the
+/// toolbar, the bulk bar, the nav rail, the Job Settings drawer or the dock
+/// (Render Metrics). The stack hugs the toast boxes because BUI 0.5.1
+/// repaints the bounding box of an absolutely positioned overlay from the
+/// window background.
 pub fn render_toasts(
     state: &AppState,
     cx: &Context<AppView>,
     viewport_w: f32,
+    viewport_h: f32,
 ) -> blenderui::element::Div {
     if state.toasts.is_empty() {
         return div();
@@ -32,14 +36,18 @@ pub fn render_toasts(
     let older_count = len.saturating_sub(VISIBLE_TOASTS);
     let recent = &state.toasts[older_count..];
 
+    let dock_h = if state.monitor_expanded { 240.0 } else { 34.0 };
     let w = STACK_W.min((viewport_w - 24.0).max(200.0));
     let left = ((viewport_w - w) / 2.0).max(8.0);
+    let bottom = (viewport_h - dock_h - 12.0).max(8.0);
     let mut stack = div()
+        .id("layer-toast")
         .styled()
         .absolute()
-        .top(px(52.0))
+        .bottom(px(dock_h + 12.0))
         .left(px(left))
         .w(px(w))
+        .max_h(px((bottom - 8.0).max(80.0)))
         .z_index(40)
         .flex()
         .flex_col()
@@ -118,10 +126,17 @@ fn render_toast(toast: &ToastNotification, cx: &Context<AppView>) -> blenderui::
             span()
                 .text_xs()
                 .text_color(theme::TEXT_PRIMARY)
+                .flex_1()
+                .min_w(px(0.0))
                 .child(toast.message.clone()),
         );
 
-    let mut controls = div().flex().flex_row().items_center().gap(px(6.0));
+    let mut controls = div()
+        .flex()
+        .flex_row()
+        .flex_none()
+        .items_center()
+        .gap(px(6.0));
 
     // Plain clickable elements, not BUI buttons: a Button takes keyboard focus,
     // and removing a focused toast would leave focus on a dead node, which

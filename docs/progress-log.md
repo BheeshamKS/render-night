@@ -119,3 +119,77 @@
   check commands (no `--layout-lint` on this branch).
 - `docs/evidence/f4-display/README.md`: `mock/01-toast-visible.png` is marked
   as a pre-fix screenshot (taken before `a46b88c`).
+
+### Worker 1 (`rn/f4-layout`, 2026-12-23): layout lint, clipping fixes, BUI patch
+
+- Branch `rn/f4-layout` on top of `rn/f4-integrate` `00a6e3e`.
+- Added `render-night-gui --layout-lint` (headless single screen, headless
+  matrix, real-window mode; 16 screen states; rules a-f; below-minimum resize
+  hint check) and `tools/e2e/layout-lint.py` / `layout-lint.sh` /
+  `layout-lint-real-dpi.sh`. The runner starts one process per screen and
+  merges the reports into one `report.json`.
+- Vendored `blenderui` 0.5.1 (`vendor/blenderui`, `[patch.crates-io]`):
+  layout snapshot for the lint, `set_size`/`render_now`/`layout_nodes` hooks,
+  `close_window` frees the window raster, and kit controls covered by a later
+  paint layer or a clip are not painted (fixes the modal stacking bug and kit
+  controls painting over scroll containers). See `vendor/blenderui/PATCH.md`.
+- UI fixes: queue bulk bar wraps and stays left of the Job Settings drawer;
+  queue/history lists are content-measured scroll columns; dock, drawers,
+  Settings, Tools, modals and Sequence Player get `flex_none` / `min_w(0)` /
+  `min_h(0)` and wrap; modal cards are capped to `calc(100vh - 48px)` and
+  scroll; Render Metrics scrolls and wraps with an 88 px preview image; the
+  toast stack moved from top-centre to bottom-centre above the dock; below
+  1000x640 logical px the window shows the resize hint and nothing else.
+- Local results (all through `tools/quiet-run.sh`, private Xvfb, mock Blender,
+  `RN_AUDIO=off`, `RN_POWER_DRYRUN=1`):
+  - headless reduced matrix (1100x700, 1280x800, 1920x1080 x scale 1.0, 1.5):
+    96 runs + 4 too-small checks, 0 issues.
+  - headless full matrix (1100x700, 1280x800, 1366x768, 1600x900, 1920x1080 x
+    scale 1.0, 1.25, 1.5, 2.0): 320 runs + 8 too-small checks, 0 issues.
+  - real-window mode reduced at Xft.dpi 96, 120, 144 and 192 (scale 1.0,
+    1.25, 1.5, 2.0): 48 runs + 2 too-small checks each, 0 issues. Real mode
+    needed a 60 s per-screen limit: 5 s was too short for a 1920x1080 debug
+    raster and silently dropped screens. A missing frame is now reported as
+    `z:no-frame`.
+  - the first CI run for the new `Layout Lint` job failed before the lint
+    started: the job did not install `x11-utils`, so `xdpyinfo` was missing
+    and `quiet-run.sh` reported that Xvfb did not start. Fixed by adding
+    `x11-utils` to the `layout-lint` jobs in `ci.yml` and `nightly.yml`.
+  - `cargo test -p rn-app --lib layout_lint::tests`: 7 passed (rules a-f,
+    synthetic `LayoutNode`s).
+  - `cargo fmt --all --check`, `cargo clippy -j 4 --all-targets -- -D
+    warnings`, `cargo test -j 4 --workspace` (RC=0), `tools/check-docs.sh`,
+    `tools/check-quiet-rules.py`: all pass locally. The r2 and rn-cli
+    integration tests first failed only because the shared
+    `CARGO_TARGET_DIR` leaves `target/debug/rn-mock-blender` and
+    `target/debug/render-night` missing in the worktree; after linking both,
+    the whole workspace passes.
+  - Visual baselines refreshed with `gui-e2e.py --mode baseline` and
+    `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`. Baseline
+    capture must not run next to another heavy GUI job: the toast TTL is
+    wall-clock, so a delayed capture can miss it (one stale baseline was
+    captured that way and re-captured alone).
+- CI: new `Layout Lint (reduced size x scale matrix)` job in `ci.yml`, and
+  `Layout Lint (full size x scale matrix)` in `nightly.yml`. The job runs
+  `render-night-gui` headless through `tools/quiet-run.sh`; it never opens a
+  real desktop.
+- CI result for `rn/f4-layout` head `7289631`: run
+  [51367993964](https://github.com/BheeshamKS/render-night/actions/runs/51367993964)
+  — 23 of 24 jobs success, including `Layout Lint`, `GUI E2E + Visual
+  Regression`, `Test Workspace (ubuntu-latest and windows-latest)`, `Unit +
+  Property + Coverage`, CLI E2E, Clippy, both package builds, Packaged GUI
+  E2E and all clean-container legs. The run ended `failure` only because
+  `Build Application (macos-latest)` was cancelled while queued for a macOS
+  runner (runner capacity, not code), the same as the earlier F4 run. Run
+  [51366961435](https://github.com/BheeshamKS/render-night/actions/runs/51366961435)
+  on `49068d9` failed only on the new `Layout Lint` job (missing
+  `x11-utils`); fixed in `7289631`. The docs follow-up `868a044` ran as
+  [51375870654](https://github.com/BheeshamKS/render-night/actions/runs/51375870654)
+  with the same result: every code job success (including `Layout Lint`),
+  only `Build Application (macos-latest)` cancelled while queued.
+- Evidence: `docs/evidence/f4-layout/` (screenshots at 1100x700, 1280x800,
+  1920x1080 at 96 DPI and 1536x960 at 120 DPI, plus the headless reduced and
+  full reports and the real-window reports at Xft.dpi 96, 120, 144 and 192).
+- Still open: real-desktop verification on the user's KDE session; the
+  nightly full headless matrix has not run yet (new job in `nightly.yml`);
+  `rn/f4-layout` is not merged into `rn/f4-integrate` or `main`.

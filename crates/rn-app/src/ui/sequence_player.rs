@@ -29,15 +29,19 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
         .child(
             div()
                 .w_full()
-                .h(px(46.0))
+                .min_h(px(46.0))
+                .flex_none()
                 .bg(theme::BG_HEADER)
                 .border_b_1()
                 .border_color(theme::BORDER)
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
+                .gap(px(8.0))
                 .px(px(14.0))
+                .py(px(6.0))
                 // Left: Sequence title & Frame counter
                 .child(
                     div()
@@ -122,6 +126,8 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
         .child(
             div()
                 .flex_1()
+                .min_h(px(0.0))
+                .min_w(px(0.0))
                 .w_full()
                 .bg(theme::BG_WINDOW)
                 .relative()
@@ -132,8 +138,10 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
                 // Checkerboard pattern representation
                 .child(
                     div()
-                        .w(px(800.0))
-                        .h(px(450.0))
+                        .w_full()
+                        .max_w(px(800.0))
+                        .h_full()
+                        .max_h(px(450.0))
                         .bg(theme::BG_AREA)
                         .border_1()
                         .border_color(theme::BORDER)
@@ -168,7 +176,8 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
         .child(
             div()
                 .w_full()
-                .h(px(48.0))
+                .min_h(px(48.0))
+                .flex_none()
                 .bg(theme::BG_PANEL)
                 .border_t_1()
                 .border_color(theme::BORDER)

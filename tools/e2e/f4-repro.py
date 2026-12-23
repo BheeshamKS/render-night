@@ -29,6 +29,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def park_mouse(d, env):
+    """Move the pointer to empty space so a hover tooltip from the last click
+    does not linger over the next screenshot (e.g. "Select job" over Settings)."""
+    win = getattr(d, "window", "")
+    if not win:
+        return
+    subprocess.run(
+        ["xdotool", "mousemove", "--window", str(win), "8", "600"],
+        env=env,
+        check=False,
+    )
+    time.sleep(0.6)
+
+
 def load_driver():
     path = ROOT / "tools" / "e2e" / "gui-e2e.py"
     spec = importlib.util.spec_from_file_location("rn_gui_e2e", path)
@@ -91,9 +105,11 @@ def main():
         time.sleep(0.3)
         d.click("nav-settings")
         time.sleep(0.5)
+        park_mouse(d, env)
         d.shot("04-settings")
         d.click("btn-overflow-menu")
         time.sleep(0.6)
+        park_mouse(d, env)
         d.shot("05-shortcuts-sheet")
     except Exception as exc:  # noqa: BLE001
         info["error"] = str(exc)

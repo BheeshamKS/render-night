@@ -47,23 +47,30 @@ fn render_slim_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::elemen
     };
 
     div()
+        .id("layer-preview-dock")
         .styled()
+        .flex_none()
         .w_full()
-        .h(px(34.0))
+        .min_h(px(34.0))
         .bg(theme::BG_HEADER)
         .border_t_1()
         .border_color(theme::BORDER)
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
+        .gap(px(8.0))
         .px(px(14.0))
+        .py(px(4.0))
         // Left: status indicator + active filename
         .child(
             div()
                 .flex()
                 .flex_row()
                 .items_center()
+                .flex_1()
+                .min_w(px(0.0))
                 .gap(px(8.0))
                 .child(div().size(px(8.0)).rounded_full().bg(if is_rendering {
                     theme::ACCENT_GREEN
@@ -77,6 +84,7 @@ fn render_slim_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::elemen
                         .text_xs()
                         .font_medium()
                         .text_color(theme::TEXT_PRIMARY)
+                        .truncate()
                         .child(active_job_name),
                 ),
         )
@@ -85,6 +93,7 @@ fn render_slim_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::elemen
             div()
                 .flex()
                 .flex_row()
+                .flex_none()
                 .items_center()
                 .gap(px(14.0))
                 .child(
@@ -127,7 +136,9 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
         .unwrap_or_else(|| "Queue Idle".to_string());
 
     div()
+        .id("layer-preview-dock")
         .styled()
+        .flex_none()
         .w_full()
         .h(px(240.0))
         .bg(theme::BG_PANEL)
@@ -139,15 +150,19 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
         .child(
             div()
                 .w_full()
-                .h(px(34.0))
+                .min_h(px(34.0))
+                .flex_none()
                 .bg(theme::BG_HEADER)
                 .border_b_1()
                 .border_color(theme::BORDER)
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
+                .gap(px(6.0))
                 .px(px(10.0))
+                .py(px(4.0))
                 // Tabs
                 .child(
                     div()
@@ -182,6 +197,9 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
                     span()
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
                         .child(format!("Active: {}", active_job_name)),
                 )
                 // Collapse button
@@ -199,6 +217,7 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
         .child(
             div()
                 .flex_1()
+                .min_h(px(0.0))
                 .w_full()
                 .p(px(8.0))
                 .overflow_y_scroll()
@@ -255,7 +274,9 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
         .id("preview-frame")
         .flex_1()
         .min_w(px(0.0))
+        .min_h(px(0.0))
         .h_full()
+        .overflow_hidden()
         .bg(theme::BG_INPUT)
         .border_1()
         .border_color(theme::BORDER)
@@ -276,7 +297,7 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
             img()
                 .image(image.clone())
                 .w_full()
-                .h(px(120.0))
+                .h(px(88.0))
                 .style("object-fit: contain;"),
         );
         let label = if preview.is_video {
@@ -309,7 +330,13 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
         if let Some(sample) = &sample_str {
             detail = format!("{} · {}", detail, sample);
         }
-        canvas = canvas.child(span().text_xs().text_color(theme::TEXT_MUTED).child(detail));
+        canvas = canvas.child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .truncate()
+                .child(detail),
+        );
         canvas = canvas.child(
             span()
                 .text_xs()
@@ -346,6 +373,7 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                 span()
                     .text_xs()
                     .text_color(theme::TEXT_MUTED)
+                    .truncate()
                     .child(name.clone()),
             );
         }
@@ -375,8 +403,11 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
         .unwrap_or_else(|| "No active job".to_string());
     let metrics = div()
         .id("render-metrics")
+        .flex_none()
         .w(px(220.0))
         .h_full()
+        .min_h(px(0.0))
+        .overflow_y_scroll()
         .bg(theme::BG_PANEL)
         .border_1()
         .border_color(theme::BORDER)
@@ -396,18 +427,21 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
             span()
                 .text_xs()
                 .text_color(theme::TEXT_SECONDARY)
+                .style("overflow-wrap: anywhere;")
                 .child(format!("Job: {}", job_name)),
         )
         .child(
             span()
                 .text_xs()
                 .text_color(theme::TEXT_SECONDARY)
+                .style("overflow-wrap: anywhere;")
                 .child(resolution),
         )
         .child(
             span()
                 .text_xs()
                 .text_color(theme::TEXT_SECONDARY)
+                .style("overflow-wrap: anywhere;")
                 .child(engine),
         );
     let metrics = if let Some((cur, tot)) = state.current_sample {
@@ -424,6 +458,7 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
     div()
         .styled()
         .h_full()
+        .min_h(px(0.0))
         .w_full()
         .flex()
         .flex_row()

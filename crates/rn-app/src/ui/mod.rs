@@ -20,10 +20,12 @@ pub mod toolbar;
 pub mod tools_view;
 pub mod tooltip;
 
+use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::window::{Context, Render, Window};
 use blenderui::{ParentElement, Styled};
 
+use crate::layout_lint::{MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH};
 use crate::state::{AppState, NavItem};
 use context_menu::render_context_menu;
 use history_view::render_history_view;
@@ -94,7 +96,67 @@ impl Render for AppView {
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
         self.state.poll_preview_decode();
-        let viewport_w = window.viewport_size().width.0;
+        let vp = window.viewport_size();
+        let (vw, vh) = (vp.width.0, vp.height.0);
+
+        // Below the minimum usable size, show only a resize hint. Never draw
+        // the normal layout where panels would overlap and clip.
+        if vw + 0.5 < MIN_WINDOW_WIDTH || vh + 0.5 < MIN_WINDOW_HEIGHT {
+            return html()
+                .styled()
+                .child(
+                    head()
+                        .child(title().child("Render Night"))
+                        .child(style().child(
+                            "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #181818; overflow: hidden; }",
+                        )),
+                )
+                .child(
+                    body()
+                        .id("app-root")
+                        .styled()
+                        .w_full()
+                        .h_full()
+                        .bg(theme::BG_WINDOW)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .id("layer-resize-hint")
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap(px(8.0))
+                                .p(px(24.0))
+                                .text_center()
+                                .bg(theme::BG_PANEL)
+                                .rounded_md()
+                                .border_1()
+                                .border_color(theme::BORDER)
+                                .child(
+                                    span()
+                                        .text_base()
+                                        .font_bold()
+                                        .text_color(theme::TEXT_PRIMARY)
+                                        .child("Window is too small"),
+                                )
+                                .child(
+                                    span()
+                                        .text_xs()
+                                        .text_color(theme::TEXT_SECONDARY)
+                                        .child(format!(
+                                            "Resize the window to at least {:.0} x {:.0} (now {:.0} x {:.0}).",
+                                            MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT, vw, vh
+                                        )),
+                                ),
+                        ),
+                );
+        }
+
+        let viewport_w = vw;
         html()
             .styled()
             // Every key event bubbles to the html root when a hovered or
@@ -147,15 +209,19 @@ impl Render for AppView {
                         if let Some(ref player) = self.state.sequence_player {
                             div()
                                 .flex_1()
+                                .min_h(px(0.0))
+                                .min_w(px(0.0))
                                 .w_full()
-                                .h_full()
+                                .overflow_hidden()
                                 .child(render_sequence_player_view(player))
                         } else {
-                            div()
+                            div().flex_1().min_h(px(0.0))
                         }
                     } else {
                         div()
                             .flex_1()
+                            .min_h(px(0.0))
+                            .min_w(px(0.0))
                             .w_full()
                             .flex()
                             .flex_row()
@@ -173,7 +239,7 @@ impl Render for AppView {
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state, cx.weak_entity()))
                     // Floating Toasts with Undo (if any)
-                    .child(render_toasts(&self.state, cx, viewport_w))
+                    .child(render_toasts(&self.state, cx, viewport_w, vh))
                     // Top-Level Modal Dialogs (if any)
                     .child(render_modal_overlay(&self.state, cx))
                     // Icon tooltip layer, above popups and modals, inside window bounds
