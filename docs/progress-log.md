@@ -260,3 +260,26 @@
   [51427422369](https://github.com/BheeshamKS/render-night/actions/runs/51427422369))
   had every job success except `Build Application (macos-latest)` cancelled
   while queued for a macos runner (runner capacity).
+
+## Lead — F4 tools merge (branch `rn/f4-integrate`)
+
+- Merged `rn/f4-tools` (`6c3725c`; worker head `36288db`). The code merged
+  without conflicts; only the four docs conflicted and were resolved to keep
+  both sides. Kept the layout-lint screens and rules from `rn/f4-layout` plus
+  worker 3's `tooltip` screen state and rule-e checks
+  (`e:tooltip-covers-control`, `e:menu-above-modal`), and kept the tooltip
+  clear fix from `153f6cc`.
+- Merge fix: the tooltip clear-on-removed-control check ran on the first frame,
+  when `window.bounds_of` has no result yet; that would clear the tooltip in
+  the `tooltip` layout-lint screen. Added `HoveredTooltip.target_seen` so the
+  view only clears the tooltip after the target was seen with bounds.
+- Checks through `tools/quiet-run.sh` with isolated `CARGO_TARGET_DIR=$PWD/target`:
+  `cargo fmt --all --check` OK, `cargo clippy -j 4 --all-targets -- -D warnings`
+  OK, `cargo test -j 4 --workspace` RC=0 (37 test binaries), layout lint
+  reduced PASSED (17 screens, 102 runs + 4 too-small checks, 0 issues; covers
+  `tools`, `tooltip` and `sequence-player`), `gui-e2e.py --mode verify`
+  printed `VISUAL REGRESSION PASSED` with 0 pixels differ at all three sizes
+  (no baseline refresh needed), `menus-e2e.py --phase verify` 24/24 checks
+  including `tooltip clears on click` and the timeout check,
+  `tools/check-docs.sh` OK (31 files), `tools/check-quiet-rules.py` OK
+  (64 files).

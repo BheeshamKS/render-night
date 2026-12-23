@@ -92,14 +92,12 @@ impl Render for AppView {
         if tooltip::prune_tooltip(&mut self.state) {
             cx.notify();
         }
-        // A tooltip whose control was removed or rebuilt must not linger.
-        if let Some(id) = self
-            .state
-            .hovered_tooltip
-            .as_ref()
-            .map(|h| h.target_id.clone())
-        {
-            if window.bounds_of(&id).is_none() {
+        // A tooltip whose control was removed or rebuilt must not linger. The
+        // first frame has no bounds yet, so only clear after the target was seen.
+        if let Some(h) = self.state.hovered_tooltip.as_mut() {
+            if window.bounds_of(&h.target_id).is_some() {
+                h.target_seen = true;
+            } else if h.target_seen {
                 self.state.hovered_tooltip = None;
             }
         }

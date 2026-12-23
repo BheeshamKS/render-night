@@ -231,6 +231,7 @@ impl LintScreen {
                     target_id: "btn-overflow-menu".to_string(),
                     text: "Keyboard shortcuts (?)".to_string(),
                     hover_started: std::time::Instant::now() - std::time::Duration::from_secs(1),
+                    target_seen: true,
                 });
             }
             LintScreen::SequencePlayer => {

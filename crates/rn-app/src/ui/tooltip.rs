@@ -162,6 +162,7 @@ pub fn attach_tooltip(
                         target_id: id,
                         text: text.to_string(),
                         hover_started: Instant::now(),
+                        target_seen: false,
                     });
                     cx.notify();
                 }
@@ -286,6 +287,7 @@ mod tests {
             target_id: "btn-overflow-menu".to_string(),
             text: "Overflow menu".to_string(),
             hover_started: start,
+            target_seen: true,
         };
         let delay = Duration::from_millis(TOOLTIP_DELAY_MS);
         let visible = Duration::from_millis(TOOLTIP_VISIBLE_MS);

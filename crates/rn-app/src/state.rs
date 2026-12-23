@@ -180,6 +180,10 @@ pub struct HoveredTooltip {
     pub target_id: String,
     pub text: String,
     pub hover_started: Instant,
+    /// True once the target has had bounds in a rendered frame. Keeps the
+    /// tooltip alive on the first frame, and lets the view drop it after the
+    /// control is removed.
+    pub target_seen: bool,
 }
 
 #[derive(Debug, Clone)]
