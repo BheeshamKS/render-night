@@ -19,6 +19,9 @@ Result: PASS, 10 checks (`mock/report.json`). Screenshots were opened and checke
 
 - `mock/01-toast-visible.png` / `mock/02-toast-after-idle-5.5s.png` — info toast appears
   top-center under the toolbar and is gone after a 5.5 s idle wait with no input.
+  Note: on `rn/f4-layout` (Phase F4 stage 1) the toast stack moved to
+  bottom-centre above the monitor dock, so it no longer covers the queue bulk
+  bar; these two screenshots show the earlier `rn/f4-display` position.
   **`01-toast-visible.png` is a PRE-FIX screenshot:** it was taken on
   `rn/f4-display` before the toast repaint fix `a46b88c` (the full-width
   transparent toast stack erased the job row title line and the nav badge
