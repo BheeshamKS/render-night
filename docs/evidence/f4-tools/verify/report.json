@@ -1,6 +1,6 @@
 {
   "mode": "verify",
-  "display": ":101",
+  "display": ":100",
   "binary": "/tmp/rn-f4-tools-bin/render-night-gui",
   "compare-1100x700": [
     {

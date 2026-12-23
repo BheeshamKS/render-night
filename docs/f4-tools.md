@@ -17,6 +17,11 @@ Branch: `rn/f4-tools`, on top of `rn/f4-layout` (which contains
   shown. `tools_view::QUICK_GRADE_ENTRY_AVAILABLE = false` is the reserved
   entry point; `tools_tab_test` asserts the Grade card is absent. Quick Grade
   is on the unmerged `rn/grade-g0` branch and was not touched.
+- **Deterministic visual baselines.** `gui-e2e.py` waits for info toasts to
+  clear before canonical screenshots, so the "Added 1 .blend file(s) to queue"
+  toast (about 4 s) no longer leaks into `queued-jobs` / `job-editor` on fast
+  runners (caught by CI run 51405611357: 2809 px diff at 1920x1080).
+  `queued-jobs-*` and `job-editor-{1100x700,1280x800}` baselines refreshed.
 - **Sequence Player load step.** The native folder picker loads a folder of
   frames (no in-app file browser). `crates/rn-app/src/player/scan.rs` groups
   image files by prefix / digit width / suffix / extension, picks the biggest
@@ -85,7 +90,7 @@ No real desktop and no GPU load.
 | History row View Frames opens the rendered sequence | [04c-history-view-frames-player.png](evidence/f4-tools/e2e/04c-history-view-frames-player.png) |
 | Finished job row Frames opens the rendered sequence | [04d-job-row-view-frames-player.png](evidence/f4-tools/e2e/04d-job-row-view-frames-player.png) |
 | GUI e2e PASSED (all checks) | [e2e/gui.log](evidence/f4-tools/e2e/gui.log), [e2e/report.json](evidence/f4-tools/e2e/report.json) |
-| Visual regression PASSED after refreshing 12 baselines | [verify/gui.log](evidence/f4-tools/verify/gui.log) — `VISUAL REGRESSION PASSED`; updated `tests/visual/baseline/{empty-queue,queued-jobs,job-editor,tools}-{1100x700,1280x800,1920x1080}.png` |
+| Visual regression PASSED after refreshing baselines | [verify/gui.log](evidence/f4-tools/verify/gui.log) — `VISUAL REGRESSION PASSED`; updated `tests/visual/baseline/{empty-queue,queued-jobs,job-editor,tools}-{1100x700,1280x800,1920x1080}.png` (toast-free canonical shots) |
 | Layout lint reduced matrix, 17 screens (includes `context-menu`, `tooltip`) | [layout-lint/gui.log](evidence/f4-tools/layout-lint/gui.log), [layout-lint/report.json](evidence/f4-tools/layout-lint/report.json) — 106 cells, 102 runs + 4 too-small checks, 0 issues |
 | Gates: `cargo fmt --all --check`, `cargo clippy -j 4 --all-targets -- -D warnings`, `cargo test -j 4 --workspace`, `tools/check-docs.sh` | [gates.log](evidence/f4-tools/gates.log) — all exited 0; workspace tests 281 ok, 0 failed |
 

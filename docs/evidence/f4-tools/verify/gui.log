@@ -1,5 +1,5 @@
 == Render Night disk guard ==
-target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 10.6 GB
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 10.7 GB
   0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
   4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
   36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
@@ -12,16 +12,16 @@ cargo registry: 1.6 GB
 free space:     66 GB (minimum 15 GB)
 tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
 OK
-launch: /tmp/rn-f4-tools-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1100x700/scratch/automation.sock (DISPLAY=:101)
-window 4194305 appeared after 0.06s (candidates=['4194305'])
+launch: /tmp/rn-f4-tools-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1100x700/scratch/automation.sock (DISPLAY=:100)
+window 4194305 appeared after 0.03s (candidates=['4194305'])
 window 4194305 mapped (Map State: IsViewable) after 0.01s
 shot empty-queue: captured on attempt 1
 shot empty-queue.png mean=0.190 sd=0.059
 shot queued-jobs: captured on attempt 1
-shot queued-jobs.png mean=0.191 sd=0.059
+shot queued-jobs.png mean=0.191 sd=0.056
 click btn-edit-job-job_1_1 at screen (1384,326) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1004.0, 'y': 107.0, 'w': 41.0, 'h': 22.0}
 shot job-editor: captured on attempt 1
-shot job-editor.png mean=0.196 sd=0.079
+shot job-editor.png mean=0.195 sd=0.077
 click nav-history at screen (399,355) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
 shot history: captured on attempt 1
 shot history.png mean=0.186 sd=0.048
@@ -38,16 +38,16 @@ compare job-editor-1100x700.png: 0 pixels differ
 compare history-1100x700.png: 0 pixels differ
 compare tools-1100x700.png: 0 pixels differ
 compare settings-1100x700.png: 0 pixels differ
-launch: /tmp/rn-f4-tools-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1280x800/scratch/automation.sock (DISPLAY=:101)
-window 4194305 appeared after 0.06s (candidates=['4194305'])
+launch: /tmp/rn-f4-tools-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1280x800/scratch/automation.sock (DISPLAY=:100)
+window 4194305 appeared after 0.04s (candidates=['4194305'])
 window 4194305 mapped (Map State: IsViewable) after 0.01s
 shot empty-queue: captured on attempt 1
 shot empty-queue.png mean=0.189 sd=0.052
 shot queued-jobs: captured on attempt 1
-shot queued-jobs.png mean=0.190 sd=0.052
+shot queued-jobs.png mean=0.189 sd=0.049
 click btn-edit-job-job_1_1 at screen (1564,326) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1184.0, 'y': 107.0, 'w': 41.0, 'h': 22.0}
 shot job-editor: captured on attempt 1
-shot job-editor.png mean=0.193 sd=0.070
+shot job-editor.png mean=0.192 sd=0.068
 click nav-history at screen (399,355) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
 shot history: captured on attempt 1
 shot history.png mean=0.185 sd=0.042
@@ -64,13 +64,13 @@ compare job-editor-1280x800.png: 0 pixels differ
 compare history-1280x800.png: 0 pixels differ
 compare tools-1280x800.png: 0 pixels differ
 compare settings-1280x800.png: 0 pixels differ
-launch: /tmp/rn-f4-tools-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1920x1080/scratch/automation.sock (DISPLAY=:101)
-window 4194305 appeared after 0.04s (candidates=['4194305'])
+launch: /tmp/rn-f4-tools-bin/render-night-gui --automation /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1920x1080/scratch/automation.sock (DISPLAY=:100)
+window 4194305 appeared after 0.05s (candidates=['4194305'])
 window 4194305 mapped (Map State: IsViewable) after 0.01s
 shot empty-queue: captured on attempt 1
 shot empty-queue.png mean=0.187 sd=0.038
 shot queued-jobs: captured on attempt 1
-shot queued-jobs.png mean=0.188 sd=0.038
+shot queued-jobs.png mean=0.188 sd=0.036
 click btn-edit-job-job_1_1 at screen (1923,233) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1824.0, 'y': 107.0, 'w': 41.0, 'h': 22.0}
 shot job-editor: captured on attempt 1
 shot job-editor.png mean=0.189 sd=0.049
@@ -92,7 +92,7 @@ compare tools-1920x1080.png: 0 pixels differ
 compare settings-1920x1080.png: 0 pixels differ
 VISUAL REGRESSION PASSED
 == Render Night disk guard ==
-target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 10.6 GB
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 10.7 GB
   0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
   4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
   36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
@@ -105,4 +105,3 @@ cargo registry: 1.6 GB
 free space:     66 GB (minimum 15 GB)
 tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
 OK
-EXIT=0

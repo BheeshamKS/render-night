@@ -229,6 +229,12 @@
   0 failed), `tools/check-docs.sh` OK (31 files).
 - Tests: `f4_tools_test` 7 passed, `tools_tab_test` 3 passed,
   `f4_display_test` 6 passed, `layout_lint` unit tests 8 passed.
+- CI run 51405611357: all jobs passed except GUI E2E visual verify
+  (`job-editor-1920x1080.png`: 2809 px differ) because the fast runner caught
+  the 4 s "Added 1 .blend file(s) to queue" toast mid-expiry that had expired
+  locally. `gui-e2e.py` now waits for toasts to clear before canonical shots;
+  `queued-jobs-*` and `job-editor-{1100x700,1280x800}` baselines refreshed,
+  local verify prints `VISUAL REGRESSION PASSED` again, and CI was re-run.
 - Open: real desktop native folder picker UNVERIFIED (overrides in e2e);
   Converter conversion is Worker 4's `rn/f4-convert`; Quick Grade is not in
   this build; real-desktop layout remains UNVERIFIED.
