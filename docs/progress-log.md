@@ -158,11 +158,12 @@
   - `cargo test -p rn-app --lib layout_lint::tests`: 7 passed (rules a-f,
     synthetic `LayoutNode`s).
   - `cargo fmt --all --check`, `cargo clippy -j 4 --all-targets -- -D
-    warnings`, `cargo test -j 4 --workspace`, `tools/check-docs.sh`,
-    `tools/check-quiet-rules.py`: see CI run linked in `docs/verification.md`.
-    Locally the r2 verification tests first failed only because the shared
-    `CARGO_TARGET_DIR` leaves `target/debug/rn-mock-blender` missing in the
-    worktree; after linking it, all suites pass.
+    warnings`, `cargo test -j 4 --workspace` (RC=0), `tools/check-docs.sh`,
+    `tools/check-quiet-rules.py`: all pass locally. The r2 and rn-cli
+    integration tests first failed only because the shared
+    `CARGO_TARGET_DIR` leaves `target/debug/rn-mock-blender` and
+    `target/debug/render-night` missing in the worktree; after linking both,
+    the whole workspace passes.
   - Visual baselines refreshed with `gui-e2e.py --mode baseline` and
     `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`. Baseline
     capture must not run next to another heavy GUI job: the toast TTL is
@@ -172,9 +173,20 @@
   `Layout Lint (full size x scale matrix)` in `nightly.yml`. The job runs
   `render-night-gui` headless through `tools/quiet-run.sh`; it never opens a
   real desktop.
+- CI result for `rn/f4-layout` head `7289631`: run
+  [51367993964](https://github.com/BheeshamKS/render-night/actions/runs/51367993964)
+  — 23 of 24 jobs success, including `Layout Lint`, `GUI E2E + Visual
+  Regression`, `Test Workspace (ubuntu-latest and windows-latest)`, `Unit +
+  Property + Coverage`, CLI E2E, Clippy, both package builds, Packaged GUI
+  E2E and all clean-container legs. The run ended `failure` only because
+  `Build Application (macos-latest)` was cancelled while queued for a macOS
+  runner (runner capacity, not code), the same as the earlier F4 run. Run
+  [51366961435](https://github.com/BheeshamKS/render-night/actions/runs/51366961435)
+  on `49068d9` failed only on the new `Layout Lint` job (missing
+  `x11-utils`); fixed in `7289631`.
 - Evidence: `docs/evidence/f4-layout/` (screenshots at 1100x700, 1280x800,
-  1920x1080 at 96 DPI and 1536x960 at 120 DPI, plus the reduced, full and
-  real-window reports).
-- Still open: real-desktop verification on the user's KDE session; the log
-  of the CI run on `rn/f4-layout` (added after the run); `rn/f4-layout` is not
-  merged into `rn/f4-integrate` or `main`.
+  1920x1080 at 96 DPI and 1536x960 at 120 DPI, plus the headless reduced and
+  full reports and the real-window reports at Xft.dpi 96, 120, 144 and 192).
+- Still open: real-desktop verification on the user's KDE session; the
+  nightly full headless matrix has not run yet (new job in `nightly.yml`);
+  `rn/f4-layout` is not merged into `rn/f4-integrate` or `main`.
