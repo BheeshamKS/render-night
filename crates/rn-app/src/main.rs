@@ -50,6 +50,32 @@ fn main() {
         return;
     }
 
+    // Automatic layout lint: checks the real laid-out frames for text clipping,
+    // widget overlap and floating layers over controls. See layout_lint.rs.
+    if args.iter().any(|a| a == "--layout-lint") {
+        let value_of = |flag: &str| -> Option<String> {
+            args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+        };
+        let out = value_of("--out");
+        let out_path = out.as_deref().map(Path::new);
+        let matrix = value_of("--matrix").unwrap_or_else(|| "reduced".to_string());
+        let headless = args.iter().any(|a| a == "--headless");
+        if let Some(screen) = value_of("--screen") {
+            let size = value_of("--size").unwrap_or_else(|| "1280x800".to_string());
+            let (w, h) = size
+                .split_once('x')
+                .and_then(|(w, h)| Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?)))
+                .unwrap_or((1280.0, 800.0));
+            let scale = value_of("--scale")
+                .and_then(|s| s.parse::<f32>().ok())
+                .unwrap_or(1.0);
+            let code = rn_app::layout_lint::run_headless_single(&screen, w, h, scale, out_path);
+            std::process::exit(code);
+        }
+        let code = rn_app::layout_lint::run_cli(out_path, &matrix, headless);
+        std::process::exit(code);
+    }
+
     // Check for quick smoke test mode (draws 1 frame, verifies pixels, exits 0)
     if args.iter().any(|a| a == "--smoke-test") {
         println!("============================================================");

@@ -31,6 +31,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import zlib
 from pathlib import Path
@@ -759,6 +760,25 @@ class Driver:
         return report
 
 
+def _mask_build_info(src):
+    """Return a copy of a settings screenshot with the About box build
+    sha/date painted out. Those two lines change on every commit and build, so
+    the canonical screenshot cannot match across revisions."""
+    res = subprocess.run(["identify", "-format", "%w %h", str(src)], capture_output=True, text=True)
+    try:
+        w, h = (int(v) for v in res.stdout.split())
+    except ValueError:
+        return src
+    dst = Path(tempfile.gettempdir()) / f"rn-mask-{os.getpid()}-{Path(src).name}"
+    x0, y0 = int(w * 0.55), int(h * 0.78)
+    subprocess.run(
+        ["convert", str(src), "-fill", "#000000", "-draw", f"rectangle {x0},{y0} {w},{h}", str(dst)],
+        capture_output=True,
+        check=False,
+    )
+    return dst if dst.exists() else src
+
+
 def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
     failures, comparisons = [], []
     for name, _ in SCREENS:
@@ -768,6 +788,9 @@ def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
         if not b.exists():
             failures.append(f"{fname}: no baseline")
             continue
+        if name == "settings":
+            a = _mask_build_info(a)
+            b = _mask_build_info(b)
         res = subprocess.run(
             ["compare", "-metric", "AE", "-fuzz", fuzz, str(a), str(b), "null:"],
             capture_output=True,

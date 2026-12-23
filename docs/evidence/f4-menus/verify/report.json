@@ -1,0 +1,131 @@
+{
+  "phase": "verify",
+  "binary": "/tmp/rn-f4-menus-bin/render-night-gui",
+  "checks": [
+    {
+      "name": "right-click opens context menu",
+      "ok": true,
+      "detail": "menu={'id': 'context-menu', 'found': True, 'x': 620.0, 'y': 72.0, 'w': 190.0, 'h': 171.0}"
+    },
+    {
+      "name": "context menu stays inside window",
+      "ok": true,
+      "detail": "menu={'id': 'context-menu', 'found': True, 'x': 620.0, 'y': 72.0, 'w': 190.0, 'h': 171.0} window=1280.0x800.0"
+    },
+    {
+      "name": "context menu has all items",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "menu Edit Job Settings opens editor",
+      "ok": true,
+      "detail": "{'id': 'btn-close-editor', 'found': True, 'x': 1198.0, 'y': 54.0, 'w': 70.0, 'h': 20.0}"
+    },
+    {
+      "name": "right-click over row Edit button opens menu",
+      "ok": true,
+      "detail": "menu={'id': 'context-menu', 'found': True, 'x': 1086.0, 'y': 76.0, 'w': 190.0, 'h': 171.0}"
+    },
+    {
+      "name": "click outside menu closes it",
+      "ok": true,
+      "detail": "menu=None"
+    },
+    {
+      "name": "painted row Edit button click opens editor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "edge right-click menu clamps inside window",
+      "ok": true,
+      "detail": "menu={'id': 'context-menu', 'found': True, 'x': 1086.0, 'y': 72.0, 'w': 190.0, 'h': 171.0} window_w=1280.0"
+    },
+    {
+      "name": "Escape closes context menu",
+      "ok": true,
+      "detail": "menu=None"
+    },
+    {
+      "name": "menu Duplicate Job duplicates job",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "painted row remove button removes job",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "menu Remove Job removes job",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "tooltip waits for hover delay",
+      "ok": true,
+      "detail": "early=None"
+    },
+    {
+      "name": "icon tooltip appears after delay",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 1119.0, 'y': 42.0, 'w': 157.0, 'h': 22.0}"
+    },
+    {
+      "name": "tooltip stays inside window",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 1119.0, 'y': 42.0, 'w': 157.0, 'h': 22.0} window=1280.0x800.0"
+    },
+    {
+      "name": "tooltip does not cover its control",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 1119.0, 'y': 42.0, 'w': 157.0, 'h': 22.0} control={'id': 'btn-overflow-menu', 'found': True, 'x': 1238.0, 'y': 8.0, 'w': 28.0, 'h': 28.0}"
+    },
+    {
+      "name": "tooltip hides on leave",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "row remove tooltip appears",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 1196.0, 'y': 93.0, 'w': 80.0, 'h': 22.0}"
+    },
+    {
+      "name": "edge tooltip stays inside window",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 1196.0, 'y': 93.0, 'w': 80.0, 'h': 22.0} window=1280.0x800.0"
+    },
+    {
+      "name": "edge tooltip does not cover its control",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 1196.0, 'y': 93.0, 'w': 80.0, 'h': 22.0} control={'id': 'btn-remove-job-job_1_3', 'found': True, 'x': 1231.0, 'y': 65.0, 'w': 24.0, 'h': 22.0}"
+    },
+    {
+      "name": "bottom-row tooltip appears inside window",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 70.0, 'y': 629.0, 'w': 80.0, 'h': 22.0} control={'id': 'btn-select-job_9_11', 'found': True, 'x': 103.0, 'y': 617.0, 'w': 14.0, 'h': 6.0} window=1280.0x800.0"
+    },
+    {
+      "name": "bottom-row tooltip does not cover its control",
+      "ok": true,
+      "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 70.0, 'y': 629.0, 'w': 80.0, 'h': 22.0} control={'id': 'btn-select-job_9_11', 'found': True, 'x': 103.0, 'y': 617.0, 'w': 14.0, 'h': 6.0}"
+    }
+  ],
+  "right_click": {
+    "window_x": 620.3000000000001,
+    "window_y": 72.0,
+    "screen_x": 980,
+    "screen_y": 280
+  },
+  "context_menu": {
+    "id": "context-menu",
+    "found": true,
+    "x": 620.0,
+    "y": 72.0,
+    "w": 190.0,
+    "h": 171.0
+  },
+  "ok": true
+}

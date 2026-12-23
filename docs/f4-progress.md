@@ -44,13 +44,16 @@ App-side guards (soon on `rn/f4-integrate`):
 - `python3 tools/check-quiet-rules.py` fails on `pkill`/`killall`, real audio
   device use, real power commands, or a `DISPLAY` outside `:99-:120`.
 
-## Worker 3 progress (`rn/f4-tools`)
+## Integration status (2026-12-22, lead)
 
-Delivered: Sequence Player load step with pattern detection, real Tools card
-grid, first-run Queue hint, toast / History / job-row / Preview dock actions,
-Converter entry point for Worker 4, GUI e2e with real PNGs, evidence under
-`docs/evidence/f4-tools/e2e/`. No Grade card (base has no Grade screen;
-`QUICK_GRADE_ENTRY_AVAILABLE = false` reserves the entry point).
-
-See [f4-tools.md](f4-tools.md) for details and drop-in notes for Workers 1, 2,
-4 and 5.
+- Base and guards are on origin: `rn/f4-base` = `8d84fb5`, `rn/f4-integrate`.
+- `rn/f4-menus` and `rn/f4-display` are merged into `rn/f4-integrate`
+  (`d35b7ae`, `06378ef`), baselines refreshed (`72f4fd5`).
+- Stage 0 repro: `docs/f4-repro.md`, `docs/evidence/f4-repro/`.
+- Worker 1 (`rn/f4-layout`): no pushed commits; layout lint and clipping fixes
+  are uncommitted in its worktree. No `--layout-lint` on the integration
+  branch.
+- Worker 3 (`rn/f4-tools`, `6580145`) and Worker 4 (`rn/f4-convert`,
+  `c6d7bd2`): partial pushed work, not merged.
+- Open items and merge commands: `docs/needs-user.md`.
+- Current truth: `docs/KNOWN_LIMITATIONS.md`, `docs/verification.md`.

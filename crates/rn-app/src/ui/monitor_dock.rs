@@ -47,23 +47,30 @@ fn render_slim_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::elemen
     };
 
     div()
+        .id("layer-preview-dock")
         .styled()
+        .flex_none()
         .w_full()
-        .h(px(34.0))
+        .min_h(px(34.0))
         .bg(theme::BG_HEADER)
         .border_t_1()
         .border_color(theme::BORDER)
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
+        .gap(px(8.0))
         .px(px(14.0))
+        .py(px(4.0))
         // Left: status indicator + active filename
         .child(
             div()
                 .flex()
                 .flex_row()
                 .items_center()
+                .flex_1()
+                .min_w(px(0.0))
                 .gap(px(8.0))
                 .child(div().size(px(8.0)).rounded_full().bg(if is_rendering {
                     theme::ACCENT_GREEN
@@ -77,6 +84,7 @@ fn render_slim_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::elemen
                         .text_xs()
                         .font_medium()
                         .text_color(theme::TEXT_PRIMARY)
+                        .truncate()
                         .child(active_job_name),
                 ),
         )
@@ -85,6 +93,7 @@ fn render_slim_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::elemen
             div()
                 .flex()
                 .flex_row()
+                .flex_none()
                 .items_center()
                 .gap(px(14.0))
                 .child(
@@ -127,7 +136,9 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
         .unwrap_or_else(|| "Queue Idle".to_string());
 
     div()
+        .id("layer-preview-dock")
         .styled()
+        .flex_none()
         .w_full()
         .h(px(240.0))
         .bg(theme::BG_PANEL)
@@ -139,15 +150,19 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
         .child(
             div()
                 .w_full()
-                .h(px(34.0))
+                .min_h(px(34.0))
+                .flex_none()
                 .bg(theme::BG_HEADER)
                 .border_b_1()
                 .border_color(theme::BORDER)
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
+                .gap(px(6.0))
                 .px(px(10.0))
+                .py(px(4.0))
                 // Tabs
                 .child(
                     div()
@@ -182,6 +197,9 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
                     span()
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
                         .child(format!("Active: {}", active_job_name)),
                 )
                 // Collapse button
@@ -199,6 +217,7 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
         .child(
             div()
                 .flex_1()
+                .min_h(px(0.0))
                 .w_full()
                 .p(px(8.0))
                 .overflow_y_scroll()
@@ -246,138 +265,230 @@ fn render_dock_tab(
 }
 
 fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
-    let frame_str = match state.current_frame {
-        Some((cur, tot)) => format!("Frame {} of {}", cur, tot),
-        None => "Frame 88 of 250".to_string(),
-    };
-    let sample_str = match state.current_sample {
-        Some((cur, tot)) => format!("Sample {}/{}", cur, tot),
-        None => "Sample 45/128".to_string(),
-    };
+    let preview = &state.preview;
     let last_frames = state.last_frames_dir.clone();
+    let sample_str = state
+        .current_sample
+        .map(|(cur, tot)| format!("Sample {}/{}", cur, tot));
+
+    let mut canvas = div()
+        .id("preview-frame")
+        .flex_1()
+        .min_w(px(0.0))
+        .min_h(px(0.0))
+        .h_full()
+        .overflow_hidden()
+        .bg(theme::BG_INPUT)
+        .border_1()
+        .border_color(theme::BORDER)
+        .rounded_sm()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .p(px(8.0))
+        .gap(px(4.0));
+
+    if let Some(image) = &preview.image {
+        canvas = canvas.on_click(cx.listener(|this, _e, _w, cx| {
+            this.state.open_preview_in_sequence_player(None);
+            cx.notify();
+        }));
+        canvas = canvas.child(
+            img()
+                .image(image.clone())
+                .w_full()
+                .h(px(88.0))
+                .style("object-fit: contain;"),
+        );
+        let label = if preview.is_video {
+            "Video preview (first frame, extracted with ffmpeg)"
+        } else {
+            "Last finished frame"
+        };
+        let mut title = span()
+            .text_xs()
+            .font_bold()
+            .text_color(theme::TEXT_PRIMARY)
+            .child(label);
+        if preview.tone_mapped && !preview.is_video {
+            title = title.child(" · tone-mapped preview");
+        }
+        canvas = canvas.child(title);
+        let mut detail = preview
+            .file_name
+            .clone()
+            .unwrap_or_else(|| "frame".to_string());
+        if !preview.is_video {
+            if let Some(frame) = preview.frame {
+                let total = preview
+                    .total_frames
+                    .map(|t| format!(" of {}", t))
+                    .unwrap_or_default();
+                detail = format!("Frame {}{} · {}", frame, total, detail);
+            }
+        }
+        if let Some(sample) = &sample_str {
+            detail = format!("{} · {}", detail, sample);
+        }
+        canvas = canvas.child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .truncate()
+                .child(detail),
+        );
+        canvas = canvas.child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .child("Click to open in Sequence Player"),
+        );
+    } else {
+        let status = if preview.is_video && !preview.video_finished {
+            "Video output: preview after the job finishes".to_string()
+        } else if preview.decoding {
+            match (preview.frame, &preview.file_name) {
+                (Some(f), Some(name)) if f != crate::state::VIDEO_THUMB_FRAME => {
+                    format!("Decoding frame {}: {}", f, name)
+                }
+                _ if preview.video_finished => {
+                    "Extracting video thumbnail with ffmpeg...".to_string()
+                }
+                _ => "Decoding preview frame...".to_string(),
+            }
+        } else if let Some(err) = &preview.error {
+            format!("Preview unavailable: {}", err)
+        } else {
+            "Waiting for the first frame".to_string()
+        };
+        canvas = canvas.child(
+            span()
+                .text_xs()
+                .font_bold()
+                .text_color(theme::TEXT_PRIMARY)
+                .child(status),
+        );
+        if let Some(name) = &preview.file_name {
+            canvas = canvas.child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .truncate()
+                    .child(name.clone()),
+            );
+        }
+        if let Some(sample) = &sample_str {
+            canvas = canvas.child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .child(sample.clone()),
+            );
+        }
+        let mut browse = div().flex().flex_row().items_center().gap(px(6.0)).child(
+            Button()
+                .id("btn-preview-choose-frames")
+                .child("Choose Frames Folder…")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    this.state.prompt_sequence_folder();
+                    cx.notify();
+                })),
+        );
+        if last_frames.is_some() {
+            browse = browse.child(
+                Button()
+                    .id("btn-preview-view-frames")
+                    .child("View Frames")
+                    .on_click(cx.listener(|this, _e, _w, cx| {
+                        if let Some(dir) = this.state.last_frames_dir.clone() {
+                            this.state.open_sequence_folder(&dir);
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        canvas = canvas.child(browse);
+    }
+
+    // Real values only: no frame buffer exists in Blender background mode.
+    let resolution = preview
+        .resolution
+        .map(|(w, h)| format!("Resolution: {} x {}", w, h))
+        .unwrap_or_else(|| "Resolution: --".to_string());
+    let engine = preview
+        .engine
+        .clone()
+        .map(|e| format!("Engine: {}", e))
+        .unwrap_or_else(|| "Engine: --".to_string());
+    let job_name = preview
+        .job_name
+        .clone()
+        .unwrap_or_else(|| "No active job".to_string());
+    let metrics = div()
+        .id("render-metrics")
+        .flex_none()
+        .w(px(220.0))
+        .h_full()
+        .min_h(px(0.0))
+        .overflow_y_scroll()
+        .bg(theme::BG_PANEL)
+        .border_1()
+        .border_color(theme::BORDER)
+        .rounded_sm()
+        .p(px(8.0))
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .child(
+            span()
+                .text_xs()
+                .font_bold()
+                .text_color(theme::TEXT_PRIMARY)
+                .child("Render Metrics"),
+        )
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .style("overflow-wrap: anywhere;")
+                .child(format!("Job: {}", job_name)),
+        )
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .style("overflow-wrap: anywhere;")
+                .child(resolution),
+        )
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .style("overflow-wrap: anywhere;")
+                .child(engine),
+        );
+    let metrics = if let Some((cur, tot)) = state.current_sample {
+        metrics.child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .child(format!("Sample {}/{}", cur, tot)),
+        )
+    } else {
+        metrics
+    };
 
     div()
         .styled()
         .h_full()
+        .min_h(px(0.0))
         .w_full()
         .flex()
         .flex_row()
         .gap(px(12.0))
-        // Preview Frame Canvas / Placeholder
-        .child(
-            div()
-                .flex_1()
-                .h_full()
-                .bg(theme::BG_INPUT)
-                .border_1()
-                .border_color(theme::BORDER)
-                .rounded_sm()
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .p(px(10.0))
-                .gap(px(6.0))
-                .child(
-                    div()
-                        .w(px(28.0))
-                        .h(px(20.0))
-                        .rounded_sm()
-                        .border_2()
-                        .border_color(theme::TEXT_MUTED)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(div().w(px(12.0)).h(px(8.0)).bg(theme::BG_PANEL_ALT)),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .font_bold()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .child("Live Render Buffer (1920x1080 · RGBA 32-bit float)"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child(format!("{} · {}", frame_str, sample_str)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(
-                            Button()
-                                .id("btn-preview-choose-frames")
-                                .child("Choose Frames Folder…")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.state.prompt_sequence_folder();
-                                    cx.notify();
-                                })),
-                        )
-                        .child(if last_frames.is_some() {
-                            Button()
-                                .id("btn-preview-view-frames")
-                                .child("View Frames")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if let Some(dir) = this.state.last_frames_dir.clone() {
-                                        this.state.open_sequence_folder(&dir);
-                                    }
-                                    cx.notify();
-                                }))
-                        } else {
-                            Button().hidden()
-                        }),
-                ),
-        )
-        // Meta Inspector Sidebar
-        .child(
-            div()
-                .w(px(220.0))
-                .h_full()
-                .bg(theme::BG_PANEL)
-                .border_1()
-                .border_color(theme::BORDER)
-                .rounded_sm()
-                .p(px(8.0))
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .child(
-                    span()
-                        .text_xs()
-                        .font_bold()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .child("Render Metrics"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child("Resolution: 1920 x 1080 (100%)"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child("Engine: Cycles · OptiX"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child("Memory: 142.5 MB (Peak 182.4 MB)"),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child("Tiles: 128 / 128 rendered"),
-                ),
-        )
+        .child(canvas)
+        .child(metrics)
 }
 
 fn render_console_tab(state: &AppState) -> blenderui::element::Div {

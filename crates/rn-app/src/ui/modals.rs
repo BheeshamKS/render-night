@@ -8,6 +8,7 @@ use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::tooltip::attach_tooltip;
 use super::AppView;
 use crate::state::{AppState, ModalState};
 
@@ -17,6 +18,7 @@ pub fn render_modal_overlay(state: &AppState, cx: &Context<AppView>) -> blenderu
     };
 
     div()
+        .id("layer-modal")
         .styled()
         .absolute()
         .inset_0()
@@ -27,6 +29,7 @@ pub fn render_modal_overlay(state: &AppState, cx: &Context<AppView>) -> blenderu
         .flex()
         .items_center()
         .justify_center()
+        .overflow_hidden()
         .p(px(24.0))
         .child(match modal {
             ModalState::ResumeAfterCrash {
@@ -66,6 +69,7 @@ fn render_resume_after_crash(
     div()
         .styled()
         .w(px(520.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_2()
@@ -179,6 +183,7 @@ fn render_shutdown_countdown(
     div()
         .styled()
         .w(px(540.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_2()
@@ -265,6 +270,7 @@ fn render_confirm_quit(cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w(px(480.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_1()
@@ -335,6 +341,7 @@ fn render_shortcuts_sheet(cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w(px(580.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_1()
@@ -347,8 +354,10 @@ fn render_shortcuts_sheet(cx: &Context<AppView>) -> blenderui::element::Div {
             div()
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
+                .gap(px(8.0))
                 .child(
                     div()
                         .text_base()
@@ -370,6 +379,9 @@ fn render_shortcuts_sheet(cx: &Context<AppView>) -> blenderui::element::Div {
             div()
                 .flex()
                 .flex_col()
+                .flex_1()
+                .min_h(px(0.0))
+                .overflow_y_scroll()
                 .gap(px(6.0))
                 .children(shortcuts.iter().map(|(keys, desc)| {
                     div()
@@ -397,6 +409,9 @@ fn render_shortcuts_sheet(cx: &Context<AppView>) -> blenderui::element::Div {
                             div()
                                 .text_xs()
                                 .text_color(theme::TEXT_SECONDARY)
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .text_right()
                                 .child(*desc),
                         )
                 })),
@@ -410,6 +425,7 @@ fn render_skip_report(
     div()
         .styled()
         .w(px(560.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_1()
@@ -507,6 +523,7 @@ fn render_presets_manager(state: &AppState, cx: &Context<AppView>) -> blenderui:
     div()
         .styled()
         .w(px(620.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_1()
@@ -611,10 +628,12 @@ fn render_basic_mode_details(
     div()
         .styled()
         .w(px(560.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_2()
         .border_color(theme::WARNING_BORDER)
+        .overflow_y_scroll()
         .p(px(24.0))
         .flex()
         .flex_col()
@@ -676,6 +695,7 @@ fn render_basic_mode_details(
                     div()
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
+                        .style("overflow-wrap: anywhere;")
                         .child(format!("Log file: {}", log_str)),
                 ),
         )
@@ -737,6 +757,7 @@ fn render_job_warnings(
         .styled()
         .w(px(580.0))
         .max_h(px(520.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_2()
@@ -783,15 +804,27 @@ fn render_job_warnings(
                                 .child(format!("Pre-Flight Warnings: {}", job_name)),
                         ),
                 )
-                .child(
-                    Button()
+                .child(attach_tooltip(
+                    div()
                         .id("btn-close-warnings-modal-x")
+                        .cursor_pointer()
+                        .text_xs()
+                        .px(px(9.0))
+                        .py(px(2.0))
+                        .rounded_sm()
+                        .bg(theme::BG_PANEL_ALT)
+                        .border_1()
+                        .border_color(theme::BORDER_LIGHT)
+                        .text_color(theme::TEXT_PRIMARY)
                         .child("×")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.state.active_modal = None;
                             cx.notify();
                         })),
-                ),
+                    cx.weak_entity(),
+                    "btn-close-warnings-modal-x",
+                    "Close",
+                )),
         )
         // Subtitle / Policy explanation
         .child(
@@ -804,6 +837,7 @@ fn render_job_warnings(
         .child(
             div()
                 .flex_1()
+                .min_h(px(0.0))
                 .overflow_y_scroll()
                 .flex()
                 .flex_col()
@@ -995,6 +1029,7 @@ fn render_diagnostics_report(
         .styled()
         .w(px(720.0))
         .max_h(px(600.0))
+        .style("max-width: 100%; max-height: calc(100vh - 48px);")
         .bg(theme::BG_PANEL)
         .rounded_lg()
         .border_1()
@@ -1029,15 +1064,27 @@ fn render_diagnostics_report(
                                 .child("Self-check results for Blender, scripts, pickers, audio, GPU, and storage."),
                         ),
                 )
-                .child(
-                    Button()
+                .child(attach_tooltip(
+                    div()
                         .id("btn-close-diagnostics-top")
+                        .cursor_pointer()
+                        .text_xs()
+                        .px(px(9.0))
+                        .py(px(2.0))
+                        .rounded_sm()
+                        .bg(theme::BG_PANEL_ALT)
+                        .border_1()
+                        .border_color(theme::BORDER_LIGHT)
+                        .text_color(theme::TEXT_PRIMARY)
                         .child("✕")
                         .on_click(cx.listener(|this, _event, _window, cx| {
                             this.state.active_modal = None;
                             cx.notify();
                         })),
-                ),
+                    cx.weak_entity(),
+                    "btn-close-diagnostics-top",
+                    "Close",
+                )),
         )
         // Report text content
         .child(

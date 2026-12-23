@@ -387,14 +387,9 @@ pub fn execute_render_runner(
         if let Some(parent) = saved_path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let img_bytes = if saved_path.to_string_lossy().ends_with(".png") {
-            MOCK_PNG_DATA
-        } else {
-            b"MOCK_IMAGE_DATA"
-        };
         // A real Blender fails the frame when it cannot write the output.
         // The mock must do the same or a broken output path looks like success.
-        if let Err(e) = fs::write(&saved_path, img_bytes) {
+        if let Err(e) = write_mock_image(&saved_path) {
             eprintln!("Error: Could not write: {} ({e})", saved_path.display());
             return Err(1);
         }
@@ -474,17 +469,45 @@ pub fn execute_direct_render(args: &BlenderArgs, scenario: MockScenario) -> Resu
         if let Some(p) = saved.parent() {
             let _ = fs::create_dir_all(p);
         }
-        let img_bytes = if saved.to_string_lossy().ends_with(".png") {
-            MOCK_PNG_DATA
-        } else {
-            b"MOCK_IMAGE_DATA"
-        };
-        let _ = fs::write(&saved, img_bytes);
+        let _ = write_mock_image(&saved);
         println!("Saved: \"{}\"", saved.display());
     }
 
     println!("Blender quit");
     Ok(())
+}
+
+/// Write a valid tiny image for the preview formats: real PNG, JPEG and EXR
+/// bytes so the GUI preview decoder can decode them. Other extensions keep
+/// the old placeholder bytes.
+fn write_mock_image(path: &Path) -> Result<(), String> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    match ext.as_str() {
+        "png" => fs::write(path, MOCK_PNG_DATA).map_err(|e| e.to_string()),
+        "jpg" | "jpeg" => {
+            let mut img = image::RgbImage::new(4, 4);
+            for (x, y, pixel) in img.enumerate_pixels_mut() {
+                *pixel = image::Rgb([(40 + x * 50) as u8, 170, (60 + y * 40) as u8]);
+            }
+            let mut bytes = Vec::new();
+            image::DynamicImage::ImageRgb8(img)
+                .write_to(
+                    &mut std::io::Cursor::new(&mut bytes),
+                    image::ImageFormat::Jpeg,
+                )
+                .map_err(|e| e.to_string())?;
+            fs::write(path, bytes).map_err(|e| e.to_string())
+        }
+        "exr" => exr::prelude::write_rgba_file(path, 4, 4, |x, y| {
+            (x as f32 / 3.0, y as f32 / 3.0, 0.5f32, 1.0f32)
+        })
+        .map_err(|e| e.to_string()),
+        _ => fs::write(path, b"MOCK_IMAGE_DATA").map_err(|e| e.to_string()),
+    }
 }
 
 /// The first `{...}` (or stray brace) left in a path, as Blender 5 reports it.

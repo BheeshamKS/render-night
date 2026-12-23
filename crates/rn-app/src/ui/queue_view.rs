@@ -4,7 +4,6 @@
 use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
-use blenderui::list::uniform_list;
 use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
@@ -22,14 +21,13 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         .editing_job_id
         .as_ref()
         .and_then(|id| state.queue_state.jobs.iter().find(|j| &j.id == id));
-
-    let state_for_list = state.clone();
-    let job_count = state.queue_state.jobs.len();
+    let weak = cx.weak_entity();
 
     div()
         .styled()
         .flex_1()
         .min_w(px(0.0))
+        .min_h(px(0.0))
         .h_full()
         .flex()
         .flex_row()
@@ -39,6 +37,7 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
             div()
                 .flex_1()
                 .min_w(px(0.0))
+                .min_h(px(0.0))
                 .h_full()
                 .p(px(14.0))
                 .flex()
@@ -48,20 +47,37 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .child(render_tools_hint(state, cx))
                 .child(render_bulk_bar(state, cx))
                 .child(if !has_jobs {
-                    div().w_full().child(render_empty_drop_zone(cx))
-                } else {
-                    let weak = cx.weak_entity();
-                    div().w_full().flex_1().overflow_y_scroll().child(
-                        uniform_list("queue_jobs", job_count, move |range, _window, _app| {
-                            range
-                                .filter_map(|i| state_for_list.queue_state.jobs.get(i))
-                                .map(|job| render_job_row(job, &state_for_list, weak))
-                                .collect::<Vec<_>>()
-                        })
-                        .item_height(px(68.0))
+                    div()
                         .w_full()
-                        .flex_1(),
-                    )
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .child(render_empty_drop_zone(cx))
+                } else {
+                    // Content-measured rows in a scroll column (no fixed-height
+                    // uniform_list): a wrapped row or a scaled font can grow the
+                    // row instead of being clipped.
+                    div()
+                        .id("queue-jobs-list")
+                        .w_full()
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .min_w(px(0.0))
+                        .overflow_y_scroll()
+                        .child(
+                            div()
+                                .w_full()
+                                .flex()
+                                .flex_col()
+                                .gap(px(8.0))
+                                .pb(px(4.0))
+                                .children(
+                                    state
+                                        .queue_state
+                                        .jobs
+                                        .iter()
+                                        .map(|job| render_job_row(job, state, weak)),
+                                ),
+                        )
                 }),
         )
         // Slide-Over Job Editor Drawer (when a job is being edited)
@@ -131,7 +147,7 @@ fn render_empty_drop_zone(cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w_full()
-        .h(px(320.0))
+        .min_h(px(200.0))
         .bg(theme::BG_PANEL)
         .border_2()
         .border_dashed()
@@ -175,6 +191,7 @@ fn render_empty_drop_zone(cx: &Context<AppView>) -> blenderui::element::Div {
             span()
                 .text_xs()
                 .text_color(theme::TEXT_MUTED)
+                .text_center()
                 .child("Opens your system's file browser to pick .blend files"),
         )
         .child(
@@ -196,7 +213,6 @@ fn render_empty_drop_zone(cx: &Context<AppView>) -> blenderui::element::Div {
                             this.state.prompt_add_blend_files();
                             cx.notify();
                         })),
-                )
-
+                ),
         )
 }

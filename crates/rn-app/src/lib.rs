@@ -5,6 +5,7 @@
 pub mod automation;
 pub mod file_dialog;
 pub mod guards;
+pub mod layout_lint;
 pub mod panic_hook;
 pub mod player;
 pub mod screenshots;

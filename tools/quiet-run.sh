@@ -54,6 +54,13 @@ if [ "${RN_QUIET_INNER:-0}" = "1" ]; then
         exit 1
     fi
 
+    # BUI reads the X resource Xft.dpi for its UI scale. Xvfb's -dpi only sets
+    # the screen resolution, so set Xft.dpi on the private display too. This
+    # only touches the private Xvfb server, never the user's session.
+    if [ -n "${RN_XVFB_DPI:-}" ] && command -v xrdb >/dev/null 2>&1; then
+        printf 'Xft.dpi:\t%s\n' "${RN_XVFB_DPI}" | xrdb -display "$D" -merge >/dev/null 2>&1 || true
+    fi
+
     if command -v openbox >/dev/null 2>&1; then
         DISPLAY="$D" openbox >"${WORK}/openbox-${NUM}.log" 2>&1 &
         OB_PID=$!

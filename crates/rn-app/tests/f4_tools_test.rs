@@ -137,13 +137,14 @@ fn job_done_toast_shows_actions_and_view_frames_loads_sequence() {
     });
 
     assert_eq!(state.last_frames_dir.as_deref(), Some(out_dir.as_path()));
-    let actions = state
+    let toast = state
         .toasts
         .iter()
         .find(|t| t.message.starts_with("Finished:"))
         .expect("job completion toast")
-        .actions
         .clone();
+    let toast_id = toast.id.clone();
+    let actions = toast.actions.clone();
     let labels: Vec<&str> = actions.iter().map(|a| a.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -154,25 +155,40 @@ fn job_done_toast_shows_actions_and_view_frames_loads_sequence() {
         "no Grade action until a Grade screen exists"
     );
 
-    let view_frames = actions
+    let view_idx = actions
         .iter()
-        .find(|a| matches!(a.kind, ToastActionKind::ViewFrames(_)))
-        .unwrap()
-        .clone();
-    state.apply_toast_action(&view_frames);
+        .position(|a| matches!(a.kind, ToastActionKind::ViewFrames { .. }))
+        .unwrap();
+    state.dispatch_toast_action(&toast_id, view_idx);
     assert!(state.is_sequence_player_open);
     let p = state.sequence_player.as_ref().unwrap();
     assert_eq!((p.clock.start_frame, p.clock.end_frame), (1, 2));
     assert!(p.current_frame_data.is_some());
 
     // Convert action routes the folder to the converter entry point.
-    let convert = actions
+    state.handle_queue_event(QueueEvent::JobDone {
+        job_id: job_id.clone(),
+        status: HistoryResult::Completed,
+        completed_frames: 2,
+        failed_frames: 0,
+    });
+    let convert_toast = state
+        .toasts
         .iter()
-        .find(|a| matches!(a.kind, ToastActionKind::ConvertToVideo(_)))
-        .unwrap()
+        .find(|t| t.message.starts_with("Finished:"))
+        .expect("second job completion toast")
         .clone();
-    state.apply_toast_action(&convert);
+    let convert_idx = convert_toast
+        .actions
+        .iter()
+        .position(|a| matches!(a.kind, ToastActionKind::ConvertToVideo { .. }))
+        .unwrap();
+    state.dispatch_toast_action(&convert_toast.id, convert_idx);
     assert_eq!(state.converter_request.as_deref(), Some(out_dir.as_path()));
+    assert!(state
+        .toasts
+        .iter()
+        .any(|t| t.message.contains("Converter source set")));
 }
 
 #[test]
@@ -271,7 +287,7 @@ fn toast_close_and_expiry_remove_toasts() {
     assert!(state.toasts.is_empty());
 
     state.add_toast("old", None);
-    state.toasts[0].expires_at = Instant::now() - Duration::from_millis(1);
-    state.prune_expired_toasts();
+    state.toasts[0].expires_at = Some(Instant::now() - Duration::from_millis(1));
+    state.prune_toasts();
     assert!(state.toasts.is_empty());
 }

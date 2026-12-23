@@ -1,0 +1,8 @@
+1797992037.723 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797992037.726 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797992040.404 shot 00-queued: captured on attempt 1
+1797992041.924 shot 01-selected-toast: captured on attempt 1
+1797992043.653 shot 02-editor-open: captured on attempt 1
+1797992045.650 shot 03-editor-and-dock: captured on attempt 1
+1797992048.437 shot 04-settings: captured on attempt 1
+1797992050.898 shot 05-shortcuts-sheet: captured on attempt 1
