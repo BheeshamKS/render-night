@@ -33,4 +33,9 @@
 - 2026-12-22: Clipping audit covers every reachable dropdown at 1100x700, 1280x800 and 1920x1080; no tooltips exist and the context menu stays unreachable (BUG-11), both marked UNVERIFIED.
 - 2026-12-22: Release notes for the `0.1.0` line live in `docs/release-notes-0.1.0.md`; workspace version and local tag stay `0.1.0-alpha.7`. Tag is local only, not pushed; no GitHub release. AUR `sha256sums` stays `SKIP` until a real release AppImage asset exists.
 - 2026-12-22: `build-arch-package.sh` passes `--force` to `makepkg` so a local rebuild overwrites an older package in `target/arch`. Local build still needs `--nodeps` only because this host uses rustup and lacks pacman `rust`/`cargo`; CI installs the pacman packages.
-- Git rules: author `BheeshamKS <bheeshamkumarsajnani3@gmail.com>`, no Co-authored-by; commit each completed feature on `feat/arch-support-pr`; tag `v0.1.0-alpha.N` only on request.
+- 2026-12-23: F4 merge resolution: keep the post-`00a6e3e` work (worker 3's three-card Tools grid, Sequence Player, tooltip screen, menu rule-e) and take worker 4's converter code and screens. `file_dialog.rs` keeps both `pick_input_folder` and `pick_frame_folder`; `state.rs` keeps both picker result kinds and fields; Convert to video opens the converter modal.
+- 2026-12-23: Converter is a real queue job kind (`JobKind::Convert`) run by ffmpeg; GUI offers only presets whose encoder local ffmpeg lists; missing ffmpeg shows the distro install command (`sudo pacman -S ffmpeg` on Arch/CachyOS).
+- 2026-12-23: "Stitch to MP4 when finished" is an optional per-job toggle, off by default; fixed at 24 fps / CRF 18 H.264 (not editable per job).
+- 2026-12-23: Layout lint keeps both tooltip and converter screens: 19 screen states total. `converter` and `converter-no-ffmpeg` cover the converter modal.
+- 2026-12-23: `gui-e2e.py` sets `RN_TEST_FOLDER` with `setdefault` so converter e2e can target its own output dir; toast buttons use the merged id `btn-toast-<action>-<index>`.
+- Git rules: author `BheeshamKS <bheeshamkumarsajnani3@gmail.com>`, no Co-authored-by; commit each completed feature; tag `v0.1.0-alpha.N` only on request.

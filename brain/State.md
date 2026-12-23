@@ -1,6 +1,13 @@
 # State
 
-## What exists now (2026-12-22)
+## What exists now (2026-12-23)
+
+- 2026-12-23: Phase F4 merged into `main` (`e95e817`, merge of `rn/f4-integrate`). Contains all five worker branches: `rn/f4-menus` (context menu, tooltips, tooltip clear on click/focus/key/removal/5 s), `rn/f4-display` (preview dock frames, toast lifetimes/repaint), `rn/f4-layout` (layout lint, clipping fixes), `rn/f4-tools` (Tools nav + grid, first-run hint, Sequence Player folder loading, toast/history/row actions), `rn/f4-convert` (real `JobKind::Convert` with ffmpeg: MP4 H.264/H.265, ProRes, WebM, 1280 px proxy; progress/ETA; Stop cancels ffmpeg; persistence; history; missing-ffmpeg hint `sudo pacman -S ffmpeg`; optional "Stitch to MP4 when finished" off by default, fixed 24 fps CRF 18; converter modal from Tools card, finish toast "Convert to video" and History Re-add). Native folder pickers: `pick_input_folder` and `pick_frame_folder`.
+- 2026-12-23: Layout lint has 19 screens (17 + `converter` + `converter-no-ffmpeg`); reduced matrix 114 runs + 4 too-small checks, 0 issues. Visual baselines refreshed only for the three `job-editor` sizes (stitch toggle).
+- 2026-12-23: `rn/f4-convert` merge fixes: `f4_tools_test.rs` updated to the merged converter behaviour; `gui-e2e.py` keeps a caller's `RN_TEST_FOLDER`; `f4-converter-gui.py` clicks the merged toast button id `btn-toast-convert-<index>`.
+- Still open: real KDE desktop layout check, nightly full layout matrix, real ffmpeg tests on CI runners (no ffmpeg there; real output proven locally only), real desktop native folder dialogs, grading page (not in this build).
+
+## Earlier (2026-12-22)
 
 - 2026-12-22: Released `v0.1.0` as `Render-Night 0.1.0` (stable, marked latest) with 8 assets. The experimental Intel Mac x64 DMG is not included: GitHub hosted macOS x64 runners stayed unavailable; the Apple silicon DMG is attached. AUR `packaging/arch/aur/render-night-bin/PKGBUILD` `sha256sums` filled from the release AppImage (`4bc81452...`). Release workflow now runs macOS x64 as a separate non-blocking job, and the draft-release job no longer needs it.
 

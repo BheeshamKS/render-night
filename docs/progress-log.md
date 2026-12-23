@@ -378,3 +378,9 @@ with `rn/f4-tools` are in [needs-user.md](needs-user.md) section 8 and
   reduced layout lint (19 screens, 114 runs + 4 too-small, 0 issues), `gui-e2e.py
   --mode verify`, `menus-e2e.py --phase verify`, `f4-converter-gui.py`,
   `tools/check-docs.sh`, `tools/check-quiet-rules.py`.
+
+### F4 merge CI and `main` (2026-12-23)
+
+- Branch CI run [51453075289](https://github.com/BheeshamKS/render-night/actions/runs/51453075289) on `rn/f4-integrate` head `ab04cc2`: 23 of 24 jobs success (fmt, clippy, both workspace test legs, unit+coverage, CLI E2E, GUI E2E + Visual Regression, Layout Lint, packaged GUI E2E, packages, clean containers, Ubuntu/Windows builds). `Build Application (macos-latest)` was cancelled while queued (runner capacity).
+- Merged `rn/f4-integrate` into `main` with `--no-ff`: merge commit `e95e817`. Local gates on `main`: `cargo fmt --check`, `cargo clippy -j 4 --all-targets -- -D warnings`, `cargo test -j 4 --workspace` all pass.
+- Main CI run [51457539167](https://github.com/BheeshamKS/render-night/actions/runs/51457539167): attempt 1 failed only `GUI E2E + Visual Regression` on the known flake (`xdotool search --sync` first window timed out after 25 s on the runner); the other completed jobs were success and dependent jobs skipped. Attempt 2 (full rerun): 23 of 24 jobs success; `Build Application (macos-latest)` queued for a hosted macOS runner (capacity), same as earlier runs. Real Blender E2E run [51457538811](https://github.com/BheeshamKS/render-night/actions/runs/51457538811) on `e95e817`: success.

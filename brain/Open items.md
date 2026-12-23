@@ -1,5 +1,24 @@
 # Open items
 
+## After Phase F4 (2026-12-23) — what is left for the user
+
+- Run the real KDE desktop check from `docs/needs-user.md` section 3 (layout, Tools, Sequence Player, Converter with native folder dialogs, stitch toggle, 2-frame render, below-1000x640 hint).
+- Install ffmpeg on this machine for the converter: `sudo pacman -S ffmpeg` (CI runners also lack ffmpeg, so real converter/stich tests skip there and real output is proven locally only).
+- Nightly full layout lint matrix (5 sizes x 4 scales x 19 screens) has not run yet; only the reduced matrix runs in CI.
+- Stitch to MP4 is fixed at 24 fps / CRF 18 H.264; not editable per job.
+- Converter job Active at app quit returns Pending and converts again on restart.
+- Grading page is not in this build (`rn/grade-g0` untouched; `QUICK_GRADE_ENTRY_AVAILABLE = false`).
+- macOS hosted runner capacity: `Build Application (macos-latest)` was queued/cancelled on recent runs.
+- Older release items: tag push / release workflow, AUR `sha256sums` (still pending the real release asset), Wayland real-desktop check, Windows/macOS real-machine tests, 48-feature parity matrix as evidence, real-Blender packaged CI.
+
+## Done on 2026-12-23 (Phase F4)
+
+- Merged `rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools`, `rn/f4-convert` into `rn/f4-integrate`, then `main` (`e95e817`).
+- Tools page: Tools nav item, first-run Queue hint, three real cards (Sequence Player, Format & Proxy Converter, Render Presets Manager), no Grade card.
+- Sequence Player: real folder loading, pattern scan, decode pool/ring buffer/cache, step/play/scrub, opens from Tools, Preview dock, toast View Frames, History, finished job row.
+- Converter: real ffmpeg job kind, native pickers, progress/ETA, Stop cancel, persistence, history, missing-ffmpeg hint; optional Stitch to MP4.
+- Layout lint 19 screens 0 issues; tooltip menu rule-e; tooltip clears on click/focus/key/removal/5 s timeout.
+
 ## Done on 2026-12-22
 
 - Stage H automation harness for real-OS-input e2e on packaged artifacts: built and passed against the real Arch package from head `591db67` (12 Stage H checks, 16 GUI checks, 250 valid PNG frames); evidence in `docs/evidence/stage-h-2026-12-22/`. CI packaged-e2e wired to run the harness on the `.deb` after the next push (not yet run in CI).

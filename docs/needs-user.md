@@ -6,7 +6,7 @@ branches (`rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools`,
 `rn/f4-convert`) are merged into `main`. What is left is the real KDE desktop
 check and the local ffmpeg setup on your machine (section 3 and section 4).
 
-## 1. What is fixed and proven on `rn/f4-integrate`
+## 1. What is fixed and proven on `main`
 
 | Item | State | Evidence |
 | --- | --- | --- |

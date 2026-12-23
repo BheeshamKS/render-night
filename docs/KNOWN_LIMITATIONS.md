@@ -1,16 +1,16 @@
 # Known limitations
 
-Current truth for `rn/f4-integrate` (with `rn/f4-layout`, `rn/f4-tools` and `rn/f4-convert` merged) on 2026-12-23.
+Current truth for `main` (after the Phase F4 merge `e95e817`: `rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools` and `rn/f4-convert`) on 2026-12-23.
 Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
 ## Layout lint and clipping fixes (merged from `rn/f4-layout`)
 
 The 0.1.0 manual-test clipping on the user's KDE desktop was reproduced on
 private Xvfb and documented with the root causes in [f4-repro.md](f4-repro.md).
-`rn/f4-layout` (merged into `rn/f4-integrate`) adds
+`rn/f4-layout` (now merged into `main`) adds
 `render-night-gui --layout-lint` and fixes the bugs it found:
 
-- **Layout lint:** `--layout-lint` checks 18 screen states (queue empty, queue
+- **Layout lint:** `--layout-lint` checks 19 screen states (queue empty, queue
   with 3 jobs, job editor, render metrics, dock console, dock frame times,
   Settings, Settings + dock, Keyboard Shortcuts, History, Tools, context menu,
   tooltip, Sequence Player, converter, converter-no-ffmpeg, modal, toast,
