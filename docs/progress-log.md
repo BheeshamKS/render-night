@@ -183,7 +183,10 @@
   runner (runner capacity, not code), the same as the earlier F4 run. Run
   [51366961435](https://github.com/BheeshamKS/render-night/actions/runs/51366961435)
   on `49068d9` failed only on the new `Layout Lint` job (missing
-  `x11-utils`); fixed in `7289631`.
+  `x11-utils`); fixed in `7289631`. The docs follow-up `868a044` ran as
+  [51375870654](https://github.com/BheeshamKS/render-night/actions/runs/51375870654)
+  with the same result: every code job success (including `Layout Lint`),
+  only `Build Application (macos-latest)` cancelled while queued.
 - Evidence: `docs/evidence/f4-layout/` (screenshots at 1100x700, 1280x800,
   1920x1080 at 96 DPI and 1536x960 at 120 DPI, plus the headless reduced and
   full reports and the real-window reports at Xft.dpi 96, 120, 144 and 192).
