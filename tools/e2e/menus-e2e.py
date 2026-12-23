@@ -355,9 +355,11 @@ def main():
                     )
 
                 # The tooltip also times out when the pointer does not move.
+                # Re-read the button bounds: selecting the row added the bulk bar.
                 move_pointer(d, 500, 400)
                 time.sleep(0.2)
-                move_pointer(d, last_btn["x"] + last_btn["w"] / 2.0, last_btn["y"] + last_btn["h"] / 2.0)
+                last_btn2 = layout_rect(d, f"btn-select-{jobs9[-1]['id']}") or last_btn
+                move_pointer(d, last_btn2["x"] + last_btn2["w"] / 2.0, last_btn2["y"] + last_btn2["h"] / 2.0)
                 time.sleep(0.9)
                 shown = layout_rect(d, "tooltip-overlay") is not None
                 time.sleep(5.4)

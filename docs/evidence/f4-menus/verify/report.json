@@ -1,6 +1,6 @@
 {
   "phase": "verify",
-  "binary": "/tmp/rn-f4-menus-bin/render-night-gui",
+  "binary": "/mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui",
   "checks": [
     {
       "name": "right-click opens context menu",
@@ -111,6 +111,16 @@
       "name": "bottom-row tooltip does not cover its control",
       "ok": true,
       "detail": "tip={'id': 'tooltip-overlay', 'found': True, 'x': 70.0, 'y': 629.0, 'w': 80.0, 'h': 22.0} control={'id': 'btn-select-job_9_11', 'found': True, 'x': 103.0, 'y': 617.0, 'w': 14.0, 'h': 6.0}"
+    },
+    {
+      "name": "tooltip clears on click",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tooltip appears then times out without pointer motion",
+      "ok": true,
+      "detail": "shown=True"
     }
   ],
   "right_click": {

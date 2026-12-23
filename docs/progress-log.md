@@ -193,3 +193,32 @@
 - Still open: real-desktop verification on the user's KDE session; the
   nightly full headless matrix has not run yet (new job in `nightly.yml`);
   `rn/f4-layout` is not merged into `rn/f4-integrate` or `main`.
+
+## Lead — F4 layout merge and tooltip clear (branch `rn/f4-integrate`)
+
+- Merged `rn/f4-layout` into `rn/f4-integrate` (`0adb67d`, no merge conflicts):
+  `--layout-lint`, clipping and modal-stacking fixes, vendored BUI patch,
+  refreshed baselines, `Layout Lint` CI job and nightly full-matrix job.
+- Cleared the open tooltip linger item (`153f6cc`): the tooltip now clears on
+  any mouse press, on window focus loss, on a key press, when its control is
+  removed from the layout, and after a 5 s timeout, in addition to pointer
+  leave. `tools/e2e/menus-e2e.py` checks click-clear and timeout; unit test
+  `ui::tooltip::tests::tooltip_expires_after_visible_window`.
+- Marked `tools/e2e/layout-lint.sh`, `layout-lint.py` and
+  `layout-lint-real-dpi.sh` executable; they were mode 644 and `./layout-lint.sh`
+  failed with exit 126.
+- Local checks through `tools/quiet-run.sh` with an isolated
+  `CARGO_TARGET_DIR=$PWD/target`: `cargo fmt --all --check` OK,
+  `cargo clippy -j 4 --all-targets -- -D warnings` OK, `cargo test -j 4
+  --workspace` RC=0 (36 test binaries), layout lint reduced PASSED (96 runs +
+  4 too-small, 0 issues), `gui-e2e.py --mode verify` printed
+  `VISUAL REGRESSION PASSED`, `menus-e2e.py --phase verify` 24/24 checks
+  (including `tooltip clears on click` and `tooltip appears then times out
+  without pointer motion`). The shared `~/.cache/cargo-target/render-night`
+  held another worker's binary during the first attempt (Tools page showed the
+  Converter), so the lead's checks use the project `target` directory.
+- Visual verify while workers 3 and 4 are building can miss the "Added 1
+  .blend" toast in the job-editor baseline (wall-clock toast TTL); a rerun
+  without heavy builds passed. Not a product regression.
+- Docs updated: `docs/needs-user.md`, `docs/verification.md`,
+  `docs/KNOWN_LIMITATIONS.md`, this log.

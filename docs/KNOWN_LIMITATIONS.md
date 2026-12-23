@@ -1,14 +1,14 @@
 # Known limitations
 
-Current truth for `rn/f4-layout` (on top of `rn/f4-integrate`) on 2026-12-23.
+Current truth for `rn/f4-integrate` (with `rn/f4-layout` merged) on 2026-12-23.
 Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
-## Layout lint and clipping fixes (on `rn/f4-layout`, not merged yet)
+## Layout lint and clipping fixes (merged from `rn/f4-layout`)
 
 The 0.1.0 manual-test clipping on the user's KDE desktop was reproduced on
 private Xvfb and documented with the root causes in [f4-repro.md](f4-repro.md).
-`rn/f4-layout` adds `render-night-gui --layout-lint` and fixes the bugs it
-found:
+`rn/f4-layout` (merged into `rn/f4-integrate`) adds
+`render-night-gui --layout-lint` and fixes the bugs it found:
 
 - **Layout lint:** `--layout-lint` checks 16 screen states (queue empty, queue
   with 3 jobs, job editor, render metrics, dock console, dock frame times,
@@ -51,9 +51,8 @@ Limitations that remain:
   `tests/visual/baseline/`.
 - The lint does not have a Converter screen because no converter exists on
   `rn/f4-integrate` (it is on the unmerged branch `rn/f4-convert`).
-- The tooltip overlay can stay visible for a moment over the next page after
-  navigating away from the hovered control, until the pointer moves. Not a
-  layout bug; not fixed.
+- The nightly full headless matrix job exists in `nightly.yml` but has not run
+  yet. CI runs the reduced matrix.
 - Headless lint opens one window per process (`tools/e2e/layout-lint.py`).
   Opening many headless windows in one process keeps each window's decoder
   threads and a state runtime alive, and BUI text layout of a later screen
@@ -63,27 +62,25 @@ Limitations that remain:
 ## Tools page discoverability and the grading page
 
 The user could not find the Tools page or the grading page from the main
-screen. No Tools-grid or navigation change is in `rn/f4-integrate` or
-`rn/f4-layout` (worker 3's Tools grid is on the unmerged partial branch
-`rn/f4-tools`, commit `6580145`). Quick Grade / the grading page is not in this
-build; `rn/grade-g0` was not touched.
+screen. No Tools-grid or navigation change is in `rn/f4-integrate` yet (worker
+3 is working on the Tools screen on `rn/f4-tools`). Quick Grade / the grading
+page is not in this build; `rn/grade-g0` was not touched.
 
 ## Sequence Player and Format & Proxy Converter
 
-Neither feature is complete in `rn/f4-integrate` or `rn/f4-layout`. The
-Sequence Player window exists in the base (opened from a finished preview
-frame) and is checked by the layout lint, but folder loading is only on the
-unmerged branch. The Converter does not exist on these branches.
+Neither feature is complete in `rn/f4-integrate` yet; workers 3 and 4 are
+still working on them. The Sequence Player window exists in the base (opened
+from a finished preview frame) and is checked by the layout lint, but folder
+loading is not merged. The Converter does not exist on this branch yet.
 
-| Tool | Why it is not complete here | Where partial work is |
+| Tool | Why it is not complete here | Where the work is |
 | --- | --- | --- |
-| Sequence Player | Folder scan and loading are not on this branch; the player window opens from the Preview dock at a decoded frame. | Unmerged branch `rn/f4-tools` (`6580145`): folder scan + player loading, new e2e not run on the integration branch. |
-| Format & Proxy Converter | No ffmpeg job kind on this branch. | Unmerged branch `rn/f4-convert` (`c6d7bd2`): real ffmpeg convert job kind, progress/cancel, stitch-to-MP4 post-step, converter modal. |
+| Sequence Player | Folder scan and loading are not on this branch; the player window opens from the Preview dock at a decoded frame. | Branch `rn/f4-tools` (worker 3, in progress): Tools screen, folder loading, toast action buttons. |
+| Format & Proxy Converter | No ffmpeg job kind on this branch. | Branch `rn/f4-convert` (worker 4, in progress): ffmpeg convert job kind, progress/cancel, stitch-to-MP4 post-step, converter modal. |
 | Render Presets Manager | **Kept.** Real: create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
 
-The two unmerged branches are listed with their open files in
-[needs-user.md](needs-user.md) section 5; the user decides whether to finish
-and merge them.
+The two branches are listed in [needs-user.md](needs-user.md) section 4; the
+lead integrates them when the workers finish.
 
 ## Output path previews
 
@@ -107,9 +104,11 @@ reachable dropdown popups at 1100x700, 1280x800 and 1920x1080.
 - **Tooltips.** BUI 0.5.1 has no tooltip widget, so icon-only buttons use a
   custom overlay (`crates/rn-app/src/ui/tooltip.rs`): 450 ms hover delay,
   placed below/above or beside the control, clamped inside the window with a
-  6 px gap and never covering the control. Tooltips exist only on icon-only
-  buttons (toolbar overflow, row select tick, row remove, modal close);
-  labelled buttons and kit `<select>` / checkbox widgets have none.
+  6 px gap and never covering the control. A tooltip clears on pointer leave,
+  on any mouse press, on window focus loss, on a key press, when its control is
+  removed, and after a 5 s timeout (`153f6cc`). Tooltips exist only on
+  icon-only buttons (toolbar overflow, row select tick, row remove, modal
+  close); labelled buttons and kit `<select>` / checkbox widgets have none.
 - The context menu and tooltip overlays used to be covered by page kit controls
   in the same way the modal was; the vendored BUI patch fixes that for kit
   controls under a floating layer. The context-menu and tooltip states are also

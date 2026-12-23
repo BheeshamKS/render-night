@@ -10,3 +10,15 @@
 1797971148.982 shot 05-overflow-tooltip: captured on attempt 1
 1797971150.626 shot 06-remove-job-tooltip: captured on attempt 1
 1797971156.461 shot 07-bottom-row-tooltip: captured on attempt 1
+1798054912.530 window 4194305 appeared after 0.03s (candidates=['4194305'])
+1798054912.543 window 4194305 mapped (Map State: IsViewable) after 0.01s
+1798054915.198 shot 00-before-right-click: captured on attempt 1
+1798054916.684 shot 01-after-right-click: captured on attempt 1
+1798054918.465 shot 02-editor-from-menu: captured on attempt 1
+1798054924.067 shot 03-menu-near-right-edge: captured on attempt 1
+1798054925.636 shot 03b-after-escape: captured on attempt 1
+1798054928.011 shot 04-duplicated-from-menu: captured on attempt 1
+1798054931.484 shot 04b-removed-from-menu: captured on attempt 1
+1798054933.440 shot 05-overflow-tooltip: captured on attempt 1
+1798054935.409 shot 06-remove-job-tooltip: captured on attempt 1
+1798054941.220 shot 07-bottom-row-tooltip: captured on attempt 1
