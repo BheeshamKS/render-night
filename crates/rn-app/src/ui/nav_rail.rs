@@ -23,6 +23,7 @@ pub fn render_nav_rail(state: &AppState, cx: &Context<AppView>) -> blenderui::el
 
     div()
         .styled()
+        .flex_none()
         .w(px(78.0))
         .h_full()
         .bg(theme::BG_PANEL)

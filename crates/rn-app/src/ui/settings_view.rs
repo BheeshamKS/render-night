@@ -16,6 +16,8 @@ pub fn render_settings_view(state: &AppState, cx: &Context<AppView>) -> blenderu
     div()
         .styled()
         .flex_1()
+        .min_w(px(0.0))
+        .min_h(px(0.0))
         .h_full()
         .p(px(20.0))
         .flex()
@@ -389,12 +391,14 @@ fn render_sound_section(state: &AppState, cx: &Context<AppView>) -> blenderui::e
                         ),
                 )
                 .child(
-                    Button()
-                        .id("btn-test-sound")
-                        .child("▶ Test Sound")
-                        .on_click(cx.listener(|this, _event, _window, _cx| {
-                            this.state.play_test_sound();
-                        })),
+                    div().flex_none().child(
+                        Button()
+                            .id("btn-test-sound")
+                            .child("▶ Test Sound")
+                            .on_click(cx.listener(|this, _event, _window, _cx| {
+                                this.state.play_test_sound();
+                            })),
+                    ),
                 ),
         )
 }
