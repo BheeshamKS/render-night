@@ -250,6 +250,21 @@ fn main() {
         // Closing the window must actually quit: stop an in-flight render
         // (killing the Blender child synchronously), persist the queue and end
         // the event loop. Without this the title-bar X did nothing.
+        // Losing window focus clears any tooltip that was left on screen.
+        let activation_hook = cx.try_global::<CloseHook>().copied();
+        cx.on_window_activation(move |_id, active, app| {
+            if active {
+                return;
+            }
+            if let Some(CloseHook { view }) = activation_hook {
+                view.update(app, |view, cx| {
+                    if view.state.dismiss_tooltip() {
+                        cx.notify();
+                    }
+                });
+            }
+        });
+
         cx.on_window_closed(|_id, app| {
             let hook = app.try_global::<CloseHook>().copied();
             rn_app::trace_event!("SYSTEM", "window closed -> stopping render and quitting");

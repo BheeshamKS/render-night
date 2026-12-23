@@ -344,6 +344,29 @@ def main():
                     check("bottom-row tooltip does not cover its control", not overlaps3, f"tip={tip_low} control={last_btn}")
                 d.shot("07-bottom-row-tooltip")
 
+                # Clicking the hovered control clears its tooltip at once.
+                if tip_low is not None:
+                    d.click(f"btn-select-{jobs9[-1]['id']}")
+                    time.sleep(0.3)
+                    check(
+                        "tooltip clears on click",
+                        layout_rect(d, "tooltip-overlay") is None,
+                        "",
+                    )
+
+                # The tooltip also times out when the pointer does not move.
+                move_pointer(d, 500, 400)
+                time.sleep(0.2)
+                move_pointer(d, last_btn["x"] + last_btn["w"] / 2.0, last_btn["y"] + last_btn["h"] / 2.0)
+                time.sleep(0.9)
+                shown = layout_rect(d, "tooltip-overlay") is not None
+                time.sleep(5.4)
+                check(
+                    "tooltip appears then times out without pointer motion",
+                    shown and layout_rect(d, "tooltip-overlay") is None,
+                    f"shown={shown}",
+                )
+
         failed = [c for c in report["checks"] if not c["ok"]]
         report["ok"] = not failed
         (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

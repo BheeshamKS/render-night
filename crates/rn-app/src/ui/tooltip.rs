@@ -20,6 +20,8 @@ use crate::state::{AppState, HoveredTooltip};
 
 /// Hover time before a tooltip appears.
 pub const TOOLTIP_DELAY_MS: u64 = 450;
+/// How long a tooltip stays after it appears, even if the pointer does not move.
+pub const TOOLTIP_VISIBLE_MS: u64 = 5000;
 const MARGIN: f32 = 4.0;
 const GAP: f32 = 6.0;
 const CHAR_W: f32 = 6.4;
@@ -35,13 +37,31 @@ pub struct TipRect {
     pub h: f32,
 }
 
-/// True while a hovered tooltip is still waiting for its delay. The view asks
-/// for another frame until the delay is over.
-pub fn tooltip_delay_pending(state: &AppState) -> bool {
+/// True while a hovered tooltip exists and has not timed out yet. The view
+/// asks for another frame until the delay is over and until the timeout hits.
+pub fn tooltip_animation_pending(state: &AppState) -> bool {
     state
         .hovered_tooltip
         .as_ref()
-        .is_some_and(|h| h.hover_started.elapsed() < Duration::from_millis(TOOLTIP_DELAY_MS))
+        .is_some_and(|h| !tooltip_expired_at(h, Instant::now()))
+}
+
+/// True once a hovered tooltip has been shown for `TOOLTIP_VISIBLE_MS`.
+pub fn tooltip_expired_at(hover: &HoveredTooltip, now: Instant) -> bool {
+    now.saturating_duration_since(hover.hover_started)
+        >= Duration::from_millis(TOOLTIP_DELAY_MS + TOOLTIP_VISIBLE_MS)
+}
+
+/// Drop a timed-out tooltip. Returns true when the state changed.
+pub fn prune_tooltip(state: &mut AppState) -> bool {
+    let expired = state
+        .hovered_tooltip
+        .as_ref()
+        .is_some_and(|h| tooltip_expired_at(h, Instant::now()));
+    if expired {
+        state.hovered_tooltip = None;
+    }
+    expired
 }
 
 /// Estimated tooltip size in logical pixels for a one-line label.
@@ -170,7 +190,10 @@ pub fn render_tooltip(state: &AppState, window: &Window) -> blenderui::element::
     let Some(ref hover) = state.hovered_tooltip else {
         return div();
     };
-    if hover.hover_started.elapsed() < Duration::from_millis(TOOLTIP_DELAY_MS) {
+    let elapsed = hover.hover_started.elapsed();
+    if elapsed < Duration::from_millis(TOOLTIP_DELAY_MS)
+        || elapsed >= Duration::from_millis(TOOLTIP_DELAY_MS + TOOLTIP_VISIBLE_MS)
+    {
         return div();
     }
     let Some(b) = window.bounds_of(&hover.target_id) else {
@@ -254,6 +277,24 @@ mod tests {
         assert!(x >= 4.0 && x + tw <= 1276.0);
         assert!(y >= 4.0 && y + th <= 796.0);
         assert!(!overlaps(control(x, y, tw, th), target));
+    }
+
+    #[test]
+    fn tooltip_expires_after_visible_window() {
+        let start = Instant::now();
+        let hover = HoveredTooltip {
+            target_id: "btn-overflow-menu".to_string(),
+            text: "Overflow menu".to_string(),
+            hover_started: start,
+        };
+        let delay = Duration::from_millis(TOOLTIP_DELAY_MS);
+        let visible = Duration::from_millis(TOOLTIP_VISIBLE_MS);
+        assert!(!tooltip_expired_at(&hover, start + delay));
+        assert!(!tooltip_expired_at(
+            &hover,
+            start + delay + visible - Duration::from_millis(1)
+        ));
+        assert!(tooltip_expired_at(&hover, start + delay + visible));
     }
 
     #[test]

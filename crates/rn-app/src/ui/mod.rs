@@ -72,6 +72,7 @@ fn dispatch_key(
         "Escape" | "Delete" | "Tab" => ks.key.clone(),
         _ => ks.key_char.clone().unwrap_or_else(|| ks.key.clone()),
     };
+    view.state.dismiss_tooltip();
     view.state.handle_key_event(
         &key,
         ks.modifiers.control,
@@ -88,7 +89,21 @@ impl Render for AppView {
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
         crate::watchdog::record_ui_tick();
-        if tooltip::tooltip_delay_pending(&self.state) {
+        if tooltip::prune_tooltip(&mut self.state) {
+            cx.notify();
+        }
+        // A tooltip whose control was removed or rebuilt must not linger.
+        if let Some(id) = self
+            .state
+            .hovered_tooltip
+            .as_ref()
+            .map(|h| h.target_id.clone())
+        {
+            if window.bounds_of(&id).is_none() {
+                self.state.hovered_tooltip = None;
+            }
+        }
+        if tooltip::tooltip_animation_pending(&self.state) {
             window.request_animation_frame();
         }
         self.state.prune_toasts();
@@ -199,6 +214,13 @@ impl Render for AppView {
                         if this.state.context_menu.is_some() {
                             this.state.close_context_menu();
                             window.refresh();
+                            cx.notify();
+                        }
+                    }))
+                    // Any mouse press clears the tooltip, so a click on a hovered
+                    // control does not leave its tooltip on screen.
+                    .on_any_mouse_down(cx.listener(|this, _e, _window, cx| {
+                        if this.state.dismiss_tooltip() {
                             cx.notify();
                         }
                     }))

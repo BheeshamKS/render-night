@@ -1340,6 +1340,11 @@ impl AppState {
         self.context_menu = None;
     }
 
+    /// Clear the hovered tooltip. Returns true when one was showing or pending.
+    pub fn dismiss_tooltip(&mut self) -> bool {
+        self.hovered_tooltip.take().is_some()
+    }
+
     /// Duplicate one job (context menu action).
     pub fn duplicate_job(&mut self, job_id: &str) {
         let Some(mut dup) = self
