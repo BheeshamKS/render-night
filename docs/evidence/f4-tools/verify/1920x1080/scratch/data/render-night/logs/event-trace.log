@@ -1,0 +1,11 @@
+[2026-12-23T17:44:37.721454875+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha e934f24)
+[2026-12-23T17:44:37.731690144+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
+[2026-12-23T17:44:37.737093432+00:00] [CORE_EVENT] queue engine attached
+[2026-12-23T17:44:37.738402176+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1920x1080/scratch/automation.sock
+[2026-12-23T17:44:43.699559266+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1920x1080/fixtures/eevee-basic.blend"]
+[2026-12-23T17:44:43.699676451+00:00] [STATE_MUTATION] add_job: id=job_1_1 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1920x1080/fixtures/eevee-basic.blend'
+[2026-12-23T17:44:43.699778417+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_1_1 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/verify/1920x1080/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
+[2026-12-23T17:44:43.700202216+00:00] [INSPECT_PIPELINE] inspect worker start job=job_1_1
+[2026-12-23T17:44:43.709600457+00:00] [INSPECT_PIPELINE] inspect worker done job=job_1_1 ok=true
+[2026-12-23T17:44:43.731575111+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_1_1: Ok("Ok(InspectOutput)")
+[2026-12-23T17:44:52.543999600+00:00] [INPUT] key down key='Escape' char=None ctrl=false shift=false alt=false

@@ -1,301 +1,36 @@
-[2026-12-22T20:21:27.624507931+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha c83d68e)
-[2026-12-22T20:21:27.632129364+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
-[2026-12-22T20:21:27.634640656+00:00] [CORE_EVENT] queue engine attached
-[2026-12-22T20:21:27.635720694+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/automation.sock
-[2026-12-22T20:21:30.766675500+00:00] [UI_EVENT] click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]
-[2026-12-22T20:21:30.766722120+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
-[2026-12-22T20:21:30.771776365+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
-[2026-12-22T20:24:06.347934408+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha c83d68e)
-[2026-12-22T20:24:06.351721337+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
-[2026-12-22T20:24:06.353001523+00:00] [CORE_EVENT] queue engine attached
-[2026-12-22T20:24:06.353571206+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/automation.sock
-[2026-12-22T20:24:09.287054677+00:00] [UI_EVENT] click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]
-[2026-12-22T20:24:09.287106509+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
-[2026-12-22T20:24:09.291881994+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
-[2026-12-22T20:25:45.002461009+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha c83d68e)
-[2026-12-22T20:25:45.006312043+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
-[2026-12-22T20:25:45.007767781+00:00] [CORE_EVENT] queue engine attached
-[2026-12-22T20:25:45.008424811+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/automation.sock
-[2026-12-22T20:25:47.890956688+00:00] [UI_EVENT] click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]
-[2026-12-22T20:25:47.891005673+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
-[2026-12-22T20:25:47.897564165+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:25:47.897712761+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
-[2026-12-22T20:25:50.312383899+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:50.344556409+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:50.392920506+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:50.425124698+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:50.473367043+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:50.521577613+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:50.553818766+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:50.602270679+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:50.634567344+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:50.682740822+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:50.714953231+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:50.763306270+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:50.811553610+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:50.843718594+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:50.892062167+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:50.924239855+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:50.972500515+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:51.020793537+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:51.053021440+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:51.101263325+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:51.133546271+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:51.181810218+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:51.230173671+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:51.262584772+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:51.310848849+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:51.342959349+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:51.391660800+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:51.423811953+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:51.472035429+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:51.520286080+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:51.552398088+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:51.600617411+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:51.632800790+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:51.681072499+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:51.729343506+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:51.762268013+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:51.811156323+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:51.844796153+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:51.893326390+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:51.925664464+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:51.974119003+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:52.007204521+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:52.058173132+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:52.090330610+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:52.138644132+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:52.187077516+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:52.219686178+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:52.268529207+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:52.300715179+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:52.348980005+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:52.381088856+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:52.429796302+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:52.478426073+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:52.510592054+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:52.560169834+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:52.592617515+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:52.641845469+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:52.675127537+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:52.723355615+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:52.771599664+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:52.803747704+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:52.851994661+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:52.884166836+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:52.932421461+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:52.964507731+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:53.012921474+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:53.061313221+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:53.093325763+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:53.141586698+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:53.173756020+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:53.222083630+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:53.270289087+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:53.302447845+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:53.350731501+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:53.382878441+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:53.431206820+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:53.479476125+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:53.511725496+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:53.559926045+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:53.592114045+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:53.640810887+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:53.689820490+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:53.723873324+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:53.772047317+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:53.804248658+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:53.852480830+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:53.884618496+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:53.932902541+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:53.965052726+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:54.013452924+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:54.061600128+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:54.093827077+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:54.142206296+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:54.174336568+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:54.222611416+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:54.270987684+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:54.303115800+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:54.351450218+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:54.383656576+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:54.431848460+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:54.480243188+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:54.512347627+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:54.560586401+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:54.592981591+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:54.641184186+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:54.673365289+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:54.721664671+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:54.770410452+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:54.802584899+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:54.850884012+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:54.883067258+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:54.932837938+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:54.965826817+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:55.014286305+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:55.062584760+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:55.095890450+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:55.144348756+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:55.176503566+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:55.224733808+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:55.256901899+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:55.305308889+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:55.354065533+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:55.388005514+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:55.436416745+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:55.468709704+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:55.517264863+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:55.549413969+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:55.597782553+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:55.645950028+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:55.678170173+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:55.726433174+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:55.758671656+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:55.806971111+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:55.855291106+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:55.887421560+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:55.935737785+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:55.967940879+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:56.016560232+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:56.048344552+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:56.096815287+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:56.145152705+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:56.177313631+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:56.225556572+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:56.257694326+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:56.305946799+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:56.354184133+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:56.387247696+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:56.435489930+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:56.467780342+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:56.515925151+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:56.548120262+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:56.596472520+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:56.644736513+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:56.676931327+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:56.725126075+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:56.757293424+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:56.805515612+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:56.853751479+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:56.885972515+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:56.934373128+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:56.966394713+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:57.014579385+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:57.062921478+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:57.095151554+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:57.143393499+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:57.175530962+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:57.223730700+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:57.271987529+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:57.304115348+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:57.352367517+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:57.384522277+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:57.432717809+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:57.464900201+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:57.513217762+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:57.561412036+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:57.593590595+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:57.643167450+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:57.675799413+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:57.723435459+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:57.771699377+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:57.803897577+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:57.852138644+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:57.884259902+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:57.932519704+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:57.964694416+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:58.012935837+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:58.061332433+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:58.093637462+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:58.141967764+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:58.174124401+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:58.222392508+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:58.270662756+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:58.302840546+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:58.351116141+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:58.383293944+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:58.431539926+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:58.479735046+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:58.511914299+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:58.560593582+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:58.592679668+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:58.640936616+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:58.673120059+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:58.721447964+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:58.769833314+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:58.802000794+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:58.850260668+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:58.882410831+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:58.930658785+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:25:58.978923185+00:00] [UI_EVENT] sequence frame 1 -> 2
-[2026-12-22T20:25:59.011074118+00:00] [UI_EVENT] sequence frame 2 -> 3
-[2026-12-22T20:25:59.059343929+00:00] [UI_EVENT] sequence frame 3 -> 4
-[2026-12-22T20:25:59.091545729+00:00] [UI_EVENT] sequence frame 4 -> 5
-[2026-12-22T20:25:59.139812993+00:00] [UI_EVENT] sequence frame 5 -> 6
-[2026-12-22T20:25:59.188128423+00:00] [UI_EVENT] sequence frame 6 -> 7
-[2026-12-22T20:25:59.220278174+00:00] [UI_EVENT] sequence frame 7 -> 8
-[2026-12-22T20:25:59.268641655+00:00] [UI_EVENT] sequence frame 8 -> 1
-[2026-12-22T20:27:10.197146688+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha c83d68e)
-[2026-12-22T20:27:10.201891727+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
-[2026-12-22T20:27:10.203638573+00:00] [CORE_EVENT] queue engine attached
-[2026-12-22T20:27:10.204893271+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/automation.sock
-[2026-12-22T20:27:13.206479906+00:00] [UI_EVENT] click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]
-[2026-12-22T20:27:13.206530461+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
-[2026-12-22T20:27:13.212141221+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:27:13.212243337+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
-[2026-12-22T20:27:18.781946549+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
-[2026-12-22T20:27:18.786816634+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:27:18.786924557+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
-[2026-12-22T20:27:21.344884387+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend"]
-[2026-12-22T20:27:21.344936150+00:00] [STATE_MUTATION] add_job: id=job_1_1 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend'
-[2026-12-22T20:27:21.344998290+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_1_1 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
-[2026-12-22T20:27:21.345222312+00:00] [INSPECT_PIPELINE] inspect worker start job=job_1_1
-[2026-12-22T20:27:21.351831340+00:00] [INSPECT_PIPELINE] inspect worker done job=job_1_1 ok=true
-[2026-12-22T20:27:21.357527701+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_1_1: Ok("Ok(InspectOutput)")
-[2026-12-22T20:27:22.050884663+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
-[2026-12-22T20:27:22.050940666+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=1
-[2026-12-22T20:27:22.050994369+00:00] [CORE_EVENT] start_queue: dispatching 1 job(s) to the engine (handle=true)
-[2026-12-22T20:27:22.051461664+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
-[2026-12-22T20:27:25.936648964+00:00] [UI_EVENT] click -> toast action 'View Frames' [HANDLED]
-[2026-12-22T20:30:40.767316101+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha c83d68e)
-[2026-12-22T20:30:40.774027508+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
-[2026-12-22T20:30:40.775975833+00:00] [CORE_EVENT] queue engine attached
-[2026-12-22T20:30:40.776937479+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/automation.sock
-[2026-12-22T20:30:43.950601296+00:00] [UI_EVENT] click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]
-[2026-12-22T20:30:43.950646951+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
-[2026-12-22T20:30:43.957111308+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:30:43.957263728+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
-[2026-12-22T20:30:49.904699949+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
-[2026-12-22T20:30:49.912378859+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:30:49.912498413+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
-[2026-12-22T20:30:52.495938121+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend"]
-[2026-12-22T20:30:52.495992875+00:00] [STATE_MUTATION] add_job: id=job_1_1 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend'
-[2026-12-22T20:30:52.496111668+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_1_1 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
-[2026-12-22T20:30:52.496328601+00:00] [INSPECT_PIPELINE] inspect worker start job=job_1_1
-[2026-12-22T20:30:52.502908218+00:00] [INSPECT_PIPELINE] inspect worker done job=job_1_1 ok=true
-[2026-12-22T20:30:52.507949014+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_1_1: Ok("Ok(InspectOutput)")
-[2026-12-22T20:30:53.158899939+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
-[2026-12-22T20:30:53.158942180+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=1
-[2026-12-22T20:30:53.158987233+00:00] [CORE_EVENT] start_queue: dispatching 1 job(s) to the engine (handle=true)
-[2026-12-22T20:30:53.159773630+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
-[2026-12-22T20:30:56.984597520+00:00] [UI_EVENT] click -> toast action 'View Frames' [HANDLED]
-[2026-12-22T20:30:56.988850928+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:30:56.989031968+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render' pattern='Scene_Camera_####.png' frames 1..250 (250)
-[2026-12-22T20:30:59.069227295+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:30:59.069347596+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render' pattern='Scene_Camera_####.png' frames 1..250 (250)
-[2026-12-22T20:31:01.251171379+00:00] [UI_EVENT] sequence repaint thread started
-[2026-12-22T20:31:01.251288743+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render' pattern='Scene_Camera_####.png' frames 1..250 (250)
-[2026-12-22T20:31:02.891405983+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend"]
-[2026-12-22T20:31:02.891488917+00:00] [STATE_MUTATION] add_job: id=job_2_2 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend'
-[2026-12-22T20:31:02.891853935+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_2_2 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
-[2026-12-22T20:31:02.892093802+00:00] [INSPECT_PIPELINE] inspect worker start job=job_2_2
-[2026-12-22T20:31:02.895482564+00:00] [INSPECT_PIPELINE] inspect worker done job=job_2_2 ok=true
-[2026-12-22T20:31:02.908547938+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_2_2: Ok("Ok(InspectOutput)")
-[2026-12-22T20:31:03.126057147+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
-[2026-12-22T20:31:03.126101064+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=2
-[2026-12-22T20:31:03.126134411+00:00] [CORE_EVENT] start_queue: dispatching 2 job(s) to the engine (handle=true)
-[2026-12-22T20:31:03.126451937+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
-[2026-12-22T20:31:10.498812655+00:00] [SYSTEM] window closed -> stopping render and quitting
-[2026-12-22T20:31:10.498860247+00:00] [SYSTEM] shutdown_blocking: stopping render before exit
-[2026-12-22T20:31:10.499177399+00:00] [CORE_EVENT] stop_queue called
+[2026-12-23T17:41:44.426639789+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha e934f24)
+[2026-12-23T17:41:44.437037978+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
+[2026-12-23T17:41:44.443591517+00:00] [CORE_EVENT] queue engine attached
+[2026-12-23T17:41:44.444866335+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/automation.sock
+[2026-12-23T17:41:50.596695476+00:00] [UI_EVENT] click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]
+[2026-12-23T17:41:50.597054558+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
+[2026-12-23T17:41:50.597606235+00:00] [FILE_PICKER] folder override returned '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames'
+[2026-12-23T17:41:50.635021028+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
+[2026-12-23T17:42:01.516255043+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
+[2026-12-23T17:42:01.516731008+00:00] [FILE_PICKER] folder override returned '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames'
+[2026-12-23T17:42:01.537794749+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
+[2026-12-23T17:42:05.953843799+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend"]
+[2026-12-23T17:42:05.953977326+00:00] [STATE_MUTATION] add_job: id=job_1_1 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend'
+[2026-12-23T17:42:05.954105543+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_1_1 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
+[2026-12-23T17:42:05.954407740+00:00] [INSPECT_PIPELINE] inspect worker start job=job_1_1
+[2026-12-23T17:42:06.021054430+00:00] [INSPECT_PIPELINE] inspect worker done job=job_1_1 ok=true
+[2026-12-23T17:42:06.021381002+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_1_1: Ok("Ok(InspectOutput)")
+[2026-12-23T17:42:08.003834807+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-23T17:42:08.003951277+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=1
+[2026-12-23T17:42:08.004039042+00:00] [CORE_EVENT] start_queue: dispatching 1 job(s) to the engine (handle=true)
+[2026-12-23T17:42:08.004856178+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
+[2026-12-23T17:42:18.267738369+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render' pattern='Scene_Camera_####.png' frames 1..250 (250)
+[2026-12-23T17:42:21.748455880+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render' pattern='Scene_Camera_####.png' frames 1..250 (250)
+[2026-12-23T17:42:24.746197445+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend"]
+[2026-12-23T17:42:24.746318426+00:00] [STATE_MUTATION] add_job: id=job_2_2 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend'
+[2026-12-23T17:42:24.746429628+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_2_2 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
+[2026-12-23T17:42:24.746843907+00:00] [INSPECT_PIPELINE] inspect worker start job=job_2_2
+[2026-12-23T17:42:24.754868674+00:00] [INSPECT_PIPELINE] inspect worker done job=job_2_2 ok=true
+[2026-12-23T17:42:24.802083760+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_2_2: Ok("Ok(InspectOutput)")
+[2026-12-23T17:42:25.035866113+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-23T17:42:25.035985713+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=2
+[2026-12-23T17:42:25.036075731+00:00] [CORE_EVENT] start_queue: dispatching 2 job(s) to the engine (handle=true)
+[2026-12-23T17:42:25.036888511+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
+[2026-12-23T17:42:38.980081216+00:00] [SYSTEM] window closed -> stopping render and quitting
+[2026-12-23T17:42:38.980223358+00:00] [SYSTEM] shutdown_blocking: stopping render before exit
+[2026-12-23T17:42:38.984086794+00:00] [CORE_EVENT] stop_queue called

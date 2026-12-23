@@ -193,3 +193,42 @@
 - Still open: real-desktop verification on the user's KDE session; the
   nightly full headless matrix has not run yet (new job in `nightly.yml`);
   `rn/f4-layout` is not merged into `rn/f4-integrate` or `main`.
+
+## 2026-12-23 · Phase F4 · Worker 3 (`rn/f4-tools`)
+
+- Branch: merged `rn/f4-integrate` (`00a6e3e`, includes `rn/f4-menus` and
+  `rn/f4-display`) and `rn/f4-layout` (`53a9e9d`) into `rn/f4-tools`; kept the
+  good worker-3 pieces from the earlier `6580145` work and adapted them to the
+  new base (toast action dispatch, preview dock, layout lint).
+- Tools discoverability: Tools nav item, first-run Queue hint (dismissible),
+  real Tools card grid (Sequence Player, Converter entry point, Presets).
+  No Grade card: base has no Grade screen; `QUICK_GRADE_ENTRY_AVAILABLE = false`
+  reserves the entry point; `rn/grade-g0` untouched.
+- Sequence Player: native folder picker (`RN_TEST_FOLDER` / `RN_TEST_FILES`
+  in automation/test mode), frame pattern scan (`player/scan.rs`), real PNG
+  decode/step/play/pause/scrub, 16 ms repaint thread, clear Back to Queue.
+  Opens from Tools, Preview dock (frame click at that frame and Choose Frames
+  Folder), completion toast View Frames, History row, finished job row.
+- Toast actions filled in: Open Folder, View Frames (opens the rendered
+  sequence), Convert to video (routes to converter entry point and shows a
+  "not in this build" hint until `rn/f4-convert` lands). Same entry point from
+  Tools card, History Convert and job-row Convert.
+- Layout lint: added `tooltip` screen state (now 17 states) and rule-e checks
+  `e:tooltip-covers-control` and `e:menu-above-modal`; `context-menu` and
+  `tooltip` are both linted. Local headless reduced matrix, 102 runs + 4
+  too-small checks, 0 issues: `docs/evidence/f4-tools/layout-lint/`.
+- Evidence: GUI e2e PASSED (`docs/evidence/f4-tools/e2e/gui.log`), 12 visual
+  baselines refreshed (empty-queue, queued-jobs, job-editor, tools at
+  1100x700, 1280x800, 1920x1080), `gui-e2e.py --mode verify` printed
+  `VISUAL REGRESSION PASSED` (`docs/evidence/f4-tools/verify/gui.log`).
+- Fixed in the merge: picker thread now asks for one frame after a dialog
+  result, so the chosen frames folder loads without a mouse move.
+- Gates through `tools/quiet-run.sh`: `cargo fmt --all --check` exit 0,
+  `cargo clippy -j 4 --all-targets -- -D warnings` exit 0,
+  `cargo test -j 4 --workspace` exit 0 (37 test binaries, 281 tests ok,
+  0 failed), `tools/check-docs.sh` OK (31 files).
+- Tests: `f4_tools_test` 7 passed, `tools_tab_test` 3 passed,
+  `f4_display_test` 6 passed, `layout_lint` unit tests 8 passed.
+- Open: real desktop native folder picker UNVERIFIED (overrides in e2e);
+  Converter conversion is Worker 4's `rn/f4-convert`; Quick Grade is not in
+  this build; real-desktop layout remains UNVERIFIED.

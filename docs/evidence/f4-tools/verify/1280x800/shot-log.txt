@@ -1,0 +1,8 @@
+1798047843.191 window 4194305 appeared after 0.06s (candidates=['4194305'])
+1798047843.198 window 4194305 mapped (Map State: IsViewable) after 0.01s
+1798047846.192 shot empty-queue: captured on attempt 1
+1798047848.377 shot queued-jobs: captured on attempt 1
+1798047851.439 shot job-editor: captured on attempt 1
+1798047855.100 shot history: captured on attempt 1
+1798047858.187 shot tools: captured on attempt 1
+1798047861.110 shot settings: captured on attempt 1

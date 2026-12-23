@@ -5,8 +5,11 @@ Status on 2026-12-23 (worker 1, branch `rn/f4-layout` on top of
 out-of-memory kills. Two of the five workers finished (`rn/f4-menus`,
 `rn/f4-display`); their branches are merged into `rn/f4-integrate`. Worker 1
 (`rn/f4-layout`) now has pushed commits: the layout lint and the clipping
-fixes. `rn/f4-tools` and `rn/f4-convert` are still partial and **not** merged
-on purpose. You decide what to merge.
+fixes. Worker 3 (`rn/f4-tools`) now has pushed commits on top of
+`rn/f4-layout`: Tools discoverability, real Tools cards, Sequence Player
+folder loading, toast/History/job-row actions, tooltip and menu layout-lint
+coverage, refreshed baselines. `rn/f4-convert` is still partial and **not**
+merged on purpose. You decide what to merge.
 
 ## 1. What is fixed and proven on `rn/f4-integrate`
 
@@ -145,19 +148,21 @@ runner included). None of them was started again in this stage.
 
 | Branch | Last pushed commit | What the pushed commit holds | Not done / notes |
 | --- | --- | --- | --- |
-| `rn/f4-tools` | `6580145` | Tools card grid, Sequence Player loading from a folder, job-done action buttons, `f4_tools_test.rs`; docs edits. | Worktree also has modified `automation.rs`, `state.rs`, `ui/mod.rs`, docs. No layout-lint run, no e2e on `rn/f4-integrate`. |
+| `rn/f4-tools` | see [progress-log.md](progress-log.md) (branch head) | Merged `rn/f4-integrate` + `rn/f4-layout`, then added Tools discoverability, real Tools cards, Sequence Player folder loading/step/play, completion toast View Frames/Convert actions, History and job-row actions, Preview dock browse buttons, automation `sequence`/`history` state, layout-lint `tooltip` state and tooltip/menu rule-e checks, refreshed visual baselines, local e2e + verify + layout-lint evidence under `docs/evidence/f4-tools/`. | Converter is only an entry point with a hint toast (Worker 4's `rn/f4-convert` not merged). No Grade card (no Grade screen; `rn/grade-g0` untouched). Real desktop native dialog UNVERIFIED. |
 | `rn/f4-convert` | `c6d7bd2` | Real ffmpeg Format & Proxy Converter job kind (MP4/ProRes/WebM/proxy), progress/cancel, stitch-to-MP4 post-step, converter modal, `converter_ui_test.rs`. | Worktree has modified `converter_e2e.rs` and `docs/verification.md`. Conflicts likely with `rn/f4-tools` in `tools_view.rs` / `state.rs`. |
 
 ## 6. Still open in the product (not fixed in F4)
 
 - **Real-desktop layout and clipping:** fixed and lint-clean on Xvfb on
   `rn/f4-layout`; **UNVERIFIED** on the real desktop.
-- **Tools discoverability:** Tools page and grading entry point are hard to
-  find (grading is not in this build; `rn/grade-g0` was not touched).
-- **Sequence Player** folder loading and **Converter** are not in
-  `rn/f4-integrate` (only on the unmerged partial branches above). The
-  Sequence Player screen itself is in the base and is checked by the layout
-  lint.
+- **Tools discoverability:** fixed on `rn/f4-tools` (Tools nav item, first-run
+  Queue hint, real card grid). Grading is still not in this build (no Grade
+  screen; `rn/grade-g0` was not touched); `QUICK_GRADE_ENTRY_AVAILABLE = false`
+  reserves the entry point.
+- **Sequence Player** folder loading is on `rn/f4-tools` (real folder scan,
+  step, play/pause, scrub, Preview dock entry at the shown frame). **Converter**
+  is an entry point only on `rn/f4-tools`; the real ffmpeg job is Worker 4's
+  unmerged `rn/f4-convert` branch.
 - **Tooltip linger:** an icon tooltip can stay visible for a moment over the
   next page after navigating from the hovered control, because the pointer has
   not moved yet. Not a layout bug; not fixed.
@@ -167,9 +172,10 @@ runner included). None of them was started again in this stage.
 - **Shared base on origin now exists.** `rn/f4-base` (= `8d84fb5`) and
   `rn/f4-integrate` are on origin with the committed `tools/quiet-run.sh`.
 - **Layout-lint harness not available.** Now available on `rn/f4-layout`
-  (see section 2). Tooltip/popup clipping checks in `ui/tooltip.rs` /
-  `ui/context_menu.rs` unit tests and `tools/e2e/menus-e2e.py` (24/24 at
-  1280x800) are separate and are still not part of the layout lint.
+  (see section 2). On `rn/f4-tools` the popup/tooltip/menu checks are wired
+  into `--layout-lint`: `context-menu` and `tooltip` screen states plus rule-e
+  checks (tooltip never covers a control; context menu stays below modals).
+  `tools/e2e/menus-e2e.py` (24/24 at 1280x800) is still separate.
 - **Shared `CARGO_TARGET_DIR` races.** No longer an issue locally: one agent is
   running; CI was never affected.
 - **Row action buttons are painted `div()`** (select tick, Edit, remove, Basic

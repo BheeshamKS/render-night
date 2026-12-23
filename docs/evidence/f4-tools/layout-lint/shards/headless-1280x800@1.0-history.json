@@ -1,0 +1,30 @@
+{
+  "mode": "headless",
+  "matrix": "single",
+  "platform": "linux-x86_64",
+  "screens": [
+    "history"
+  ],
+  "sizes": [
+    [
+      1280.0,
+      800.0
+    ]
+  ],
+  "scales": [
+    1.0
+  ],
+  "runs": [
+    {
+      "screen": "history",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 169,
+      "issues": []
+    }
+  ],
+  "too_small": [],
+  "total_issues": 0,
+  "passed": true
+}

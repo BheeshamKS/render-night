@@ -2416,12 +2416,18 @@ impl AppState {
         self.picker_in_flight = true;
         let dialog = self.file_dialog.clone();
         let tx = self.picker_tx.clone();
+        let frame_sender = self.frame_sender.clone();
         let spawned = std::thread::Builder::new()
             .name(thread_name.to_string())
             .spawn(move || {
                 let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
                     .unwrap_or(cancelled);
                 let _ = tx.send(msg);
+                // The window has no input while the dialog is open, so ask for
+                // one frame to deliver the picker result now.
+                if let Some(FrameSender(s)) = frame_sender {
+                    let _ = s.send(|app| app.notify_all());
+                }
             });
         if spawned.is_err() {
             self.picker_in_flight = false;

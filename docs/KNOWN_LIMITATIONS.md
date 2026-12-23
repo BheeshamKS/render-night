@@ -1,23 +1,24 @@
 # Known limitations
 
-Current truth for `rn/f4-layout` (on top of `rn/f4-integrate`) on 2026-12-23.
+Current truth for `rn/f4-tools` (on top of `rn/f4-layout` and `rn/f4-integrate`) on 2026-12-23.
 Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
-## Layout lint and clipping fixes (on `rn/f4-layout`, not merged yet)
+## Layout lint and clipping fixes (from `rn/f4-layout`)
 
 The 0.1.0 manual-test clipping on the user's KDE desktop was reproduced on
 private Xvfb and documented with the root causes in [f4-repro.md](f4-repro.md).
 `rn/f4-layout` adds `render-night-gui --layout-lint` and fixes the bugs it
 found:
 
-- **Layout lint:** `--layout-lint` checks 16 screen states (queue empty, queue
+- **Layout lint:** `--layout-lint` checks 17 screen states (queue empty, queue
   with 3 jobs, job editor, render metrics, dock console, dock frame times,
   Settings, Settings + dock, Keyboard Shortcuts, History, Tools, context menu,
-  Sequence Player, modal, toast, selected + toast) over a size x scale matrix
+  tooltip, Sequence Player, modal, toast, selected + toast) over a size x scale matrix
   and below-minimum sizes. Rules: control overlap, child outside parent, text
   overflow/wrap/ellipsis, paint outside the window, floating layer stacking
-  (modal above page controls, toast over queue rows only and never the dock),
-  and the resize hint. Reports: [f4-layout README](evidence/f4-layout/README.md).
+  (modal above page controls, toast over queue rows only and never the dock,
+  tooltip never over a control, context menu below modals), and the resize
+  hint. Reports: [f4-layout README](evidence/f4-layout/README.md).
   The reduced matrix (3 sizes x 2 scales) runs in CI; the full matrix
   (5 sizes x 4 scales) runs nightly.
 - **Queue bulk bar / Job Settings overlap:** fixed. The bulk bar wraps to two
@@ -60,30 +61,21 @@ Limitations that remain:
   becomes very slow. The runner starts one process per screen; the real-window
   mode reuses one window on one state at a time.
 
-## Tools page discoverability and the grading page
+## Tools page, Sequence Player and Converter (on `rn/f4-tools`)
 
-The user could not find the Tools page or the grading page from the main
-screen. No Tools-grid or navigation change is in `rn/f4-integrate` or
-`rn/f4-layout` (worker 3's Tools grid is on the unmerged partial branch
-`rn/f4-tools`, commit `6580145`). Quick Grade / the grading page is not in this
-build; `rn/grade-g0` was not touched.
+Tools is now reachable from the main screen: Tools is a top-level nav item and
+a first-run Queue hint points to the Tools page. The Tools page has three real
+cards. See [f4-tools.md](f4-tools.md).
 
-## Sequence Player and Format & Proxy Converter
-
-Neither feature is complete in `rn/f4-integrate` or `rn/f4-layout`. The
-Sequence Player window exists in the base (opened from a finished preview
-frame) and is checked by the layout lint, but folder loading is only on the
-unmerged branch. The Converter does not exist on these branches.
-
-| Tool | Why it is not complete here | Where partial work is |
+| Tool | State on this branch | What remains |
 | --- | --- | --- |
-| Sequence Player | Folder scan and loading are not on this branch; the player window opens from the Preview dock at a decoded frame. | Unmerged branch `rn/f4-tools` (`6580145`): folder scan + player loading, new e2e not run on the integration branch. |
-| Format & Proxy Converter | No ffmpeg job kind on this branch. | Unmerged branch `rn/f4-convert` (`c6d7bd2`): real ffmpeg convert job kind, progress/cancel, stitch-to-MP4 post-step, converter modal. |
-| Render Presets Manager | **Kept.** Real: create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
+| Sequence Player | **Real.** Native folder picker loads a frame folder; prefix/digit-width/suffix pattern detection; decode pool, ring buffer, RAM cache; step, play/pause, scrub timeline, HUD, Fit/100%. Opens from Tools, Preview dock (frame click at that frame, and Choose Frames Folder), completion toast View Frames, History row, finished job row. | Real desktop native dialog is UNVERIFIED (e2e uses `RN_TEST_FOLDER` / `RN_TEST_FILES`). |
+| Format & Proxy Converter | **Entry point only.** Tools card, toast Convert to video, History and job-row Convert all call `open_converter_for_folder` and store `converter_request`; a toast says conversion is not in this build yet. | Worker 4's `rn/f4-convert` branch is not merged. It holds the ffmpeg job kind, progress/cancel, stitch-to-MP4 and converter modal. |
+| Render Presets Manager | **Real.** Create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
 
-The two unmerged branches are listed with their open files in
-[needs-user.md](needs-user.md) section 5; the user decides whether to finish
-and merge them.
+Quick Grade / the grading page is **not in this build** because base has no
+Grade screen. `tools_view::QUICK_GRADE_ENTRY_AVAILABLE = false` reserves the
+entry point; no Grade card or action is shown. `rn/grade-g0` was not touched.
 
 ## Output path previews
 
@@ -112,9 +104,10 @@ reachable dropdown popups at 1100x700, 1280x800 and 1920x1080.
   labelled buttons and kit `<select>` / checkbox widgets have none.
 - The context menu and tooltip overlays used to be covered by page kit controls
   in the same way the modal was; the vendored BUI patch fixes that for kit
-  controls under a floating layer. The context-menu and tooltip states are also
-  covered by layout-lint screen states (`context-menu`, and the tooltip unit
-  tests).
+  controls under a floating layer. On `rn/f4-tools` both overlays are covered by
+  layout-lint screen states (`context-menu`, `tooltip`) and by two rule-e
+  checks: the tooltip must not cover any interactive control, and the context
+  menu must paint below modals.
 
 ## Resolved from the 0.1.0 manual test (2026-12-22)
 
@@ -129,4 +122,4 @@ Ground truth screenshots:
 | Preview dock showed a placeholder instead of the frame | **Fixed** on `rn/f4-display`, merged. The dock shows the last finished frame (PNG/JPEG/WebP/BMP/TGA/TIFF natively, EXR tone-mapped and labelled); video shows a waiting text then an ffmpeg thumbnail after completion. No live sample buffer during a render; the image updates when a frame finishes. | [PNG](evidence/f4-display/mock/preview-png.png), [EXR](evidence/f4-display/mock/preview-exr.png), [real Blender frame](evidence/f4-display/mock/real/real-blender-preview.png), [README](evidence/f4-display/README.md) |
 | Right-click context menu unreachable in BUI (BUG-11) | **Fixed** on `rn/f4-menus`, merged. | [evidence/f4-menus](evidence/f4-menus/README.md) |
 | Heavy UI clipping and overlapping on Linux | **Fixed on `rn/f4-layout`**, lint-clean on Xvfb; real desktop UNVERIFIED. | [f4-layout README](evidence/f4-layout/README.md), [f4-repro.md](f4-repro.md) |
-| Tools page / grading page hard to find | **Open** (see above). | [needs-user.md](needs-user.md) |
+| Tools page / grading page hard to find | **Tools fixed** on `rn/f4-tools` (nav item, Queue hint, real card grid); grading is not in this build (no Grade screen, `rn/grade-g0` untouched). | [f4-tools.md](f4-tools.md), [Tools hint](evidence/f4-tools/e2e/01-empty.png), [Tools cards](evidence/f4-tools/e2e/01b-tools-cards.png) |

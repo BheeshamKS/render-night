@@ -46,22 +46,22 @@
     {
       "name": "Tools Sequence Player card loads real PNG folder",
       "ok": true,
-      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "frames folder and pattern detected",
       "ok": true,
-      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "Sequence Player steps to frame 2",
       "ok": true,
-      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'frame': 2, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 2, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "Sequence Player steps back to frame 1",
       "ok": true,
-      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "Sequence Player plays through frames",
@@ -71,7 +71,7 @@
     {
       "name": "Sequence Player pauses",
       "ok": true,
-      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'frame': 7, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 2, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "Sequence Player closes back to the app",
@@ -81,7 +81,7 @@
     {
       "name": "Preview dock opens Sequence Player",
       "ok": true,
-      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "job added over socket",
@@ -121,22 +121,22 @@
     {
       "name": "toast View Frames opens the rendered sequence",
       "ok": true,
-      "detail": "{'cached': 49, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'frame': 1, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 50, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'fps': 24.0, 'frame': 250, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "finished job is in History",
       "ok": true,
-      "detail": "[{'file_name': 'eevee-basic.blend', 'id': '18f3ad8353d5290a', 'output_path': '//render/', 'result': 'Completed'}, {'file_name': 'eevee-basic.blend', 'id': '18f3ad522a272246', 'output_path': '//render/', 'result': 'Completed'}]"
+      "detail": "[{'file_name': 'eevee-basic.blend', 'id': '18f3f2e289d25df2', 'output_path': '//render/', 'result': 'Completed'}]"
     },
     {
       "name": "History row shows Open Folder / View Frames / Convert",
       "ok": true,
-      "detail": "{'btn-history-open-folder-18f3ad8353d5290a': True, 'btn-history-view-frames-18f3ad8353d5290a': True, 'btn-history-convert-18f3ad8353d5290a': True}"
+      "detail": "{'btn-history-open-folder-18f3f2e289d25df2': True, 'btn-history-view-frames-18f3f2e289d25df2': True, 'btn-history-convert-18f3f2e289d25df2': True}"
     },
     {
       "name": "History View Frames opens Sequence Player",
       "ok": true,
-      "detail": "{'cached': 49, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'frame': 1, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 49, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'fps': 24.0, 'frame': 1, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "finished job row shows Folder / Frames / Convert",
@@ -146,7 +146,7 @@
     {
       "name": "job row Frames opens Sequence Player",
       "ok": true,
-      "detail": "{'cached': 49, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'frame': 1, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
+      "detail": "{'cached': 49, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'fps': 24.0, 'frame': 1, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
     },
     {
       "name": "queue restarts after completion",
