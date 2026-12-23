@@ -237,210 +237,203 @@ fn convert_job(id: &str, cfg: ConvertJobConfig) -> Job {
     .expect("convert job fixture")
 }
 
-#[tokio::test]
-async fn engine_runs_convert_job_with_progress_history_and_persisted_state() {
+#[test]
+fn engine_runs_convert_job_with_progress_history_and_persisted_state() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    if !ffmpeg_available() {
-        eprintln!(
-            "SKIP: ffmpeg missing; install with: {}",
-            ffmpeg_install_command()
-        );
-        return;
-    }
-    let temp = tempfile::tempdir().unwrap();
-    let input = temp.path().join("seq");
-    write_ppm_frames(&input, 8, 32, 32);
-    let app_dir = temp.path().join("app");
-    let out = temp.path().join("out").join("video.mp4");
-    let cfg = ConvertJobConfig {
-        input_dir: input.to_string_lossy().to_string(),
-        input_pattern: "frame_%04d.ppm".to_string(),
-        start_number: 1,
-        frame_count: 8,
-        fps: 24.0,
-        preset: ConvertPreset::Mp4H264,
-        quality: 23,
-        output_path: out.to_string_lossy().to_string(),
-    };
-    let job = convert_job("convert-1", cfg);
-
-    let (engine, handle) = QueueEngine::new(QueueEngineOptions {
-        app_data_dir: app_dir.clone(),
-        runtime_dir: temp.path().join("runtime"),
-        logs_dir: temp.path().join("logs"),
-        runner_script: runner_script(),
-        blender_executable: vec!["false".to_string()],
-    });
-    let _keep = engine;
-    let mut events = handle.subscribe();
-    handle
-        .update_state(QueueState {
-            version: 1,
-            jobs: vec![job],
-            settings: QueueSettings::default(),
-        })
-        .await
-        .unwrap();
-    handle.start().await.unwrap();
-
-    let deadline = tokio::time::Instant::now() + tokio::time::Duration::from_secs(60);
-    let mut saw_progress = false;
-    let mut final_status;
-    loop {
-        while let Ok(ev) = events.try_recv() {
-            if matches!(ev, rn_core::queue::QueueEvent::JobProgress { .. }) {
-                saw_progress = true;
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            if !ffmpeg_available() {
+                eprintln!(
+                    "SKIP: ffmpeg missing; install with: {}",
+                    ffmpeg_install_command()
+                );
+                return;
             }
-        }
-        let st = handle.get_state().await.unwrap();
-        final_status = st.jobs[0].status;
-        if matches!(
-            final_status,
-            JobStatus::Done | JobStatus::Failed | JobStatus::Canceled
-        ) {
-            break;
-        }
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "convert job did not finish in time (status {:?})",
-            final_status
-        );
-        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
-    }
-    assert_eq!(final_status, JobStatus::Done);
-    assert!(
-        saw_progress,
-        "engine must emit JobProgress for a converter job"
-    );
-    assert!(out.exists(), "converted video must exist");
-    let (frames, fps, _) = ffprobe_video(&out);
-    assert_eq!(frames, 8);
-    assert!((fps - 24.0).abs() < 0.05);
+            let temp = tempfile::tempdir().unwrap();
+            let input = temp.path().join("seq");
+            write_ppm_frames(&input, 8, 32, 32);
+            let app_dir = temp.path().join("app");
+            let out = temp.path().join("out").join("video.mp4");
+            let cfg = ConvertJobConfig {
+                input_dir: input.to_string_lossy().to_string(),
+                input_pattern: "frame_%04d.ppm".to_string(),
+                start_number: 1,
+                frame_count: 8,
+                fps: 24.0,
+                preset: ConvertPreset::Mp4H264,
+                quality: 23,
+                output_path: out.to_string_lossy().to_string(),
+            };
+            let job = convert_job("convert-1", cfg);
 
-    // History entry written and persisted.
-    let entries = rn_core::history::HistoryStore::new(&app_dir)
-        .get_entries()
-        .unwrap();
-    assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].engine, "convert:mp4_h264");
-    assert_eq!(entries[0].frame_count, 8);
-    assert_eq!(
-        entries[0].result,
-        rn_core::schemas::history::HistoryResult::Completed
-    );
-    assert!(entries[0].output_path.ends_with("video.mp4"));
+            let (engine, handle) = QueueEngine::new(QueueEngineOptions {
+                app_data_dir: app_dir.clone(),
+                runtime_dir: temp.path().join("runtime"),
+                logs_dir: temp.path().join("logs"),
+                runner_script: runner_script(),
+                blender_executable: vec!["false".to_string()],
+            });
+            let _keep = engine;
+            let mut events = handle.subscribe();
+            handle
+                .update_state(QueueState {
+                    version: 1,
+                    jobs: vec![job],
+                    settings: QueueSettings::default(),
+                })
+                .await
+                .unwrap();
+            handle.start().await.unwrap();
 
-    // Queue state persisted with kind=convert and status=done.
-    let saved = std::fs::read_to_string(app_dir.join("queue-state.json")).unwrap();
-    let value: serde_json::Value = serde_json::from_str(&saved).unwrap();
-    assert_eq!(value["jobs"][0]["kind"], "convert");
-    assert_eq!(value["jobs"][0]["status"], "done");
-    assert_eq!(value["jobs"][0]["convert"]["preset"], "mp4_h264");
+            let deadline = tokio::time::Instant::now() + tokio::time::Duration::from_secs(60);
+            let mut saw_progress = false;
+            let mut final_status;
+            loop {
+                while let Ok(ev) = events.try_recv() {
+                    if matches!(ev, rn_core::queue::QueueEvent::JobProgress { .. }) {
+                        saw_progress = true;
+                    }
+                }
+                let st = handle.get_state().await.unwrap();
+                final_status = st.jobs[0].status;
+                if matches!(
+                    final_status,
+                    JobStatus::Done | JobStatus::Failed | JobStatus::Canceled
+                ) {
+                    break;
+                }
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "convert job did not finish in time (status {:?})",
+                    final_status
+                );
+                tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+            }
+            assert_eq!(final_status, JobStatus::Done);
+            assert!(
+                saw_progress,
+                "engine must emit JobProgress for a converter job"
+            );
+            assert!(out.exists(), "converted video must exist");
+            let (frames, fps, _) = ffprobe_video(&out);
+            assert_eq!(frames, 8);
+            assert!((fps - 24.0).abs() < 0.05);
+
+            // History entry written and persisted.
+            let entries = rn_core::history::HistoryStore::new(&app_dir)
+                .get_entries()
+                .unwrap();
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].engine, "convert:mp4_h264");
+            assert_eq!(entries[0].frame_count, 8);
+            assert_eq!(
+                entries[0].result,
+                rn_core::schemas::history::HistoryResult::Completed
+            );
+            assert!(entries[0].output_path.ends_with("video.mp4"));
+
+            // Queue state persisted with kind=convert and status=done.
+            let saved = std::fs::read_to_string(app_dir.join("queue-state.json")).unwrap();
+            let value: serde_json::Value = serde_json::from_str(&saved).unwrap();
+            assert_eq!(value["jobs"][0]["kind"], "convert");
+            assert_eq!(value["jobs"][0]["status"], "done");
+            assert_eq!(value["jobs"][0]["convert"]["preset"], "mp4_h264");
+        });
 }
 
-#[tokio::test]
-async fn blender_job_with_stitch_to_mp4_produces_a_probed_mp4() {
+#[test]
+fn blender_job_with_stitch_to_mp4_produces_a_probed_mp4() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    if !ffmpeg_available() || !binary_available(&ffprobe_bin()) {
-        eprintln!(
-            "SKIP: ffmpeg missing; install with: {}",
-            ffmpeg_install_command()
-        );
-        return;
-    }
-    let mock = mock_blender_bin();
-    if !mock.exists() {
-        eprintln!(
-            "SKIP: rn-mock-blender binary is not built at {}",
-            mock.display()
-        );
-        return;
-    }
-    let temp = tempfile::tempdir().unwrap();
-    let out_dir = temp.path().join("renders");
-    let blend = temp.path().join("scene.blend");
-    std::fs::create_dir_all(&out_dir).unwrap();
-    std::fs::write(&blend, b"BLENDER_v402").unwrap();
-    let app_dir = temp.path().join("app");
-
-    let job: Job = serde_json::from_value(serde_json::json!({
-        "id": "job-stitch",
-        "blendPath": blend.to_string_lossy(),
-        "name": "scene.blend",
-        "status": "pending",
-        "range": {"start": 1, "end": 2, "step": 1},
-        "outputDir": out_dir.to_string_lossy(),
-        "outputPattern": "frame_####.png",
-        "createdAt": 0,
-        "stitchToMp4": true
-    }))
-    .expect("blender job fixture");
-    assert!(job.stitch_to_mp4);
-
-    let (engine, handle) = QueueEngine::new(QueueEngineOptions {
-        app_data_dir: app_dir.clone(),
-        runtime_dir: temp.path().join("runtime"),
-        logs_dir: temp.path().join("logs"),
-        runner_script: runner_script(),
-        blender_executable: vec![mock.to_string_lossy().to_string()],
-    });
-    let _keep = engine;
-    let mut events = handle.subscribe();
-    handle
-        .update_state(QueueState {
-            version: 1,
-            jobs: vec![job],
-            settings: QueueSettings::default(),
-        })
-        .await
-        .unwrap();
-    handle.start().await.unwrap();
-
-    let deadline = tokio::time::Instant::now() + tokio::time::Duration::from_secs(90);
-    loop {
-        let st = handle.get_state().await.unwrap();
-        let status = st.jobs[0].status;
-        if matches!(
-            status,
-            JobStatus::Done | JobStatus::Failed | JobStatus::Canceled
-        ) {
-            assert_eq!(status, JobStatus::Done);
-            break;
-        }
-        while let Ok(ev) = events.try_recv() {
-            if let rn_core::queue::QueueEvent::LogLine { line, .. } = ev {
-                eprintln!("ENGINE LOG: {line}");
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            if !ffmpeg_available() || !binary_available(&ffprobe_bin()) {
+                eprintln!(
+                    "SKIP: ffmpeg missing; install with: {}",
+                    ffmpeg_install_command()
+                );
+                return;
             }
-        }
-        assert!(
-            tokio::time::Instant::now() < deadline,
-            "render + stitch did not finish in time (status {:?})",
-            status
-        );
-        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
-    }
-    while let Ok(ev) = events.try_recv() {
-        if let rn_core::queue::QueueEvent::LogLine { line, .. } = ev {
-            eprintln!("ENGINE LOG: {line}");
-        }
-    }
-    eprintln!(
-        "OUT DIR: {:?}",
-        std::fs::read_dir(&out_dir).map(|r| r
-            .flatten()
-            .map(|e| (e.file_name(), e.metadata().map(|m| m.len()).unwrap_or(0)))
-            .collect::<Vec<_>>())
-    );
+            let mock = mock_blender_bin();
+            if !mock.exists() {
+                eprintln!(
+                    "SKIP: rn-mock-blender binary is not built at {}",
+                    mock.display()
+                );
+                return;
+            }
+            let temp = tempfile::tempdir().unwrap();
+            let out_dir = temp.path().join("renders");
+            let blend = temp.path().join("scene.blend");
+            std::fs::create_dir_all(&out_dir).unwrap();
+            std::fs::write(&blend, b"BLENDER_v402").unwrap();
+            let app_dir = temp.path().join("app");
 
-    let mp4 = out_dir.join("scene.mp4");
-    assert!(
-        mp4.exists(),
-        "stitched video must exist at {}",
-        mp4.display()
-    );
-    let (frames, fps, _) = ffprobe_video(&mp4);
-    assert_eq!(frames, 2, "stitched frames");
-    assert!((fps - 24.0).abs() < 0.05, "stitched fps {fps}");
+            let job: Job = serde_json::from_value(serde_json::json!({
+                "id": "job-stitch",
+                "blendPath": blend.to_string_lossy(),
+                "name": "scene.blend",
+                "status": "pending",
+                "range": {"start": 1, "end": 2, "step": 1},
+                "outputDir": out_dir.to_string_lossy(),
+                "outputPattern": "frame_####.png",
+                "createdAt": 0,
+                "stitchToMp4": true
+            }))
+            .expect("blender job fixture");
+            assert!(job.stitch_to_mp4);
+
+            let (engine, handle) = QueueEngine::new(QueueEngineOptions {
+                app_data_dir: app_dir.clone(),
+                runtime_dir: temp.path().join("runtime"),
+                logs_dir: temp.path().join("logs"),
+                runner_script: runner_script(),
+                blender_executable: vec![mock.to_string_lossy().to_string()],
+            });
+            let _keep = engine;
+            handle
+                .update_state(QueueState {
+                    version: 1,
+                    jobs: vec![job],
+                    settings: QueueSettings::default(),
+                })
+                .await
+                .unwrap();
+            handle.start().await.unwrap();
+
+            let deadline = tokio::time::Instant::now() + tokio::time::Duration::from_secs(90);
+            loop {
+                let st = handle.get_state().await.unwrap();
+                let status = st.jobs[0].status;
+                if matches!(
+                    status,
+                    JobStatus::Done | JobStatus::Failed | JobStatus::Canceled
+                ) {
+                    assert_eq!(status, JobStatus::Done);
+                    break;
+                }
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "render + stitch did not finish in time (status {:?})",
+                    status
+                );
+                tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+            }
+            let mp4 = out_dir.join("scene.mp4");
+            assert!(
+                mp4.exists(),
+                "stitched video must exist at {}",
+                mp4.display()
+            );
+            let (frames, fps, _) = ffprobe_video(&mp4);
+            assert_eq!(frames, 2, "stitched frames");
+            assert!((fps - 24.0).abs() < 0.05, "stitched fps {fps}");
+        });
 }
 
 #[test]

@@ -27,6 +27,15 @@ fn write_ppm_frames(dir: &Path, count: u32) {
 #[test]
 fn converter_form_adds_a_persisted_convert_job() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if !rn_core::convert::ffmpeg_available() {
+        // CI runners without ffmpeg: the converter e2e tests cover the real
+        // ffmpeg path on machines that have it.
+        eprintln!(
+            "SKIP: ffmpeg missing; install with: {}",
+            rn_core::convert::ffmpeg_install_command()
+        );
+        return;
+    }
     let temp = tempfile::tempdir().unwrap();
     let input = temp.path().join("frames");
     let out = temp.path().join("out");
