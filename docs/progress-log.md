@@ -222,3 +222,4 @@
   without heavy builds passed. Not a product regression.
 - Docs updated: `docs/needs-user.md`, `docs/verification.md`,
   `docs/KNOWN_LIMITATIONS.md`, this log.
+- CI for head `31eee1c` (run [51422451044](https://github.com/BheeshamKS/render-night/actions/runs/51422451044)): attempt 1 failed only on `GUI E2E + Visual Regression`. The app started and the automation socket listened, but `xdotool search --sync --onlyvisible --name '^Render Night$'` timed out after 25 s on the first launch; the artifact had only the startup trace. `gh run rerun --failed` (attempt 2) passed GUI E2E + Visual Regression, Packaged GUI E2E and Build Application (ubuntu, windows, macOS): **all jobs success**. The cause of the missed first window on that runner was not reproduced locally; it is logged as a CI flake, not a product regression.
