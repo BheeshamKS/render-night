@@ -2,7 +2,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use super::convert::ConvertJobConfig;
 use super::override_schema::{CrashPolicy, OverrideMap};
 pub use crate::ranges::{FrameRangeConfig, SimpleRange};
 
@@ -34,23 +33,10 @@ fn default_attempt_count() -> u32 {
     1
 }
 
-/// Which engine runs a queue job. Blender jobs launch the runner; converter
-/// jobs run ffmpeg through `rn_core::convert`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum JobKind {
-    #[default]
-    Blender,
-    Convert,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
     pub id: String,
-    /// Defaults to Blender so old saved queues still load.
-    #[serde(default)]
-    pub kind: JobKind,
     pub blend_path: String,
     pub name: String,
     pub status: JobStatus,
@@ -102,13 +88,6 @@ pub struct Job {
     pub ignored_warning_ids: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub missing_path_remaps: Option<HashMap<String, String>>,
-    /// Optional post-step for Blender image-sequence jobs: stitch the frames
-    /// into an H.264 MP4 when the render finishes. Off by default.
-    #[serde(default)]
-    pub stitch_to_mp4: bool,
-    /// Converter settings. Present only when `kind == Convert`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub convert: Option<ConvertJobConfig>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]

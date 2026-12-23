@@ -199,7 +199,6 @@ impl QueuePersistence {
 
         Ok(Job {
             id,
-            kind: crate::schemas::queue_state::JobKind::Blender,
             blend_path,
             name,
             status,
@@ -228,8 +227,6 @@ impl QueuePersistence {
             ignored_warning_codes: None,
             ignored_warning_ids: None,
             missing_path_remaps: None,
-            stitch_to_mp4: false,
-            convert: None,
         })
     }
 }

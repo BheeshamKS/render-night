@@ -3,7 +3,6 @@
 
 pub mod bulk_bar;
 pub mod context_menu;
-pub mod converter;
 pub mod history_view;
 pub mod job_editor;
 pub mod job_row;
@@ -19,11 +18,14 @@ pub mod theme;
 pub mod toasts;
 pub mod toolbar;
 pub mod tools_view;
+pub mod tooltip;
 
+use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::window::{Context, Render, Window};
 use blenderui::{ParentElement, Styled};
 
+use crate::layout_lint::{MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH};
 use crate::state::{AppState, NavItem};
 use context_menu::render_context_menu;
 use history_view::render_history_view;
@@ -36,6 +38,7 @@ use settings_view::render_settings_view;
 use toasts::render_toasts;
 use toolbar::render_toolbar;
 use tools_view::render_tools_view;
+use tooltip::render_tooltip;
 
 /// Root desktop application view
 pub struct AppView {
@@ -48,18 +51,120 @@ impl AppView {
     }
 }
 
+fn dispatch_key(
+    view: &mut AppView,
+    event: &blenderui::events::KeyDownEvent,
+    cx: &mut Context<AppView>,
+) {
+    let ks = &event.keystroke;
+    crate::trace_event!(
+        "INPUT",
+        "key down key='{}' char={:?} ctrl={} shift={} alt={}",
+        ks.key,
+        ks.key_char,
+        ks.modifiers.control,
+        ks.modifiers.shift,
+        ks.modifiers.alt
+    );
+    let key = match ks.key.as_str() {
+        "Return" => "Enter".to_string(),
+        "BackSpace" => "Backspace".to_string(),
+        "Escape" | "Delete" | "Tab" => ks.key.clone(),
+        _ => ks.key_char.clone().unwrap_or_else(|| ks.key.clone()),
+    };
+    view.state.handle_key_event(
+        &key,
+        ks.modifiers.control,
+        ks.modifiers.shift,
+        ks.modifiers.alt,
+    );
+    cx.notify();
+}
+
 impl Render for AppView {
     fn render(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
         crate::watchdog::record_ui_tick();
+        if tooltip::tooltip_delay_pending(&self.state) {
+            window.request_animation_frame();
+        }
+        self.state.prune_toasts();
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
+        self.state.poll_preview_decode();
+        let vp = window.viewport_size();
+        let (vw, vh) = (vp.width.0, vp.height.0);
+
+        // Below the minimum usable size, show only a resize hint. Never draw
+        // the normal layout where panels would overlap and clip.
+        if vw + 0.5 < MIN_WINDOW_WIDTH || vh + 0.5 < MIN_WINDOW_HEIGHT {
+            return html()
+                .styled()
+                .child(
+                    head()
+                        .child(title().child("Render Night"))
+                        .child(style().child(
+                            "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #181818; overflow: hidden; }",
+                        )),
+                )
+                .child(
+                    body()
+                        .id("app-root")
+                        .styled()
+                        .w_full()
+                        .h_full()
+                        .bg(theme::BG_WINDOW)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .id("layer-resize-hint")
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap(px(8.0))
+                                .p(px(24.0))
+                                .text_center()
+                                .bg(theme::BG_PANEL)
+                                .rounded_md()
+                                .border_1()
+                                .border_color(theme::BORDER)
+                                .child(
+                                    span()
+                                        .text_base()
+                                        .font_bold()
+                                        .text_color(theme::TEXT_PRIMARY)
+                                        .child("Window is too small"),
+                                )
+                                .child(
+                                    span()
+                                        .text_xs()
+                                        .text_color(theme::TEXT_SECONDARY)
+                                        .child(format!(
+                                            "Resize the window to at least {:.0} x {:.0} (now {:.0} x {:.0}).",
+                                            MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT, vw, vh
+                                        )),
+                                ),
+                        ),
+                );
+        }
+
+        let viewport_w = vw;
         html()
             .styled()
+            // Every key event bubbles to the html root when a hovered or
+            // focused element exists, and the root itself is the target when
+            // none does. One listener here covers all cases exactly once.
+            .on_key_down(cx.listener(|this, event: &blenderui::events::KeyDownEvent, _w, cx| {
+                dispatch_key(this, event, cx);
+            }))
             .child(
                 head()
                     .child(title().child("Render Night"))
@@ -69,6 +174,7 @@ impl Render for AppView {
             )
             .child(
                 body()
+                    .id("app-root")
                     .styled()
                     .w_full()
                     .h_full()
@@ -77,6 +183,25 @@ impl Render for AppView {
                     .flex_col()
                     .overflow_hidden()
                     .relative()
+                    .on_key_down(cx.listener(
+                        |this, e: &blenderui::events::KeyDownEvent, window, cx| {
+                            if e.keystroke.key == "Escape" && this.state.context_menu.is_some() {
+                                this.state.close_context_menu();
+                                window.refresh();
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    // A left click anywhere dismisses the context menu. Right
+                    // clicks never produce a click event, and a click on a
+                    // menu item runs its own handler first (it also closes).
+                    .on_click(cx.listener(|this, _e, window, cx| {
+                        if this.state.context_menu.is_some() {
+                            this.state.close_context_menu();
+                            window.refresh();
+                            cx.notify();
+                        }
+                    }))
                     // Top Toolbar
                     .child(render_toolbar(&self.state, cx))
                     // Center Work Area (Nav Rail + Queue / History / Tools / Settings OR Sequence Player)
@@ -84,15 +209,19 @@ impl Render for AppView {
                         if let Some(ref player) = self.state.sequence_player {
                             div()
                                 .flex_1()
+                                .min_h(px(0.0))
+                                .min_w(px(0.0))
                                 .w_full()
-                                .h_full()
+                                .overflow_hidden()
                                 .child(render_sequence_player_view(player))
                         } else {
-                            div()
+                            div().flex_1().min_h(px(0.0))
                         }
                     } else {
                         div()
                             .flex_1()
+                            .min_h(px(0.0))
+                            .min_w(px(0.0))
                             .w_full()
                             .flex()
                             .flex_row()
@@ -108,11 +237,13 @@ impl Render for AppView {
                     // Bottom Slim Monitor Bar or Full Dock
                     .child(render_monitor_dock(&self.state, cx))
                     // Floating Context Menu (if any)
-                    .child(render_context_menu(&self.state))
+                    .child(render_context_menu(&self.state, cx.weak_entity()))
                     // Floating Toasts with Undo (if any)
-                    .child(render_toasts(&self.state))
+                    .child(render_toasts(&self.state, cx, viewport_w, vh))
                     // Top-Level Modal Dialogs (if any)
-                    .child(render_modal_overlay(&self.state, cx)),
+                    .child(render_modal_overlay(&self.state, cx))
+                    // Icon tooltip layer, above popups and modals, inside window bounds
+                    .child(render_tooltip(&self.state, window)),
             )
     }
 }

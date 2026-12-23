@@ -1,9 +1,5 @@
 // Render Night - Creative & Production Tools View
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// The card grid is driven by `crate::tool_kinds::TOOL_SPECS` so the grid and
-// the handlers never drift apart. Worker 3's grid only needs to map over
-// `TOOL_SPECS` and call `state.open_tool(spec.kind)`.
 
 use blenderui::components::*;
 use blenderui::geometry::px;
@@ -13,7 +9,6 @@ use blenderui::{ParentElement, Styled};
 
 use super::theme;
 use crate::state::AppState;
-use crate::tool_kinds::{ToolKind, TOOL_SPECS};
 use crate::AppView;
 
 pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
@@ -21,6 +16,8 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
     div()
         .styled()
         .flex_1()
+        .min_w(px(0.0))
+        .min_h(px(0.0))
         .h_full()
         .p(px(24.0))
         .flex()
@@ -53,41 +50,36 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .flex()
                 .flex_col()
                 .gap(px(16.0))
-                .children(TOOL_SPECS.iter().map(|spec| {
-                    let description = match spec.kind {
-                        ToolKind::Presets => format!(
-                            "{} {preset_count} preset(s) available.",
-                            spec.description
+                // Render Presets Manager: a real modal with real presets.
+                .child(
+                    render_tool_card(
+                        "PROFILES",
+                        theme::ACCENT_GREEN,
+                        "Render Presets Manager",
+                        &format!(
+                            "Create, export and import reusable override profiles across scenes, and copy overrides between jobs with engine compatibility checks. {preset_count} preset(s) available."
                         ),
-                        ToolKind::Converter => spec.description.to_string(),
-                    };
-                    let badge_color = match spec.kind {
-                        ToolKind::Converter => theme::ACCENT_BLUE,
-                        ToolKind::Presets => theme::ACCENT_GREEN,
-                    };
-                    let kind = spec.kind;
-                    render_tool_card(spec.badge, badge_color, spec.title, &description).child(
+                    )
+                    .child(
                         Button()
-                            .id(spec.button_id)
-                            .child(spec.button_label)
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .id("btn-open-presets")
+                            .child("Manage Presets")
+                            .on_click(cx.listener(|this, _, _, cx| {
                                 crate::trace_event!(
                                     "UI_EVENT",
-                                    "click -> node: {} -> handler: open_tool({:?}) [HANDLED]",
-                                    spec.button_id,
-                                    kind
+                                    "click -> node: btn-open-presets -> handler: open_presets_manager [HANDLED]"
                                 );
-                                this.state.open_tool(kind);
+                                this.state.open_presets_manager();
                                 cx.notify();
                             })),
-                    )
-                })),
+                    ),
+                ),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(theme::TEXT_MUTED)
-                .child("Not in this build: Sequence Player. See docs/KNOWN_LIMITATIONS.md."),
+                .child("Not in this build: Sequence Player and Format/Proxy Converter. See docs/KNOWN_LIMITATIONS.md."),
         )
 }
 
@@ -107,19 +99,22 @@ fn render_tool_card(
         .p(px(18.0))
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
-        .gap(px(24.0))
+        .gap(px(16.0))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(6.0))
                 .flex_1()
+                .min_w(px(220.0))
                 .child(
                     div()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
                         .child(
@@ -146,6 +141,7 @@ fn render_tool_card(
                         .text_xs()
                         .text_color(theme::TEXT_SECONDARY)
                         .max_w(px(680.0))
+                        .min_w(px(0.0))
                         .child(description.to_string()),
                 ),
         )

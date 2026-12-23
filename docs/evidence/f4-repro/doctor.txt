@@ -1,0 +1,67 @@
+== Render Night disk guard ==
+target dir:     /mnt/SSD_Storage/Coding/Render-Night/target = 8.3 GB
+  484K	/mnt/SSD_Storage/Coding/Render-Night/target/bench_scratch_frames
+  7.4M	/mnt/SSD_Storage/Coding/Render-Night/target/arch
+  17M	/mnt/SSD_Storage/Coding/Render-Night/target/debian
+  20M	/mnt/SSD_Storage/Coding/Render-Night/target/doc
+  32M	/mnt/SSD_Storage/Coding/Render-Night/target/e2e
+  37M	/mnt/SSD_Storage/Coding/Render-Night/target/appimage
+  48M	/mnt/SSD_Storage/Coding/Render-Night/target/draft-release-assets
+  852M	/mnt/SSD_Storage/Coding/Render-Night/target/arch-build
+  2.0G	/mnt/SSD_Storage/Coding/Render-Night/target/release
+  5.4G	/mnt/SSD_Storage/Coding/Render-Night/target/debug
+cargo registry: 1.6 GB
+free space:     51 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+# Render Night Diagnostic Report (v0.1.0)
+
+*Generated: 2026-12-22T19:51:01.549434998+00:00*
+
+- Session: **X11**
+
+## 1. Blender Installations
+- **Blender 5.3.1** (Default): `/usr/bin/blender` [Version: 5.3.1, Source: System]
+
+## 2. Bundled Python Scripts
+- Extracted Scripts Directory: `/tmp/rn-quiet.v9TYgB/home/.local/share/render-night/0.1.0/scripts`
+- `inspect_blend.py`: Extracted = ✗ No, Hash Match = ✗ No
+- `render_runner.py`: Extracted = ✗ No, Hash Match = ✗ No
+
+## 3. File Picker Subsystem
+- Active Primary Tier: **Native File Dialog (rfd / xdg-desktop-portal)**
+- Native Portal (rfd / xdg-desktop-portal): ✓ Available
+- Zenity CLI Picker: ✓ Available
+- Kdialog CLI Picker: ✓ Available
+- Built-in In-App BUI Browser: ✓ Ready (Built-in)
+
+## 4. Audio Subsystem
+- Audio Backend: ALSA via rodio/cpal
+- Audio Device Output: ✓ Available (default)
+- Todung Chime Synthesizer: ✓ Ready (52920 PCM samples ready)
+
+## 5. GPU & Compute Device
+- GPU: **Quadro M5000M** via nvidia-smi
+- VRAM: Used: 4680 MB / Total: 8192 MB
+
+## 6. Output Storage & Filesystem
+- Path: `/mnt/SSD_Storage/Coding/Render-Night`
+- Space: 51.1 GB free / 172.7 GB total
+- Write Permissions: ✓ Writable
+
+== Render Night disk guard ==
+target dir:     /mnt/SSD_Storage/Coding/Render-Night/target = 8.3 GB
+  484K	/mnt/SSD_Storage/Coding/Render-Night/target/bench_scratch_frames
+  7.4M	/mnt/SSD_Storage/Coding/Render-Night/target/arch
+  17M	/mnt/SSD_Storage/Coding/Render-Night/target/debian
+  20M	/mnt/SSD_Storage/Coding/Render-Night/target/doc
+  32M	/mnt/SSD_Storage/Coding/Render-Night/target/e2e
+  37M	/mnt/SSD_Storage/Coding/Render-Night/target/appimage
+  48M	/mnt/SSD_Storage/Coding/Render-Night/target/draft-release-assets
+  852M	/mnt/SSD_Storage/Coding/Render-Night/target/arch-build
+  2.0G	/mnt/SSD_Storage/Coding/Render-Night/target/release
+  5.4G	/mnt/SSD_Storage/Coding/Render-Night/target/debug
+cargo registry: 1.6 GB
+free space:     51 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK

@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use blenderui::components::*;
+use blenderui::events::MouseButton;
 use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::window::WeakEntity;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::tooltip::attach_tooltip;
 use super::AppView;
 use crate::state::AppState;
 use rn_core::schemas::queue_state::{Job, JobStatus};
@@ -32,11 +34,7 @@ pub fn render_job_row(
             theme::STATUS_QUEUED_TEXT,
         ),
         JobStatus::Active => (
-            if job.kind == rn_core::schemas::queue_state::JobKind::Convert {
-                "Converting".to_string()
-            } else {
-                "Rendering".to_string()
-            },
+            "Rendering".to_string(),
             theme::STATUS_ACTIVE_BG,
             theme::STATUS_ACTIVE_TEXT,
         ),
@@ -72,8 +70,7 @@ pub fn render_job_row(
     };
 
     let device_text = job.device.as_deref().unwrap_or("GPU").to_string();
-    let is_gpu = device_text.to_uppercase().contains("GPU")
-        || job.kind == rn_core::schemas::queue_state::JobKind::Convert;
+    let is_gpu = device_text.to_uppercase().contains("GPU");
     let (device_bg, device_color) = if is_gpu {
         (theme::BADGE_GPU_BG, theme::BADGE_GPU_TEXT)
     } else {
@@ -105,6 +102,7 @@ pub fn render_job_row(
 
     div()
         .styled()
+        .id(format!("job-row-{}", job.id))
         .w_full()
         .min_h(px(60.0))
         .bg(row_bg)
@@ -115,6 +113,30 @@ pub fn render_job_row(
         .flex_col()
         .justify_between()
         .overflow_hidden()
+        // Right-click opens the job context menu. BUI delivers right presses
+        // as on_mouse_down(MouseButton::Right, ..); on_click is left-only.
+        .on_mouse_down(MouseButton::Right, {
+            let jid = job.id.clone();
+            move |e, window, app| {
+                // Right-click does not move logical focus; aim key events at the
+                // root so Escape closes the menu.
+                window.focus_id("app-root");
+                let vp = window.viewport_size();
+                let (x, y) = super::context_menu::clamp_menu_position(
+                    e.position.x.0,
+                    e.position.y.0,
+                    vp.width.0,
+                    vp.height.0,
+                );
+                let jid_c = jid.clone();
+                weak.update(app, |this, cx| {
+                    this.state
+                        .open_context_menu(&jid_c, x, y, vp.width.0, vp.height.0);
+                    cx.notify();
+                });
+                app.notify_all();
+            }
+        })
         // Content area (Top line + Bottom line)
         .child(
             div()
@@ -147,12 +169,15 @@ pub fn render_job_row(
                                     // press, and a plain div inside uniform_list never
                                     // receives one. A Button with a text tick is the
                                     // only control the list reliably hit-tests.
-                                    Button()
+                                    // A painted div (not a kit <button>): kit widgets
+                                    // swallow hover and right-click before BUI sees
+                                    // them, which broke tooltips and the row menu.
+                                    let select_btn = div()
                                         .id(format!("btn-select-{}", job.id))
                                         .cursor_pointer()
                                         .text_xs()
-                                        .px(px(4.0))
-                                        .py(px(1.0))
+                                        .px(px(6.0))
+                                        .py(px(2.0))
                                         .rounded_sm()
                                         .border_1()
                                         .bg(if is_selected {
@@ -178,7 +203,13 @@ pub fn render_job_row(
                                             });
                                             app.notify_all();
                                         })
-                                        .child(if is_selected { "\u{2713}" } else { " " })
+                                        .child(if is_selected { "\u{2713}" } else { " " });
+                                    attach_tooltip(
+                                        select_btn,
+                                        weak,
+                                        format!("btn-select-{}", job.id),
+                                        "Select job",
+                                    )
                                 })
                                 .child({
                                     // A column flex container stretches the text run to
@@ -238,7 +269,7 @@ pub fn render_job_row(
                                 // Basic mode chip
                                 .child(if job.is_basic_mode == Some(true) {
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-basic-mode-{}", job.id))
                                         .cursor_pointer()
                                         .text_xs()
@@ -265,7 +296,7 @@ pub fn render_job_row(
                                 // Warnings chip
                                 .child(if warning_count > 0 {
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-job-warnings-{}", job.id))
                                         .cursor_pointer()
                                         .text_xs()
@@ -314,8 +345,17 @@ pub fn render_job_row(
                                     let next_frame =
                                         job.last_frame.map(|f| f + 1).unwrap_or(job.range.start);
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-resume-job-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(8.0))
+                                        .py(px(2.0))
+                                        .rounded_sm()
+                                        .bg(theme::BG_PANEL_ALT)
+                                        .border_1()
+                                        .border_color(theme::BORDER_LIGHT)
+                                        .text_color(theme::TEXT_PRIMARY)
                                         .child(format!("Resume from frame {}", next_frame))
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
@@ -331,8 +371,17 @@ pub fn render_job_row(
                                 })
                                 .child({
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-edit-job-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(9.0))
+                                        .py(px(2.0))
+                                        .rounded_sm()
+                                        .bg(theme::BG_PANEL_ALT)
+                                        .border_1()
+                                        .border_color(theme::BORDER_LIGHT)
+                                        .text_color(theme::TEXT_PRIMARY)
                                         .child("Edit")
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
@@ -345,8 +394,17 @@ pub fn render_job_row(
                                 })
                                 .child({
                                     let jid = job.id.clone();
-                                    Button()
+                                    let remove_btn = div()
                                         .id(format!("btn-remove-job-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(7.0))
+                                        .py(px(2.0))
+                                        .rounded_sm()
+                                        .bg(theme::BG_PANEL_ALT)
+                                        .border_1()
+                                        .border_color(theme::BORDER_LIGHT)
+                                        .text_color(theme::TEXT_PRIMARY)
                                         .child("×")
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
@@ -355,7 +413,13 @@ pub fn render_job_row(
                                                 cx.notify();
                                             });
                                             app.notify_all();
-                                        })
+                                        });
+                                    attach_tooltip(
+                                        remove_btn,
+                                        weak,
+                                        format!("btn-remove-job-{}", job.id),
+                                        "Remove job",
+                                    )
                                 }),
                         ),
                 )

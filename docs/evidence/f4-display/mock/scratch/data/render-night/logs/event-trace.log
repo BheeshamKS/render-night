@@ -1,0 +1,59 @@
+[2026-12-22T20:29:37.997803455+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha c83d68e)
+[2026-12-22T20:29:38.004344437+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
+[2026-12-22T20:29:38.006970245+00:00] [CORE_EVENT] queue engine attached
+[2026-12-22T20:29:38.007538770+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/scratch/automation.sock
+[2026-12-22T20:29:39.008237303+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend"]
+[2026-12-22T20:29:39.008289249+00:00] [STATE_MUTATION] add_job: id=job_1_1 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend'
+[2026-12-22T20:29:39.008332756+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_1_1 path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-display-bin/rn-mock-blender"]
+[2026-12-22T20:29:39.008531571+00:00] [INSPECT_PIPELINE] inspect worker start job=job_1_1
+[2026-12-22T20:29:39.019634504+00:00] [INSPECT_PIPELINE] inspect worker done job=job_1_1 ok=true
+[2026-12-22T20:29:39.023661224+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_1_1: Ok("Ok(InspectOutput)")
+[2026-12-22T20:29:44.904041973+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend"]
+[2026-12-22T20:29:44.904096557+00:00] [STATE_MUTATION] add_job: id=job_2_2 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend'
+[2026-12-22T20:29:44.904142587+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_2_2 path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-display-bin/rn-mock-blender"]
+[2026-12-22T20:29:44.905074384+00:00] [INSPECT_PIPELINE] inspect worker start job=job_2_2
+[2026-12-22T20:29:44.918291025+00:00] [INSPECT_PIPELINE] inspect worker done job=job_2_2 ok=true
+[2026-12-22T20:29:44.940275161+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_2_2: Ok("Ok(InspectOutput)")
+[2026-12-22T20:29:45.379934877+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend"]
+[2026-12-22T20:29:45.379984376+00:00] [STATE_MUTATION] add_job: id=job_3_3 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend'
+[2026-12-22T20:29:45.380036176+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_3_3 path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-display-bin/rn-mock-blender"]
+[2026-12-22T20:29:45.380223370+00:00] [INSPECT_PIPELINE] inspect worker start job=job_3_3
+[2026-12-22T20:29:45.384549499+00:00] [INSPECT_PIPELINE] inspect worker done job=job_3_3 ok=true
+[2026-12-22T20:29:45.392768388+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_3_3: Ok("Ok(InspectOutput)")
+[2026-12-22T20:29:45.839225771+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend"]
+[2026-12-22T20:29:45.839298914+00:00] [STATE_MUTATION] add_job: id=job_4_4 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend'
+[2026-12-22T20:29:45.839413022+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_4_4 path='/home/bheeshamks/rn-worktrees/f4-display/tests/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-display-bin/rn-mock-blender"]
+[2026-12-22T20:29:45.839566946+00:00] [INSPECT_PIPELINE] inspect worker start job=job_4_4
+[2026-12-22T20:29:45.843675625+00:00] [INSPECT_PIPELINE] inspect worker done job=job_4_4 ok=true
+[2026-12-22T20:29:45.852076174+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_4_4: Ok("Ok(InspectOutput)")
+[2026-12-22T20:29:46.157405348+00:00] [INPUT] key down key='Escape' char=None ctrl=false shift=false alt=false
+[2026-12-22T20:29:47.226809697+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_png.blend"]
+[2026-12-22T20:29:47.226854312+00:00] [STATE_MUTATION] add_job: id=job_5_5 name='shot_png.blend' path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_png.blend'
+[2026-12-22T20:29:47.226892395+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_5_5 path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_png.blend' blender=["/tmp/rn-f4-display-bin/rn-mock-blender"]
+[2026-12-22T20:29:47.227033091+00:00] [INSPECT_PIPELINE] inspect worker start job=job_5_5
+[2026-12-22T20:29:47.232131295+00:00] [INSPECT_PIPELINE] inspect worker done job=job_5_5 ok=true
+[2026-12-22T20:29:47.241113766+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_5_5: Ok("Ok(InspectOutput)")
+[2026-12-22T20:29:47.476553910+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-22T20:29:47.476615543+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=5
+[2026-12-22T20:29:47.476664359+00:00] [CORE_EVENT] start_queue: dispatching 5 job(s) to the engine (handle=true)
+[2026-12-22T20:29:47.477242646+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
+[2026-12-22T20:29:58.438580738+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_jpg.blend"]
+[2026-12-22T20:29:58.438643324+00:00] [STATE_MUTATION] add_job: id=job_6_6 name='shot_jpg.blend' path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_jpg.blend'
+[2026-12-22T20:29:58.438684369+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_6_6 path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_jpg.blend' blender=["/tmp/rn-f4-display-bin/rn-mock-blender"]
+[2026-12-22T20:29:58.438997649+00:00] [INSPECT_PIPELINE] inspect worker start job=job_6_6
+[2026-12-22T20:29:58.444163627+00:00] [INSPECT_PIPELINE] inspect worker done job=job_6_6 ok=true
+[2026-12-22T20:29:58.463069946+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_6_6: Ok("Ok(InspectOutput)")
+[2026-12-22T20:29:58.691947977+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-22T20:29:58.692027867+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=6
+[2026-12-22T20:29:58.692094166+00:00] [CORE_EVENT] start_queue: dispatching 6 job(s) to the engine (handle=true)
+[2026-12-22T20:29:58.693007215+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
+[2026-12-22T20:29:59.311787665+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_exr.blend"]
+[2026-12-22T20:29:59.311848158+00:00] [STATE_MUTATION] add_job: id=job_7_7 name='shot_exr.blend' path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_exr.blend'
+[2026-12-22T20:29:59.311933162+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_7_7 path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_exr.blend' blender=["/tmp/rn-f4-display-bin/rn-mock-blender"]
+[2026-12-22T20:29:59.312121588+00:00] [INSPECT_PIPELINE] inspect worker start job=job_7_7
+[2026-12-22T20:29:59.315738914+00:00] [INSPECT_PIPELINE] inspect worker done job=job_7_7 ok=true
+[2026-12-22T20:29:59.331088761+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_7_7: Ok("Ok(InspectOutput)")
+[2026-12-22T20:29:59.565586955+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-22T20:29:59.565632885+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=7
+[2026-12-22T20:29:59.565666843+00:00] [CORE_EVENT] start_queue: dispatching 7 job(s) to the engine (handle=true)
+[2026-12-22T20:29:59.566317856+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())

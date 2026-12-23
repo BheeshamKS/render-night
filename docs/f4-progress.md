@@ -44,22 +44,16 @@ App-side guards (soon on `rn/f4-integrate`):
 - `python3 tools/check-quiet-rules.py` fails on `pkill`/`killall`, real audio
   device use, real power commands, or a `DISPLAY` outside `:99-:120`.
 
-## Worker 4 - Format & Proxy Converter (branch `rn/f4-convert`)
+## Integration status (2026-12-22, lead)
 
-- Core: `rn_core::schemas::convert` (`ConvertPreset`, `ConvertJobConfig`) and
-  `rn_core::convert` (ffmpeg detection + install command, sequence detection,
-  `build_ffmpeg_args`, `run_convert` with `-progress pipe:1`, ETA, cancel token).
-- Queue engine: real `JobKind::Convert` jobs (progress, ETA, cancel via Stop,
-  persistence in queue-state.json, history entry), plus the optional
-  `stitchToMp4` post-step on Blender jobs using the same converter path.
-- GUI: Tools card through `tool_kinds::TOOL_SPECS` (interface for worker 3 in
-  `docs/f4-tools-interface.md`), converter modal with native pickers
-  (`RN_TEST_FILES` for the input sequence, `RN_TEST_FOLDER` for output),
-  progress/ETA/cancel, exact ffmpeg install command when ffmpeg is missing,
-  Job Settings "Stitch to MP4 when finished" toggle (off by default).
-- Tests: `crates/rn-core/tests/converter_e2e.rs` (real ffmpeg + ffprobe for all
-  five presets, engine job, stitch post-step, missing ffmpeg),
-  `crates/rn-app/tests/converter_ui_test.rs`, updated `tools_tab_test.rs`.
-- GUI e2e: `tools/e2e/f4-converter-gui.py`; evidence in
-  `docs/evidence/f4-convert/gui/` (screenshots + report.json, ffprobe frames=6
-  fps=24, real GUI click flow).
+- Base and guards are on origin: `rn/f4-base` = `8d84fb5`, `rn/f4-integrate`.
+- `rn/f4-menus` and `rn/f4-display` are merged into `rn/f4-integrate`
+  (`d35b7ae`, `06378ef`), baselines refreshed (`72f4fd5`).
+- Stage 0 repro: `docs/f4-repro.md`, `docs/evidence/f4-repro/`.
+- Worker 1 (`rn/f4-layout`): no pushed commits; layout lint and clipping fixes
+  are uncommitted in its worktree. No `--layout-lint` on the integration
+  branch.
+- Worker 3 (`rn/f4-tools`, `6580145`) and Worker 4 (`rn/f4-convert`,
+  `c6d7bd2`): partial pushed work, not merged.
+- Open items and merge commands: `docs/needs-user.md`.
+- Current truth: `docs/KNOWN_LIMITATIONS.md`, `docs/verification.md`.

@@ -1,0 +1,7 @@
+{
+  "git": {
+    "sha1": "fe710213f71fd00f4f470d6e78918ddb71046327",
+    "dirty": true
+  },
+  "path_in_vcs": "bindings/rust/blenderui"
+}
