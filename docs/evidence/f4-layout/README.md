@@ -69,14 +69,17 @@ tools/e2e/layout-lint.sh target/debug/render-night-gui target/e2e/layout-lint-fu
 - Unit tests: `cargo test -p rn-app --lib layout_lint::tests` — 7 passed
   (rules a-f and the resize-hint helper, synthetic `LayoutNode`s).
 - Real-window mode (`render-night-gui --layout-lint --matrix reduced` on a
-  real X11 window under Xvfb, Xft.dpi 96 / scale 1.0): **PASSED**, 48 runs
-  (3 sizes x 16 screens) + 2 too-small checks, 0 issues —
-  [real-96dpi-reduced-report.json](real-96dpi-reduced-report.json). One
-  process opens one real window and switches screen and size; the reduced
-  matrix took about 4.5 minutes in a debug build. Each screen has a 60 s
-  limit and a missing frame is reported as `z:no-frame` (a failure).
-  `layout-lint-real-dpi.sh` loops Xft.dpi 96/120/144/192; only the 96 DPI cell
-  was run locally for this evidence.
+  real X11 window under Xvfb): **PASSED** at all four `Xft.dpi` cells —
+  96 (scale 1.0), 120 (1.25), 144 (1.5) and 192 (2.0). Each cell ran 48 runs
+  (3 sizes x 16 screens) + 2 too-small checks with 0 issues:
+  [real-96dpi-reduced-report.json](real-96dpi-reduced-report.json),
+  [real-120dpi-reduced-report.json](real-120dpi-reduced-report.json),
+  [real-144dpi-reduced-report.json](real-144dpi-reduced-report.json),
+  [real-192dpi-reduced-report.json](real-192dpi-reduced-report.json). One
+  process opens one real window and switches screen and size; each cell took
+  about 4.5 minutes in a debug build. Each screen has a 60 s limit and a
+  missing frame is reported as `z:no-frame` (a failure).
+  `tools/e2e/layout-lint-real-dpi.sh` loops Xft.dpi 96/120/144/192.
 
 At scales 1.25, 1.5 and 2.0 some physical window sizes fall below the
 1000x640 logical minimum (for example 1100x700 at 1.5 is 733x467 logical).

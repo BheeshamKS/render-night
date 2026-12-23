@@ -1,0 +1,457 @@
+{
+  "mode": "real-window",
+  "matrix": "reduced",
+  "platform": "linux",
+  "screens": [
+    "context-menu",
+    "dock-console",
+    "dock-frametimes",
+    "history",
+    "job-editor",
+    "modal",
+    "queue-3-jobs",
+    "queue-empty",
+    "render-metrics",
+    "selected-toast",
+    "sequence-player",
+    "settings",
+    "settings-dock",
+    "settings-shortcuts",
+    "toast",
+    "tools"
+  ],
+  "sizes": [
+    [
+      1100,
+      700
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1920,
+      1080
+    ]
+  ],
+  "scales": [],
+  "dpi_tag": "120",
+  "cells": [
+    {
+      "cell": "real-120-reduced",
+      "command": "/home/bheeshamks/.cache/cargo-target/render-night/debug/render-night-gui --layout-lint --matrix reduced",
+      "returncode": 0,
+      "ok": true,
+      "runs": 48,
+      "too_small": 2,
+      "issues": 0
+    }
+  ],
+  "runs": [
+    {
+      "screen": "queue-empty",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 106,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 207,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 331,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 335,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 498,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 346,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 251,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 160,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 111,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 220,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 101,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 223,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 213,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1100.0,
+      "height": 700.0,
+      "scale": 1.0,
+      "nodes": 231,
+      "issues": []
+    },
+    {
+      "screen": "queue-empty",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 106,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 207,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 331,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 335,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 498,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 346,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 251,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 160,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 111,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 220,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 101,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 223,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 213,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1280.0,
+      "height": 800.0,
+      "scale": 1.0,
+      "nodes": 231,
+      "issues": []
+    },
+    {
+      "screen": "queue-empty",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 106,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 207,
+      "issues": []
+    },
+    {
+      "screen": "job-editor",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 331,
+      "issues": []
+    },
+    {
+      "screen": "render-metrics",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 335,
+      "issues": []
+    },
+    {
+      "screen": "dock-console",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 498,
+      "issues": []
+    },
+    {
+      "screen": "dock-frametimes",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 346,
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 225,
+      "issues": []
+    },
+    {
+      "screen": "settings-dock",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 251,
+      "issues": []
+    },
+    {
+      "screen": "settings-shortcuts",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 291,
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 160,
+      "issues": []
+    },
+    {
+      "screen": "tools",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 111,
+      "issues": []
+    },
+    {
+      "screen": "context-menu",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 220,
+      "issues": []
+    },
+    {
+      "screen": "sequence-player",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 101,
+      "issues": []
+    },
+    {
+      "screen": "modal",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 223,
+      "issues": []
+    },
+    {
+      "screen": "toast",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 213,
+      "issues": []
+    },
+    {
+      "screen": "selected-toast",
+      "width": 1920.0,
+      "height": 1080.0,
+      "scale": 1.0,
+      "nodes": 231,
+      "issues": []
+    }
+  ],
+  "too_small": [
+    {
+      "screen": "queue-3-jobs@too-small",
+      "width": 900.0,
+      "height": 600.0,
+      "scale": 1.0,
+      "nodes": 7,
+      "issues": []
+    },
+    {
+      "screen": "queue-3-jobs@too-small",
+      "width": 800.0,
+      "height": 500.0,
+      "scale": 1.0,
+      "nodes": 7,
+      "issues": []
+    }
+  ],
+  "total_issues": 0,
+  "failed_cells": 0,
+  "passed": true
+}

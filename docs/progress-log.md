@@ -146,10 +146,15 @@
     96 runs + 4 too-small checks, 0 issues.
   - headless full matrix (1100x700, 1280x800, 1366x768, 1600x900, 1920x1080 x
     scale 1.0, 1.25, 1.5, 2.0): 320 runs + 8 too-small checks, 0 issues.
-  - real-window mode reduced at Xft.dpi 96 (scale 1.0): 48 runs + 2 too-small
-    checks, 0 issues. Real mode needed a 60 s per-screen limit: 5 s was too
-    short for a 1920x1080 debug raster and silently dropped screens. A
-    missing frame is now reported as `z:no-frame`.
+  - real-window mode reduced at Xft.dpi 96, 120, 144 and 192 (scale 1.0,
+    1.25, 1.5, 2.0): 48 runs + 2 too-small checks each, 0 issues. Real mode
+    needed a 60 s per-screen limit: 5 s was too short for a 1920x1080 debug
+    raster and silently dropped screens. A missing frame is now reported as
+    `z:no-frame`.
+  - the first CI run for the new `Layout Lint` job failed before the lint
+    started: the job did not install `x11-utils`, so `xdpyinfo` was missing
+    and `quiet-run.sh` reported that Xvfb did not start. Fixed by adding
+    `x11-utils` to the `layout-lint` jobs in `ci.yml` and `nightly.yml`.
   - `cargo test -p rn-app --lib layout_lint::tests`: 7 passed (rules a-f,
     synthetic `LayoutNode`s).
   - `cargo fmt --all --check`, `cargo clippy -j 4 --all-targets -- -D
