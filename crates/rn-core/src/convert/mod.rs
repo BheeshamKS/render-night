@@ -545,7 +545,12 @@ mod tests {
         let h264 = build_ffmpeg_args(&base).join(" ");
         assert!(h264.contains("-c:v libx264"));
         assert!(h264.contains("-crf 20"));
-        assert!(h264.contains("-i /in/f_%04d.png"));
+        // Path joining differs on Windows (backslashes); compare the same join.
+        let input = Path::new("/in")
+            .join("f_%04d.png")
+            .to_string_lossy()
+            .to_string();
+        assert!(h264.contains(&format!("-i {input}")), "{h264}");
         assert!(h264.contains("-progress pipe:1"));
 
         let h265 = build_ffmpeg_args(&ConvertJobConfig {
