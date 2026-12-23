@@ -219,7 +219,17 @@ there), `file_dialog.rs` (`pick_input_folder` vs `pick_frame_folder`),
 after the merged Tools grid). Exact hooks and merge notes:
 [f4-tools-interface.md](f4-tools-interface.md).
 
+CI on `rn/f4-convert` head `874dcd1`: run
+[51430589537](https://github.com/BheeshamKS/render-night/actions/runs/51430589537)
+— all code jobs passed (format, clippy, docs rules, quiet rules, Layout Lint,
+coverage, CLI E2E, ubuntu + windows workspace tests, GUI E2E + visual
+regression after one launch-timeout rerun, packaged GUI E2E, packages, Arch
+makepkg, all six clean-container legs, ubuntu + windows app builds). The run
+ended `failure` only because `Build Application (macos-latest)` was cancelled
+while queued for a hosted runner (runner capacity, not code; not retried).
+Earlier failed runs and their fixes are in [progress-log.md](progress-log.md).
+
 Still open: merge decision for `rn/f4-convert`; the stitch post-step has a
 fixed 24 fps / CRF 18 H.264 setting; Sequence Player folder loading stays on
-`rn/f4-tools`; a CI run on `rn/f4-convert` is recorded in
-[progress-log.md](progress-log.md).
+`rn/f4-tools`; CI runners have no ffmpeg, so the real-ffmpeg tests skip there
+and real conversion output is proven locally only.
