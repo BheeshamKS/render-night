@@ -146,7 +146,7 @@ runner included). None of them was started again in this stage.
 | Branch | Last pushed commit | What the pushed commit holds | Not done / notes |
 | --- | --- | --- | --- |
 | `rn/f4-tools` | `6580145` | Tools card grid, Sequence Player loading from a folder, job-done action buttons, `f4_tools_test.rs`; docs edits. | Worktree also has modified `automation.rs`, `state.rs`, `ui/mod.rs`, docs. No layout-lint run, no e2e on `rn/f4-integrate`. |
-| `rn/f4-convert` | `c6d7bd2` | Real ffmpeg Format & Proxy Converter job kind (MP4/ProRes/WebM/proxy), progress/cancel, stitch-to-MP4 post-step, converter modal, `converter_ui_test.rs`. | Worktree has modified `converter_e2e.rs` and `docs/verification.md`. Conflicts likely with `rn/f4-tools` in `tools_view.rs` / `state.rs`. |
+| `rn/f4-convert` | see section 8 | Worker 4 branch, rebased content onto `rn/f4-integrate` + `rn/f4-layout`: real ffmpeg converter job kind, stitch post-step, converter modal, toast Convert button, layout-lint converter screens, baselines, evidence. | Not merged. Overlaps `rn/f4-tools` in `tools_view.rs`, `state.rs`, `file_dialog.rs`, `layout_lint.rs`, `gui-e2e.py`; details in section 8 and [f4-tools-interface.md](f4-tools-interface.md). |
 
 ## 6. Still open in the product (not fixed in F4)
 
@@ -154,10 +154,10 @@ runner included). None of them was started again in this stage.
   `rn/f4-layout`; **UNVERIFIED** on the real desktop.
 - **Tools discoverability:** Tools page and grading entry point are hard to
   find (grading is not in this build; `rn/grade-g0` was not touched).
-- **Sequence Player** folder loading and **Converter** are not in
-  `rn/f4-integrate` (only on the unmerged partial branches above). The
-  Sequence Player screen itself is in the base and is checked by the layout
-  lint.
+- **Sequence Player** folder loading is not in `rn/f4-integrate` (only on
+  `rn/f4-tools`). The Sequence Player screen itself is in the base and is
+  checked by the layout lint. The **Converter** is complete on `rn/f4-convert`
+  (section 8), not merged into `rn/f4-integrate` yet.
 - **Tooltip linger:** an icon tooltip can stay visible for a moment over the
   next page after navigating from the hovered control, because the pointer has
   not moved yet. Not a layout bug; not fixed.
@@ -183,3 +183,43 @@ runner included). None of them was started again in this stage.
   the baselines again for the moved toast and wrapped bulk bar.
 - **CI on `rn/**`** now triggers on push (CI workflow `push.branches` includes
   `rn/**`), so workers no longer need `gh workflow run`.
+
+## 8. Worker 4: Format & Proxy Converter (`rn/f4-convert`)
+
+Status on 2026-12-23. Branch `rn/f4-convert` now contains
+`rn/f4-integrate` (`00a6e3e`) and `rn/f4-layout` (`53a9e9d`) plus the converter
+work. It was synced with merge commits (no force-push).
+
+What is done and proven locally (Xvfb via `tools/quiet-run.sh`):
+
+- Real `JobKind::Convert` in the queue engine: image sequence -> video with
+  ffmpeg (MP4 H.264/H.265, ProRes, WebM, 1280 px H.264 intra-only proxy),
+  progress + ETA from `-progress pipe:1`, Stop cancels ffmpeg, persisted in
+  `queue-state.json`, history entry, completion sound honours `RN_AUDIO=off`.
+- Missing ffmpeg shows the exact install command (`sudo pacman -S ffmpeg` on
+  CachyOS/Arch, and the matching apt/dnf/zypper command on other distros).
+- Optional "Stitch to MP4 when finished" toggle in Job Settings for Blender
+  jobs, off by default; runs the same converter path before the job is Done.
+- Converter modal with native folder pickers (no in-app file browser),
+  reachable from the Tools card (`btn-open-converter`), the finish toast
+  "Convert to video" button and the history Re-add for converter rows.
+- Layout lint: `converter` and `converter-no-ffmpeg` are in the screen list
+  (18 screens), 0 issues on the reduced matrix.
+- Visual baselines refreshed for the Tools card, the Stitch toggle and
+  toasts cleared before captures; `gui-e2e.py --mode verify` printed
+  `VISUAL REGRESSION PASSED`.
+- Evidence: [evidence/f4-convert](evidence/f4-convert/README.md),
+  [verification.md](verification.md).
+
+Overlap for the lead (worker 3's `rn/f4-tools`): `ui/tools_view.rs`,
+`state.rs` (converter entry points and finish-toast actions exist as stubs
+there), `file_dialog.rs` (`pick_input_folder` vs `pick_frame_folder`),
+`layout_lint.rs` (Tooltip screen + my two converter screens), `gui-e2e.py`
+(same `wait_toasts_clear`), `tests/visual/baseline/tools-*.png` (one refresh
+after the merged Tools grid). Exact hooks and merge notes:
+[f4-tools-interface.md](f4-tools-interface.md).
+
+Still open: merge decision for `rn/f4-convert`; the stitch post-step has a
+fixed 24 fps / CRF 18 H.264 setting; Sequence Player folder loading stays on
+`rn/f4-tools`; a CI run on `rn/f4-convert` is recorded in
+[progress-log.md](progress-log.md).

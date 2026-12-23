@@ -15,7 +15,7 @@
 //! Sizes below the minimum window size must show the resize hint instead of
 //! the layout; that is checked too.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use blenderui::geometry::{px, Bounds, Point, Size};
 use blenderui::window::{Application, WindowBounds, WindowOptions};
@@ -27,6 +27,7 @@ use crate::state::{
     AppState, ConsoleLogLine, ContextMenuState, DockTab, FrameTimeSample, ModalState, NavItem,
 };
 use crate::ui::AppView;
+use rn_core::schemas::convert::ConvertPreset;
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
 
 /// Minimum usable window size. Below this, the app shows a resize hint.
@@ -65,6 +66,8 @@ pub enum LintScreen {
     ContextMenu,
     SequencePlayer,
     Modal,
+    Converter,
+    ConverterNoFfmpeg,
     Toast,
     SelectedToast,
 }
@@ -85,6 +88,8 @@ impl LintScreen {
         LintScreen::ContextMenu,
         LintScreen::SequencePlayer,
         LintScreen::Modal,
+        LintScreen::Converter,
+        LintScreen::ConverterNoFfmpeg,
         LintScreen::Toast,
         LintScreen::SelectedToast,
     ];
@@ -109,6 +114,8 @@ impl LintScreen {
             LintScreen::ContextMenu => "context-menu",
             LintScreen::SequencePlayer => "sequence-player",
             LintScreen::Modal => "modal",
+            LintScreen::Converter => "converter",
+            LintScreen::ConverterNoFfmpeg => "converter-no-ffmpeg",
             LintScreen::Toast => "toast",
             LintScreen::SelectedToast => "selected-toast",
         }
@@ -233,6 +240,33 @@ impl LintScreen {
                         .to_string(),
                     last_frame: 114,
                 });
+            }
+            LintScreen::Converter => {
+                let mut s = AppState::new();
+                s.converter_ffmpeg_ok = true;
+                s.converter_presets = vec![
+                    ConvertPreset::Mp4H264,
+                    ConvertPreset::Mp4H265,
+                    ConvertPreset::ProRes,
+                    ConvertPreset::WebM,
+                    ConvertPreset::Proxy,
+                ];
+                s.converter.input_dir = Some(PathBuf::from("/renders/shot_010/frames"));
+                s.converter.input_pattern = Some("frame_%04d.png".to_string());
+                s.converter.start_number = 1;
+                s.converter.frame_count = 120;
+                s.converter.output_dir = Some(PathBuf::from("/renders/shot_010"));
+                s.converter.fps = 24.0;
+                s.converter.preset = ConvertPreset::Mp4H264;
+                s.converter.quality = 18;
+                s.active_modal = Some(ModalState::Converter);
+                state = s;
+            }
+            LintScreen::ConverterNoFfmpeg => {
+                let mut s = LintScreen::Converter.build();
+                s.converter_ffmpeg_ok = false;
+                s.converter_presets.clear();
+                state = s;
             }
             LintScreen::Toast => {
                 state.load_acceptance_scenario();

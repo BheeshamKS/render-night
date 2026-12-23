@@ -1,0 +1,4 @@
+1798055151.752 window 4194305 appeared after 0.02s (candidates=['4194305'])
+1798055151.754 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1798055156.333 shot 07-finished-toast: captured on attempt 1
+1798055157.939 shot 08-convert-from-toast: captured on attempt 1

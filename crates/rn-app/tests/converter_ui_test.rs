@@ -1,0 +1,353 @@
+// Render Night - F4: Format & Proxy Converter UI/state tests
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::Mutex;
+
+use rn_app::file_dialog::{FileDialogService, MockFileDialog, NativeFileDialog};
+use rn_app::state::AppState;
+use rn_core::persistence::QueuePersistence;
+use rn_core::schemas::convert::ConvertPreset;
+use rn_core::schemas::queue_state::{JobKind, JobStatus};
+
+static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+fn write_ppm_frames(dir: &Path, count: u32) {
+    std::fs::create_dir_all(dir).unwrap();
+    for n in 1..=count {
+        let mut data = b"P6\n16 16\n255\n".to_vec();
+        for _ in 0..(16 * 16) {
+            data.extend_from_slice(&[200, (n * 40) as u8, 10]);
+        }
+        std::fs::write(dir.join(format!("shot_{n:04}.ppm")), data).unwrap();
+    }
+}
+
+#[test]
+fn converter_form_adds_a_persisted_convert_job() {
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("frames");
+    let out = temp.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    write_ppm_frames(&input, 4);
+
+    let mut state = AppState::new().with_app_data_dir(temp.path().join("app"));
+    state.open_converter();
+    // Presets come from the detected ffmpeg, never a hardcoded list.
+    if rn_core::convert::ffmpeg_available() {
+        assert!(!state.converter_presets.is_empty());
+        assert!(state.converter_presets.contains(&ConvertPreset::Mp4H264));
+    }
+    state.set_convert_input_dir(input.clone());
+    state.converter.output_dir = Some(out.clone());
+    assert_eq!(state.converter.frame_count, 4);
+    assert_eq!(
+        state.converter.input_pattern.as_deref(),
+        Some("shot_%04d.ppm")
+    );
+    state.set_convert_fps(30.0);
+    state.set_convert_quality(20);
+    state.set_convert_preset(ConvertPreset::Proxy);
+
+    let id = state.add_convert_job().expect("convert job added");
+    let job = state
+        .queue_state
+        .jobs
+        .iter()
+        .find(|j| j.id == id)
+        .expect("job in queue");
+    assert_eq!(job.kind, JobKind::Convert);
+    assert_eq!(job.status, JobStatus::Pending);
+    let cfg = job.convert.as_ref().expect("convert settings");
+    assert_eq!(cfg.preset, ConvertPreset::Proxy);
+    assert_eq!(cfg.frame_count, 4);
+    assert_eq!(cfg.fps, 30.0);
+    assert_eq!(cfg.quality, 20);
+    assert!(cfg.output_path.ends_with("frames.mp4"));
+    assert_eq!(state.active_modal, None);
+    assert_eq!(state.active_nav_item, rn_app::state::NavItem::Queue);
+
+    let summary = state.effective_settings_summary(job);
+    assert!(summary.contains("4 frames"), "{summary}");
+    assert!(summary.contains("Proxy"), "{summary}");
+
+    // Persisted to queue-state.json as kind=convert with its settings.
+    let saved = QueuePersistence::new(&temp.path().join("app"))
+        .load_state()
+        .unwrap();
+    assert_eq!(saved.jobs.len(), 1);
+    assert_eq!(saved.jobs[0].kind, JobKind::Convert);
+    assert_eq!(
+        saved.jobs[0].convert.as_ref().unwrap().preset,
+        ConvertPreset::Proxy
+    );
+}
+
+#[test]
+fn converter_uses_native_pickers_for_input_and_output() {
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("frames");
+    let out = temp.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    write_ppm_frames(&input, 3);
+
+    let mut state = AppState::new().with_app_data_dir(temp.path().join("app"));
+    let dialog = Arc::new(MockFileDialog::new());
+    state.file_dialog = dialog.clone();
+    dialog.set_input_folder(Some(input.clone()));
+    dialog.set_output_folder(Some(out.clone()));
+
+    state.open_converter();
+    state.prompt_convert_input_folder();
+    state.wait_for_file_picker();
+    assert_eq!(dialog.picker_input_calls(), 1);
+    assert_eq!(state.converter.input_dir.as_deref(), Some(input.as_path()));
+    assert_eq!(state.converter.frame_count, 3);
+
+    state.prompt_convert_output_folder();
+    state.wait_for_file_picker();
+    assert_eq!(dialog.pick_folder_calls(), 1);
+    assert_eq!(state.converter.output_dir.as_deref(), Some(out.as_path()));
+}
+
+#[test]
+fn converter_without_ffmpeg_shows_the_exact_install_command() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let prev = std::env::var("RN_FFMPEG_BIN").ok();
+    std::env::set_var("RN_FFMPEG_BIN", "/nonexistent/rn-no-ffmpeg");
+
+    let mut state =
+        AppState::new().with_app_data_dir(tempfile::tempdir().unwrap().path().to_path_buf());
+    state.open_converter();
+    assert!(!state.converter_ffmpeg_ok);
+    assert!(state.converter_presets.is_empty());
+    let expected = AppState::converter_install_command();
+    let err = state.build_convert_config().unwrap_err();
+    assert!(err.contains(&expected), "error: {err}");
+    assert_eq!(state.add_convert_job(), None);
+    // The modal and the error toast both carry the install command.
+    let toast = state
+        .toasts
+        .last()
+        .map(|t| t.message.clone())
+        .unwrap_or_default();
+    assert!(toast.contains(&expected), "toast: {toast}");
+
+    // The modal source renders the install command instead of fake controls.
+    let src = include_str!("../src/ui/converter.rs");
+    assert!(src.contains("Install it with:"));
+    assert!(src.contains("AppState::converter_install_command()"));
+
+    match prev {
+        Some(v) => std::env::set_var("RN_FFMPEG_BIN", v),
+        None => std::env::remove_var("RN_FFMPEG_BIN"),
+    }
+}
+
+#[test]
+fn queue_with_only_a_convert_job_starts_without_blender() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let prev_bin = std::env::var("RN_BLENDER_BIN").ok();
+    let prev_ff = std::env::var("RN_FFMPEG_BIN").ok();
+    std::env::set_var("RN_BLENDER_BIN", "/nonexistent/rn-no-blender");
+    std::env::set_var("RN_FFMPEG_BIN", "/nonexistent/rn-no-ffmpeg");
+
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("frames");
+    let out = temp.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    write_ppm_frames(&input, 2);
+
+    let mut state = AppState::new().with_app_data_dir(temp.path().join("app"));
+    state.open_converter();
+    state.set_convert_input_dir(input);
+    state.converter.output_dir = Some(out);
+    // Bypass the ffmpeg gate of build_convert_config by inserting the job
+    // through the queue state, as a reloaded queue would.
+    let job_id = "job-convert-only";
+    let mut job: rn_core::schemas::queue_state::Job = serde_json::from_value(serde_json::json!({
+        "id": job_id,
+        "kind": "convert",
+        "blendPath": "/tmp/in",
+        "name": "in.mp4",
+        "status": "pending",
+        "range": {"start": 1, "end": 2, "step": 1},
+        "createdAt": 0,
+        "convert": {
+            "inputDir": "/tmp/in",
+            "inputPattern": "frame_%04d.ppm",
+            "startNumber": 1,
+            "frameCount": 2,
+            "fps": 24.0,
+            "preset": "mp4_h264",
+            "quality": 23,
+            "outputPath": "/tmp/out/in.mp4"
+        }
+    }))
+    .unwrap();
+    job.stitch_to_mp4 = false;
+    state.queue_state.jobs.push(job);
+
+    state.start_queue();
+    assert_eq!(state.queue_status, rn_core::queue::QueueStatus::Running);
+    let last_toast = state
+        .toasts
+        .last()
+        .map(|t| t.message.clone())
+        .unwrap_or_default();
+    assert!(
+        !last_toast.contains("No Blender found"),
+        "a convert-only queue must not ask for Blender: {last_toast}"
+    );
+
+    match prev_bin {
+        Some(v) => std::env::set_var("RN_BLENDER_BIN", v),
+        None => std::env::remove_var("RN_BLENDER_BIN"),
+    }
+    match prev_ff {
+        Some(v) => std::env::set_var("RN_FFMPEG_BIN", v),
+        None => std::env::remove_var("RN_FFMPEG_BIN"),
+    }
+}
+
+#[test]
+fn stitch_to_mp4_is_off_by_default_and_toggles() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = AppState::new().with_app_data_dir(temp.path().to_path_buf());
+    let id = state.add_job(
+        "scene.blend",
+        "/tmp/scene.blend",
+        1,
+        10,
+        "CPU",
+        "CYCLES",
+        Some(serde_json::json!({})),
+    );
+    let job = state.queue_state.jobs.iter().find(|j| j.id == id).unwrap();
+    assert!(!job.stitch_to_mp4, "stitch must be off by default");
+
+    state.set_job_stitch_to_mp4(&id, true);
+    let saved = QueuePersistence::new(temp.path()).load_state().unwrap();
+    assert!(saved.jobs[0].stitch_to_mp4);
+    assert_eq!(
+        saved.jobs[0].kind,
+        JobKind::Blender,
+        "old jobs default to the Blender job kind"
+    );
+
+    let src = include_str!("../src/ui/job_editor.rs");
+    assert!(src.contains("btn-toggle-stitch-mp4"));
+    assert!(src.contains("Stitch to MP4 when finished"));
+}
+
+#[test]
+fn native_picker_uses_rn_test_env_in_automation_mode() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("seq-in");
+    let out = temp.path().join("seq-out");
+    std::fs::create_dir_all(&input).unwrap();
+    std::fs::create_dir_all(&out).unwrap();
+    write_ppm_frames(&input, 1);
+    let prev = [
+        std::env::var("RN_AUTOMATION").ok(),
+        std::env::var("RN_TEST_FILES").ok(),
+        std::env::var("RN_TEST_FOLDER").ok(),
+    ];
+    std::env::set_var("RN_AUTOMATION", "1");
+    std::env::set_var("RN_TEST_FILES", &input);
+    std::env::set_var("RN_TEST_FOLDER", &out);
+
+    let dialog = NativeFileDialog;
+    assert_eq!(dialog.pick_input_folder(), Some(input.clone()));
+    assert_eq!(dialog.pick_output_folder(), Some(out.clone()));
+    assert_eq!(dialog.pick_blend_files(), Some(vec![input.clone()]));
+
+    for (key, val) in [
+        ("RN_AUTOMATION", prev[0].clone()),
+        ("RN_TEST_FILES", prev[1].clone()),
+        ("RN_TEST_FOLDER", prev[2].clone()),
+    ] {
+        match val {
+            Some(v) => std::env::set_var(key, v),
+            None => std::env::remove_var(key),
+        }
+    }
+}
+
+#[test]
+fn rn_audio_off_silences_queue_completion_sound() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let prev = std::env::var("RN_AUDIO").ok();
+    std::env::set_var("RN_AUDIO", "off");
+    let mut state = AppState::new();
+    state.queue_status = rn_core::queue::QueueStatus::Running;
+    let before = rn_core::sound::audio_device_open_attempts();
+    state.handle_queue_event(rn_core::queue::QueueEvent::StateChanged {
+        state: rn_core::queue::QueueStatus::Idle,
+        active_job_id: None,
+    });
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    let after = rn_core::sound::audio_device_open_attempts();
+    match prev {
+        Some(v) => std::env::set_var("RN_AUDIO", v),
+        None => std::env::remove_var("RN_AUDIO"),
+    }
+    assert_eq!(after, before, "RN_AUDIO=off must not open an audio device");
+}
+
+#[test]
+fn completion_toast_convert_action_opens_the_converter_on_the_job_frames() {
+    let temp = tempfile::tempdir().unwrap();
+    let frames = temp.path().join("frames");
+    write_ppm_frames(&frames, 3);
+    let mut state = AppState::new().with_app_data_dir(temp.path().join("app"));
+    let id = state.add_job(
+        "scene.blend",
+        "/tmp/scene.blend",
+        1,
+        3,
+        "CPU",
+        "CYCLES",
+        Some(serde_json::json!({})),
+    );
+    if let Some(j) = state.queue_state.jobs.iter_mut().find(|j| j.id == id) {
+        j.output_dir = Some(frames.to_string_lossy().to_string());
+        j.status = JobStatus::Active;
+    }
+
+    state.handle_queue_event(rn_core::queue::QueueEvent::JobDone {
+        job_id: id.clone(),
+        status: rn_core::schemas::history::HistoryResult::Completed,
+        completed_frames: 3,
+        failed_frames: 0,
+    });
+
+    let toast = state
+        .toasts
+        .iter()
+        .find(|t| t.message.starts_with("Finished:"))
+        .expect("finish toast with Convert action");
+    let idx = toast
+        .actions
+        .iter()
+        .position(|a| {
+            a.kind == rn_app::state::ToastActionKind::ConvertToVideo { job_id: id.clone() }
+        })
+        .expect("Convert button on the finish toast");
+    let toast_id = toast.id.clone();
+
+    state.dispatch_toast_action(&toast_id, idx);
+    assert_eq!(
+        state.active_modal,
+        Some(rn_app::state::ModalState::Converter)
+    );
+    assert_eq!(state.converter.input_dir.as_deref(), Some(frames.as_path()));
+    assert_eq!(state.converter.frame_count, 3);
+    assert!(state
+        .converter
+        .input_pattern
+        .as_deref()
+        .is_some_and(|p| p.ends_with(".ppm")));
+}

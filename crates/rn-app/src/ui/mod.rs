@@ -3,6 +3,7 @@
 
 pub mod bulk_bar;
 pub mod context_menu;
+pub mod converter;
 pub mod history_view;
 pub mod job_editor;
 pub mod job_row;

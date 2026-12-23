@@ -13,6 +13,7 @@ use std::collections::HashMap;
 fn create_dummy_job(id: &str, name: &str) -> Job {
     Job {
         id: id.to_string(),
+        kind: rn_core::schemas::queue_state::JobKind::Blender,
         blend_path: format!("/tmp/{}.blend", name),
         name: name.to_string(),
         status: JobStatus::Pending,
@@ -50,6 +51,8 @@ fn create_dummy_job(id: &str, name: &str) -> Job {
         ignored_warning_codes: Some(Vec::new()),
         ignored_warning_ids: Some(Vec::new()),
         missing_path_remaps: None,
+        stitch_to_mp4: false,
+        convert: None,
     }
 }
 

@@ -1,4 +1,5 @@
 pub mod cli;
+pub mod convert;
 pub mod history;
 pub mod inspect;
 pub mod override_schema;
@@ -8,6 +9,7 @@ pub mod queue_state;
 pub mod runner_event;
 
 pub use cli::*;
+pub use convert::*;
 pub use history::*;
 pub use inspect::*;
 pub use override_schema::*;

@@ -193,3 +193,36 @@
 - Still open: real-desktop verification on the user's KDE session; the
   nightly full headless matrix has not run yet (new job in `nightly.yml`);
   `rn/f4-layout` is not merged into `rn/f4-integrate` or `main`.
+
+## Worker 4: Format & Proxy Converter on `rn/f4-convert` (2026-12-23)
+
+- Synced `rn/f4-convert` with `rn/f4-integrate` (`00a6e3e`) and `rn/f4-layout`
+  (`53a9e9d`) by merge commits (no force-push) and re-applied the converter
+  work on that tree.
+- Core: `rn_core::schemas::convert` (`ConvertPreset`, `ConvertJobConfig`),
+  `rn_core::convert` (ffmpeg/ffprobe detection, install command, sequence
+  detection, `build_ffmpeg_args`, `run_convert` with `-progress pipe:1`,
+  ETA, `CancelToken`), `JobKind::Convert`, `Job.stitch_to_mp4`.
+- Engine: `execute_convert_job` (progress, history, persist, Stop cancels
+  ffmpeg), `stitch_job_output` post-step for Blender jobs before Done.
+- App: `ui/converter.rs` modal, `tool_kinds.rs` registry (`TOOL_SPECS`),
+  Tools card wiring, `open_converter` / `open_converter_for_folder` /
+  `prompt_converter_folder` / `ConverterFolder` picker / `ConvertToVideo`
+  toast handler / finish-toast Convert button, `btn-toggle-stitch-mp4` in
+  Job Settings, `pick_input_folder` in `file_dialog.rs`.
+- Layout lint: added `converter` and `converter-no-ffmpeg` screens to
+  `LintScreen::ALL` (now 18 screens); both are clean on the reduced matrix.
+- Baselines: refreshed `tools-*`, `job-editor-*`, `queued-jobs-*` (toasts now
+  clear before captures via worker 3's `wait_toasts_clear` idea);
+  `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`.
+- Checks on this branch: `cargo fmt --all --check` clean;
+  `cargo clippy -j 4 --workspace --all-targets -- -D warnings` clean;
+  `cargo test -j 4 --workspace` all green; `tools/check-docs.sh` clean;
+  `tools/check-quiet-rules.py` clean; `layout-lint.py --matrix reduced`
+  passed (18 screens, 0 issues), report copied to
+  `docs/evidence/f4-convert/layout-lint-reduced-report.json`.
+- GUI e2e (`tools/e2e/f4-converter-gui.py`): converter job Done, ffprobe
+  frames=6 fps=24, missing-ffmpeg install hint, finish toast Convert button
+  opens the converter with 250 frames detected. Evidence in
+  `docs/evidence/f4-convert/`.
+- CI result: pending at commit time; see the next entry.

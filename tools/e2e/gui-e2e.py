@@ -447,6 +447,9 @@ class Driver:
         shutil.copyfile(self.out / "empty-queue.png", dest / f"empty-queue-{w}x{h}.png")
         # queued jobs
         self.add_blend()
+        # Info toasts auto-dismiss after about 4 s; wait so the canonical shots
+        # do not depend on how fast the machine is (CI caught one mid-expiry).
+        self.wait_toasts_clear()
         shot("queued-jobs")
         shutil.copyfile(self.out / "queued-jobs.png", dest / f"queued-jobs-{w}x{h}.png")
         # job editor (first job)
@@ -493,6 +496,14 @@ class Driver:
                 return res
             time.sleep(0.2)
         raise Failure("inspection did not finish within 15s: " + str([(j.get("name"), j.get("status")) for j in (self.state().get("jobs") or [])]))
+
+    def wait_toasts_clear(self, timeout=8):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if not (self.state().get("toasts") or []):
+                return
+            time.sleep(0.2)
+        raise Failure("info toasts did not clear within %ss" % timeout)
 
     def wait_status(self, want, timeout=90):
         deadline = time.time() + timeout

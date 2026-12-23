@@ -1,6 +1,6 @@
 # Known limitations
 
-Current truth for `rn/f4-layout` (on top of `rn/f4-integrate`) on 2026-12-23.
+Current truth for `rn/f4-convert` (on top of `rn/f4-integrate` + `rn/f4-layout`) on 2026-12-23.
 Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
 ## Layout lint and clipping fixes (on `rn/f4-layout`, not merged yet)
@@ -10,10 +10,11 @@ private Xvfb and documented with the root causes in [f4-repro.md](f4-repro.md).
 `rn/f4-layout` adds `render-night-gui --layout-lint` and fixes the bugs it
 found:
 
-- **Layout lint:** `--layout-lint` checks 16 screen states (queue empty, queue
-  with 3 jobs, job editor, render metrics, dock console, dock frame times,
-  Settings, Settings + dock, Keyboard Shortcuts, History, Tools, context menu,
-  Sequence Player, modal, toast, selected + toast) over a size x scale matrix
+- **Layout lint:** `--layout-lint` checks 16 screen states on the layout branch
+  (queue empty, queue with 3 jobs, job editor, render metrics, dock console,
+  dock frame times, Settings, Settings + dock, Keyboard Shortcuts, History,
+  Tools, context menu, Sequence Player, modal, toast, selected + toast);
+  `rn/f4-convert` adds `converter` and `converter-no-ffmpeg` (18 screen states) over a size x scale matrix
   and below-minimum sizes. Rules: control overlap, child outside parent, text
   overflow/wrap/ellipsis, paint outside the window, floating layer stacking
   (modal above page controls, toast over queue rows only and never the dock),
@@ -49,8 +50,8 @@ Limitations that remain:
 - The lint checks geometry and paint order, not pixels. Visual regressions are
   covered by `tools/e2e/gui-e2e.py --mode verify` against the baselines in
   `tests/visual/baseline/`.
-- The lint does not have a Converter screen because no converter exists on
-  `rn/f4-integrate` (it is on the unmerged branch `rn/f4-convert`).
+- The lint has `converter` and `converter-no-ffmpeg` screens on `rn/f4-convert`
+  only; they are not on `rn/f4-integrate` or `rn/f4-layout`.
 - The tooltip overlay can stay visible for a moment over the next page after
   navigating away from the hovered control, until the pointer moves. Not a
   layout bug; not fixed.
@@ -63,27 +64,26 @@ Limitations that remain:
 ## Tools page discoverability and the grading page
 
 The user could not find the Tools page or the grading page from the main
-screen. No Tools-grid or navigation change is in `rn/f4-integrate` or
-`rn/f4-layout` (worker 3's Tools grid is on the unmerged partial branch
-`rn/f4-tools`, commit `6580145`). Quick Grade / the grading page is not in this
-build; `rn/grade-g0` was not touched.
+screen. On `rn/f4-convert` the Tools page lists the Format & Proxy Converter
+and Render Presets Manager cards through `crate::tool_kinds::TOOL_SPECS`.
+Worker 3's Tools card grid and navigation hints are still on the unmerged
+branch `rn/f4-tools`. Quick Grade / the grading page is not in this build;
+`rn/grade-g0` was not touched.
 
 ## Sequence Player and Format & Proxy Converter
 
-Neither feature is complete in `rn/f4-integrate` or `rn/f4-layout`. The
-Sequence Player window exists in the base (opened from a finished preview
-frame) and is checked by the layout lint, but folder loading is only on the
-unmerged branch. The Converter does not exist on these branches.
-
-| Tool | Why it is not complete here | Where partial work is |
+| Tool | State on `rn/f4-convert` | Notes |
 | --- | --- | --- |
-| Sequence Player | Folder scan and loading are not on this branch; the player window opens from the Preview dock at a decoded frame. | Unmerged branch `rn/f4-tools` (`6580145`): folder scan + player loading, new e2e not run on the integration branch. |
-| Format & Proxy Converter | No ffmpeg job kind on this branch. | Unmerged branch `rn/f4-convert` (`c6d7bd2`): real ffmpeg convert job kind, progress/cancel, stitch-to-MP4 post-step, converter modal. |
+| Format & Proxy Converter | **Working.** | Real ffmpeg job kind (`kind: convert`): MP4 H.264/H.265, ProRes, WebM and 1280 px H.264 proxy; native folder pickers; progress, ETA, cancel via Stop; persisted queue job; history entry; missing ffmpeg shows the exact distro install command (sudo pacman -S ffmpeg). Needs `ffmpeg` on PATH. See [f4-tools-interface.md](f4-tools-interface.md). |
+| Stitch to MP4 when finished | **Working, optional, off by default.** | Job Settings toggle `btn-toggle-stitch-mp4`; after a Blender job renders its frames, the same converter code path makes `<project>.mp4` in the output folder before the job is Done. Always 24 fps H.264 CRF 18 (fixed for now; not editable per job). |
+| Sequence Player | Folder loading is not in this branch. | The player window opens from a decoded preview frame; folder scan/loading is on the unmerged branch `rn/f4-tools`. |
 | Render Presets Manager | **Kept.** Real: create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
 
-The two unmerged branches are listed with their open files in
-[needs-user.md](needs-user.md) section 5; the user decides whether to finish
-and merge them.
+Limits of the converter itself: fps and CRF are the only quality controls;
+the stitch post-step is H.264 MP4 at 24 fps with CRF 18; ffmpeg must be
+installed (the GUI only offers presets whose encoder the local ffmpeg lists).
+Queue persistence keeps converter jobs through a restart, but a job that was
+Active when the app quit comes back as Pending and converts again.
 
 ## Output path previews
 

@@ -297,6 +297,7 @@ pub async fn run_cli_queue(options: CliRunOptions) -> CliRunResult {
 
         let job = Job {
             id: job_id,
+            kind: rn_core::schemas::queue_state::JobKind::Blender,
             blend_path: full_blend_path.to_string_lossy().to_string(),
             name: file_name,
             status: JobStatus::Pending,
@@ -325,6 +326,8 @@ pub async fn run_cli_queue(options: CliRunOptions) -> CliRunResult {
             ignored_warning_codes: None,
             ignored_warning_ids: None,
             missing_path_remaps: None,
+            stitch_to_mp4: false,
+            convert: None,
         };
         state_jobs.push(job);
     }

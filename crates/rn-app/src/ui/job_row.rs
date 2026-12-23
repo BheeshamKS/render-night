@@ -34,7 +34,11 @@ pub fn render_job_row(
             theme::STATUS_QUEUED_TEXT,
         ),
         JobStatus::Active => (
-            "Rendering".to_string(),
+            if job.kind == rn_core::schemas::queue_state::JobKind::Convert {
+                "Converting".to_string()
+            } else {
+                "Rendering".to_string()
+            },
             theme::STATUS_ACTIVE_BG,
             theme::STATUS_ACTIVE_TEXT,
         ),
@@ -70,7 +74,8 @@ pub fn render_job_row(
     };
 
     let device_text = job.device.as_deref().unwrap_or("GPU").to_string();
-    let is_gpu = device_text.to_uppercase().contains("GPU");
+    let is_gpu = device_text.to_uppercase().contains("GPU")
+        || job.kind == rn_core::schemas::queue_state::JobKind::Convert;
     let (device_bg, device_color) = if is_gpu {
         (theme::BADGE_GPU_BG, theme::BADGE_GPU_TEXT)
     } else {
