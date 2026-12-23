@@ -1,0 +1,49 @@
+1797970887.849 window 4194305 appeared after 0.02s (candidates=['4194305'])
+1797970887.853 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797970889.407 shot 01-empty: captured on attempt 1
+1797970890.452 shot 01b-tools-cards: captured on attempt 1
+1797970891.446 shot 01c-sequence-frame-1: captured on attempt 1
+1797970892.433 shot 01d-sequence-frame-2: captured on attempt 1
+1797971046.557 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797971046.560 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797971048.060 shot 01-empty: captured on attempt 1
+1797971049.024 shot 01b-tools-cards: captured on attempt 1
+1797971049.955 shot 01c-sequence-frame-1: captured on attempt 1
+1797971050.885 shot 01d-sequence-frame-2: captured on attempt 1
+1797971145.211 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797971145.213 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797971146.679 shot 01-empty: captured on attempt 1
+1797971147.626 shot 01b-tools-cards: captured on attempt 1
+1797971148.554 shot 01c-sequence-frame-1: captured on attempt 1
+1797971149.466 shot 01d-sequence-frame-2: captured on attempt 1
+1797971230.412 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797971230.414 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797971231.951 shot 01-empty: captured on attempt 1
+1797971232.934 shot 01b-tools-cards: captured on attempt 1
+1797971233.869 shot 01c-sequence-frame-1: captured on attempt 1
+1797971234.791 shot 01d-sequence-frame-2: captured on attempt 1
+1797971236.880 shot 01e-sequence-playing: captured on attempt 1
+1797971239.467 shot 01f-preview-dock-player: captured on attempt 1
+1797971241.738 shot 02-queued: captured on attempt 1
+1797971242.733 shot 03-running: captured on attempt 1
+1797971245.002 shot 04-done: captured on attempt 1
+1797971245.516 shot 04a-toast-actions: captured on attempt 1
+1797971440.986 window 4194305 appeared after 0.02s (candidates=['4194305'])
+1797971440.990 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797971442.571 shot 01-empty: captured on attempt 1
+1797971443.617 shot 01b-tools-cards: captured on attempt 1
+1797971444.638 shot 01c-sequence-frame-1: captured on attempt 1
+1797971445.809 shot 01d-sequence-frame-2: captured on attempt 1
+1797971448.005 shot 01e-sequence-playing: captured on attempt 1
+1797971450.600 shot 01f-preview-dock-player: captured on attempt 1
+1797971452.874 shot 02-queued: captured on attempt 1
+1797971453.897 shot 03-running: captured on attempt 1
+1797971456.200 shot 04-done: captured on attempt 1
+1797971456.652 shot 04a-toast-actions: captured on attempt 1
+1797971457.687 shot 04b-toast-view-frames-player: captured on attempt 1
+1797971459.774 shot 04c-history-view-frames-player: captured on attempt 1
+1797971461.995 shot 04d-job-row-view-frames-player: captured on attempt 1
+1797971466.955 shot 05-1100x700: captured on attempt 1
+1797971468.224 shot 05-1280x800: captured on attempt 1
+1797971469.767 shot 05-1920x1080: captured on attempt 1
+1797971470.528 WM_DELETE sent to window 4194305 rc=0 stderr=''

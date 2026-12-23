@@ -50,7 +50,7 @@ impl AppView {
 impl Render for AppView {
     fn render(
         &mut self,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl blenderui::element::IntoElement {
         crate::watchdog::record_ui_tick();
@@ -58,12 +58,12 @@ impl Render for AppView {
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
         self.state.prune_expired_toasts();
-        // The Sequence Player advances on display refresh while it is open.
+        // The Sequence Player advances on each repaint while it is open
+        // (the repaint thread asks for a frame every 16 ms).
         if self.state.is_sequence_player_open {
             if let Some(player) = self.state.sequence_player.as_mut() {
                 player.tick(std::time::Instant::now());
             }
-            window.request_animation_frame();
         }
         html()
             .styled()

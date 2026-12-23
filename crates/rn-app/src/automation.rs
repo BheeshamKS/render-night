@@ -95,6 +95,9 @@ pub struct AutomationResponse {
     /// Sequence Player snapshot for end-to-end tests.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sequence: Option<serde_json::Value>,
+    /// History entries (id, result) for end-to-end tests.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub history: Option<Vec<serde_json::Value>>,
 }
 
 /// Starts the IPC automation socket server listening for external test drivers
@@ -179,6 +182,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 layout: None,
                 window: None,
                 sequence: None,
+                history: None,
             },
             Ok(AutomationCommand::GetState) => {
                 let (tx, rx) = mpsc::channel();
@@ -202,6 +206,19 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             })
                             .collect();
 
+                        let history: Vec<serde_json::Value> = view
+                            .state
+                            .history_entries
+                            .iter()
+                            .map(|e| {
+                                serde_json::json!({
+                                    "id": e.id,
+                                    "file_name": e.file_name,
+                                    "output_path": e.output_path,
+                                    "result": format!("{:?}", e.result),
+                                })
+                            })
+                            .collect();
                         let sequence = view.state.sequence_player.as_ref().map(|p| {
                             serde_json::json!({
                                 "open": view.state.is_sequence_player_open,
@@ -229,6 +246,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence,
+                            history: Some(history),
                         }
                     });
                     let _ = tx.send(resp);
@@ -248,6 +266,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -261,6 +280,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         layout: None,
                         window: None,
                         sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -322,6 +342,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         layout: Some(rects),
                         window,
                         sequence: None,
+                        history: None,
                     });
                 });
 
@@ -338,6 +359,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -351,6 +373,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         layout: None,
                         window: None,
                         sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -377,6 +400,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -396,6 +420,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -409,6 +434,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         layout: None,
                         window: None,
                         sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -432,6 +458,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -451,6 +478,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -464,6 +492,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         layout: None,
                         window: None,
                         sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -487,6 +516,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -506,6 +536,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             layout: None,
                             window: None,
                             sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -519,6 +550,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         layout: None,
                         window: None,
                         sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -537,6 +569,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         layout: None,
                         window: None,
                         sequence: None,
+                        history: None,
                     })
                     .unwrap()
                 );
@@ -553,6 +586,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 layout: None,
                 window: None,
                 sequence: None,
+                history: None,
             },
         };
 
@@ -634,6 +668,7 @@ mod tests {
             layout: None,
             window: None,
             sequence: None,
+            history: None,
         };
         let json = serde_json::to_string(&resp).unwrap();
         assert_eq!(json, r#"{"ok":true}"#);

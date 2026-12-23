@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use rn_core::blender::discovery::BlenderInstallation;
@@ -201,6 +201,8 @@ pub struct AppState {
     /// conversion job (`rn.f4-convert`); every entry point (Tools card, toast,
     /// History row, finished job row) calls `open_converter_for_folder`.
     pub converter_request: Option<PathBuf>,
+    /// Stop flag for the Sequence Player repaint thread (one tick per frame).
+    pub sequence_tick_stop: Option<Arc<AtomicBool>>,
 
     // Services & Engine
     /// Where queue state, logs and history live. Injectable for tests.
@@ -316,6 +318,7 @@ impl AppState {
             last_frames_dir: None,
             tools_hint_dismissed: false,
             converter_request: None,
+            sequence_tick_stop: None,
 
             // Services & Engine
             app_data_dir,
@@ -1964,12 +1967,18 @@ impl AppState {
         self.picker_in_flight = true;
         let dialog = self.file_dialog.clone();
         let tx = self.picker_tx.clone();
+        let frame_sender = self.frame_sender.clone();
         let spawned = std::thread::Builder::new()
             .name(thread_name.to_string())
             .spawn(move || {
                 let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
                     .unwrap_or(cancelled);
                 let _ = tx.send(msg);
+                // Ask for a frame so poll_file_picker drains the result even
+                // when the pointer is not moving (e.g. a click-driven picker).
+                if let Some(sender) = frame_sender {
+                    let _ = sender.0.send(|app| app.notify_all());
+                }
             });
         if spawned.is_err() {
             self.picker_in_flight = false;
@@ -2181,6 +2190,39 @@ impl AppState {
         let player = crate::player::SequencePlayer::new(start, end, fps);
         self.sequence_player = Some(player);
         self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
+    }
+
+    /// Repaint the window while the Sequence Player is open so playback and
+    /// decode-pool results advance without waiting for mouse movement.
+    fn start_sequence_tick_thread(&mut self) {
+        self.stop_sequence_tick_thread();
+        let Some(sender) = self.frame_sender.clone() else {
+            crate::trace_event!(
+                "UI_EVENT",
+                "sequence repaint thread skipped: no frame sender"
+            );
+            return;
+        };
+        crate::trace_event!("UI_EVENT", "sequence repaint thread started");
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_c = Arc::clone(&stop);
+        self.sequence_tick_stop = Some(stop);
+        std::thread::Builder::new()
+            .name("rn-sequence-repaint".to_string())
+            .spawn(move || {
+                while !stop_c.load(Ordering::Relaxed) {
+                    let _ = sender.0.send(|app| app.notify_all());
+                    std::thread::sleep(std::time::Duration::from_millis(16));
+                }
+            })
+            .ok();
+    }
+
+    fn stop_sequence_tick_thread(&mut self) {
+        if let Some(stop) = self.sequence_tick_stop.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
     }
 
     /// Detect the image sequence in `dir` and load it into the Sequence Player
@@ -2196,6 +2238,7 @@ impl AppState {
         player.load_sequence(dir, &seq.pattern, seq.start, seq.end, fps);
         self.sequence_player = Some(player);
         self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
         crate::trace_event!(
             "UI_EVENT",
             "Sequence Player loaded dir='{}' pattern='{}' frames {}..{} ({})",
@@ -2312,16 +2355,43 @@ impl AppState {
         let ctx = rn_core::ranges::context_for(blend, scene, camera);
         let expanded = rn_core::ranges::expand_output_pattern(pattern, &ctx)
             .unwrap_or_else(|_| pattern.to_string());
-        let full = if expanded.starts_with("//") {
-            Self::resolve_blend_relative(blend_dir, &expanded)
-        } else if Path::new(&expanded).is_absolute() {
-            PathBuf::from(&expanded)
+        // Same join as the supervisor: a relative pattern is joined to the
+        // raw output dir before the runner sees it.
+        let runner_pattern = if !expanded.is_empty()
+            && !expanded.starts_with("//")
+            && !Path::new(&expanded).is_absolute()
+        {
+            Path::new(raw_dir)
+                .join(&expanded)
+                .to_string_lossy()
+                .to_string()
         } else {
-            base.join(&expanded)
+            expanded
         };
-        match full.parent() {
-            Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
-            _ => base,
+        let filename = runner_pattern
+            .strip_prefix("//")
+            .unwrap_or(runner_pattern.as_str())
+            .to_string();
+        let full = if Path::new(&filename).is_absolute() {
+            PathBuf::from(&filename)
+        } else {
+            base.join(&filename)
+        };
+        let parent = match full.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => base.clone(),
+        };
+        // The runner may resolve a `//` dir once or twice (Blender vs mock),
+        // so pick the folder that actually holds frames.
+        for candidate in [&parent, &base] {
+            if crate::player::scan::detect_sequence(candidate).is_some() {
+                return candidate.clone();
+            }
+        }
+        if parent.exists() {
+            parent
+        } else {
+            base
         }
     }
 
@@ -2350,6 +2420,7 @@ impl AppState {
 
     /// Close sequence player
     pub fn close_sequence_player(&mut self) {
+        self.stop_sequence_tick_thread();
         self.is_sequence_player_open = false;
         self.sequence_player = None;
     }

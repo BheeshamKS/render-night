@@ -5,17 +5,24 @@ Nothing here is a hidden stub: the UI no longer shows a button that does nothing
 
 ## Tools tab
 
-The Tools tab used to list three cards. Two had no handler at all, so the
-buttons did nothing. They are removed from the UI (Phase F3, stage 6).
+The Tools tab shows three cards (Phase F4, Worker 3). Every card has a
+working handler.
 
-| Removed tool | Why it is not in this build | What it needs |
+| Tool | State | What it needs |
 | --- | --- | --- |
-| Sequence Player | `AppState::open_sequence_player` exists, but nothing ever loads a frame folder into it, so it would open an empty player. | A "choose frame folder" step (native folder picker) plus loading the decoded frames, then an e2e that steps through real PNGs. |
-| Format & Proxy Converter | The transcoder was never implemented: no ffmpeg call, no progress, no cancel, no output path. | An ffmpeg worker with a job queue entry, progress and cancel, and a fixture-based e2e. ffmpeg is already detected by `--doctor`. |
-| Render Presets Manager | **Kept.** It is real: create, export, import and copy overrides, all driven by `state.presets`. | Nothing. |
+| Sequence Player | **Real.** Loads a frames folder through the native folder picker, detects the sequence pattern, decodes real PNG frames and plays/steps them. Also opens from toasts, History rows, finished job rows and the Preview dock. See [f4-tools.md](f4-tools.md). | Nothing for the load step. |
+| Format & Proxy Converter | **Entry point only.** The Tools card, toast, History and job-row `Convert` buttons call `AppState::open_converter` / `open_converter_for_folder` and store `converter_request`. Worker 4 owns the conversion job (`rn.f4-convert`): no ffmpeg call, progress, cancel or output path yet. | Worker 4 replaces the `open_converter` / `open_converter_for_folder` body with the real converter screen or job enqueue. ffmpeg is already detected by `--doctor`. |
+| Render Presets Manager | **Real.** Create, export, import and copy overrides, all driven by `state.presets`. | Nothing. |
 
-The Tools tab now shows only the presets manager and names the two removed
-tools so the limit is visible in the app, not only here.
+Quick Grade has no card or action in this build because base has no Grade
+screen. `tools_view::QUICK_GRADE_ENTRY_AVAILABLE = false` reserves the entry
+point; Quick Grade is on the unmerged `rn/grade-g0` branch.
+
+Drop-in notes for other F4 workers (toast widget, Preview dock, context
+menus/tooltips, layout lint) are in [f4-tools.md](f4-tools.md).
+
+Not verified on a live desktop: the native folder picker in the GUI e2e is
+driven through `RN_TEST_FOLDER` / `RN_TEST_FILES`, not a real dialog.
 
 ## Output path previews
 

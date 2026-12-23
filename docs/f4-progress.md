@@ -43,3 +43,14 @@ App-side guards (soon on `rn/f4-integrate`):
   the dry-run backend only logs/records them (`crates/rn-core/src/power/post_actions.rs`).
 - `python3 tools/check-quiet-rules.py` fails on `pkill`/`killall`, real audio
   device use, real power commands, or a `DISPLAY` outside `:99-:120`.
+
+## Worker 3 progress (`rn/f4-tools`)
+
+Delivered: Sequence Player load step with pattern detection, real Tools card
+grid, first-run Queue hint, toast / History / job-row / Preview dock actions,
+Converter entry point for Worker 4, GUI e2e with real PNGs, evidence under
+`docs/evidence/f4-tools/e2e/`. No Grade card (base has no Grade screen;
+`QUICK_GRADE_ENTRY_AVAILABLE = false` reserves the entry point).
+
+See [f4-tools.md](f4-tools.md) for details and drop-in notes for Workers 1, 2,
+4 and 5.

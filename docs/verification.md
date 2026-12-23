@@ -116,6 +116,11 @@ These are covered by tests that ran in the CI run above. They prove the logic, n
 | History survives a restart and Clear empties the store | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) |
 | A job with 0 frames produced shows `Failed (no frames produced)` | VERIFIED | [history_persistence_test.rs](../crates/rn-app/tests/history_persistence_test.rs) `a_job_that_produced_nothing_is_marked_failed_not_done` |
 | Tools tab ships only tools with a working handler | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs) |
+| Sequence Player loads a real PNG folder, detects `shot_####.png`, steps and plays 8 frames | VERIFIED | [f4_tools_test.rs](../crates/rn-app/tests/f4_tools_test.rs), [GUI e2e log](evidence/f4-tools/e2e/gui.log), [player screenshot](evidence/f4-tools/e2e/01e-sequence-playing.png) |
+| Tools cards open real handlers; no Grade card without a Grade screen | VERIFIED | [tools_tab_test.rs](../crates/rn-app/tests/tools_tab_test.rs), [Tools screenshot](evidence/f4-tools/e2e/01b-tools-cards.png) |
+| First-run Queue hint, toast actions, History and job-row Folder/Frames/Convert actions open the player | VERIFIED | [GUI e2e log](evidence/f4-tools/e2e/gui.log), [toast](evidence/f4-tools/e2e/04a-toast-actions.png), [History player](evidence/f4-tools/e2e/04c-history-view-frames-player.png) |
+| Converter entry point stores a folder request for `rn.f4-convert` | VERIFIED | [f4_tools_test.rs](../crates/rn-app/tests/f4_tools_test.rs) `converter_entry_point_uses_the_native_folder_picker`; conversion itself is UNVERIFIED (Worker 4) |
+| Native folder picker on a real desktop (frames folder) | UNVERIFIED | GUI e2e uses `RN_TEST_FOLDER` / `RN_TEST_FILES` |
 | Menus and all reachable dropdowns are not clipped at 1100x700, 1280x800 and 1920x1080 | VERIFIED | [clipping audit report](evidence/clipping-audit-2026-12-22/report.json), [screenshots and notes](clipping-audit-2026-12-22.md) — 24 captures |
 | Tooltip and right-click context-menu clipping | UNVERIFIED | no tooltip widgets exist; context menu is not reachable in BUI (BUG-11) |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
