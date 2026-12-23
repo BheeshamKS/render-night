@@ -314,7 +314,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
             libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
-            cmake ninja-build xvfb x11-xserver-utils dbus-x11
+            cmake ninja-build xvfb x11-utils x11-xserver-utils dbus-x11
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
