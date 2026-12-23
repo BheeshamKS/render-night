@@ -70,6 +70,19 @@ pub enum AutomationCommand {
     },
     StartQueue,
     StopQueue,
+    /// Configure a job from the headless test driver (output pattern,
+    /// overrides, frame range). No effect on the normal mouse-driven UI.
+    ConfigureJob {
+        job_id: String,
+        #[serde(default)]
+        output_pattern: Option<String>,
+        #[serde(default)]
+        overrides: Option<serde_json::Map<String, serde_json::Value>>,
+        #[serde(default)]
+        range_start: Option<i32>,
+        #[serde(default)]
+        range_end: Option<i32>,
+    },
     Quit,
 }
 
@@ -92,6 +105,16 @@ pub struct AutomationResponse {
     pub layout: Option<Vec<LayoutRect>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<LayoutWindow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub toasts: Option<Vec<serde_json::Value>>,
+    /// Sequence Player snapshot for end-to-end tests.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sequence: Option<serde_json::Value>,
+    /// History entries for end-to-end tests.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub history: Option<Vec<serde_json::Value>>,
 }
 
 /// Starts the IPC automation socket server listening for external test drivers
@@ -175,6 +198,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 jobs: None,
                 layout: None,
                 window: None,
+                preview: None,
+                toasts: None,
+                sequence: None,
+                history: None,
             },
             Ok(AutomationCommand::GetState) => {
                 let (tx, rx) = mpsc::channel();
@@ -198,6 +225,64 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             })
                             .collect();
 
+                        let p = &view.state.preview;
+                        let preview_json = serde_json::json!({
+                            "job_id": p.job_id,
+                            "job_name": p.job_name,
+                            "frame": p.frame,
+                            "total_frames": p.total_frames,
+                            "file_name": p.file_name,
+                            "tone_mapped": p.tone_mapped,
+                            "has_image": p.image.is_some(),
+                            "error": p.error,
+                            "is_video": p.is_video,
+                            "video_finished": p.video_finished,
+                            "decoding": p.decoding,
+                            "resolution": p.resolution,
+                        });
+                        let toasts_json: Vec<serde_json::Value> = view
+                            .state
+                            .toasts
+                            .iter()
+                            .map(|t| {
+                                serde_json::json!({
+                                    "id": t.id,
+                                    "message": t.message,
+                                    "severity": format!("{:?}", t.severity),
+                                    "actions": t.actions.iter().map(|a| a.label.clone()).collect::<Vec<_>>(),
+                                })
+                            })
+                            .collect();
+
+                        let history_json: Vec<serde_json::Value> = view
+                            .state
+                            .history_entries
+                            .iter()
+                            .map(|e| {
+                                serde_json::json!({
+                                    "id": e.id,
+                                    "file_name": e.file_name,
+                                    "output_path": e.output_path,
+                                    "result": format!("{:?}", e.result),
+                                })
+                            })
+                            .collect();
+                        let sequence = view.state.sequence_player.as_ref().map(|p| {
+                            serde_json::json!({
+                                "open": view.state.is_sequence_player_open,
+                                "playing": p.clock.is_playing,
+                                "start": p.clock.start_frame,
+                                "end": p.clock.end_frame,
+                                "frame": p.clock.current_frame,
+                                "fps": p.clock.fps,
+                                "pattern": p.file_pattern,
+                                "dir": p.sequence_dir.as_ref().map(|d| d.display().to_string()),
+                                "has_frame": p.current_frame_data.is_some(),
+                                "frame_width": p.current_frame_data.as_ref().map(|f| f.width),
+                                "frame_height": p.current_frame_data.as_ref().map(|f| f.height),
+                                "cached": p.cache.cached_frames().len(),
+                            })
+                        });
                         AutomationResponse {
                             ok: true,
                             error: None,
@@ -208,6 +293,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: Some(jobs),
                             layout: None,
                             window: None,
+                            preview: Some(preview_json),
+                            toasts: Some(toasts_json),
+                            sequence,
+                            history: Some(history_json),
                         }
                     });
                     let _ = tx.send(resp);
@@ -226,6 +315,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -238,6 +331,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -298,6 +395,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: Some(rects),
                         window,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
                     });
                 });
 
@@ -313,6 +414,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -325,6 +430,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -350,6 +459,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -368,6 +481,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -380,6 +497,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -402,6 +523,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -420,6 +545,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -432,6 +561,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -454,6 +587,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         }
                     });
                     let _ = tx.send(resp);
@@ -472,6 +609,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
                         })
                 } else {
                     AutomationResponse {
@@ -484,6 +625,106 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
+                    }
+                }
+            }
+            Ok(AutomationCommand::ConfigureJob {
+                job_id,
+                output_pattern,
+                overrides,
+                range_start,
+                range_end,
+            }) => {
+                let (tx, rx) = mpsc::channel();
+                let weak = *weak_view;
+                let sent = sender.send(move |app: &mut App| {
+                    let resp = weak.update(app, |view, cx| {
+                        let found = if let Some(job) = view
+                            .state
+                            .queue_state
+                            .jobs
+                            .iter_mut()
+                            .find(|j| j.id == job_id)
+                        {
+                            if let Some(pattern) = output_pattern {
+                                job.output_pattern = Some(pattern);
+                            }
+                            if let Some(ov) = overrides {
+                                for (k, v) in ov {
+                                    job.overrides.insert(k, v);
+                                }
+                            }
+                            if let Some(start) = range_start {
+                                job.range.start = start;
+                            }
+                            if let Some(end) = range_end {
+                                job.range.end = end;
+                            }
+                            true
+                        } else {
+                            false
+                        };
+                        view.state.run_preflight_check();
+                        cx.notify();
+                        AutomationResponse {
+                            ok: found,
+                            error: if found {
+                                None
+                            } else {
+                                Some("Job not found".to_string())
+                            },
+                            latency_ms: None,
+                            jobs_count: Some(view.state.queue_state.jobs.len()),
+                            queue_status: Some(format!("{:?}", view.state.queue_status)),
+                            when_finished: Some(format!("{:?}", view.state.when_finished)),
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
+                        }
+                    });
+                    let _ = tx.send(resp);
+                });
+                if sent {
+                    rx.recv_timeout(std::time::Duration::from_secs(2))
+                        .unwrap_or(None)
+                        .unwrap_or_else(|| AutomationResponse {
+                            ok: false,
+                            error: Some("Configure job dispatch failed".to_string()),
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
+                        })
+                } else {
+                    AutomationResponse {
+                        ok: false,
+                        error: Some("Failed to dispatch to UI thread".to_string()),
+                        latency_ms: None,
+                        jobs_count: None,
+                        queue_status: None,
+                        when_finished: None,
+                        jobs: None,
+                        layout: None,
+                        window: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
                     }
                 }
             }
@@ -501,6 +742,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
                     })
                     .unwrap()
                 );
@@ -516,6 +761,10 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 jobs: None,
                 layout: None,
                 window: None,
+                preview: None,
+                toasts: None,
+                sequence: None,
+                history: None,
             },
         };
 
@@ -563,6 +812,7 @@ mod tests {
                 AutomationCommand::AddBlend { .. } => "add_blend",
                 AutomationCommand::StartQueue => "start_queue",
                 AutomationCommand::StopQueue => "stop_queue",
+                AutomationCommand::ConfigureJob { .. } => "configure_job",
                 AutomationCommand::Quit => "quit",
             };
             assert_eq!(actual, name, "wrong variant for {json}");
@@ -596,6 +846,10 @@ mod tests {
             jobs: None,
             layout: None,
             window: None,
+            preview: None,
+            toasts: None,
+            sequence: None,
+            history: None,
         };
         let json = serde_json::to_string(&resp).unwrap();
         assert_eq!(json, r#"{"ok":true}"#);

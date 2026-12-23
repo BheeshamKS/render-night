@@ -4,7 +4,6 @@
 use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
-use blenderui::list::uniform_list;
 use blenderui::window::{Context, WeakEntity};
 use blenderui::{ParentElement, Styled};
 
@@ -48,6 +47,8 @@ pub fn render_history_view(state: &AppState, cx: &Context<AppView>) -> blenderui
     div()
         .styled()
         .flex_1()
+        .min_w(px(0.0))
+        .min_h(px(0.0))
         .h_full()
         .p(px(16.0))
         .flex()
@@ -58,19 +59,24 @@ pub fn render_history_view(state: &AppState, cx: &Context<AppView>) -> blenderui
         .child(
             div()
                 .w_full()
-                .h(px(42.0))
+                .min_h(px(42.0))
+                .flex_none()
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
                 .gap(px(12.0))
+                .py(px(2.0))
                 .child(
                     div()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(12.0))
                         .flex_1()
+                        .min_w(px(220.0))
                         .child(
                             TextField()
                                 .placeholder("Search history by file, project, or scene...")
@@ -125,6 +131,7 @@ pub fn render_history_view(state: &AppState, cx: &Context<AppView>) -> blenderui
                         .flex()
                         .flex_row()
                         .items_center()
+                        .flex_none()
                         .gap(px(8.0))
                         .child(
                             div()
@@ -153,17 +160,26 @@ pub fn render_history_view(state: &AppState, cx: &Context<AppView>) -> blenderui
         .child(if filtered_entries.is_empty() {
             render_empty_history(total_count == 0)
         } else {
-            div().w_full().flex_1().overflow_y_scroll().child(
-                uniform_list("history_list", entry_count, move |range, _window, _cx| {
-                    range
-                        .filter_map(|i| filtered_entries.get(i))
-                        .map(|entry| render_history_row(entry, weak))
-                        .collect::<Vec<_>>()
-                })
-                .item_height(px(72.0))
+            div()
+                .id("history-list")
                 .w_full()
-                .flex_1(),
-            )
+                .flex_1()
+                .min_h(px(0.0))
+                .min_w(px(0.0))
+                .overflow_y_scroll()
+                .child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.0))
+                        .pb(px(4.0))
+                        .children(
+                            filtered_entries
+                                .iter()
+                                .map(|entry| render_history_row(entry, weak)),
+                        ),
+                )
         })
 }
 
@@ -240,8 +256,8 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
     div()
         .styled()
         .w_full()
-        .h(px(64.0))
-        .mb(px(8.0))
+        .min_h(px(64.0))
+        .flex_none()
         .bg(theme::BG_PANEL)
         .rounded_md()
         .border_1()
@@ -250,8 +266,10 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
         .py(px(8.0))
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
+        .gap(px(8.0))
         .child(
             div()
                 .flex()
@@ -259,11 +277,13 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
                 .justify_center()
                 .gap(px(4.0))
                 .flex_1()
+                .min_w(px(200.0))
                 // Top line: Status chip + File name + Scene
                 .child(
                     div()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
                         .child(
@@ -282,6 +302,7 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
                                 .text_sm()
                                 .font_bold()
                                 .text_color(theme::TEXT_PRIMARY)
+                                .truncate()
                                 .child(entry.file_name.clone()),
                         )
                         .child(
@@ -296,6 +317,7 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
                     div()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(12.0))
                         .text_xs()
@@ -306,6 +328,8 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
                         .child(
                             div()
                                 .text_color(theme::TEXT_MUTED)
+                                .min_w(px(0.0))
+                                .style("overflow-wrap: anywhere;")
                                 .child(format!("Output: {}", entry.output_path)),
                         ),
                 ),
@@ -315,6 +339,7 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
             div()
                 .flex()
                 .flex_row()
+                .flex_none()
                 .items_center()
                 .gap(px(8.0))
                 .child({
@@ -340,6 +365,48 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
                             let path = path.clone();
                             weak.update(app, |view, _cx| {
                                 view.state.reveal_in_file_manager(&path);
+                            });
+                            app.notify_all();
+                        })
+                })
+                .child({
+                    let entry_c = entry.clone();
+                    Button()
+                        .id(format!("btn-history-open-folder-{}", entry.id))
+                        .child("Open Folder")
+                        .on_click(move |_e, _w, app| {
+                            let entry_c = entry_c.clone();
+                            weak.update(app, |view, _cx| {
+                                let dir = AppState::output_dir_for_history(&entry_c);
+                                view.state.reveal_in_file_manager(&dir.to_string_lossy());
+                            });
+                            app.notify_all();
+                        })
+                })
+                .child({
+                    let id = entry.id.clone();
+                    Button()
+                        .id(format!("btn-history-view-frames-{}", entry.id))
+                        .child("View Frames")
+                        .on_click(move |_e, _w, app| {
+                            let id = id.clone();
+                            weak.update(app, |view, cx| {
+                                view.state.open_sequence_for_history(&id);
+                                cx.notify();
+                            });
+                            app.notify_all();
+                        })
+                })
+                .child({
+                    let entry_c = entry.clone();
+                    Button()
+                        .id(format!("btn-history-convert-{}", entry.id))
+                        .child("Convert")
+                        .on_click(move |_e, _w, app| {
+                            let entry_c = entry_c.clone();
+                            weak.update(app, |view, _cx| {
+                                let dir = AppState::output_dir_for_history(&entry_c);
+                                view.state.open_converter_for_folder(&dir);
                             });
                             app.notify_all();
                         })

@@ -69,14 +69,14 @@ echo "[soak] cli rc=$cli_rc"
 GUI="${GUI:-target/debug/render-night-gui}"
 idle_cpu="n/a"
 if [ -x "$GUI" ] && [ -x tools/e2e/xvfb-session.sh ]; then
-    tools/e2e/xvfb-session.sh --display ":${RN_SOAK_DISPLAY_NUM:-98}" -- \
+    tools/e2e/xvfb-session.sh --display ":${RN_SOAK_DISPLAY_NUM:-99}" -- \
         python3 - "$GUI" "$OUT" "$IDLE_SECONDS" "$SAMPLE_SECONDS" <<'PY' >> "$CSV" 2>> "$OUT/soak.log"
 import importlib.util, sys, time, os
 from pathlib import Path
 gui, out, idle_s, step = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 spec = importlib.util.spec_from_file_location("g", "tools/e2e/gui-e2e.py")
 g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-display = os.environ.get("RN_SOAK_DISPLAY", ":98")
+display = os.environ.get("RN_SOAK_DISPLAY", ":99")
 d = g.Driver(Path(gui), display, out / "idle", (1100, 700), mock=g.MOCK_BLENDER)
 try:
     d.start()

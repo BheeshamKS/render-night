@@ -26,12 +26,26 @@ M5000M` on real hardware) fits inside the row and long job text ellipsizes.
 
 Screenshots are under `evidence/clipping-audit-2026-12-22/<size>/`.
 
+## Tooltips and right-click context menu (Phase F4, 2026-12-22)
+
+- Every icon-only button now has a tooltip overlay and job rows open a
+  right-click context menu (BUG-11 fixed). Both are clamped inside the window
+  and the tooltip never covers its control.
+- Verified at 1280x800 with real X11 input: `tools/e2e/menus-e2e.py` — 24/24
+  checks pass (menu open on row body and on the painted Edit button, all six
+  items, Edit/Duplicate/Remove actions, right-edge clamp, Escape and outside
+  click dismiss, tooltip delay/hide, top-right and bottom-row placement, no
+  overlap). Evidence: [evidence/f4-menus/README.md](evidence/f4-menus/README.md),
+  [report.json](evidence/f4-menus/verify/report.json), screenshots next to it.
+  The earlier unfixed reproduction is in `evidence/f4-menus/repro/`.
+
 ## Limits
 
-- There are no tooltip widgets in the current UI, so tooltip clipping is
-  UNVERIFIED (nothing to open).
-- The right-click context menu is not wired up in BUI (BUG-11 in
-  `docs/KNOWN_LIMITATIONS.md` and the brain vault), so its edge clipping is
-  UNVERIFIED.
-- The audit checks reachable controls at the three sizes above. It is not a
-  proof for arbitrary window sizes below the no-minimum-size layout.
+- The tooltip/menu e2e runs at 1280x800 only; flip-above/beside and tiny-window
+  clamping are covered by unit tests (`ui/tooltip.rs`, `ui/context_menu.rs`),
+  not by live clicks at 1100x700 and 1920x1080.
+- Job row controls sit above the bottom monitor dock, so at 800 px height a
+  tooltip below a row always fits; the flip-above path is only exercised by
+  unit tests.
+- The audit checks reachable controls at the sizes above. It is not a proof
+  for arbitrary window sizes below the no-minimum-size layout.

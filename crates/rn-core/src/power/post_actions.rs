@@ -21,12 +21,102 @@ pub enum PostActionState {
     Cancelled,
 }
 
+/// Executes the OS power action. Real commands stay behind this trait so tests
+/// can run with `RN_POWER_DRYRUN=1` and never touch the machine.
+pub trait PowerBackend: Send + Sync {
+    fn execute(&self, action: PostAction);
+    fn is_dry_run(&self) -> bool {
+        false
+    }
+}
+
+/// The real backend: runs the platform command (or exits for CloseApp).
+pub struct SystemPowerBackend;
+
+impl PowerBackend for SystemPowerBackend {
+    fn execute(&self, action: PostAction) {
+        info!("Executing post-queue OS action: {:?}", action);
+        let cmd = match action {
+            PostAction::None => return,
+            PostAction::CloseApp => {
+                std::process::exit(0);
+            }
+            PostAction::Shutdown => get_shutdown_command(),
+            PostAction::Restart => get_restart_command(),
+            PostAction::Sleep => get_sleep_command(),
+            PostAction::Hibernate => get_hibernate_command(),
+        };
+
+        if let Some((bin, args)) = cmd {
+            let res = Command::new(bin).args(&args).spawn();
+            if let Err(e) = res {
+                warn!("Failed to execute post-action {} {:?}: {}", bin, args, e);
+            }
+        }
+    }
+}
+
+/// Dry-run backend: records the action and logs it, runs nothing.
+#[derive(Default)]
+pub struct DryRunPowerBackend {
+    executed: std::sync::Mutex<Vec<PostAction>>,
+}
+
+impl DryRunPowerBackend {
+    pub fn executed(&self) -> Vec<PostAction> {
+        self.executed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+}
+
+impl PowerBackend for DryRunPowerBackend {
+    fn execute(&self, action: PostAction) {
+        info!(
+            "power action dry-run (RN_POWER_DRYRUN=1): would execute {:?}",
+            action
+        );
+        self.executed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(action);
+    }
+
+    fn is_dry_run(&self) -> bool {
+        true
+    }
+}
+
+/// True when `RN_POWER_DRYRUN=1` (also `true`) is set.
+pub fn power_dry_run_value(value: Option<&str>) -> bool {
+    matches!(
+        value.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+        Some("1") | Some("true")
+    )
+}
+
+/// True when `RN_POWER_DRYRUN` is set in the current environment.
+pub fn power_dry_run_enabled() -> bool {
+    power_dry_run_value(std::env::var("RN_POWER_DRYRUN").ok().as_deref())
+}
+
+/// The backend to use: dry-run under `RN_POWER_DRYRUN=1`, real otherwise.
+pub fn default_power_backend() -> Box<dyn PowerBackend> {
+    if power_dry_run_enabled() {
+        Box::new(DryRunPowerBackend::default())
+    } else {
+        Box::new(SystemPowerBackend)
+    }
+}
+
 pub struct PostActionManager {
     selected_action: PostAction,
     is_armed: bool,
     state: PostActionState,
     countdown_seconds: u32,
     cancel_flag: Arc<AtomicBool>,
+    backend: Box<dyn PowerBackend>,
 }
 
 impl Default for PostActionManager {
@@ -48,7 +138,18 @@ impl PostActionManager {
             },
             countdown_seconds,
             cancel_flag: Arc::new(AtomicBool::new(false)),
+            backend: default_power_backend(),
         }
+    }
+
+    /// Use a specific backend (tests use the dry-run backend directly).
+    pub fn with_backend(mut self, backend: Box<dyn PowerBackend>) -> Self {
+        self.backend = backend;
+        self
+    }
+
+    pub fn is_dry_run(&self) -> bool {
+        self.backend.is_dry_run()
     }
 
     pub fn selected_action(&self) -> PostAction {
@@ -118,29 +219,13 @@ impl PostActionManager {
         }
 
         self.state = PostActionState::Executed;
-        Self::execute_os_action(self.selected_action);
+        self.backend.execute(self.selected_action);
         true
     }
 
+    /// Run the action through the default backend (honors RN_POWER_DRYRUN=1).
     pub fn execute_os_action(action: PostAction) {
-        info!("Executing post-queue OS action: {:?}", action);
-        let cmd = match action {
-            PostAction::None => return,
-            PostAction::CloseApp => {
-                std::process::exit(0);
-            }
-            PostAction::Shutdown => get_shutdown_command(),
-            PostAction::Restart => get_restart_command(),
-            PostAction::Sleep => get_sleep_command(),
-            PostAction::Hibernate => get_hibernate_command(),
-        };
-
-        if let Some((bin, args)) = cmd {
-            let res = Command::new(bin).args(&args).spawn();
-            if let Err(e) = res {
-                warn!("Failed to execute post-action {} {:?}: {}", bin, args, e);
-            }
-        }
+        default_power_backend().execute(action);
     }
 }
 
@@ -206,6 +291,41 @@ mod tests {
         mgr.set_action(PostAction::Shutdown, true);
         assert!(!mgr.is_armed());
         assert_eq!(mgr.state(), PostActionState::Idle);
+    }
+
+    #[test]
+    fn test_power_dry_run_value_and_env() {
+        assert!(power_dry_run_value(Some("1")));
+        assert!(power_dry_run_value(Some("true")));
+        assert!(!power_dry_run_value(Some("0")));
+        assert!(!power_dry_run_value(None));
+    }
+
+    #[tokio::test]
+    async fn test_dry_run_backend_records_action_without_running_it() {
+        let backend = DryRunPowerBackend::default();
+        let mut mgr = PostActionManager::new(PostAction::Shutdown, 0)
+            .with_backend(Box::new(DryRunPowerBackend::default()));
+        let executed = mgr.run_countdown_and_execute(|_| {}).await;
+        assert!(executed);
+        assert_eq!(mgr.state(), PostActionState::Executed);
+        assert!(mgr.is_dry_run());
+        // Direct backend check: it records and never spawns a process.
+        backend.execute(PostAction::Sleep);
+        assert_eq!(backend.executed(), vec![PostAction::Sleep]);
+    }
+
+    #[tokio::test]
+    async fn test_env_dry_run_selects_dry_run_backend() {
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("RN_POWER_DRYRUN", "1");
+        let enabled = power_dry_run_enabled();
+        let mgr = PostActionManager::new(PostAction::Sleep, 0);
+        let dry = mgr.is_dry_run();
+        std::env::remove_var("RN_POWER_DRYRUN");
+        assert!(enabled);
+        assert!(dry, "RN_POWER_DRYRUN=1 must select the dry-run backend");
     }
 
     #[tokio::test]

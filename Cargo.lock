@@ -345,8 +345,6 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "blenderui"
 version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "068c0b113d75caa47a6465ab634574b1865eedcbf59e7e221a626aaa99c677e9"
 dependencies = [
  "blenderui-macros",
  "blenderui-sys",
@@ -2444,6 +2442,8 @@ dependencies = [
 name = "rn-mock-blender"
 version = "0.1.0"
 dependencies = [
+ "exr",
+ "image",
  "serde",
  "serde_json",
  "tempfile",

@@ -1,0 +1,14 @@
+[2026-12-22T20:30:01.727145143+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha c83d68e)
+[2026-12-22T20:30:01.731294906+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
+[2026-12-22T20:30:01.734702007+00:00] [CORE_EVENT] queue engine attached
+[2026-12-22T20:30:01.735201417+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/scratch/automation.sock
+[2026-12-22T20:30:06.455869561+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/tiny_cpu_16.blend"]
+[2026-12-22T20:30:06.455975034+00:00] [STATE_MUTATION] add_job: id=job_1_1 name='tiny_cpu_16.blend' path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/tiny_cpu_16.blend'
+[2026-12-22T20:30:06.456063193+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_1_1 path='/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/real/tiny_cpu_16.blend' blender=["/usr/bin/blender"]
+[2026-12-22T20:30:06.456286252+00:00] [INSPECT_PIPELINE] inspect worker start job=job_1_1
+[2026-12-22T20:30:11.183823663+00:00] [INSPECT_PIPELINE] inspect worker done job=job_1_1 ok=true
+[2026-12-22T20:30:11.184077855+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_1_1: Ok("Ok(InspectOutput)")
+[2026-12-22T20:30:11.306719314+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-22T20:30:11.306778462+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=1
+[2026-12-22T20:30:11.306830606+00:00] [CORE_EVENT] start_queue: dispatching 1 job(s) to the engine (handle=true)
+[2026-12-22T20:30:11.308980108+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())

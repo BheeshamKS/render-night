@@ -1,0 +1,18 @@
+{
+  "phase": "repro",
+  "binary": "/home/bheeshamks/.cache/cargo-target/render-night/debug/render-night-gui",
+  "checks": [
+    {
+      "name": "right-click opens context menu",
+      "ok": false,
+      "detail": "menu=None"
+    }
+  ],
+  "right_click": {
+    "window_x": 1159.0,
+    "window_y": 75.0,
+    "screen_x": 1519,
+    "screen_y": 283
+  },
+  "context_menu": null
+}

@@ -8,6 +8,7 @@ use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::tooltip::attach_tooltip;
 use super::AppView;
 use crate::state::{AppState, ModalState};
 use rn_core::queue::QueueStatus;
@@ -29,15 +30,18 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
 
     div()
         .styled()
+        .flex_none()
         .w_full()
-        .h(px(44.0))
+        .min_h(px(44.0))
         .bg(theme::BG_HEADER)
         .border_b_1()
         .border_color(theme::BORDER)
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
+        .gap(px(8.0))
         .px(px(14.0))
         .py(px(6.0))
         // Left section: App Brand + Primary Controls
@@ -45,6 +49,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
             div()
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .gap(px(10.0))
                 .child(
@@ -164,6 +169,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
             div()
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .gap(px(12.0))
                 .child(
@@ -256,7 +262,7 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                 } else {
                     div()
                 })
-                .child(
+                .child(attach_tooltip(
                     div()
                         .id("btn-overflow-menu")
                         .styled()
@@ -279,6 +285,9 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                             this.state.active_modal = Some(ModalState::ShortcutsCheatSheet);
                             cx.notify();
                         })),
-                ),
+                    cx.weak_entity(),
+                    "btn-overflow-menu",
+                    "Keyboard shortcuts (?)",
+                )),
         )
 }

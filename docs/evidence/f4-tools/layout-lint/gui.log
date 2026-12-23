@@ -1,0 +1,42 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 10.6 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  9.9G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     66 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+layout-lint: 17 screens per cell: queue-empty, queue-3-jobs, job-editor, render-metrics, dock-console, dock-frametimes, settings, settings-dock, settings-shortcuts, history, tools, context-menu, tooltip, sequence-player, modal, toast, selected-toast
+layout-lint: headless-1100x700@1.0 issues=0 ok
+layout-lint: headless-1280x800@1.0 issues=0 ok
+layout-lint: headless-1920x1080@1.0 issues=0 ok
+layout-lint: headless-900x600@1.0-too-small rc=0 issues=0
+layout-lint: headless-800x500@1.0-too-small rc=0 issues=0
+layout-lint: headless-1100x700@1.5 issues=0 ok
+layout-lint: headless-1280x800@1.5 issues=0 ok
+layout-lint: headless-1920x1080@1.5 issues=0 ok
+layout-lint: headless-900x600@1.5-too-small rc=0 issues=0
+layout-lint: headless-800x500@1.5-too-small rc=0 issues=0
+layout-lint: 106 cells, 102 runs, 4 too-small checks, 0 issue(s), 0 failed cell(s) -> /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/layout-lint/report.json
+layout-lint: PASSED
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 10.6 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  9.9G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     66 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+EXIT=0
