@@ -92,6 +92,7 @@ fn base_config(dir: &Path, preset: ConvertPreset, output: PathBuf) -> ConvertJob
 
 #[test]
 fn converter_runs_real_ffmpeg_and_ffprobe_checks_output() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if !ffmpeg_available() || !binary_available(&ffprobe_bin()) {
         eprintln!(
             "UNVERIFIED: ffmpeg/ffprobe missing here. Install with: {}",
@@ -238,6 +239,7 @@ fn convert_job(id: &str, cfg: ConvertJobConfig) -> Job {
 
 #[tokio::test]
 async fn engine_runs_convert_job_with_progress_history_and_persisted_state() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if !ffmpeg_available() {
         eprintln!(
             "SKIP: ffmpeg missing; install with: {}",
@@ -338,6 +340,7 @@ async fn engine_runs_convert_job_with_progress_history_and_persisted_state() {
 
 #[tokio::test]
 async fn blender_job_with_stitch_to_mp4_produces_a_probed_mp4() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if !ffmpeg_available() || !binary_available(&ffprobe_bin()) {
         eprintln!(
             "SKIP: ffmpeg missing; install with: {}",
@@ -442,6 +445,7 @@ async fn blender_job_with_stitch_to_mp4_produces_a_probed_mp4() {
 
 #[test]
 fn converter_cancel_token_kills_ffmpeg_and_removes_output() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if !ffmpeg_available() {
         eprintln!(
             "SKIP: ffmpeg missing; install with: {}",

@@ -26,6 +26,7 @@ fn write_ppm_frames(dir: &Path, count: u32) {
 
 #[test]
 fn converter_form_adds_a_persisted_convert_job() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let temp = tempfile::tempdir().unwrap();
     let input = temp.path().join("frames");
     let out = temp.path().join("out");
@@ -86,6 +87,7 @@ fn converter_form_adds_a_persisted_convert_job() {
 
 #[test]
 fn converter_uses_native_pickers_for_input_and_output() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let temp = tempfile::tempdir().unwrap();
     let input = temp.path().join("frames");
     let out = temp.path().join("out");
@@ -213,6 +215,7 @@ fn queue_with_only_a_convert_job_starts_without_blender() {
 
 #[test]
 fn stitch_to_mp4_is_off_by_default_and_toggles() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let temp = tempfile::tempdir().unwrap();
     let mut state = AppState::new().with_app_data_dir(temp.path().to_path_buf());
     let id = state.add_job(
@@ -299,6 +302,7 @@ fn rn_audio_off_silences_queue_completion_sound() {
 
 #[test]
 fn completion_toast_convert_action_opens_the_converter_on_the_job_frames() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let temp = tempfile::tempdir().unwrap();
     let frames = temp.path().join("frames");
     write_ppm_frames(&frames, 3);
