@@ -420,3 +420,7 @@ itself, with no package manager and no sudo, on Linux, Windows and macOS.
 - Docs: `KNOWN_LIMITATIONS.md` (new automatic tools section), `needs-user.md`
   (nothing to install now), `verification.md`, `LICENSES.md` (corrected to the
   Rust process-based use), evidence in `docs/evidence/deps-auto/`.
+
+Merged `rn/deps-auto` into `main` (`3b53502`, docs follow-up `c4d8147`). Branch
+CI run 51471782234 and main CI run 51475379519 are both 24/24 jobs success,
+including `Build Application (macos-latest)`.
