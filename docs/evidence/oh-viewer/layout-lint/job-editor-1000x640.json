@@ -1,0 +1,30 @@
+{
+  "mode": "headless",
+  "matrix": "single",
+  "platform": "linux-x86_64",
+  "screens": [
+    "job-editor"
+  ],
+  "sizes": [
+    [
+      1000.0,
+      640.0
+    ]
+  ],
+  "scales": [
+    1.0
+  ],
+  "runs": [
+    {
+      "screen": "job-editor",
+      "width": 1000.0,
+      "height": 640.0,
+      "scale": 1.0,
+      "nodes": 350,
+      "issues": []
+    }
+  ],
+  "too_small": [],
+  "total_issues": 0,
+  "passed": true
+}
