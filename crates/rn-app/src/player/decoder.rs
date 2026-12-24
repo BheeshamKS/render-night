@@ -10,11 +10,70 @@ use std::time::Instant;
 use exr::prelude::read_first_rgba_layer_from_file;
 use image::GenericImageView;
 
+use rn_core::media::{resolve_proxy_max_edge, ViewerProxy};
+
 use super::lru_cache::DecodedFrame;
 
 pub struct FrameDecoder;
 
 impl FrameDecoder {
+    /// Proxy-first decode: decode the file, then downscale to the proxy target
+    /// chosen by `mode` / viewport / interactive state. EXR/PNG/JPEG sources
+    /// that are larger than the target never stay in RAM at full size in the
+    /// cache.
+    pub fn decode_file_proxy(
+        path: &Path,
+        frame_number: i32,
+        mode: ViewerProxy,
+        viewport_edge: u32,
+        interactive: bool,
+    ) -> StdResult<DecodedFrame, String> {
+        let t0 = Instant::now();
+        let (width, height, rgba) = Self::decode_raw(path)?;
+        let edge = resolve_proxy_max_edge(mode, width.max(height), viewport_edge, interactive);
+        if let Some(edge) = edge {
+            if width.max(height) > edge {
+                let (w, h, small) = Self::downscale_rgba(width, height, &rgba, edge, edge);
+                let duration_ms = (Instant::now() - t0).as_secs_f64() * 1000.0;
+                return Ok(DecodedFrame::new(
+                    frame_number,
+                    w,
+                    h,
+                    small,
+                    true,
+                    duration_ms,
+                ));
+            }
+        }
+        let duration_ms = (Instant::now() - t0).as_secs_f64() * 1000.0;
+        Ok(DecodedFrame::new(
+            frame_number,
+            width,
+            height,
+            rgba,
+            mode != ViewerProxy::Full,
+            duration_ms,
+        ))
+    }
+
+    fn decode_raw(path: &Path) -> StdResult<(u32, u32, Vec<u8>), String> {
+        if !path.exists() {
+            return Err(format!("File does not exist: {}", path.display()));
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        if ext == "exr" {
+            Self::decode_exr(path)
+        } else if ext == "jpg" || ext == "jpeg" {
+            Self::decode_jpeg(path)
+        } else {
+            Self::decode_generic(path)
+        }
+    }
+
     /// Decodes an image file into contiguous RGBA bytes.
     /// If target_width / target_height are provided and smaller than source, downsamples during decode.
     pub fn decode_file(
@@ -181,20 +240,27 @@ impl FrameDecoder {
         let out_w = ((src_w as f32) / scale).round().max(1.0) as u32;
         let out_h = ((src_h as f32) / scale).round().max(1.0) as u32;
 
-        let mut out_rgba = Vec::with_capacity((out_w * out_h * 4) as usize);
-
-        for y in 0..out_h {
-            let src_y = ((y as f32 * scale).floor() as u32).min(src_h - 1);
-            for x in 0..out_w {
-                let src_x = ((x as f32 * scale).floor() as u32).min(src_w - 1);
-                let idx = ((src_y * src_w + src_x) * 4) as usize;
+        // Nearest-neighbour downscale with precomputed x offsets and a
+        // pre-allocated buffer (fast path for 4K -> proxy on 4 cores).
+        let mut out_rgba = vec![0u8; (out_w as usize) * (out_h as usize) * 4];
+        let x_off: Vec<usize> = (0..out_w as usize)
+            .map(|x| {
+                let sx = ((x as u64 * src_w as u64) / out_w as u64).min(src_w as u64 - 1) as usize;
+                sx * 4
+            })
+            .collect();
+        let row_bytes = src_w as usize * 4;
+        for y in 0..out_h as usize {
+            let sy = ((y as u64 * src_h as u64) / out_h as u64).min(src_h as u64 - 1) as usize;
+            let src_row = sy * row_bytes;
+            let dst_row = y * out_w as usize * 4;
+            for (x, &off) in x_off.iter().enumerate() {
+                let idx = src_row + off;
+                let dst = dst_row + x * 4;
                 if idx + 3 < src_rgba.len() {
-                    out_rgba.push(src_rgba[idx]);
-                    out_rgba.push(src_rgba[idx + 1]);
-                    out_rgba.push(src_rgba[idx + 2]);
-                    out_rgba.push(src_rgba[idx + 3]);
+                    out_rgba[dst..dst + 4].copy_from_slice(&src_rgba[idx..idx + 4]);
                 } else {
-                    out_rgba.extend_from_slice(&[0, 0, 0, 255]);
+                    out_rgba[dst..dst + 4].copy_from_slice(&[0, 0, 0, 255]);
                 }
             }
         }

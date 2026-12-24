@@ -1,10 +1,12 @@
 pub mod blender;
+pub mod config;
 pub mod convert;
 pub mod deps;
 pub mod diagnostics;
 pub mod error;
 pub mod grade;
 pub mod history;
+pub mod media;
 pub mod overrides;
 pub mod persistence;
 pub mod power;

@@ -494,8 +494,8 @@ fn test_real_frames_sequence_scrubbing_benchmark() {
         "All 10 frames should reside in cache"
     );
     assert!(
-        stats.ram_usage_mb > 50.0,
-        "10 uncompressed 1080p RGBA frames should occupy ~80MB RAM"
+        stats.ram_usage_mb > 10.0,
+        "10 proxy-first 1080p frames (Auto proxy capped at 1280 px) still occupy tens of MB RAM"
     );
     assert!(
         avg_cached_ms < 5.0,
