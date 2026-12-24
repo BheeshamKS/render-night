@@ -77,9 +77,30 @@ pub fn render_grade_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         return div();
     };
     hydrate_control_helpers(g);
+    RENDER_WEAK.with(|cell| *cell.borrow_mut() = Some(cx.weak_entity()));
     let view = build_grade_view(g, cx);
+    RENDER_WEAK.with(|cell| *cell.borrow_mut() = None);
     clear_control_helpers();
     view
+}
+
+// Hover tooltips need the view entity to store hover state; keep it next to
+// the control snapshot for the duration of one render.
+thread_local! {
+    static RENDER_WEAK: std::cell::RefCell<Option<blenderui::window::WeakEntity<AppView>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn attach_grade_tooltip(
+    el: blenderui::element::Div,
+    id: String,
+    text: String,
+) -> blenderui::element::Div {
+    let weak = RENDER_WEAK.with(|cell| cell.borrow().clone());
+    match weak {
+        Some(weak) => crate::ui::tooltip::attach_tooltip(el, weak, id, text),
+        None => el,
+    }
 }
 
 fn build_grade_view(g: &GradeSession, cx: &Context<AppView>) -> blenderui::element::Div {
@@ -2232,7 +2253,7 @@ fn slider_row_inner(
         record_bounds(&map_s, &id_s, b);
         draw_slider_track(b, p, paint_value, &paint_sp)
     })
-    .id(slider_id)
+    .id(slider_id.clone())
     .flex_1()
     .min_w(px(40.0))
     .h(px(18.0))
@@ -2264,6 +2285,7 @@ fn slider_row_inner(
             cx.notify();
         }),
     );
+    let canvas_el = attach_grade_tooltip(canvas_el, slider_id.clone(), title.clone());
     div()
         .flex()
         .flex_row()

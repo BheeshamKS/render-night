@@ -472,7 +472,19 @@ impl GradeSession {
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        // G6 preset review (docs/grade-preset-review.md): hide presets that add
+        // heavy clipping on the test chart (evidence in
+        // docs/evidence/grade-g6/preset-review.json). User presets are never
+        // filtered.
+        const HIDDEN_GRADE_PRESETS: &[&str] = &[
+            "lc.teal-orange",
+            "lc.blue-hour",
+            "lc.moody",
+            "lc.cinematic",
+            "lc.bw-high-contrast",
+        ];
         let mut presets = rn_grade::builtin_presets();
+        presets.retain(|p| !HIDDEN_GRADE_PRESETS.contains(&p.id.as_str()));
         presets.extend(user_file.presets.into_iter().map(|mut p| {
             p.builtin = false;
             p
@@ -643,6 +655,13 @@ impl GradeSession {
         let (preview_settings, hash) = self.preview_settings_and_hash();
         self.sync_timeline_settings(&preview_settings, hash);
         if self.try_cached_preview(hash) {
+            return;
+        }
+        // During playback keep at most one preview in flight: the worker is
+        // slower than the 24 fps playhead, and submitting every step would
+        // make every result stale (dropped by the id check in
+        // apply_preview_result) so nothing would ever be presented.
+        if self.timeline.playing && self.preview_pending {
             return;
         }
         let req = PreviewRequest {

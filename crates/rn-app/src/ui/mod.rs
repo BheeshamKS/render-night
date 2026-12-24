@@ -222,19 +222,11 @@ impl Render for AppView {
                     .overflow_hidden()
                     .relative()
                     .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-                        let ks = &e.keystroke;
-                        if let Some(g) = this.state.grade.as_mut() {
-                            if g.handle_key(
-                                &ks.key,
-                                ks.key_char.as_deref(),
-                                ks.modifiers.control,
-                                ks.modifiers.shift,
-                                ks.modifiers.alt,
-                            ) {
-                                cx.notify();
-                            }
-                        }
-                        if ks.key == "Escape" && this.state.context_menu.is_some() {
+                        // Keys are dispatched once from the root html listener
+                        // above (to state.handle_key_event -> grade.handle_key).
+                        // Do not handle grade keys here again or every key
+                        // would fire twice.
+                        if e.keystroke.key == "Escape" && this.state.context_menu.is_some() {
                             this.state.close_context_menu();
                             window.refresh();
                             cx.notify();

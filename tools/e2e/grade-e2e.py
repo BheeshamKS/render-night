@@ -189,7 +189,9 @@ class GradeDriver(Driver):
             last = r
             if r.get("found"):
                 top_ok = r["y"] >= top_min
-                bot_ok = r["y"] + r["h"] <= self.height - 62
+                # The G3 timeline bar occupies the bottom 86 px of the Grade
+                # screen; leave a small margin above it.
+                bot_ok = r["y"] + r["h"] <= self.height - 88
                 x_ok = r["x"] >= 0 and r["x"] + r["w"] <= self.width
                 if top_ok and bot_ok and x_ok:
                     return r
@@ -239,7 +241,7 @@ class GradeDriver(Driver):
         g = self.grade()
         check("panel opens from folder picker", g.get("open") is True)
         check("sequence discovery", g.get("frames") == 6 and g.get("gaps") == 0, f"frames={g.get('frames')}")
-        check("41 built-in presets loaded", g.get("preset_count") == 41, f"count={g.get('preset_count')}")
+        check("36 built-in presets loaded (5 hidden by G6 review)", g.get("preset_count") == 36, f"count={g.get('preset_count')}")
         check("Light and Color sections open", set(g.get("open_sections") or []) >= {"light", "color"})
         check("histogram present on top", g.get("has_histogram") is True)
         check("preview produced off the UI thread", g.get("has_preview") is True and not g.get("error"), f"device={g.get('device')} elapsed={g.get('elapsed_ms'):.1f} ms")
@@ -468,7 +470,7 @@ class GradeDriver(Driver):
         check("favourite toggle stores preset id", "lc.warm-glow" in (self.grade()["favorites"] or []))
         self.click("grade-preset-save")
         g = self.grade()
-        check("Save adds a user preset", g["preset_count"] == 42, f"count={g['preset_count']}")
+        check("Save adds a user preset", g["preset_count"] == 37, f"count={g['preset_count']}")
         user_presets = Path(scratch_out) / "scratch" / "data" / "render-night" / "grade_presets.json"
         check("user presets file persisted in app data", user_presets.exists(), str(user_presets))
         self.click("grade-preset-export")
@@ -479,7 +481,7 @@ class GradeDriver(Driver):
         check("exported preset has LightCraft format", exported.get("format") == "lightcraft.preset" and len(exported.get("presets") or []) == 1)
         self.click("grade-preset-import")
         g = self.wait_idle_preview()
-        check("preset import adds imported preset", g["preset_count"] == 43, f"count={g['preset_count']}")
+        check("preset import adds imported preset", g["preset_count"] == 38, f"count={g['preset_count']}")
 
         # ---- copy / paste by group ---------------------------------------
         self.click("grade-reset")
@@ -633,7 +635,7 @@ def main():
         d2.check("restart restores A slot exposure", abs(g["settings"]["light"]["exposure"] - 0.4) < 0.011, f"exposure={g['settings']['light']['exposure']}")
         d2.check("restart keeps both named versions", set(g.get("versions") or []) >= {"v1", "v2"}, str(g.get("versions")))
         d2.check("restart keeps favourite", "lc.warm-glow" in (g.get("favorites") or []), str(g.get("favorites")))
-        d2.check("restart keeps user/imported presets", g.get("preset_count") == 43, f"count={g.get('preset_count')}")
+        d2.check("restart keeps user/imported presets", g.get("preset_count") == 38, f"count={g.get('preset_count')}")
         d2.click("grade-slot-b")
         g = d2.wait_idle_preview()
         d2.check("restart restores B slot independently", abs(g["settings"]["light"]["exposure"] + 0.6) < 0.011, f"B exposure={g['settings']['light']['exposure']}")

@@ -153,14 +153,14 @@ class TimelineDriver(GradeDriver):
         check("playback advances the playhead", t["presented"] > before["presented"], f"presented={t['presented']} before={before['presented']}")
         check("playback measures presented fps", t["measured_fps"] > 0.0, f"measured_fps={t['measured_fps']:.1f}")
         self.press_key("l")
-        t = self.wait_timeline(lambda g, t: t.get("speed") == 2.0, timeout=5, desc="2x shuttle")
+        t = self.timeline(self.wait_timeline(lambda g, t: t.get("speed") == 2.0, timeout=5, desc="2x shuttle"))
         self.press_key("j")
-        t = self.wait_timeline(lambda g, t: t.get("speed") == -1.0, timeout=5, desc="reverse shuttle")
+        t = self.timeline(self.wait_timeline(lambda g, t: t.get("speed") == -1.0, timeout=5, desc="reverse shuttle"))
         check("J during playback reverses", t["speed"] == -1.0, str(t["speed"]))
         self.press_key("j")
-        t = self.wait_timeline(lambda g, t: t.get("speed") == -2.0, timeout=5, desc="reverse 2x shuttle")
+        t = self.timeline(self.wait_timeline(lambda g, t: t.get("speed") == -2.0, timeout=5, desc="reverse 2x shuttle"))
         self.press_key("k")
-        t = self.wait_timeline(lambda g, t: t.get("playing") is False, timeout=5, desc="K stop")
+        t = self.timeline(self.wait_timeline(lambda g, t: t.get("playing") is False, timeout=5, desc="K stop"))
         check("K stops playback and resets speed", t["speed"] == 1.0, str(t["speed"]))
 
         # ---- scrub during playback stops it -------------------------------
@@ -181,6 +181,7 @@ class TimelineDriver(GradeDriver):
             timeout=40,
             desc="graded preview cache",
         )
+        t = self.timeline(g)
         c = t.get("cache") or {}
         check("Cache graded preview caches all frames", c.get("frames") == 6 and c.get("bytes", 0) > 0, str(c))
         check("cache respects the RAM budget", c.get("bytes", 0) <= c.get("budget_bytes", 0), f"{c.get('bytes')} <= {c.get('budget_bytes')}")
