@@ -201,14 +201,19 @@ impl AppState {
         self.save_user_config();
     }
 
+    /// Live worker-pool size: the preview pool and the open player change at
+    /// once, without a restart. `apply_perf_settings` also persists config.json.
     pub fn set_background_thread_limit(&mut self, threads: u32) {
         self.background_thread_limit = threads.clamp(1, 16);
         self.save_user_config();
+        self.apply_perf_settings();
     }
 
+    /// Live RAM cache budget for the preview pool and the open viewer caches.
     pub fn set_ram_cache_budget_gb(&mut self, gb: u32) {
         self.memory_cache_budget_gb = gb.clamp(1, 32);
         self.save_user_config();
+        self.apply_perf_settings();
     }
 
     pub fn set_sound_volume(&mut self, volume: u32) {
@@ -231,9 +236,12 @@ impl AppState {
         self.save_user_config();
     }
 
+    /// Default scale for the next Sequence Viewer session; an open viewer
+    /// switches to the new proxy at once (and the RAM budget is re-applied).
     pub fn set_viewer_default_proxy(&mut self, proxy: &str) {
         self.viewer_default_proxy = normalize_proxy(proxy);
         self.save_user_config();
+        self.apply_perf_settings();
     }
 
     /// `Clear Ignored` on the Settings page: drop every ignored preflight code

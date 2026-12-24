@@ -843,7 +843,6 @@ impl AppState {
         self
     }
 
-
     /// Read the persisted history, newest first. Called at startup so the
     /// History view survives a restart.
     pub fn load_history(&mut self) {
@@ -2800,7 +2799,34 @@ impl AppState {
         self.grade = None;
     }
 
-    /// Drain the preview worker result once per frame.
+    /// Push the painted viewport edge and the visible filmstrip window into
+    /// the grade session. `Auto` proxy uses the edge, and only the thumbnails
+    /// on screen are decoded. Called once per redraw while the viewer is open.
+    pub fn sync_grade_viewport(&mut self, viewport_w: f32, viewport_h: f32) {
+        let Some(g) = self.grade.as_mut() else {
+            return;
+        };
+        let edge = viewport_w.max(viewport_h).round().clamp(320.0, 4096.0) as u32;
+        g.set_viewport_edge(edge);
+        if g.frames.is_empty() {
+            return;
+        }
+        if let Some(b) = g.cached_bounds("grade-timeline") {
+            if b.size.width > 0.0 {
+                let (_cell_w, start, visible) = crate::grade::timeline::filmstrip_layout(
+                    g.frames.len(),
+                    b.size.width,
+                    g.timeline.zoom,
+                    g.frame_index,
+                );
+                g.set_filmstrip_viewport(start, visible);
+            }
+        }
+    }
+
+    /// Drain the preview worker result once per frame. The grade redraw calls
+    /// this on every frame, playback included, so graded frames show while
+    /// playing.
     pub fn poll_grade_preview(&mut self) {
         if let Some(g) = self.grade.as_mut() {
             g.poll_preview();

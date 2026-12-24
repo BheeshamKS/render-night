@@ -199,6 +199,13 @@ impl Render for AppView {
         }
 
         let viewport_w = vw;
+        // Seam: the grade viewer follows the real layout. Pass the painted
+        // viewport edge (Auto proxy) and the filmstrip window to the session
+        // before the frame is built. Cached bounds are one paint old, which
+        // is correct for the next frame.
+        if self.state.grade.is_some() {
+            self.state.sync_grade_viewport(vw, vh);
+        }
         html()
             .styled()
             // Every key event bubbles to the html root when a hovered or

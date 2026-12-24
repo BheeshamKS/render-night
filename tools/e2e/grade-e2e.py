@@ -230,10 +230,23 @@ class GradeDriver(Driver):
         self.click("nav-tools")
         time.sleep(0.4)
         self.click("btn-open-sequence")
-        self.wait_grade(
+        g = self.wait_grade(
             lambda g: g.get("open") and not g.get("preview_pending") and g.get("has_preview"),
             timeout=20,
             desc="grade panel open with preview",
+        )
+        # The merged viewer opens player-first (VLC layout); the grade
+        # controls live behind the Player | Grade toggle.
+        self.check(
+            "viewer opens in player mode (VLC-first)",
+            g.get("viewer_mode") == "player",
+            f"mode={g.get('viewer_mode')}",
+        )
+        self.click("viewer-mode-grade")
+        self.wait_grade(
+            lambda st: st.get("viewer_mode") == "grade",
+            timeout=10,
+            desc="grade mode after the mode toggle",
         )
         time.sleep(0.4)
 
