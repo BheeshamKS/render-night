@@ -38,4 +38,6 @@
 - 2026-12-23: "Stitch to MP4 when finished" is an optional per-job toggle, off by default; fixed at 24 fps / CRF 18 H.264 (not editable per job).
 - 2026-12-23: Layout lint keeps both tooltip and converter screens: 19 screen states total. `converter` and `converter-no-ffmpeg` cover the converter modal.
 - 2026-12-23: `gui-e2e.py` sets `RN_TEST_FOLDER` with `setdefault` so converter e2e can target its own output dir; toast buttons use the merged id `btn-toast-<action>-<index>`.
+- 2026-12-23: The app installs its own ffmpeg/ffprobe. Resolution: `RN_FFMPEG_BIN`/`RN_FFPROBE_BIN` → `PATH` → managed folder. Downloads are pinned to fixed URLs with SHA-256 and size (never a rolling "latest" link, because that cannot carry a checksum). Download uses the system `curl` (no HTTP crate, ships everywhere). Unpack is atomic (temp folder, then rename). No package manager, no sudo, writes only in the app data folder. Offline shows a Retry and keeps the distro command as the last resort.
+- 2026-12-23: On macOS the pinned builds are per architecture (evermeet 9.1 for x86_64, martin-riedl 9.1 for arm64); Linux and Windows x86_64 use the BtbN GPL build because the presets need libx264/libx265.
 - Git rules: author `BheeshamKS <bheeshamkumarsajnani3@gmail.com>`, no Co-authored-by; commit each completed feature; tag `v0.1.0-alpha.N` only on request.

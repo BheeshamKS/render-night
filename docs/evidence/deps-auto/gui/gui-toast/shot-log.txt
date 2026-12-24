@@ -1,0 +1,8 @@
+1798070738.768 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1798070738.771 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1798070743.270 shot 07-finished-toast: captured on attempt 1
+1798070744.742 shot 08-convert-from-toast: captured on attempt 1
+1798070813.239 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1798070813.242 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1798070817.540 shot 07-finished-toast: captured on attempt 1
+1798070819.014 shot 08-convert-from-toast: captured on attempt 1

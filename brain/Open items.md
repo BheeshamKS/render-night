@@ -3,7 +3,7 @@
 ## After Phase F4 (2026-12-23) — what is left for the user
 
 - Run the real KDE desktop check from `docs/needs-user.md` section 3 (layout, Tools, Sequence Player, Converter with native folder dialogs, stitch toggle, 2-frame render, below-1000x640 hint).
-- Install ffmpeg on this machine for the converter: `sudo pacman -S ffmpeg` (CI runners also lack ffmpeg, so real converter/stich tests skip there and real output is proven locally only).
+- No ffmpeg install is needed any more: `rn/deps-auto` downloads a pinned build. Still unproven: the download on a real Windows and macOS machine (URLs and hashes are pinned; resolver and unpack are unit-tested with a fake fetcher).
 - Nightly full layout lint matrix (5 sizes x 4 scales x 19 screens) has not run yet; only the reduced matrix runs in CI.
 - Stitch to MP4 is fixed at 24 fps / CRF 18 H.264; not editable per job.
 - Converter job Active at app quit returns Pending and converts again on restart.

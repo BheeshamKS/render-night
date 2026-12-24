@@ -13,7 +13,8 @@ Last updated: 2026-12-23
 
 - Render Night is a local Blender render queue in Rust: core library, CLI and BUI desktop app.
 - Workspace version: `0.1.0-alpha.7`.
-- Current branch: `main` (after the Phase F4 merge `e95e817`).
+- Current branch: `main` (after the Phase F4 merge `e95e817`); `rn/deps-auto` adds the self-installing ffmpeg/ffprobe.
+- The user installs nothing: the app finds ffmpeg on `PATH` or downloads a pinned static build (SHA-256 checked) into its own data folder. No package manager, no sudo.
 - Rust phases R0–R5, Stages B–G, Phase T, Phase F3, Stage H and Phase F4 are done.
 - Phase F4 merged into `main`: quiet harness, context menu + tooltips, preview dock + toast fixes, layout lint + clipping fixes, Tools grid + Sequence Player, and the real ffmpeg Format & Proxy Converter + optional Stitch to MP4 (24 fps, CRF 18 H.264).
 - F4 is verified locally (fmt, clippy, workspace tests, 19-screen layout lint 0 issues, GUI verify, menus e2e, converter GUI e2e). Real KDE desktop check and local `ffmpeg` install remain for the user (`docs/needs-user.md`).

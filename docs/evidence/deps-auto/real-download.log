@@ -1,0 +1,73 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 11.9 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  3.6M	/home/bheeshamks/.cache/cargo-target/render-night/e2e
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  12G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     65 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+   Compiling rn-core v0.1.0 (/mnt/SSD_Storage/Coding/Render-Night/crates/rn-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.86s
+     Running tests/deps_real_download.rs (/home/bheeshamks/.cache/cargo-target/render-night/debug/build/rn-core/c5ba70c79f268595/out/deps_real_download-c5ba70c79f268595)
+
+running 2 tests
+test real_download_installs_a_working_ffmpeg ... downloading: 0/65121252 bytes
+downloading: 1421312/65121252 bytes
+downloading: 3764224/65121252 bytes
+downloading: 6107136/65121252 bytes
+downloading: 8450048/65121252 bytes
+downloading: 10809344/65121252 bytes
+downloading: 13152256/65121252 bytes
+downloading: 15495168/65121252 bytes
+downloading: 17838080/65121252 bytes
+downloading: 20180992/65121252 bytes
+downloading: 22536192/65121252 bytes
+downloading: 24879104/65121252 bytes
+downloading: 27222016/65121252 bytes
+downloading: 27680768/65121252 bytes
+downloading: 31924224/65121252 bytes
+downloading: 34267136/65121252 bytes
+downloading: 36614144/65121252 bytes
+downloading: 38961152/65121252 bytes
+downloading: 41304064/65121252 bytes
+downloading: 43646976/65121252 bytes
+downloading: 45989888/65121252 bytes
+downloading: 48332800/65121252 bytes
+downloading: 50675712/65121252 bytes
+downloading: 53018624/65121252 bytes
+downloading: 55377920/65121252 bytes
+downloading: 57720832/65121252 bytes
+downloading: 60063744/65121252 bytes
+downloading: 62406656/65121252 bytes
+downloading: 64749568/65121252 bytes
+downloading: 65121252/65121252 bytes
+downloading: 65121252/65121252 bytes
+downloaded: ffmpeg version N-130592-g2f9b44c128-20261223 Copyright (c) 2000-2026 the FFmpeg developers
+downloaded: ffprobe version N-130592-g2f9b44c128-20261223 Copyright (c) 2007-2026 the FFmpeg developers
+ok
+test the_install_record_names_the_version_and_checksum ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 116.03s
+
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 11.9 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  3.6M	/home/bheeshamks/.cache/cargo-target/render-night/e2e
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  12G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     65 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
