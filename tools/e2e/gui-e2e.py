@@ -46,7 +46,7 @@ MOCK_BLENDER = ROOT / "target" / "debug" / "rn-mock-blender"
 
 SCREENS = [
     # (name, click target from the previous screen, or None)
-    ("empty-queue", None),
+    ("queue", None),
     ("queued-jobs", None),
     ("job-editor", "btn-edit-first"),
     ("history", "nav-history"),
@@ -54,6 +54,9 @@ SCREENS = [
     ("settings", "nav-settings"),
     ("grade-edit", None),
     ("grade-popup", None),
+    ("viewer-player", None),
+    ("viewer-grade", None),
+    ("export-modal", None),
 ]
 
 
@@ -490,7 +493,7 @@ class Driver:
         dest.mkdir(parents=True, exist_ok=True)
         shot = self.shot
         w, h = self.width, self.height
-        shutil.copyfile(self.out / "empty-queue.png", dest / f"empty-queue-{w}x{h}.png")
+        shutil.copyfile(self.out / "queue.png", dest / f"queue-{w}x{h}.png")
         # queued jobs
         self.add_blend()
         # Info toasts auto-dismiss after about 4 s; wait so the canonical shots
@@ -529,8 +532,29 @@ class Driver:
                     break
                 time.sleep(0.25)
             time.sleep(0.6)
+            # The merged viewer opens player-first (VLC layout).
+            shot("viewer-player")
+            shutil.copyfile(
+                self.out / "viewer-player.png", dest / f"viewer-player-{w}x{h}.png"
+            )
+            self.click("viewer-mode-grade")
+            time.sleep(0.7)
+            shot("viewer-grade")
+            shutil.copyfile(
+                self.out / "viewer-grade.png", dest / f"viewer-grade-{w}x{h}.png"
+            )
             shot("grade-edit")
             shutil.copyfile(self.out / "grade-edit.png", dest / f"grade-edit-{w}x{h}.png")
+            # Export modal, then close it before the copy popup.
+            self.click("grade-export-open")
+            self.wait_layout("btn-grade-export-add-start")
+            time.sleep(0.4)
+            shot("export-modal")
+            shutil.copyfile(
+                self.out / "export-modal.png", dest / f"export-modal-{w}x{h}.png"
+            )
+            self.click("btn-grade-export-close")
+            time.sleep(0.3)
             if w > 1280:
                 # After xdotool grows a window past 1280 px in this headless
                 # session the X pointer stays confined to the old width, so
@@ -1051,7 +1075,7 @@ def main():
             # Capture at the requested size. Without this resize every size
             # was a copy of the default 1280x800 window.
             d.resize(w, h)
-            d.shot("empty-queue")
+            d.shot("queue")
             d.capture_screens(size_out)
         finally:
             d.stop(graceful=False)

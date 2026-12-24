@@ -104,7 +104,7 @@ fn job_done_toast_shows_actions_and_view_frames_loads_sequence() {
     let toast_id = toast.id.clone();
     let actions = toast.actions.clone();
     let labels: Vec<&str> = actions.iter().map(|a| a.label.as_str()).collect();
-    assert_eq!(labels, vec!["Open Folder", "View Sequence"]);
+    assert_eq!(labels, vec!["Open Output Folder", "View Sequence"]);
 
     let view_idx = actions
         .iter()
@@ -156,14 +156,14 @@ fn finished_video_job_offers_view_render_in_toast_and_row() {
         .expect("job completion toast")
         .clone();
     let labels: Vec<&str> = toast.actions.iter().map(|a| a.label.as_str()).collect();
-    assert_eq!(labels, vec!["Open Folder", "View Sequence", "View Render"]);
+    assert_eq!(labels, vec!["Open Output Folder", "View Sequence", "View Video"]);
     assert!(toast
         .actions
         .iter()
         .any(|a| matches!(a.kind, ToastActionKind::ViewRender { .. })));
     let src = include_str!("../src/ui/job_row.rs");
     assert!(src.contains("btn-job-view-render-"));
-    assert!(src.contains("\"View Render\""));
+    assert!(src.contains("\"View Video\""));
     assert!(!src.contains("btn-job-convert-"));
 }
 
