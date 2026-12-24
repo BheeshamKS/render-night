@@ -111,6 +111,7 @@ pub struct AutomationResponse {
     pub window: Option<LayoutWindow>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grade: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub toasts: Option<Vec<serde_json::Value>>,
