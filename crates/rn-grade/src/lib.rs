@@ -15,6 +15,7 @@
 pub mod builtin;
 pub mod device;
 pub mod discover;
+pub mod export;
 pub mod exr;
 pub mod presets;
 pub mod sequence;
@@ -33,6 +34,7 @@ use serde::{Deserialize, Serialize};
 pub use builtin::{builtin_presets, builtin_profiles, ProfileInfo};
 pub use device::{clear_device_cache, device_decision, device_decisions, DeviceDecision};
 pub use discover::{discover_sequence, DiscoveredSequence, FrameEntry};
+pub use export::{export_frame_bytes, ExportFormat, ExportFrame, ExportOptions};
 /// Upstream control list (id, label, section, range, default, step, decimals,
 /// track) and its exact formatting/position helpers. The Edit panel is drawn
 /// directly from these specs; no range or default is typed in `rn-app`.
@@ -477,6 +479,65 @@ pub fn encode_png(image: &Rgba8) -> Result<Vec<u8>> {
         .map_err(|e| GradeError::Encode(e.to_string()))
 }
 
+/// Linear float working output of one rendered frame (RGB interleaved).
+#[derive(Clone, Debug)]
+pub struct LinearFrame {
+    pub width: usize,
+    pub height: usize,
+    pub samples: Vec<f32>,
+}
+
+/// Render an input to upstream's linear float output (`OutputDepth::F32Linear`).
+///
+/// Output is linear RGB in sRGB/Rec.709 primaries (D65), 32-bit float, target
+/// primaries 0..1, gamut mapped. Upstream renders this depth on the CPU only;
+/// the GPU path does not handle linear float output.
+pub fn render_linear_bytes(
+    input: &[u8],
+    settings: &DevelopSettings,
+    options: &RenderOptions,
+) -> Result<LinearFrame> {
+    let (working, _, info) = decode_input(input)?;
+    let resolved = resolved_settings(&info, settings, options);
+    let mut req = render_request(working.width, working.height);
+    req.depth = OutputDepth::F32Linear;
+    let rendered = lightcraft_pipeline::render(&working, &info, &resolved, &req);
+    let deep = rendered
+        .deep
+        .ok_or_else(|| GradeError::Render("upstream returned no linear float output".into()))?;
+    let samples = match &deep.samples {
+        DeepSamples::F32(v) => v.clone(),
+        DeepSamples::U16(_) => {
+            return Err(GradeError::Render(
+                "upstream returned 16-bit output for a float request".into(),
+            ));
+        }
+    };
+    Ok(LinearFrame {
+        width: deep.width,
+        height: deep.height,
+        samples,
+    })
+}
+
+/// Render a working-space frame to linear float output with versioned settings.
+pub fn render_linear_grade(
+    input: &[u8],
+    grade: &GradeSettings,
+    options: &RenderOptions,
+) -> Result<LinearFrame> {
+    render_linear_bytes(input, &grade.settings, options)
+}
+
+/// Render an encoded input frame to linear float output with versioned settings.
+pub fn render_linear_bytes_grade(
+    input: &[u8],
+    grade: &GradeSettings,
+    options: &RenderOptions,
+) -> Result<LinearFrame> {
+    render_linear_grade(input, grade, options)
+}
+
 /// Render an EXR input (or any standard input) to a linear float EXR.
 ///
 /// Output is linear RGB in sRGB/Rec.709 primaries (D65), 32-bit float, from
@@ -488,23 +549,8 @@ pub fn render_exr_bytes(
     settings: &DevelopSettings,
     options: &RenderOptions,
 ) -> Result<Vec<u8>> {
-    let (working, _, info) = decode_input(input)?;
-    let resolved = resolved_settings(&info, settings, options);
-    let mut req = render_request(working.width, working.height);
-    req.depth = OutputDepth::F32Linear;
-    let rendered = lightcraft_pipeline::render(&working, &info, &resolved, &req);
-    let deep = rendered
-        .deep
-        .ok_or_else(|| GradeError::Render("upstream returned no linear float output".into()))?;
-    let samples = match &deep.samples {
-        DeepSamples::F32(v) => v,
-        DeepSamples::U16(_) => {
-            return Err(GradeError::Render(
-                "upstream returned 16-bit output for a float request".into(),
-            ));
-        }
-    };
-    exr::write_exr_bytes(deep.width, deep.height, samples)
+    let linear = render_linear_bytes(input, settings, options)?;
+    exr::write_exr_bytes(linear.width, linear.height, &linear.samples)
 }
 
 /// Render an image file to a linear float EXR file.
