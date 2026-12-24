@@ -547,3 +547,7 @@ including `Build Application (macos-latest)`.
 ## Visual overview brief (2026-12-24)
 
 - Added `VISUAL_OVERVIEW.md` at repo root (commit `01e8d5d`): full screen-by-screen wireframes, control tables, flows, shortcuts, known UI limits and review questions, checked against `crates/rn-app/src/ui/**` and current visual baselines.
+
+## README refresh (2026-12-24)
+
+- Refreshed `README.md` with 8 fresh screenshots captured by `tools/e2e/readme-shots.py` on private Xvfb (`docs/screenshots/readme-*.png`) and the shipped features (one Sequence Viewer, LightCraft grading, graded/video export, automatic ffmpeg download, `render-night grade`/`view`); branch CI run [51638752524](https://github.com/BheeshamKS/render-night/actions/runs/51638752524) passed all jobs; merged `--no-ff` into `main` as `5a72178`.
