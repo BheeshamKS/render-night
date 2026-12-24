@@ -308,6 +308,23 @@ impl QueueEngine {
         self.pause_flag.store(false, Ordering::SeqCst);
         *self.status.lock().await = QueueStatus::Running;
 
+        // A job left Active by a killed process (kill -9, power loss) is
+        // resumed from the first missing frame: put it back to Pending. Grade
+        // jobs skip output files that already exist.
+        {
+            let mut state_guard = self.state.lock().await;
+            let mut changed = false;
+            for j in &mut state_guard.jobs {
+                if j.status == JobStatus::Active {
+                    j.status = JobStatus::Pending;
+                    changed = true;
+                }
+            }
+            if changed {
+                let _ = self.persistence.save_state(&state_guard);
+            }
+        }
+
         let _ = self.session_lock.acquire_lock(vec![], None, None);
 
         let _ = self.event_tx.send(QueueEvent::StateChanged {
@@ -379,6 +396,10 @@ impl QueueEngine {
     async fn execute_job(&self, job: &Job) {
         if job.kind == JobKind::Convert {
             self.execute_convert_job(job).await;
+            return;
+        }
+        if job.kind == JobKind::Grade {
+            self.execute_grade_job(job).await;
             return;
         }
         let range_config = job.range_config.clone().unwrap_or(FrameRangeConfig {
@@ -583,6 +604,207 @@ impl QueueEngine {
             };
         }
         let _ = self.persistence.save_state(&state_guard);
+    }
+
+    async fn execute_grade_job(&self, job: &Job) {
+        let Some(cfg) = job.grade.clone() else {
+            self.convert_log(&job.id, "Grade export job has no grade settings.", true);
+            self.finish_grade_job(job, None, HistoryResult::Failed, 0, 0.0, 0.0, "grade");
+            self.mark_convert_job_done(&job.id, HistoryResult::Failed)
+                .await;
+            return;
+        };
+        let format = match cfg.export_format() {
+            Ok(f) => f,
+            Err(e) => {
+                self.convert_log(&job.id, &format!("Grade export failed: {e}"), true);
+                self.finish_grade_job(job, Some(&cfg), HistoryResult::Failed, 0, 0.0, 0.0, "grade");
+                self.mark_convert_job_done(&job.id, HistoryResult::Failed)
+                    .await;
+                return;
+            }
+        };
+        let grade = match crate::grade::parse_grade_settings(&cfg.settings) {
+            Ok(g) => g,
+            Err(e) => {
+                self.convert_log(&job.id, &format!("Grade export failed: {e}"), true);
+                self.finish_grade_job(job, Some(&cfg), HistoryResult::Failed, 0, 0.0, 0.0, "grade");
+                self.mark_convert_job_done(&job.id, HistoryResult::Failed)
+                    .await;
+                return;
+            }
+        };
+        let input_dir = PathBuf::from(&cfg.input_dir);
+        let output_dir = PathBuf::from(&cfg.output_dir);
+        let frame_count = rn_grade::discover_sequence(&input_dir)
+            .map(|s| s.frames.len())
+            .unwrap_or(0);
+        let _ = self.event_tx.send(QueueEvent::JobStart {
+            job_id: job.id.clone(),
+            total_frames: frame_count,
+            frames: (1..=frame_count as i32).collect(),
+        });
+
+        let token = CancelToken::new();
+        *self.active_convert_cancel.lock().await = Some(token.clone());
+        let job_id = job.id.clone();
+        let event_tx = self.event_tx.clone();
+        let token_for_run = token.clone();
+        let pause_flag = Arc::clone(&self.pause_flag);
+        let run_cfg = crate::grade::GradeRunConfig::from(&cfg);
+        let started = std::time::Instant::now();
+        let result = tokio::task::spawn_blocking(move || {
+            crate::grade::run_grade_folder(
+                &input_dir,
+                &grade,
+                &output_dir,
+                format,
+                &run_cfg,
+                &token_for_run,
+                Some(&pause_flag),
+                |p| {
+                    let _ = event_tx.send(QueueEvent::JobProgress {
+                        job_id: job_id.clone(),
+                        frame: p.current_frame.map(|f| f as i32),
+                        sample_current: Some(p.frames_done as i32),
+                        sample_total: Some(p.frames_total as i32),
+                        progress: p.percent,
+                        eta_seconds: p.eta_seconds,
+                    });
+                    if let (Some(frame), Some(path)) = (p.current_frame, p.saved_path) {
+                        let _ = event_tx.send(QueueEvent::FrameDone {
+                            job_id: job_id.clone(),
+                            frame: frame as i32,
+                            saved_path: Some(path),
+                            eta_seconds: p.eta_seconds,
+                        });
+                    }
+                },
+            )
+        })
+        .await
+        .unwrap_or_else(|e| Err(format!("Grade task failed: {e}")));
+        *self.active_convert_cancel.lock().await = None;
+        let elapsed = started.elapsed().as_secs_f64();
+
+        let fmt_name = format.as_str();
+        match result {
+            Ok(crate::grade::GradeRunOutcome::Completed {
+                frames_done,
+                video_path,
+            }) => {
+                self.convert_log(
+                    &job.id,
+                    &format!(
+                        "Graded {} frame(s) to {} ({}{})",
+                        frames_done,
+                        cfg.output_dir,
+                        format.label(),
+                        video_path
+                            .as_ref()
+                            .map(|v| format!(" + video {v}"))
+                            .unwrap_or_default()
+                    ),
+                    false,
+                );
+                self.finish_grade_job(
+                    job,
+                    Some(&cfg),
+                    HistoryResult::Completed,
+                    frames_done,
+                    elapsed,
+                    elapsed,
+                    fmt_name,
+                );
+                self.mark_convert_job_done(&job.id, HistoryResult::Completed)
+                    .await;
+                // "Also make a video file" keeps the same completion actions
+                // as the rest of the queue (sound + post-queue action).
+            }
+            Ok(crate::grade::GradeRunOutcome::Canceled { frames_done }) => {
+                self.convert_log(&job.id, "Grade export canceled", false);
+                self.finish_grade_job(
+                    job,
+                    Some(&cfg),
+                    HistoryResult::Canceled,
+                    frames_done,
+                    elapsed,
+                    elapsed,
+                    fmt_name,
+                );
+                self.mark_convert_job_done(&job.id, HistoryResult::Canceled)
+                    .await;
+            }
+            Err(err) => {
+                self.convert_log(&job.id, &format!("Grade export failed: {err}"), true);
+                self.finish_grade_job(
+                    job,
+                    Some(&cfg),
+                    HistoryResult::Failed,
+                    0,
+                    elapsed,
+                    elapsed,
+                    fmt_name,
+                );
+                self.mark_convert_job_done(&job.id, HistoryResult::Failed)
+                    .await;
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finish_grade_job(
+        &self,
+        job: &Job,
+        cfg: Option<&crate::grade::GradeJobConfig>,
+        result: HistoryResult,
+        completed_frames: u32,
+        job_wall_seconds: f64,
+        render_seconds: f64,
+        format_name: &str,
+    ) {
+        let total_seconds = if render_seconds > 0.0 {
+            render_seconds
+        } else {
+            job_wall_seconds
+        };
+        let avg = if completed_frames > 0 {
+            total_seconds / completed_frames as f64
+        } else {
+            0.0
+        };
+        let entry = HistoryEntry {
+            id: format!("hist_{}_{}", job.id, chrono::Utc::now().timestamp_millis()),
+            job_id: job.id.clone(),
+            file_path: cfg
+                .map(|c| c.input_dir.clone())
+                .unwrap_or_else(|| job.blend_path.clone()),
+            file_name: job.name.clone(),
+            project: None,
+            scene: "Quick Grade".to_string(),
+            camera: "LightCraft".to_string(),
+            frame_count: completed_frames,
+            total_time_seconds: total_seconds,
+            average_frame_time_seconds: avg,
+            engine: format!("grade:{format_name}"),
+            device: cfg
+                .map(|c| c.device.clone())
+                .unwrap_or_else(|| "auto".to_string()),
+            result,
+            failed_frames: Vec::new(),
+            output_path: cfg
+                .map(|c| c.output_dir.clone())
+                .unwrap_or_else(|| job.output_dir.clone().unwrap_or_default()),
+            timestamp: chrono::Utc::now().timestamp_millis() as u64,
+        };
+        let _ = self.history_store.append_entry(&entry);
+        let _ = self.event_tx.send(QueueEvent::JobHistory(Box::new(entry)));
+        let _ = self.event_tx.send(QueueEvent::JobDone {
+            job_id: job.id.clone(),
+            status: result,
+            completed_frames: completed_frames as usize,
+            failed_frames: 0,
+        });
     }
 
     async fn execute_convert_job(&self, job: &Job) {

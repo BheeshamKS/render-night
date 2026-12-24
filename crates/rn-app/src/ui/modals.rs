@@ -45,6 +45,7 @@ pub fn render_modal_overlay(state: &AppState, cx: &Context<AppView>) -> blenderu
             ModalState::ShortcutsCheatSheet => render_shortcuts_sheet(cx),
             ModalState::PresetsManager => render_presets_manager(state, cx),
             ModalState::Converter => super::converter::render_converter_modal(state, cx),
+            ModalState::GradeExport => super::grade_export::render_grade_export_modal(state, cx),
             ModalState::SkipReport { skipped } => render_skip_report(skipped, cx),
             ModalState::BasicModeDetails {
                 job_id,

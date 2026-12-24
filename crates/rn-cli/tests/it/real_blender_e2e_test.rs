@@ -201,6 +201,7 @@ async fn test_real_blender_e2e_render_pipeline() {
         missing_path_remaps: None,
         stitch_to_mp4: false,
         convert: None,
+        grade: None,
     });
     persistence.save_state(&state).unwrap();
 

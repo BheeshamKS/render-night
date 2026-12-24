@@ -16,6 +16,10 @@ use rn_core::blender::{
 };
 use runner::{run_cli_queue, CliRunOptions};
 
+fn rn_grade_export_format(name: &str) -> Option<rn_grade::ExportFormat> {
+    rn_grade::ExportFormat::from_name(name)
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -56,6 +60,119 @@ async fn main() -> ExitCode {
                 let report = rn_core::diagnostics::run_diagnostics(target_path);
                 println!("{}", report.to_markdown());
                 ExitCode::from(0)
+            }
+            Commands::Grade {
+                input_dir,
+                settings,
+                preset,
+                out,
+                format,
+                jpeg_quality,
+                device,
+                video,
+                video_preset,
+                video_quality,
+                fps,
+            } => {
+                let input = Path::new(&input_dir);
+                if !input.is_dir() {
+                    eprintln!("Error: input folder not found: {}", input.display());
+                    return ExitCode::from(2);
+                }
+                let format_kind = match rn_grade_export_format(&format) {
+                    Some(f) => f,
+                    None => {
+                        eprintln!("Error: unknown format {format:?} (use png, png16, jpeg, tiff, tiff16, exr)");
+                        return ExitCode::from(2);
+                    }
+                };
+                let grade = match rn_core::grade::load_grade_settings(
+                    input,
+                    &settings,
+                    preset.as_deref(),
+                ) {
+                    Ok(g) => g,
+                    Err(e) => {
+                        eprintln!("Error: {e}");
+                        return ExitCode::from(1);
+                    }
+                };
+                let out_dir = match out {
+                    Some(dir) => std::path::PathBuf::from(dir),
+                    None => rn_core::grade::default_grade_output_dir(input),
+                };
+                let also_video = video.is_some() || video_preset.is_some();
+                let selected_preset = match video_preset.as_deref() {
+                    Some(name) => match rn_core::schemas::convert::ConvertPreset::from_id(name) {
+                        Some(p) => p,
+                        None => {
+                            eprintln!("Error: unknown video preset {name:?}");
+                            return ExitCode::from(2);
+                        }
+                    },
+                    None => rn_core::schemas::convert::ConvertPreset::Mp4H264,
+                };
+                let _ = video;
+                let run_cfg = rn_core::grade::GradeRunConfig {
+                    jpeg_quality,
+                    device: match device.trim().to_ascii_lowercase().as_str() {
+                        "gpu" => rn_grade::DevicePreference::Gpu,
+                        "cpu" => rn_grade::DevicePreference::Cpu,
+                        _ => rn_grade::DevicePreference::Auto,
+                    },
+                    also_video,
+                    video_preset: selected_preset,
+                    video_quality,
+                    fps,
+                };
+                let cancel = rn_core::convert::CancelToken::new();
+                let mut last_percent = -1i32;
+                let result = rn_core::grade::run_grade_folder(
+                    input,
+                    &grade,
+                    &out_dir,
+                    format_kind,
+                    &run_cfg,
+                    &cancel,
+                    None,
+                    |p| {
+                        let percent = p.percent.floor() as i32;
+                        if percent != last_percent {
+                            last_percent = percent;
+                            println!(
+                                "grade: {}/{} frames ({:.0}%){}",
+                                p.frames_done,
+                                p.frames_total,
+                                p.percent,
+                                p.eta_seconds
+                                    .map(|e| format!(" eta {e}s"))
+                                    .unwrap_or_default()
+                            );
+                        }
+                    },
+                );
+                match result {
+                    Ok(rn_core::grade::GradeRunOutcome::Completed {
+                        frames_done,
+                        video_path,
+                    }) => {
+                        println!(
+                            "Graded {} frame(s) to {}{}",
+                            frames_done,
+                            out_dir.display(),
+                            video_path.map(|v| format!(" + {v}")).unwrap_or_default()
+                        );
+                        ExitCode::from(0)
+                    }
+                    Ok(rn_core::grade::GradeRunOutcome::Canceled { .. }) => {
+                        eprintln!("Grade export canceled");
+                        ExitCode::from(1)
+                    }
+                    Err(e) => {
+                        eprintln!("Error: {e}");
+                        ExitCode::from(1)
+                    }
+                }
             }
             Commands::ListBlenders => {
                 let blenders = discover_all_blenders(&[]);

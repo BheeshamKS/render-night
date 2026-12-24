@@ -36,6 +36,8 @@ pub fn render_job_row(
         JobStatus::Active => (
             if job.kind == rn_core::schemas::queue_state::JobKind::Convert {
                 "Converting".to_string()
+            } else if job.kind == rn_core::schemas::queue_state::JobKind::Grade {
+                "Grading".to_string()
             } else {
                 "Rendering".to_string()
             },

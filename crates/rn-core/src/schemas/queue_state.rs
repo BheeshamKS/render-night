@@ -42,6 +42,9 @@ pub enum JobKind {
     #[default]
     Blender,
     Convert,
+    /// Quick Grade export: grade a folder of rendered frames (and optionally
+    /// make a video with the converter path).
+    Grade,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -109,6 +112,9 @@ pub struct Job {
     /// Converter settings. Present only when `kind == Convert`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub convert: Option<ConvertJobConfig>,
+    /// Quick Grade export settings. Present only when `kind == Grade`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grade: Option<crate::grade::GradeJobConfig>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
