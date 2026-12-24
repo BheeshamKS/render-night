@@ -32,7 +32,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 FULL_SIZES = [(1100, 700), (1280, 800), (1366, 768), (1600, 900), (1920, 1080)]
-REDUCED_SIZES = [(1100, 700), (1280, 800), (1920, 1080)]
+# 1000x640 is the minimum usable window and must stay in the matrix.
+REDUCED_SIZES = [(1000, 640), (1100, 700), (1280, 800), (1920, 1080)]
 FULL_SCALES = [1.0, 1.25, 1.5, 2.0]
 REDUCED_SCALES = [1.0, 1.5]
 TOO_SMALL_SIZES = [(900, 600), (800, 500)]
