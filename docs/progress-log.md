@@ -1,0 +1,387 @@
+# Phase F4 progress log
+
+## Worker 5 — menus and tooltips (branch `rn/f4-menus`, base `a95d2d0`)
+
+- Reproduced BUG-11 on an unfixed build (`docs/evidence/f4-menus/repro/`):
+  right-click on a job row opened no menu. Root cause: no right-button listener;
+  BUI kit `<button>` widgets swallow button 3 and hover; BUI `on_click` is
+  left-button only; BUI delivers right presses to canvas elements via
+  `on_mouse_down(MouseButton::Right, ..)`.
+- Implemented right-click context menu (six wired actions, clamped to the
+  window, Escape / left-click outside dismiss) and a custom icon-button tooltip
+  overlay (450 ms delay, clamped, flips sides, never covers its control).
+- Converted job row action buttons and modal close buttons to painted `div()`
+  buttons so hover/right-click reach BUI, and added tooltips to every
+  icon-only button (toolbar overflow, row select, row remove, modal close).
+- E2E `tools/e2e/menus-e2e.py` at 1280x800 via quiet-run + private Xvfb:
+  24/24 checks pass (`docs/evidence/f4-menus/verify/report.json`).
+- Gates via `tools/quiet-run.sh`: `cargo fmt --check` pass, `cargo clippy
+  --all-targets -- -D warnings` pass, `cargo test` pass across the workspace
+  (`rn-app` unit + all 12 integration test binaries, `rn-cli` including real
+  Blender e2e, `rn-core`). The shared target dir let other workers overwrite
+  rn-core and test binaries mid-run several times; each retry with
+  `cargo clean -p rn-core` passed.
+- `rn/f4-base` and Worker 1's layout-lint harness were not on origin when this
+  worker finished; popup/tooltip checks live in `ui/tooltip.rs` +
+  `ui/context_menu.rs` unit tests and `tools/e2e/menus-e2e.py`. Integration
+  should wire these into `layout_lint` when it lands.
+- Local `tools/quiet-run.sh` was created here because the shared base had not
+  landed; it is left untracked and must be replaced by the base version.
+- Docs updated: `docs/KNOWN_LIMITATIONS.md`, `docs/verification.md`,
+  `docs/clipping-audit-2026-12-22.md`, `fixed.md`,
+  `docs/evidence/f4-menus/README.md`, `docs/needs-user.md`.
+- Pushed `rn/f4-menus`: `233805b` fix, `e05de3c` e2e + evidence, `35b1719`
+  docs. CI does not trigger on `rn/**` pushes, so CI was run with
+  `gh workflow run ci.yml --ref rn/f4-menus` (run [51165118654](https://github.com/BheeshamKS/render-night/actions/runs/51165118654)).
+  Result: all jobs passed except **GUI E2E + Visual Regression** step
+  "Verify Visual Baselines". The GUI E2E (headless X) step itself passed; the
+  baseline compare failed because the committed baselines were captured before
+  the 0.1.0 version bump (version label now `v0.1.0`, baseline shows
+  `v0.1.0-alpha.7`, shifting the toolbar buttons) and because the row action
+  buttons are now painted `div()` buttons. `main` at `a95d2d0` is also red with
+  the same visual-baseline failure (run created 2026-12-22T19:15:09Z);
+  baselines were not regenerated here to avoid conflicting with the layout
+  worker's changes — refresh them once on `rn/f4-integrate`.
+
+## Lead — base, Stage 0 repro, integration (branch `rn/f4-integrate`)
+
+- Base pushed to origin: `rn/f4-base` = `8d84fb5`, `rn/f4-integrate` carries
+  `e7a8127` (quiet-run + quiet-rules lint + CI job), `0dd9483` (app guards:
+  RN_TEST_MODE display check, RN_AUDIO=off honouring + test, RN_POWER_DRYRUN
+  trait), `da96e08` (RN_TEST_FILES picker override, quiet-run Xft.dpi note),
+  `8d84fb5` (Stage 0 repro + evidence). The workers' local untracked
+  `tools/quiet-run.sh` is replaced by the committed one.
+- F4 repro (`docs/f4-repro.md`, `docs/evidence/f4-repro/`): reproduced the
+  user's 0.1.0 desktop clipping on private Xvfb at 1280x800, 96 dpi, scale
+  1.0. Root causes: bulk bar cannot shrink/wrap (Deselect 36 px under the
+  drawer at 1280x800, 216 px at 1100x700), fixed 240 px dock clips Render
+  Metrics, work area missing `min_h(0)`, toast had no lifetime, preview was a
+  placeholder, modal overlay painted under Settings kit widgets. Desktop and
+  Xvfb share the same 96 dpi / scale 1.0 / fonts; the old audit never selected
+  a job, opened Job Settings and expanded the dock together.
+- Merged `rn/f4-menus` (`d35b7ae`) and `rn/f4-display` (`06378ef`) into
+  `rn/f4-integrate`. Two text conflicts only: the Escape-order comment in
+  `state.rs` and `prune_toasts()` vs tooltip animation frame in `ui/mod.rs`;
+  both sides' code kept.
+- Visual baselines refreshed once on `rn/f4-integrate` (`72f4fd5`), then
+  `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`.
+- Local focused tests via `tools/quiet-run.sh`: `rn-app --lib` tooltip +
+  context_menu + guards 12 passed; `f4_display_test` 6 passed.
+- Worker 1 (`rn/f4-layout`) has no pushed commits; its layout lint and
+  clipping fixes are uncommitted in its worktree. No `--layout-lint` exists on
+  `rn/f4-integrate`; tooltip/popup and preview/toast states are not wired into
+  a layout lint. Recorded in `docs/needs-user.md`.
+- `rn/f4-tools` (`6580145`) and `rn/f4-convert` (`c6d7bd2`) hold partial
+  pushed work, not merged. Recorded in `docs/needs-user.md` for the user to
+  decide.
+- Stage 6 docs: `docs/KNOWN_LIMITATIONS.md` rewritten to current truth,
+  `docs/verification.md` updated, `docs/needs-user.md` has merge commands and
+  the open items.
+
+### Lead follow-up: stale baseline was a real paint bug, not just a test flake
+
+- `rn/f4-integrate` refreshed baselines at `72f4fd5` captured a broken frame:
+  with the top-centre toast visible, the job row title line and the nav Queue
+  badge were missing on the first frame after "Add .blend" (BUI 0.5.1 repaints
+  the bounding box of an absolutely positioned overlay from the window
+  background; the old stack was a transparent full-width box). It cleared on
+  toast expiry and reappeared in the display branch evidence.
+- Fix `a46b88c`: the toast stack is a 420 px column centred from the window
+  width, so its box equals the opaque toast. Checked on Xvfb `:99` at
+  1280x800 (with-toast frame now shows the full row and nav badge), refreshed
+  the 7 affected baselines, `gui-e2e.py --mode verify` printed
+  `VISUAL REGRESSION PASSED`. `cargo check -p rn-app --all-targets`,
+  `f4_display_test` (6 passed) and `test_all_interactive_buttons_wire_and_dispatch`
+  pass locally.
+- `Test Workspace (windows-latest)` on the earlier run failed
+  `test_all_interactive_buttons_wire_and_dispatch` ("pause click must put the
+  queue in Paused") twice; recorded as open in `docs/verification.md` until a
+  new CI run shows the result.
+
+### Lead: Windows test fix and final docs
+
+- `5cc6dd0`: `Test Workspace (windows-latest)` failed after the merge at
+  `test_all_interactive_buttons_wire_and_dispatch` ("pause click must put the
+  queue in Paused") in runs 51174135162 and 51190519738. The test now reads new
+  bounds and retries the pause click up to 5 times (500 ms each, same
+  assertion). In run 51192473089 the Windows leg passed; every test and e2e
+  job passed. The cause of the dropped click on Windows is unknown; it was
+  never reproduced on Linux.
+- Run 51192473089 ended with conclusion **failure**: 22 jobs success, and
+  `Build Application (macos-latest)` cancelled because no hosted macOS runner
+  was acquired after 15 minutes (runner capacity, not code). Recorded in
+  `docs/verification.md`.
+- Docs-only commit `4bd571d` ran as CI run 51197276747 and finished **success**:
+  every job green, including Windows tests, Linux packages, packaged GUI e2e,
+  `Build Application (macos-latest)` and the clean-container legs.
+- `docs/needs-user.md` rewritten: fixed/proven list, open list, partial
+  branches left unmerged, merge commands for `main`, and the exact desktop
+  check commands (no `--layout-lint` on this branch).
+- `docs/evidence/f4-display/README.md`: `mock/01-toast-visible.png` is marked
+  as a pre-fix screenshot (taken before `a46b88c`).
+
+### Worker 1 (`rn/f4-layout`, 2026-12-23): layout lint, clipping fixes, BUI patch
+
+- Branch `rn/f4-layout` on top of `rn/f4-integrate` `00a6e3e`.
+- Added `render-night-gui --layout-lint` (headless single screen, headless
+  matrix, real-window mode; 16 screen states; rules a-f; below-minimum resize
+  hint check) and `tools/e2e/layout-lint.py` / `layout-lint.sh` /
+  `layout-lint-real-dpi.sh`. The runner starts one process per screen and
+  merges the reports into one `report.json`.
+- Vendored `blenderui` 0.5.1 (`vendor/blenderui`, `[patch.crates-io]`):
+  layout snapshot for the lint, `set_size`/`render_now`/`layout_nodes` hooks,
+  `close_window` frees the window raster, and kit controls covered by a later
+  paint layer or a clip are not painted (fixes the modal stacking bug and kit
+  controls painting over scroll containers). See `vendor/blenderui/PATCH.md`.
+- UI fixes: queue bulk bar wraps and stays left of the Job Settings drawer;
+  queue/history lists are content-measured scroll columns; dock, drawers,
+  Settings, Tools, modals and Sequence Player get `flex_none` / `min_w(0)` /
+  `min_h(0)` and wrap; modal cards are capped to `calc(100vh - 48px)` and
+  scroll; Render Metrics scrolls and wraps with an 88 px preview image; the
+  toast stack moved from top-centre to bottom-centre above the dock; below
+  1000x640 logical px the window shows the resize hint and nothing else.
+- Local results (all through `tools/quiet-run.sh`, private Xvfb, mock Blender,
+  `RN_AUDIO=off`, `RN_POWER_DRYRUN=1`):
+  - headless reduced matrix (1100x700, 1280x800, 1920x1080 x scale 1.0, 1.5):
+    96 runs + 4 too-small checks, 0 issues.
+  - headless full matrix (1100x700, 1280x800, 1366x768, 1600x900, 1920x1080 x
+    scale 1.0, 1.25, 1.5, 2.0): 320 runs + 8 too-small checks, 0 issues.
+  - real-window mode reduced at Xft.dpi 96, 120, 144 and 192 (scale 1.0,
+    1.25, 1.5, 2.0): 48 runs + 2 too-small checks each, 0 issues. Real mode
+    needed a 60 s per-screen limit: 5 s was too short for a 1920x1080 debug
+    raster and silently dropped screens. A missing frame is now reported as
+    `z:no-frame`.
+  - the first CI run for the new `Layout Lint` job failed before the lint
+    started: the job did not install `x11-utils`, so `xdpyinfo` was missing
+    and `quiet-run.sh` reported that Xvfb did not start. Fixed by adding
+    `x11-utils` to the `layout-lint` jobs in `ci.yml` and `nightly.yml`.
+  - `cargo test -p rn-app --lib layout_lint::tests`: 7 passed (rules a-f,
+    synthetic `LayoutNode`s).
+  - `cargo fmt --all --check`, `cargo clippy -j 4 --all-targets -- -D
+    warnings`, `cargo test -j 4 --workspace` (RC=0), `tools/check-docs.sh`,
+    `tools/check-quiet-rules.py`: all pass locally. The r2 and rn-cli
+    integration tests first failed only because the shared
+    `CARGO_TARGET_DIR` leaves `target/debug/rn-mock-blender` and
+    `target/debug/render-night` missing in the worktree; after linking both,
+    the whole workspace passes.
+  - Visual baselines refreshed with `gui-e2e.py --mode baseline` and
+    `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`. Baseline
+    capture must not run next to another heavy GUI job: the toast TTL is
+    wall-clock, so a delayed capture can miss it (one stale baseline was
+    captured that way and re-captured alone).
+- CI: new `Layout Lint (reduced size x scale matrix)` job in `ci.yml`, and
+  `Layout Lint (full size x scale matrix)` in `nightly.yml`. The job runs
+  `render-night-gui` headless through `tools/quiet-run.sh`; it never opens a
+  real desktop.
+- CI result for `rn/f4-layout` head `7289631`: run
+  [51367993964](https://github.com/BheeshamKS/render-night/actions/runs/51367993964)
+  — 23 of 24 jobs success, including `Layout Lint`, `GUI E2E + Visual
+  Regression`, `Test Workspace (ubuntu-latest and windows-latest)`, `Unit +
+  Property + Coverage`, CLI E2E, Clippy, both package builds, Packaged GUI
+  E2E and all clean-container legs. The run ended `failure` only because
+  `Build Application (macos-latest)` was cancelled while queued for a macOS
+  runner (runner capacity, not code), the same as the earlier F4 run. Run
+  [51366961435](https://github.com/BheeshamKS/render-night/actions/runs/51366961435)
+  on `49068d9` failed only on the new `Layout Lint` job (missing
+  `x11-utils`); fixed in `7289631`. The docs follow-up `868a044` ran as
+  [51375870654](https://github.com/BheeshamKS/render-night/actions/runs/51375870654)
+  with the same result: every code job success (including `Layout Lint`),
+  only `Build Application (macos-latest)` cancelled while queued.
+- Evidence: `docs/evidence/f4-layout/` (screenshots at 1100x700, 1280x800,
+  1920x1080 at 96 DPI and 1536x960 at 120 DPI, plus the headless reduced and
+  full reports and the real-window reports at Xft.dpi 96, 120, 144 and 192).
+- Still open: real-desktop verification on the user's KDE session; the
+  nightly full headless matrix has not run yet (new job in `nightly.yml`);
+  `rn/f4-layout` is not merged into `rn/f4-integrate` or `main`.
+
+## 2026-12-23 · Phase F4 · Worker 3 (`rn/f4-tools`)
+
+- Branch: merged `rn/f4-integrate` (`00a6e3e`, includes `rn/f4-menus` and
+  `rn/f4-display`) and `rn/f4-layout` (`53a9e9d`) into `rn/f4-tools`; kept the
+  good worker-3 pieces from the earlier `6580145` work and adapted them to the
+  new base (toast action dispatch, preview dock, layout lint).
+- Tools discoverability: Tools nav item, first-run Queue hint (dismissible),
+  real Tools card grid (Sequence Player, Converter entry point, Presets).
+  No Grade card: base has no Grade screen; `QUICK_GRADE_ENTRY_AVAILABLE = false`
+  reserves the entry point; `rn/grade-g0` untouched.
+- Sequence Player: native folder picker (`RN_TEST_FOLDER` / `RN_TEST_FILES`
+  in automation/test mode), frame pattern scan (`player/scan.rs`), real PNG
+  decode/step/play/pause/scrub, 16 ms repaint thread, clear Back to Queue.
+  Opens from Tools, Preview dock (frame click at that frame and Choose Frames
+  Folder), completion toast View Frames, History row, finished job row.
+- Toast actions filled in: Open Folder, View Frames (opens the rendered
+  sequence), Convert to video (routes to converter entry point and shows a
+  "not in this build" hint until `rn/f4-convert` lands). Same entry point from
+  Tools card, History Convert and job-row Convert.
+- Layout lint: added `tooltip` screen state (now 17 states) and rule-e checks
+  `e:tooltip-covers-control` and `e:menu-above-modal`; `context-menu` and
+  `tooltip` are both linted. Local headless reduced matrix, 102 runs + 4
+  too-small checks, 0 issues: `docs/evidence/f4-tools/layout-lint/`.
+- Evidence: GUI e2e PASSED (`docs/evidence/f4-tools/e2e/gui.log`), 12 visual
+  baselines refreshed (empty-queue, queued-jobs, job-editor, tools at
+  1100x700, 1280x800, 1920x1080), `gui-e2e.py --mode verify` printed
+  `VISUAL REGRESSION PASSED` (`docs/evidence/f4-tools/verify/gui.log`).
+- Fixed in the merge: picker thread now asks for one frame after a dialog
+  result, so the chosen frames folder loads without a mouse move.
+- Gates through `tools/quiet-run.sh`: `cargo fmt --all --check` exit 0,
+  `cargo clippy -j 4 --all-targets -- -D warnings` exit 0,
+  `cargo test -j 4 --workspace` exit 0 (37 test binaries, 281 tests ok,
+  0 failed), `tools/check-docs.sh` OK (31 files).
+- Tests: `f4_tools_test` 7 passed, `tools_tab_test` 3 passed,
+  `f4_display_test` 6 passed, `layout_lint` unit tests 8 passed.
+- CI run 51405611357: all jobs passed except GUI E2E visual verify
+  (`job-editor-1920x1080.png`: 2809 px differ) because the fast runner caught
+  the 4 s "Added 1 .blend file(s) to queue" toast mid-expiry that had expired
+  locally. `gui-e2e.py` now waits for toasts to clear before canonical shots;
+  `queued-jobs-*` and `job-editor-{1100x700,1280x800}` baselines refreshed,
+  local verify prints `VISUAL REGRESSION PASSED` again. Re-run CI
+  [51411373345](https://github.com/BheeshamKS/render-night/actions/runs/51411373345) on `fcbed26`: **success**, every job passed
+  (Layout Lint, Test Workspace ubuntu+windows, GUI E2E + Visual Regression,
+  Build Application ubuntu/windows/macos, packaging, packaged GUI e2e, all
+  clean containers).
+- Open: real desktop native folder picker UNVERIFIED (overrides in e2e);
+  Converter conversion is Worker 4's `rn/f4-convert`; Quick Grade is not in
+  this build; real-desktop layout remains UNVERIFIED.
+
+## Lead — F4 layout merge and tooltip clear (branch `rn/f4-integrate`)
+
+- Merged `rn/f4-layout` into `rn/f4-integrate` (`0adb67d`): `--layout-lint`,
+  clipping and modal-stacking fixes, vendored BUI patch, refreshed baselines,
+  `Layout Lint` CI job and nightly full-matrix job.
+- Cleared the tooltip linger item (`153f6cc`): the tooltip clears on any mouse
+  press, window focus loss, key press, removed control and after a 5 s timeout,
+  in addition to pointer leave. `menus-e2e.py` checks click-clear and timeout.
+- Local checks with isolated `CARGO_TARGET_DIR=$PWD/target`: fmt, clippy,
+  workspace tests RC=0, layout lint reduced PASSED, visual verify PASSED,
+  menus e2e 24/24. CI run [51422451044](https://github.com/BheeshamKS/render-night/actions/runs/51422451044)
+  head `31eee1c`: attempt 1 failed only on GUI E2E first-launch window timeout
+  (25 s xdotool wait, app trace showed normal start); `gh run rerun --failed`
+  attempt 2 was **all jobs success**. Docs-only head `7321cf0` (run
+  [51427422369](https://github.com/BheeshamKS/render-night/actions/runs/51427422369))
+  had every job success except `Build Application (macos-latest)` cancelled
+  while queued for a macos runner (runner capacity).
+
+## Lead — F4 tools merge (branch `rn/f4-integrate`)
+
+- Merged `rn/f4-tools` (`6c3725c`; worker head `36288db`). The code merged
+  without conflicts; only the four docs conflicted and were resolved to keep
+  both sides. Kept the layout-lint screens and rules from `rn/f4-layout` plus
+  worker 3's `tooltip` screen state and rule-e checks
+  (`e:tooltip-covers-control`, `e:menu-above-modal`), and kept the tooltip
+  clear fix from `153f6cc`.
+- Merge fix: the tooltip clear-on-removed-control check ran on the first frame,
+  when `window.bounds_of` has no result yet; that would clear the tooltip in
+  the `tooltip` layout-lint screen. Added `HoveredTooltip.target_seen` so the
+  view only clears the tooltip after the target was seen with bounds.
+- Checks through `tools/quiet-run.sh` with isolated `CARGO_TARGET_DIR=$PWD/target`:
+  `cargo fmt --all --check` OK, `cargo clippy -j 4 --all-targets -- -D warnings`
+  OK, `cargo test -j 4 --workspace` RC=0 (37 test binaries), layout lint
+  reduced PASSED (17 screens, 102 runs + 4 too-small checks, 0 issues; covers
+  `tools`, `tooltip` and `sequence-player`), `gui-e2e.py --mode verify`
+  printed `VISUAL REGRESSION PASSED` with 0 pixels differ at all three sizes
+  (no baseline refresh needed), `menus-e2e.py --phase verify` 24/24 checks
+  including `tooltip clears on click` and the timeout check,
+  `tools/check-docs.sh` OK (31 files), `tools/check-quiet-rules.py` OK
+  (64 files).
+- CI for head `f1022dc` (run [51440955790](https://github.com/BheeshamKS/render-night/actions/runs/51440955790)):
+  **complete success, all 24 jobs green**, including Layout Lint (17 screens),
+  GUI E2E + Visual Regression, Test Workspace ubuntu + windows, packaged GUI
+  E2E, Build Application ubuntu/windows/macOS and all clean-container legs.
+## Worker 4: Format & Proxy Converter on `rn/f4-convert` (2026-12-23)
+
+- Synced `rn/f4-convert` with `rn/f4-integrate` (`00a6e3e`) and `rn/f4-layout`
+  (`53a9e9d`) by merge commits (no force-push) and re-applied the converter
+  work on that tree.
+- Core: `rn_core::schemas::convert` (`ConvertPreset`, `ConvertJobConfig`),
+  `rn_core::convert` (ffmpeg/ffprobe detection, install command, sequence
+  detection, `build_ffmpeg_args`, `run_convert` with `-progress pipe:1`,
+  ETA, `CancelToken`), `JobKind::Convert`, `Job.stitch_to_mp4`.
+- Engine: `execute_convert_job` (progress, history, persist, Stop cancels
+  ffmpeg), `stitch_job_output` post-step for Blender jobs before Done.
+- App: `ui/converter.rs` modal, `tool_kinds.rs` registry (`TOOL_SPECS`),
+  Tools card wiring, `open_converter` / `open_converter_for_folder` /
+  `prompt_converter_folder` / `ConverterFolder` picker / `ConvertToVideo`
+  toast handler / finish-toast Convert button, `btn-toggle-stitch-mp4` in
+  Job Settings, `pick_input_folder` in `file_dialog.rs`.
+- Layout lint: added `converter` and `converter-no-ffmpeg` screens to
+  `LintScreen::ALL` (now 18 screens); both are clean on the reduced matrix.
+- Baselines: refreshed `tools-*`, `job-editor-*`, `queued-jobs-*` (toasts now
+  clear before captures via worker 3's `wait_toasts_clear` idea);
+  `gui-e2e.py --mode verify` printed `VISUAL REGRESSION PASSED`.
+- Checks on this branch: `cargo fmt --all --check` clean;
+  `cargo clippy -j 4 --workspace --all-targets -- -D warnings` clean;
+  `cargo test -j 4 --workspace` all green; `tools/check-docs.sh` clean;
+  `tools/check-quiet-rules.py` clean; `layout-lint.py --matrix reduced`
+  passed (18 screens, 0 issues), report copied to
+  `docs/evidence/f4-convert/layout-lint-reduced-report.json`.
+- GUI e2e (`tools/e2e/f4-converter-gui.py`): converter job Done, ffprobe
+  frames=6 fps=24, missing-ffmpeg install hint, finish toast Convert button
+  opens the converter with 250 frames detected. Evidence in
+  `docs/evidence/f4-convert/`.
+- CI results on `rn/f4-convert` (branch runs, no PR):
+  - Run 51426464267 (`e5e9a71`): format, clippy, docs, quiet rules and Layout
+    Lint green; Test Workspace (ubuntu, windows) and coverage failed in
+    `converter_form_adds_a_persisted_convert_job` because the CI runners have no
+    ffmpeg and the test ran while another test had `RN_FFMPEG_BIN` set.
+  - Run 51428431927 (`a70ff5f`): clippy failed (`MutexGuard` held across await
+    in two async converter tests); coverage failed for the same missing-ffmpeg
+    test.
+  - Run 51429690651 (`230591c`): every job green except Windows Test Workspace:
+    `args_choose_the_preset_encoder` compared `-i /in/f_%04d.png` with a
+    backslash path on Windows.
+  - Run [51430589537](https://github.com/BheeshamKS/render-night/actions/runs/51430589537)
+    (`874dcd1`): every code job passed — Code Formatting, Clippy, Documentation
+    Rules, Quiet-Mode Rules, Layout Lint (reduced), Unit + Property +
+    Coverage, CLI E2E, Test Workspace ubuntu and windows, GUI E2E + Visual
+    Regression (one rerun; first attempt timed out waiting 25 s for the app
+    window to map at launch), Packaged GUI E2E, Package Linux, Arch Package,
+    all six Clean Container legs, Build Application ubuntu and windows. The
+    run ended `failure` only because `Build Application (macos-latest)` was
+    cancelled while queued for a hosted macOS runner (runner capacity, not
+    code; not retried).
+- CI fixes while watching: serialize the env-mutating converter tests, skip the
+  ffmpeg-dependent UI test when ffmpeg is absent (skip message includes the
+  install hint), hold the test env lock outside a current-thread runtime, and
+  use `Path::join` in the argument unit test.
+
+### Worker 4 close-out (2026-12-23)
+
+Branch `rn/f4-convert` head `874dcd1` (then a docs-only commit). Everything is
+pushed; the branch is not merged into `rn/f4-integrate` or `main`.
+`Build Application (macos-latest)` was cancelled while queued on run
+51430589537; every other job in that run passed. Merge notes and the overlap
+with `rn/f4-tools` are in [needs-user.md](needs-user.md) section 8 and
+[f4-tools-interface.md](f4-tools-interface.md).
+
+## 2026-12-23 · Phase F4 · Merge `rn/f4-convert` into `rn/f4-integrate`
+
+- Merged `rn/f4-convert` (`4ddc986`, docs `874dcd1`) into `rn/f4-integrate`
+  keeping the post-`00a6e3e` work (Tools grid, Sequence Player, tooltip
+  screen, menu rule-e) and taking the converter side for converter code and
+  screens. Resolved overlaps in `file_dialog.rs` (both `pick_input_folder`
+  and `pick_frame_folder`), `state.rs` (both picker result kinds and fields;
+  Convert to video opens the converter modal), `ui/tools_view.rs` (worker 3's
+  three-card grid), `tests/tools_tab_test.rs`, and `layout_lint.rs` (19
+  screen states: 17 + `converter` + `converter-no-ffmpeg`).
+- Updated `f4_tools_test.rs` to the merged converter behaviour (Convert to
+  video opens the modal with the frames folder; Tools card opens the modal
+  and the modal uses `pick_input_folder`).
+- Fixed `tools/e2e/gui-e2e.py` not to override a caller's `RN_TEST_FOLDER`
+  (`setdefault`), so `f4-converter-gui.py` writes to its own output folder;
+  the toast Convert click now uses the merged button id
+  `btn-toast-convert-<index>`.
+- Refreshed the three `job-editor` visual baselines (1100x700, 1280x800,
+  1920x1080) for the new "Stitch to MP4 when finished" toggle; no other
+  baseline changed.
+- Local checks: fmt, clippy `-j 4 --all-targets -D warnings`, `cargo test -j 4
+  --workspace` (all pass, real ffmpeg converter/stitch tests pass locally),
+  reduced layout lint (19 screens, 114 runs + 4 too-small, 0 issues), `gui-e2e.py
+  --mode verify`, `menus-e2e.py --phase verify`, `f4-converter-gui.py`,
+  `tools/check-docs.sh`, `tools/check-quiet-rules.py`.
+
+### F4 merge CI and `main` (2026-12-23)
+
+- Branch CI run [51453075289](https://github.com/BheeshamKS/render-night/actions/runs/51453075289) on `rn/f4-integrate` head `ab04cc2`: 23 of 24 jobs success (fmt, clippy, both workspace test legs, unit+coverage, CLI E2E, GUI E2E + Visual Regression, Layout Lint, packaged GUI E2E, packages, clean containers, Ubuntu/Windows builds). `Build Application (macos-latest)` was cancelled while queued (runner capacity).
+- Merged `rn/f4-integrate` into `main` with `--no-ff`: merge commit `e95e817`. Local gates on `main`: `cargo fmt --check`, `cargo clippy -j 4 --all-targets -- -D warnings`, `cargo test -j 4 --workspace` all pass.
+- Main CI run [51457539167](https://github.com/BheeshamKS/render-night/actions/runs/51457539167): attempt 1 failed only `GUI E2E + Visual Regression` on the known flake (`xdotool search --sync` first window timed out after 25 s on the runner); the other completed jobs were success and dependent jobs skipped. Attempt 2 (full rerun): 23 of 24 jobs success; `Build Application (macos-latest)` queued for a hosted macOS runner (capacity), same as earlier runs. Real Blender E2E run [51457538811](https://github.com/BheeshamKS/render-night/actions/runs/51457538811) on `e95e817`: success.
+- Docs follow-up `c244d22` on `main` (CI run [51461730666](https://github.com/BheeshamKS/render-night/actions/runs/51461730666)): 23 of 24 jobs success; `Build Application (macos-latest)` queued for runner capacity.

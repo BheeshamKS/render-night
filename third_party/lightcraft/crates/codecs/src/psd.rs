@@ -25,7 +25,11 @@ struct Rd<'a> {
 #[cfg(test)]
 impl<'a> Rd<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8]> {
-        let end = self.p.checked_add(n).filter(|&e| e <= self.b.len()).ok_or_else(|| err("truncated"))?;
+        let end = self
+            .p
+            .checked_add(n)
+            .filter(|&e| e <= self.b.len())
+            .ok_or_else(|| err("truncated"))?;
         let s = &self.b[self.p..end];
         self.p = end;
         Ok(s)
@@ -50,7 +54,9 @@ fn open_merged<'a>(bytes: &'a [u8], opts: &DecodeOptions) -> Result<craft_psd::m
         Err(error @ Error::TooLarge(..)) => return Err(error),
         Err(error) => error,
     };
-    let Ok(head) = craft_psd::HeadView::from_bytes(bytes) else { return Err(error) };
+    let Ok(head) = craft_psd::HeadView::from_bytes(bytes) else {
+        return Err(error);
+    };
     // Only malformed resource records permit recovery; valid heads keep their original errors.
     if !head.resources().any(|resource| resource.is_err()) {
         return Err(error);
@@ -74,11 +80,18 @@ pub(crate) fn decode(bytes: &[u8], opts: &DecodeOptions) -> Result<Decoded> {
     let merged = open_merged(bytes, opts)?;
     let head = &merged.head;
     let h = &head.header;
-    let (channels, width, height, depth, mode) = (usize::from(h.channels), h.width as usize, h.height as usize, h.depth, h.color_mode.as_u16());
+    let (channels, width, height, depth, mode) = (
+        usize::from(h.channels),
+        h.width as usize,
+        h.height as usize,
+        h.depth,
+        h.color_mode.as_u16(),
+    );
     let color_mode_data = head.color_mode_data.as_slice();
     let icc = last_resource(&head.resources, ids::ICC_PROFILE).map(<[u8]>::to_vec);
     let exif = last_exif(&head.resources).map(<[u8]>::to_vec);
-    let xmp = last_resource(&head.resources, ids::XMP).map(|data| String::from_utf8_lossy(data).trim_end_matches('\0').into());
+    let xmp = last_resource(&head.resources, ids::XMP)
+        .map(|data| String::from_utf8_lossy(data).trim_end_matches('\0').into());
     let merged_transparency = merged.transparency;
 
     // Image data.
@@ -109,7 +122,9 @@ pub(crate) fn decode(bytes: &[u8], opts: &DecodeOptions) -> Result<Decoded> {
     let n = width.checked_mul(height).ok_or_else(too_large)?;
     let planes = merged.read_planes(used).map_err(|error| match error {
         craft_psd::PsdError::LimitExceeded(_) | craft_psd::PsdError::OutOfMemory(_) => too_large(),
-        craft_psd::PsdError::Unsupported(_) => Error::Unsupported(F, "ZIP-compressed merged image data"),
+        craft_psd::PsdError::Unsupported(_) => {
+            Error::Unsupported(F, "ZIP-compressed merged image data")
+        }
         craft_psd::PsdError::Invalid(message) => err(&message),
         craft_psd::PsdError::UnexpectedEof { .. } => err("truncated"),
         other => err(&other.to_string()),
@@ -164,8 +179,27 @@ pub(crate) fn decode(bytes: &[u8], opts: &DecodeOptions) -> Result<Decoded> {
             }
         }
     };
-    let raw = Raw { width, height, model, alpha, premultiplied: false, buf, bit_depth: depth as u8 };
-    finish(F, raw, Meta { icc, exif, xmp, ..Default::default() }, (width as u32, height as u32), opts)
+    let raw = Raw {
+        width,
+        height,
+        model,
+        alpha,
+        premultiplied: false,
+        buf,
+        bit_depth: depth as u8,
+    };
+    finish(
+        F,
+        raw,
+        Meta {
+            icc,
+            exif,
+            xmp,
+            ..Default::default()
+        },
+        (width as u32, height as u32),
+        opts,
+    )
 }
 
 /// The largest side a PSD (version 1) may have; larger documents need PSB.
@@ -179,15 +213,27 @@ pub(crate) fn encode(img: &EncodeImage, meta: &EncodeMeta) -> Result<Vec<u8>> {
     img.validate()?;
     let (w, h) = (img.width, img.height);
     if w > MAX_SIDE || h > MAX_SIDE {
-        return Err(Error::Encode(format!("{w} × {h} is larger than a PSD can hold ({MAX_SIDE} px a side): use TIFF")));
+        return Err(Error::Encode(format!(
+            "{w} × {h} is larger than a PSD can hold ({MAX_SIDE} px a side): use TIFF"
+        )));
     }
     let samples = match img.samples {
         Samples::U8(s) => craft_psd::flat::Samples::U8(s),
         Samples::U16(s) => craft_psd::flat::Samples::U16(s),
-        Samples::F32(_) => return Err(Error::Encode("32-bit float PSD is not supported: use TIFF".into())),
+        Samples::F32(_) => {
+            return Err(Error::Encode(
+                "32-bit float PSD is not supported: use TIFF".into(),
+            ));
+        }
     };
-    let metadata = craft_psd::flat::Metadata { icc: meta.icc, exif: meta.exif, xmp: meta.xmp, ppi: meta.ppi };
-    craft_psd::flat::write(w, h, img.channels, samples, metadata).map_err(|error| Error::Encode(error.to_string()))
+    let metadata = craft_psd::flat::Metadata {
+        icc: meta.icc,
+        exif: meta.exif,
+        xmp: meta.xmp,
+        ppi: meta.ppi,
+    };
+    craft_psd::flat::write(w, h, img.channels, samples, metadata)
+        .map_err(|error| Error::Encode(error.to_string()))
 }
 
 /// Stored dimensions and EXIF orientation (resource 1058) from the header and image resources,
@@ -198,7 +244,13 @@ pub(crate) fn header(bytes: &[u8]) -> Result<(u32, u32, u16)> {
     let merged = open_merged(bytes, &DecodeOptions::default())?;
     let head = &merged.head;
     let h = &head.header;
-    let (channels, width, height, depth, mode) = (usize::from(h.channels), h.width as usize, h.height as usize, h.depth, h.color_mode.as_u16());
+    let (channels, width, height, depth, mode) = (
+        usize::from(h.channels),
+        h.width as usize,
+        h.height as usize,
+        h.depth,
+        h.color_mode.as_u16(),
+    );
     let color_mode_data = head.color_mode_data.as_slice();
     match depth {
         8 | 16 | 32 => {}
@@ -219,12 +271,18 @@ pub(crate) fn header(bytes: &[u8]) -> Result<(u32, u32, u16)> {
         return Err(err("bad indexed palette"));
     }
     merged.validate_all().map_err(|error| match error {
-        craft_psd::PsdError::Unsupported(_) => Error::Unsupported(F, "ZIP-compressed merged image data"),
+        craft_psd::PsdError::Unsupported(_) => {
+            Error::Unsupported(F, "ZIP-compressed merged image data")
+        }
         craft_psd::PsdError::Invalid(message) => err(&message),
         craft_psd::PsdError::UnexpectedEof { .. } => err("truncated"),
         other => err(&other.to_string()),
     })?;
-    let orientation = last_exif(&head.resources).map(crate::exif::summarize).unwrap_or_default().orientation.unwrap_or(1);
+    let orientation = last_exif(&head.resources)
+        .map(crate::exif::summarize)
+        .unwrap_or_default()
+        .orientation
+        .unwrap_or(1);
     Ok((width as u32, height as u32, orientation))
 }
 
@@ -242,7 +300,10 @@ fn unpackbits(src: &[u8], row: &mut [u8]) -> Result<()> {
 }
 
 fn last_resource(resources: &[ImageResource], id: u16) -> Option<&[u8]> {
-    resources.iter().rfind(|resource| resource.id == id).map(|resource| resource.data.as_slice())
+    resources
+        .iter()
+        .rfind(|resource| resource.id == id)
+        .map(|resource| resource.data.as_slice())
 }
 
 fn last_exif(resources: &[ImageResource]) -> Option<&[u8]> {
@@ -298,7 +359,10 @@ mod tests {
         let mut b = header(56, 1, 300_000, 32, 3, 1);
         b.extend_from_slice(&[0, 0, 0, 0]);
         let e = decode(&b, &DecodeOptions::default()).unwrap_err();
-        assert!(matches!(e, Error::Malformed(_, ref m) if m == "truncated"), "{e:?}");
+        assert!(
+            matches!(e, Error::Malformed(_, ref m) if m == "truncated"),
+            "{e:?}"
+        );
     }
 
     #[test]
@@ -307,12 +371,18 @@ mod tests {
         let mut b = header(3, 300_000, 1, 32, 3, 1);
         b.extend_from_slice(&[0; 6]);
         let e = decode(&b, &DecodeOptions::default()).unwrap_err();
-        assert!(matches!(e, Error::Malformed(_, ref m) if m.contains("too short")), "{e:?}");
+        assert!(
+            matches!(e, Error::Malformed(_, ref m) if m.contains("too short")),
+            "{e:?}"
+        );
         // 0.27 Gpx RGB 8-bit whose (plausible) row counts claim more data than the file holds.
         let mut b = header(3, 1 << 18, 1 << 10, 8, 3, 1);
         b.extend_from_slice(&[0xFF; 3 * 1024 * 2]);
         let e = decode(&b, &DecodeOptions::default()).unwrap_err();
-        assert!(matches!(e, Error::Malformed(_, ref m) if m == "truncated"), "{e:?}");
+        assert!(
+            matches!(e, Error::Malformed(_, ref m) if m == "truncated"),
+            "{e:?}"
+        );
     }
 
     #[test]
@@ -333,7 +403,10 @@ mod tests {
         let mut b = header(3, 4, 4, 8, 3, 0);
         b[30..34].copy_from_slice(&4u32.to_be_bytes());
         b.splice(34..34, *b"JUNK");
-        let opts = DecodeOptions { max_pixels: 15, ..DecodeOptions::default() };
+        let opts = DecodeOptions {
+            max_pixels: 15,
+            ..DecodeOptions::default()
+        };
         let e = decode(&b, &opts).unwrap_err();
         assert!(matches!(e, Error::TooLarge(4, 4)), "{e:?}");
     }
@@ -345,7 +418,10 @@ mod tests {
         b.extend_from_slice(&2u16.to_be_bytes());
         b.extend_from_slice(&[0x81, 0x55]);
         let e = decode(&b, &DecodeOptions::default()).unwrap_err();
-        assert!(matches!(e, Error::Malformed(_, ref m) if m.contains("overruns")), "{e:?}");
+        assert!(
+            matches!(e, Error::Malformed(_, ref m) if m.contains("overruns")),
+            "{e:?}"
+        );
     }
 
     #[test]
@@ -365,7 +441,14 @@ mod tests {
     }
     #[test]
     fn packbits_round_trips() {
-        let rows: [&[u8]; 6] = [&[], &[7], &[1, 1], &[1, 2, 3, 3, 3, 4, 5, 5], &[9; 300], &(0..=255u8).cycle().take(700).collect::<Vec<_>>()];
+        let rows: [&[u8]; 6] = [
+            &[],
+            &[7],
+            &[1, 1],
+            &[1, 2, 3, 3, 3, 4, 5, 5],
+            &[9; 300],
+            &(0..=255u8).cycle().take(700).collect::<Vec<_>>(),
+        ];
         for row in rows {
             let mut enc = Vec::new();
             craft_psd::compression::packbits::encode(row, &mut enc);
@@ -378,9 +461,16 @@ mod tests {
     #[test]
     fn flat_psd_round_trips_8_and_16_bit() {
         let icc = crate::icc::write_named(crate::NamedSpace::AdobeRgb);
-        let meta = EncodeMeta { icc: Some(&icc), xmp: Some("<x:xmpmeta/>"), ppi: Some(300), ..Default::default() };
+        let meta = EncodeMeta {
+            icc: Some(&icc),
+            xmp: Some("<x:xmpmeta/>"),
+            ppi: Some(300),
+            ..Default::default()
+        };
         // 8-bit RGBA (alpha dropped), 5 × 3 with a flat run and a gradient
-        let px: Vec<u8> = (0..15u8).flat_map(|i| [i * 10, if i < 8 { 200 } else { i }, 255 - i, 255]).collect();
+        let px: Vec<u8> = (0..15u8)
+            .flat_map(|i| [i * 10, if i < 8 { 200 } else { i }, 255 - i, 255])
+            .collect();
         let b = encode(&EncodeImage::new(5, 3, 4, Samples::U8(&px)), &meta).unwrap();
         assert_eq!(super::header(&b).unwrap(), (5, 3, 1));
         let d = decode(&b, &DecodeOptions::default()).unwrap();
@@ -402,16 +492,37 @@ mod tests {
         assert_eq!(red, px16.iter().step_by(3).copied().collect::<Vec<_>>());
         assert!(decode(&b, &DecodeOptions::default()).is_ok());
         // gray 16-bit
-        let g = encode(&EncodeImage::new(2, 2, 1, Samples::U16(&[0, 1000, 40000, 65535])), &EncodeMeta::default()).unwrap();
-        assert_eq!((&g[12..14], &g[24..26]), (&1u16.to_be_bytes()[..], &1u16.to_be_bytes()[..]), "one channel, grayscale mode");
+        let g = encode(
+            &EncodeImage::new(2, 2, 1, Samples::U16(&[0, 1000, 40000, 65535])),
+            &EncodeMeta::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            (&g[12..14], &g[24..26]),
+            (&1u16.to_be_bytes()[..], &1u16.to_be_bytes()[..]),
+            "one channel, grayscale mode"
+        );
         assert!(decode(&g, &DecodeOptions::default()).is_ok());
     }
 
     #[test]
     fn flat_psd_refuses_what_it_cannot_hold() {
-        let e = encode(&EncodeImage::new(1, 1, 3, Samples::F32(&[0.5; 3])), &EncodeMeta::default()).unwrap_err();
+        let e = encode(
+            &EncodeImage::new(1, 1, 3, Samples::F32(&[0.5; 3])),
+            &EncodeMeta::default(),
+        )
+        .unwrap_err();
         assert!(e.to_string().contains("float"), "{e}");
-        let e = encode(&EncodeImage::new(MAX_SIDE + 1, 1, 1, Samples::U8(&vec![0; MAX_SIDE as usize + 1])), &EncodeMeta::default()).unwrap_err();
+        let e = encode(
+            &EncodeImage::new(
+                MAX_SIDE + 1,
+                1,
+                1,
+                Samples::U8(&vec![0; MAX_SIDE as usize + 1]),
+            ),
+            &EncodeMeta::default(),
+        )
+        .unwrap_err();
         assert!(e.to_string().contains("TIFF"), "{e}");
     }
 
@@ -431,7 +542,10 @@ mod tests {
             assert!(recovered.xmp.is_none());
             assert_eq!(recovered.orientation, 1);
             assert_eq!(recovered.alpha.as_ref().unwrap().data, [64.0 / 255.0, 1.0]);
-            assert_eq!(crate::read_header(&damaged).unwrap(), crate::read_header(&control).unwrap());
+            assert_eq!(
+                crate::read_header(&damaged).unwrap(),
+                crate::read_header(&control).unwrap()
+            );
         }
     }
 
@@ -447,7 +561,15 @@ mod tests {
             assert_eq!(decoded.orientation, 6);
             let header = crate::read_header(&bytes).unwrap();
             assert_eq!((header.width, header.height, header.orientation), (2, 1, 6));
-            assert_eq!((decoded.width, decoded.height, decoded.bit_depth, decoded.has_alpha), (2, 1, 8, true));
+            assert_eq!(
+                (
+                    decoded.width,
+                    decoded.height,
+                    decoded.bit_depth,
+                    decoded.has_alpha
+                ),
+                (2, 1, 8, true)
+            );
         }
     }
 
@@ -457,8 +579,14 @@ mod tests {
             let mut oversized = recovery_image(version, 0, b"JUNK");
             oversized[14..18].copy_from_slice(&4u32.to_be_bytes());
             oversized[18..22].copy_from_slice(&4u32.to_be_bytes());
-            let options = DecodeOptions { max_pixels: 15, ..DecodeOptions::default() };
-            assert!(matches!(crate::decode(&oversized, options), Err(Error::TooLarge(4, 4))));
+            let options = DecodeOptions {
+                max_pixels: 15,
+                ..DecodeOptions::default()
+            };
+            assert!(matches!(
+                crate::decode(&oversized, options),
+                Err(Error::TooLarge(4, 4))
+            ));
 
             let mut beyond_eof = recovery_image(version, 0, b"JUNK");
             beyond_eof[30..34].copy_from_slice(&u32::MAX.to_be_bytes());
@@ -480,7 +608,10 @@ mod tests {
             let mut huge = recovery_image(version, 0, b"JUNK");
             huge[14..18].copy_from_slice(&1_000_000u32.to_be_bytes());
             huge[18..22].copy_from_slice(&1_000_000u32.to_be_bytes());
-            assert!(matches!(crate::decode(&huge, DecodeOptions::default()), Err(Error::TooLarge(1_000_000, 1_000_000))));
+            assert!(matches!(
+                crate::decode(&huge, DecodeOptions::default()),
+                Err(Error::TooLarge(1_000_000, 1_000_000))
+            ));
         }
     }
 
@@ -503,7 +634,10 @@ mod tests {
             assert_eq!(decoded.exif, expected.exif);
             assert_eq!(decoded.xmp.as_deref(), Some(odd_xmp));
             assert_eq!(decoded.orientation, 6);
-            assert_eq!(crate::read_header(&unpadded).unwrap(), crate::read_header(&padded).unwrap());
+            assert_eq!(
+                crate::read_header(&unpadded).unwrap(),
+                crate::read_header(&padded).unwrap()
+            );
         }
     }
 
@@ -544,7 +678,9 @@ mod tests {
             bytes.truncate(bytes.len() - if compression == 0 { 2 } else { 3 });
             let decoded = crate::decode(&bytes, DecodeOptions::default()).unwrap();
             assert!(!decoded.has_alpha);
-            assert!(matches!(crate::read_header(&bytes), Err(Error::Malformed(Format::Psd, ref message)) if message == "truncated"));
+            assert!(
+                matches!(crate::read_header(&bytes), Err(Error::Malformed(Format::Psd, ref message)) if message == "truncated")
+            );
 
             // A used color plane missing after recovery opens keeps the downstream error.
             bytes.pop();
@@ -555,8 +691,16 @@ mod tests {
     }
 
     fn assert_public_open_error(bytes: &[u8]) {
-        let expected = open_exact(bytes, &DecodeOptions::default()).err().unwrap().to_string();
-        assert_eq!(crate::decode(bytes, DecodeOptions::default()).unwrap_err().to_string(), expected);
+        let expected = open_exact(bytes, &DecodeOptions::default())
+            .err()
+            .unwrap()
+            .to_string();
+        assert_eq!(
+            crate::decode(bytes, DecodeOptions::default())
+                .unwrap_err()
+                .to_string(),
+            expected
+        );
         assert_eq!(crate::read_header(bytes).unwrap_err().to_string(), expected);
     }
 
@@ -564,8 +708,25 @@ mod tests {
         assert_eq!(actual.image, expected.image);
         assert_eq!(actual.alpha, expected.alpha);
         assert_eq!(actual.space, expected.space);
-        assert_eq!((actual.width, actual.height, actual.source_width, actual.source_height), (2, 1, 2, 1));
-        assert_eq!((actual.bit_depth, actual.float, actual.has_alpha, actual.grayscale, actual.cmyk), (8, false, true, false, false));
+        assert_eq!(
+            (
+                actual.width,
+                actual.height,
+                actual.source_width,
+                actual.source_height
+            ),
+            (2, 1, 2, 1)
+        );
+        assert_eq!(
+            (
+                actual.bit_depth,
+                actual.float,
+                actual.has_alpha,
+                actual.grayscale,
+                actual.cmyk
+            ),
+            (8, false, true, false, false)
+        );
     }
 
     fn recovery_image(version: u16, compression: u16, resources: &[u8]) -> Vec<u8> {
@@ -610,7 +771,11 @@ mod tests {
         let mut resources = Vec::new();
         let icc = crate::icc::write_named(crate::NamedSpace::AdobeRgb);
         let exif = recovery_exif();
-        for (id, payload) in [(1039u16, icc.as_slice()), (1058, exif.as_slice()), (1060, xmp.as_bytes())] {
+        for (id, payload) in [
+            (1039u16, icc.as_slice()),
+            (1058, exif.as_slice()),
+            (1060, xmp.as_bytes()),
+        ] {
             append_resource(&mut resources, id, payload);
         }
         resources
@@ -652,6 +817,8 @@ mod tests {
 
     fn recovery_exif() -> Vec<u8> {
         // Little-endian TIFF with one inline SHORT orientation entry.
-        vec![b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]
+        vec![
+            b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0,
+        ]
     }
 }

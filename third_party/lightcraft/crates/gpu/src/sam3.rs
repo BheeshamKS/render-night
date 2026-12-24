@@ -67,10 +67,18 @@ const ATTENTION_KEYS: u32 = 32;
 /// On DX12, creating the fully unrolled 32-key shader can be very slow on some drivers. Smaller
 /// tiles shorten initialization; the existing 32-key limits remain conservative for every backend.
 fn attention_keys(backend: wgpu::Backend) -> u32 {
-    if backend == wgpu::Backend::Dx12 { 8 } else { ATTENTION_KEYS }
+    if backend == wgpu::Backend::Dx12 {
+        8
+    } else {
+        ATTENTION_KEYS
+    }
 }
 /// The matrix product's blocking.
-const TILE: Tile = Tile { rows: 4, cols: 4, bk: 16 };
+const TILE: Tile = Tile {
+    rows: 4,
+    cols: 4,
+    bk: 16,
+};
 
 /// How the matrix-product kernel blocks its work: each of its 16 × 16 threads makes `rows × cols` outputs (so a
 /// workgroup makes 16 · rows × 16 · cols), walking k in steps of `bk` (a multiple of 8).
@@ -142,7 +150,13 @@ fn mark_broken(why: &str) {
 
 /// Why the GPU stopped being used for SAM 3 (a device error), if it did.
 pub fn broken_reason() -> Option<String> {
-    BROKEN.load(Ordering::Relaxed).then(|| BROKEN_WHY.lock().unwrap_or_else(PoisonError::into_inner).clone().unwrap_or_else(|| "device error".into()))
+    BROKEN.load(Ordering::Relaxed).then(|| {
+        BROKEN_WHY
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .unwrap_or_else(|| "device error".into())
+    })
 }
 
 fn dev() -> Result<&'static Dev, String> {
@@ -157,13 +171,18 @@ fn dev() -> Result<&'static Dev, String> {
         Some(_) => None,
         None => Some(crate::exit::enter().ok_or("LightCraft is closing")?),
     };
-    DEV.get_or_init(create_device).as_ref().map_err(|e| e.clone())
+    DEV.get_or_init(create_device)
+        .as_ref()
+        .map_err(|e| e.clone())
 }
 
 fn create_device() -> Result<Dev, String> {
-    let Some(backends) = crate::backend::compute_backends() else { return Err("disabled by LIGHTCRAFT_GPU_BACKEND=off".into()) };
+    let Some(backends) = crate::backend::compute_backends() else {
+        return Err("disabled by LIGHTCRAFT_GPU_BACKEND=off".into());
+    };
     crate::backend::with_init_marker(backends, || {
-        std::panic::catch_unwind(|| make_device(backends)).unwrap_or_else(|_| Err("device creation panicked".into()))
+        std::panic::catch_unwind(|| make_device(backends))
+            .unwrap_or_else(|_| Err("device creation panicked".into()))
     })
 }
 
@@ -171,7 +190,11 @@ fn entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntr
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None },
+        ty: wgpu::BindingType::Buffer {
+            ty,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
         count: None,
     }
 }
@@ -195,7 +218,9 @@ fn needed_limits() -> wgpu::Limits {
 /// Such an adapter gets no device: SAM 3 then runs in candle on the CPU, and Settings says why.
 fn short_limits(have: &wgpu::Limits) -> Vec<String> {
     let mut short = Vec::new();
-    needed_limits().check_limits_with_fail_fn(have, false, |name, want, have| short.push(format!("{name} {have} < {want}")));
+    needed_limits().check_limits_with_fail_fn(have, false, |name, want, have| {
+        short.push(format!("{name} {have} < {want}"))
+    });
     short
 }
 
@@ -205,7 +230,10 @@ fn make_device(backends: wgpu::Backends) -> Result<Dev, String> {
     desc.backend_options = crate::backend::backend_options();
     desc.flags = crate::backend::instance_flags_from_env(desc.flags);
     let instance = wgpu::Instance::new(desc);
-    let wanted = std::env::var("LIGHTCRAFT_GPU_ADAPTER").ok().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
+    let wanted = std::env::var("LIGHTCRAFT_GPU_ADAPTER")
+        .ok()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty());
     let adapter = match &wanted {
         Some(w) => pollster::block_on(instance.enumerate_adapters(backends))
             .into_iter()
@@ -214,19 +242,27 @@ fn make_device(backends: wgpu::Backends) -> Result<Dev, String> {
                 i.device_type != wgpu::DeviceType::Cpu && i.name.to_lowercase().contains(w.as_str())
             })
             .ok_or_else(|| format!("no GPU adapter named like `{w}`"))?,
-        None => pollster::block_on(
-            instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() }),
-        )
+        None => pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        }))
         .map_err(|e| format!("no GPU adapter among {backends:?} ({e})"))?,
     };
     let info = adapter.get_info();
     if info.device_type == wgpu::DeviceType::Cpu {
-        return Err(format!("software adapter ({}) skipped: the CPU is faster", info.name));
+        return Err(format!(
+            "software adapter ({}) skipped: the CPU is faster",
+            info.name
+        ));
     }
     let need = needed_limits();
     let short = short_limits(&adapter.limits());
     if !short.is_empty() {
-        return Err(format!("{} is too limited for the SAM 3 kernels ({})", info.name, short.join(", ")));
+        return Err(format!(
+            "{} is too limited for the SAM 3 kernels ({})",
+            info.name,
+            short.join(", ")
+        ));
     }
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("lightcraft-sam3"),
@@ -255,13 +291,25 @@ fn make_device(backends: wgpu::Backends) -> Result<Dev, String> {
             entry(4, Storage { read_only: false }),
         ],
     });
-    let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
-    let pipe = |label: &str, source: &str, entry: &str| pipeline(&device, &pl, label, source, entry);
+    let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: None,
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipe =
+        |label: &str, source: &str, entry: &str| pipeline(&device, &pl, label, source, entry);
     let ops = include_str!("wgsl/sam3_ops.wgsl");
     let k = Kernels {
-        matmul: Matmul { pipeline: pipe("sam3 matmul", &matmul_source(TILE, false), "main"), tile: TILE },
+        matmul: Matmul {
+            pipeline: pipe("sam3 matmul", &matmul_source(TILE, false), "main"),
+            tile: TILE,
+        },
         matmul16: OnceLock::new(),
-        attention: pipe("sam3 attention", &attention_source(attention_keys(info.backend)), "main"),
+        attention: pipe(
+            "sam3 attention",
+            &attention_source(attention_keys(info.backend)),
+            "main",
+        ),
         layernorm: pipe("sam3 ops", ops, "layernorm"),
         rope: pipe("sam3 ops", ops, "rope"),
         im2col: pipe("sam3 ops", ops, "im2col"),
@@ -274,31 +322,61 @@ fn make_device(backends: wgpu::Backends) -> Result<Dev, String> {
         mapped_at_creation: false,
     });
     if let Some(e) = pollster::block_on(validation.pop()) {
-        return Err(format!("{}: the SAM 3 kernels did not compile ({e})", info.name));
+        return Err(format!(
+            "{}: the SAM 3 kernels did not compile ({e})",
+            info.name
+        ));
     }
     let limits = device.limits();
     log::info!("gpu (sam3): {} ({:?})", info.name, info.backend);
-    Ok(Dev { device, queue, info, limits, layout, pipeline_layout: pl, k, dummy })
+    Ok(Dev {
+        device,
+        queue,
+        info,
+        limits,
+        layout,
+        pipeline_layout: pl,
+        k,
+        dummy,
+    })
 }
 
 impl Dev {
     fn matmul16(&self) -> &Matmul {
         self.k.matmul16.get_or_init(|| Matmul {
-            pipeline: pipeline(&self.device, &self.pipeline_layout, "sam3 matmul f16", &matmul_source(TILE, true), "main"),
+            pipeline: pipeline(
+                &self.device,
+                &self.pipeline_layout,
+                "sam3 matmul f16",
+                &matmul_source(TILE, true),
+                "main",
+            ),
             tile: TILE,
         })
     }
 }
 
-fn pipeline(device: &wgpu::Device, layout: &wgpu::PipelineLayout, label: &str, source: &str, entry: &str) -> wgpu::ComputePipeline {
-    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(source.into()) });
+fn pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    label: &str,
+    source: &str,
+    entry: &str,
+) -> wgpu::ComputePipeline {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
     device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(entry),
         layout: Some(layout),
         module: &module,
         entry_point: Some(entry),
         // every kernel writes its workgroup memory before reading it
-        compilation_options: wgpu::PipelineCompilationOptions { zero_initialize_workgroup_memory: false, ..Default::default() },
+        compilation_options: wgpu::PipelineCompilationOptions {
+            zero_initialize_workgroup_memory: false,
+            ..Default::default()
+        },
         cache: None,
     })
 }
@@ -334,8 +412,14 @@ fn matmul_source_with(tile: Tile, f16: bool, a_loader: Option<&str>) -> String {
     let (bm, bn) = (16 * rows, 16 * cols);
     let a_vecs = bm * bk / 4;
     let b_vecs = if f16 { bn * bk / 8 } else { bn * bk / 4 };
-    let (mut decl, mut load, mut next, mut store_tile, mut compute, mut store) =
-        (String::new(), String::new(), String::new(), String::new(), String::new(), String::new());
+    let (mut decl, mut load, mut next, mut store_tile, mut compute, mut store) = (
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+    );
     let w = |s: &mut String, line: String| {
         s.push_str(&line);
         s.push('\n');
@@ -344,32 +428,72 @@ fn matmul_source_with(tile: Tile, f16: bool, a_loader: Option<&str>) -> String {
         let row: Vec<String> = (0..cols).map(|j| format!("var c{i}_{j} = 0.0;")).collect();
         w(&mut decl, format!("    {}", row.join(" ")));
     }
-    let b_type = if f16 { "array<vec4<f32>, 2>" } else { "vec4<f32>" };
+    let b_type = if f16 {
+        "array<vec4<f32>, 2>"
+    } else {
+        "vec4<f32>"
+    };
     let b_load = if f16 { "load_b16" } else { "load_b" };
     for (l, start) in (0..a_vecs).step_by(256).enumerate() {
         w(&mut decl, format!("    var pa{l}: vec4<f32>;"));
-        let guard = if start + 256 > a_vecs { format!("if (tid + {start}u < {a_vecs}u) ") } else { String::new() };
-        w(&mut load, format!("    {guard}{{ pa{l} = load_a(m0, 0u, tid + {start}u); }}"));
-        w(&mut next, format!("            {guard}{{ pa{l} = load_a(m0, k0 + BK, tid + {start}u); }}"));
-        w(&mut store_tile, format!("        {guard}{{ let e = tid + {start}u; As[e / KV * KS + e % KV] = pa{l}; }}"));
+        let guard = if start + 256 > a_vecs {
+            format!("if (tid + {start}u < {a_vecs}u) ")
+        } else {
+            String::new()
+        };
+        w(
+            &mut load,
+            format!("    {guard}{{ pa{l} = load_a(m0, 0u, tid + {start}u); }}"),
+        );
+        w(
+            &mut next,
+            format!("            {guard}{{ pa{l} = load_a(m0, k0 + BK, tid + {start}u); }}"),
+        );
+        w(
+            &mut store_tile,
+            format!(
+                "        {guard}{{ let e = tid + {start}u; As[e / KV * KS + e % KV] = pa{l}; }}"
+            ),
+        );
     }
     for (l, start) in (0..b_vecs).step_by(256).enumerate() {
         w(&mut decl, format!("    var pb{l}: {b_type};"));
-        let guard = if start + 256 > b_vecs { format!("if (tid + {start}u < {b_vecs}u) ") } else { String::new() };
-        w(&mut load, format!("    {guard}{{ pb{l} = {b_load}(n0, 0u, tid + {start}u); }}"));
-        w(&mut next, format!("            {guard}{{ pb{l} = {b_load}(n0, k0 + BK, tid + {start}u); }}"));
+        let guard = if start + 256 > b_vecs {
+            format!("if (tid + {start}u < {b_vecs}u) ")
+        } else {
+            String::new()
+        };
+        w(
+            &mut load,
+            format!("    {guard}{{ pb{l} = {b_load}(n0, 0u, tid + {start}u); }}"),
+        );
+        w(
+            &mut next,
+            format!("            {guard}{{ pb{l} = {b_load}(n0, k0 + BK, tid + {start}u); }}"),
+        );
         let put = if f16 {
-            format!("let r = e / (BK / 8u) * KS + 2u * (e % (BK / 8u)); Bs[r] = pb{l}[0]; Bs[r + 1u] = pb{l}[1];")
+            format!(
+                "let r = e / (BK / 8u) * KS + 2u * (e % (BK / 8u)); Bs[r] = pb{l}[0]; Bs[r + 1u] = pb{l}[1];"
+            )
         } else {
             format!("Bs[e / KV * KS + e % KV] = pb{l};")
         };
-        w(&mut store_tile, format!("        {guard}{{ let e = tid + {start}u; {put} }}"));
+        w(
+            &mut store_tile,
+            format!("        {guard}{{ let e = tid + {start}u; {put} }}"),
+        );
     }
     for i in 0..rows {
-        w(&mut compute, format!("            let a{i} = As[(ty + {}u) * KS + kv];", 16 * i));
+        w(
+            &mut compute,
+            format!("            let a{i} = As[(ty + {}u) * KS + kv];", 16 * i),
+        );
     }
     for j in 0..cols {
-        w(&mut compute, format!("            let b{j} = Bs[(tx + {}u) * KS + kv];", 16 * j));
+        w(
+            &mut compute,
+            format!("            let b{j} = Bs[(tx + {}u) * KS + kv];", 16 * j),
+        );
     }
     for c in ["x", "y", "z", "w"] {
         for i in 0..rows {
@@ -382,9 +506,18 @@ fn matmul_source_with(tile: Tile, f16: bool, a_loader: Option<&str>) -> String {
         }
     }
     for i in 0..rows {
-        w(&mut store, format!("    {{\n        let m = m0 + ty + {}u;\n        if (m < p.m) {{", 16 * i));
+        w(
+            &mut store,
+            format!(
+                "    {{\n        let m = m0 + ty + {}u;\n        if (m < p.m) {{",
+                16 * i
+            ),
+        );
         for j in 0..cols {
-            w(&mut store, format!("            put(m, n0 + tx + {}u, c{i}_{j});", 16 * j));
+            w(
+                &mut store,
+                format!("            put(m, n0 + tx + {}u, c{i}_{j});", 16 * j),
+            );
         }
         w(&mut store, "        }\n    }".into());
     }
@@ -405,23 +538,41 @@ fn matmul_source_with(tile: Tile, f16: bool, a_loader: Option<&str>) -> String {
 fn attention_source(keys: u32) -> String {
     use std::fmt::Write;
     let d4 = (HEAD_DIM / 4) as u32;
-    let (mut decl, mut scores, mut rescale, mut acc, mut store) = (String::new(), String::new(), String::new(), String::new(), String::new());
+    let (mut decl, mut scores, mut rescale, mut acc, mut store) = (
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+    );
     // writing into a String cannot fail
     for c in 0..d4 {
-        let _ = writeln!(decl, "    let q{c} = qkv[qa + {c}u];\n    var o{c} = vec4<f32>(0.0);");
+        let _ = writeln!(
+            decl,
+            "    let q{c} = qkv[qa + {c}u];\n    var o{c} = vec4<f32>(0.0);"
+        );
         let _ = writeln!(rescale, "        o{c} *= fix;");
         let _ = writeln!(store, "    out[oa + {c}u] = o{c} * r;");
     }
     for j in 0..keys {
-        let terms: Vec<String> = (0..d4).map(|c| format!("q{c} * Ks[{}u]", j * d4 + c)).collect();
+        let terms: Vec<String> = (0..d4)
+            .map(|c| format!("q{c} * Ks[{}u]", j * d4 + c))
+            .collect();
         let _ = writeln!(
             scores,
             "        let d{j} = {};\n        let s{j} = d{j}.x + d{j}.y + d{j}.z + d{j}.w;\n        top = max(top, s{j});",
             terms.join(" + ")
         );
-        let _ = writeln!(acc, "        {{\n            let w = exp(s{j} - top);\n            l += w;");
+        let _ = writeln!(
+            acc,
+            "        {{\n            let w = exp(s{j} - top);\n            l += w;"
+        );
         for c in 0..d4 {
-            let _ = writeln!(acc, "            o{c} = fma(vec4<f32>(w), Vs[{}u], o{c});", j * d4 + c);
+            let _ = writeln!(
+                acc,
+                "            o{c} = fma(vec4<f32>(w), Vs[{}u], o{c});",
+                j * d4 + c
+            );
         }
         let _ = writeln!(acc, "        }}");
     }
@@ -459,7 +610,10 @@ struct Step {
 }
 
 fn u32_of(v: usize) -> Result<u32, String> {
-    u32::try_from(v).ok().filter(|v| *v < (1 << 31)).ok_or_else(|| "a tensor too large for the SAM 3 kernels".to_string())
+    u32::try_from(v)
+        .ok()
+        .filter(|v| *v < (1 << 31))
+        .ok_or_else(|| "a tensor too large for the SAM 3 kernels".to_string())
 }
 
 /// How the linear layers' weights are stored on the device.
@@ -481,7 +635,11 @@ struct Graph {
 
 impl Graph {
     fn new(dev: &'static Dev) -> Graph {
-        Graph { dev, steps: Vec::new(), cuts: Vec::new() }
+        Graph {
+            dev,
+            steps: Vec::new(),
+            cuts: Vec::new(),
+        }
     }
 
     /// Workgroups for `count` items of 256 (or `count` workgroups), and the row length the kernel reads back.
@@ -496,9 +654,20 @@ impl Graph {
         Ok(([u32_of(row)?, u32_of(rows)?, 1], u32_of(row)?))
     }
 
-    fn push(&mut self, pipeline: &'static wgpu::ComputePipeline, params: [u32; 8], buffers: [&wgpu::Buffer; 4], groups: [u32; 3]) {
+    fn push(
+        &mut self,
+        pipeline: &'static wgpu::ComputePipeline,
+        params: [u32; 8],
+        buffers: [&wgpu::Buffer; 4],
+        groups: [u32; 3],
+    ) {
         let buffers = buffers.map(Clone::clone);
-        self.steps.push(Pending { pipeline, params, buffers, groups });
+        self.steps.push(Pending {
+            pipeline,
+            params,
+            buffers,
+            groups,
+        });
     }
 
     /// End a command buffer here.
@@ -524,7 +693,15 @@ impl Graph {
             Precision::F32 => &self.dev.k.matmul,
             Precision::F16 => self.dev.matmul16(),
         };
-        self.matmul_with(kernel, precision, [x, w, bias, y], (m, n, k), bias_rows, gelu, residual)
+        self.matmul_with(
+            kernel,
+            precision,
+            [x, w, bias, y],
+            (m, n, k),
+            bias_rows,
+            gelu,
+            residual,
+        )
     }
 
     /// [`Graph::matmul`] with the pipeline `kernel` (benchmarks of other tiles).
@@ -544,18 +721,52 @@ impl Graph {
             Precision::F16 => kernel.tile.bk as usize,
         };
         if !k.is_multiple_of(step) || bias_rows == 0 {
-            return Err(format!("a {m}×{k}·{k}×{n} product the SAM 3 kernel cannot do"));
+            return Err(format!(
+                "a {m}×{k}·{k}×{n} product the SAM 3 kernel cannot do"
+            ));
         }
-        let params = [u32_of(m)?, u32_of(n)?, u32_of(k)?, u32_of(bias_rows)?, u32::from(gelu), u32::from(residual), 0, 0];
-        let groups = [u32_of(n.div_ceil(kernel.tile.bn()))?, u32_of(m.div_ceil(kernel.tile.bm()))?, 1];
+        let params = [
+            u32_of(m)?,
+            u32_of(n)?,
+            u32_of(k)?,
+            u32_of(bias_rows)?,
+            u32::from(gelu),
+            u32::from(residual),
+            0,
+            0,
+        ];
+        let groups = [
+            u32_of(n.div_ceil(kernel.tile.bn()))?,
+            u32_of(m.div_ceil(kernel.tile.bm()))?,
+            1,
+        ];
         self.push(&kernel.pipeline, params, [x, w, bias, y], groups);
         Ok(())
     }
 
     /// Layer norm of `rows` rows of `c` numbers: `y = (x − mean) / sqrt(var + eps) · gamma + beta`.
-    fn layernorm(&mut self, [x, gamma, beta, y]: [&wgpu::Buffer; 4], rows: usize, c: usize) -> Result<(), String> {
+    fn layernorm(
+        &mut self,
+        [x, gamma, beta, y]: [&wgpu::Buffer; 4],
+        rows: usize,
+        c: usize,
+    ) -> Result<(), String> {
         let (g, row) = self.flat(rows)?;
-        self.push(&self.dev.k.layernorm, [u32_of(rows)?, u32_of(c)?, 0, 0, EPS.to_bits(), 0, u32_of(rows)?, row], [x, gamma, beta, y], g);
+        self.push(
+            &self.dev.k.layernorm,
+            [
+                u32_of(rows)?,
+                u32_of(c)?,
+                0,
+                0,
+                EPS.to_bits(),
+                0,
+                u32_of(rows)?,
+                row,
+            ],
+            [x, gamma, beta, y],
+            g,
+        );
         Ok(())
     }
 
@@ -575,7 +786,16 @@ impl Graph {
         let count = tokens.checked_mul(hidden).ok_or("too many tokens")?;
         let (g, row) = self.flat(count.div_ceil(256))?;
         let dummy = &self.dev.dummy;
-        let params = [u32_of(tokens)?, u32_of(stride)?, u32_of(hidden)?, u32_of(table_rows)?, 0, scale.to_bits(), u32_of(count)?, row];
+        let params = [
+            u32_of(tokens)?,
+            u32_of(stride)?,
+            u32_of(hidden)?,
+            u32_of(table_rows)?,
+            0,
+            scale.to_bits(),
+            u32_of(count)?,
+            row,
+        ];
         self.push(&self.dev.k.rope, params, [dummy, table, dummy, qkv], g);
         Ok(())
     }
@@ -599,12 +819,26 @@ impl Graph {
             return Err("an attention the SAM 3 kernel cannot do".into());
         }
         let dummy = &self.dev.dummy;
-        let params = [u32_of(tokens)?, u32_of(span)?, u32_of(stride)?, u32_of(hidden)?, 0, 0, 0, 0];
+        let params = [
+            u32_of(tokens)?,
+            u32_of(span)?,
+            u32_of(stride)?,
+            u32_of(hidden)?,
+            0,
+            0,
+            0,
+            0,
+        ];
         let groups = [u32_of(tokens / 64)?, u32_of(hidden / HEAD_DIM)?, 1];
         if groups[0] > self.dev.limits.max_compute_workgroups_per_dimension {
             return Err("too many tokens for the SAM 3 attention kernel".into());
         }
-        self.push(&self.dev.k.attention, params, [qkv, dummy, dummy, out], groups);
+        self.push(
+            &self.dev.k.attention,
+            params,
+            [qkv, dummy, dummy, out],
+            groups,
+        );
         Ok(())
     }
 
@@ -623,20 +857,50 @@ impl Graph {
         let count = grid * grid * channels * patch * patch;
         let (g, row) = self.flat(count.div_ceil(256))?;
         let dummy = &self.dev.dummy;
-        let params = [u32_of(side)?, u32_of(patch)?, u32_of(grid)?, u32_of(window)?, u32_of(channels)?, 0, u32_of(count)?, row];
+        let params = [
+            u32_of(side)?,
+            u32_of(patch)?,
+            u32_of(grid)?,
+            u32_of(window)?,
+            u32_of(channels)?,
+            0,
+            u32_of(count)?,
+            row,
+        ];
         self.push(&self.dev.k.im2col, params, [pixels, dummy, dummy, cols], g);
         Ok(())
     }
 
     /// Tokens `[grid², channels]` in window order to `[channels, grid, grid]`.
-    fn channels_first(&mut self, x: &wgpu::Buffer, out: &wgpu::Buffer, channels: usize, grid: usize, window: usize) -> Result<(), String> {
+    fn channels_first(
+        &mut self,
+        x: &wgpu::Buffer,
+        out: &wgpu::Buffer,
+        channels: usize,
+        grid: usize,
+        window: usize,
+    ) -> Result<(), String> {
         if window == 0 || !grid.is_multiple_of(window) {
             return Err("a reorder the SAM 3 kernel cannot do".into());
         }
         let count = channels * grid * grid;
         let (g, row) = self.flat(count.div_ceil(256))?;
         let dummy = &self.dev.dummy;
-        self.push(&self.dev.k.to_chw, [u32_of(channels)?, u32_of(grid)?, u32_of(window)?, 0, 0, 0, u32_of(count)?, row], [x, dummy, dummy, out], g);
+        self.push(
+            &self.dev.k.to_chw,
+            [
+                u32_of(channels)?,
+                u32_of(grid)?,
+                u32_of(window)?,
+                0,
+                0,
+                0,
+                u32_of(count)?,
+                row,
+            ],
+            [x, dummy, dummy, out],
+            g,
+        );
         Ok(())
     }
 
@@ -650,11 +914,13 @@ impl Graph {
                 to.copy_from_slice(bytemuck::cast_slice(&s.params));
             }
         }
-        let uniform = d.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("sam3 params"),
-            contents: &blob,
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+        let uniform = d
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("sam3 params"),
+                contents: &blob,
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
         let steps = self
             .steps
             .iter()
@@ -673,13 +939,29 @@ impl Graph {
                                 size: wgpu::BufferSize::new(32),
                             }),
                         },
-                        wgpu::BindGroupEntry { binding: 1, resource: a.as_entire_binding() },
-                        wgpu::BindGroupEntry { binding: 2, resource: b.as_entire_binding() },
-                        wgpu::BindGroupEntry { binding: 3, resource: c.as_entire_binding() },
-                        wgpu::BindGroupEntry { binding: 4, resource: out.as_entire_binding() },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: a.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: b.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: c.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 4,
+                            resource: out.as_entire_binding(),
+                        },
                     ],
                 });
-                Step { pipeline: s.pipeline, bind, groups: s.groups }
+                Step {
+                    pipeline: s.pipeline,
+                    bind,
+                    groups: s.groups,
+                }
             })
             .collect();
         let mut cuts = self.cuts;
@@ -701,16 +983,30 @@ impl Recorded {
     /// wait and read them back.
     /// Run the recorded dispatches of `stage` (its name for the reason a hung device is given up on) and read `len`
     /// floats of `src` back.
-    fn run(&self, stage: &str, dev: &Dev, src: &wgpu::Buffer, staging: &wgpu::Buffer, len: usize) -> Result<Vec<f32>, String> {
+    fn run(
+        &self,
+        stage: &str,
+        dev: &Dev,
+        src: &wgpu::Buffer,
+        staging: &wgpu::Buffer,
+        len: usize,
+    ) -> Result<Vec<f32>, String> {
         let bytes = len as u64 * 4;
         let oom = dev.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = dev.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut from = 0;
         let mut last = None;
         for (n, &to) in self.cuts.iter().enumerate() {
-            let mut enc = dev.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("sam3") });
+            let mut enc = dev
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("sam3"),
+                });
             {
-                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("sam3"), timestamp_writes: None });
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("sam3"),
+                    timestamp_writes: None,
+                });
                 for s in self.steps.get(from..to).unwrap_or_default() {
                     pass.set_pipeline(s.pipeline);
                     pass.set_bind_group(0, &s.bind, &[]);
@@ -729,10 +1025,21 @@ impl Recorded {
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        let waited = dev.device.poll(wgpu::PollType::Wait { submission_index: last, timeout: Some(TIMEOUT) });
-        let (validation, oom) = (pollster::block_on(validation.pop()), pollster::block_on(oom.pop()));
+        let waited = dev.device.poll(wgpu::PollType::Wait {
+            submission_index: last,
+            timeout: Some(TIMEOUT),
+        });
+        let (validation, oom) = (
+            pollster::block_on(validation.pop()),
+            pollster::block_on(oom.pop()),
+        );
         // the read-back buffer must not stay mapped, whatever failed: the next pass copies into it
-        let mapped = if waited.is_ok() { rx.recv_timeout(Duration::from_secs(10)).map_err(|e| e.to_string()) } else { Err("not finished".into()) };
+        let mapped = if waited.is_ok() {
+            rx.recv_timeout(Duration::from_secs(10))
+                .map_err(|e| e.to_string())
+        } else {
+            Err("not finished".into())
+        };
         let out = (|| {
             if let Some(e) = oom {
                 return Err(format!("the GPU ran out of memory: {e}"));
@@ -750,8 +1057,15 @@ impl Recorded {
                 Ok(Err(e)) => return Err(format!("reading the result back failed: {e}")),
                 Err(e) => return Err(format!("reading the result back failed: {e}")),
             }
-            let data = slice.get_mapped_range().map_err(|e| format!("reading the result back failed: {e:?}"))?;
-            Ok(data.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect::<Vec<f32>>())
+            let data = slice
+                .get_mapped_range()
+                .map_err(|e| format!("reading the result back failed: {e:?}"))?;
+            Ok(data
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b))
+                .collect::<Vec<f32>>())
         })();
         if matches!(mapped, Ok(Ok(()))) {
             staging.unmap();
@@ -772,7 +1086,9 @@ fn buffer(dev: &Dev, label: &str, len: usize) -> wgpu::Buffer {
     dev.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(label),
         size: (len.max(4) * 4) as u64,
-        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+        usage: wgpu::BufferUsages::STORAGE
+            | wgpu::BufferUsages::COPY_DST
+            | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     })
 }
@@ -811,7 +1127,11 @@ fn f16_bits(v: f32) -> u16 {
         let rest = value & ((1 << shift) - 1);
         let half = 1 << (shift - 1);
         let r = value >> shift;
-        if rest > half || (rest == half && r & 1 == 1) { r + 1 } else { r }
+        if rest > half || (rest == half && r & 1 == 1) {
+            r + 1
+        } else {
+            r
+        }
     };
     if e <= 0 {
         // a subnormal half, or zero
@@ -827,7 +1147,10 @@ fn f16_bits(v: f32) -> u16 {
 /// Weights `[n, k]` as f16 pairs (k even): u32 i holds k 2i (low half) and 2i + 1.
 fn pack_f16(w: &[f32]) -> Vec<u32> {
     w.chunks(2)
-        .map(|p| u32::from(f16_bits(p.first().copied().unwrap_or(0.0))) | (u32::from(f16_bits(p.get(1).copied().unwrap_or(0.0))) << 16))
+        .map(|p| {
+            u32::from(f16_bits(p.first().copied().unwrap_or(0.0)))
+                | (u32::from(f16_bits(p.get(1).copied().unwrap_or(0.0))) << 16)
+        })
         .collect()
 }
 
@@ -836,7 +1159,10 @@ fn pack_f16(w: &[f32]) -> Vec<u32> {
 /// `[tokens, 32]` pairs (cos, sin), pair i of a head rotating by x · f_i (i < 16) or y · f_(i − 16).
 fn rope_table(side: usize, window: usize, scale: f64) -> Vec<f32> {
     let spatial = HEAD_DIM / 2;
-    let inv: Vec<f64> = (0..spatial).step_by(2).map(|i| 1.0 / 10000f64.powf(i as f64 / spatial as f64)).collect();
+    let inv: Vec<f64> = (0..spatial)
+        .step_by(2)
+        .map(|i| 1.0 / 10000f64.powf(i as f64 / spatial as f64))
+        .collect();
     let mut out = Vec::with_capacity(side * side * HEAD_DIM);
     for t in 0..side * side {
         let (row, col) = window_cell(t, side, window);
@@ -855,7 +1181,10 @@ fn rope_table(side: usize, window: usize, scale: f64) -> Vec<f32> {
 fn window_cell(t: usize, side: usize, window: usize) -> (usize, usize) {
     let per_side = (side / window.max(1)).max(1);
     let (w, l) = (t / (window * window).max(1), t % (window * window).max(1));
-    (w / per_side * window + l / window.max(1), w % per_side * window + l % window.max(1))
+    (
+        w / per_side * window + l / window.max(1),
+        w % per_side * window + l % window.max(1),
+    )
 }
 
 /// One layer's weights on the device.
@@ -879,7 +1208,10 @@ struct Loader<'a> {
 impl Loader<'_> {
     fn read(&self, name: &str, shape: &[usize]) -> Result<Vec<f32>, String> {
         let full = format!("{BACKBONE_PREFIX}.{name}");
-        let (got, data) = self.weights.read(&full).map_err(|e| format!("{full}: {e}"))?;
+        let (got, data) = self
+            .weights
+            .read(&full)
+            .map_err(|e| format!("{full}: {e}"))?;
         if got != shape {
             return Err(format!("{full}: shape {got:?}, expected {shape:?}"));
         }
@@ -917,13 +1249,20 @@ impl Loader<'_> {
     }
 
     fn norm(&mut self, name: &str) -> Result<[wgpu::Buffer; 2], String> {
-        Ok([self.small(&format!("{name}.weight"), &[HIDDEN])?, self.small(&format!("{name}.bias"), &[HIDDEN])?])
+        Ok([
+            self.small(&format!("{name}.weight"), &[HIDDEN])?,
+            self.small(&format!("{name}.bias"), &[HIDDEN])?,
+        ])
     }
 
     fn layer(&mut self, i: usize) -> Result<LayerWeights, String> {
         let l = format!("layers.{i}");
         let a = format!("{l}.attention");
-        let qkv_names = [format!("{a}.q_proj.weight"), format!("{a}.k_proj.weight"), format!("{a}.v_proj.weight")];
+        let qkv_names = [
+            format!("{a}.q_proj.weight"),
+            format!("{a}.k_proj.weight"),
+            format!("{a}.v_proj.weight"),
+        ];
         let qkv_names: Vec<&str> = qkv_names.iter().map(String::as_str).collect();
         let mut qkv_bias = Vec::with_capacity(3 * HIDDEN);
         for p in ["q_proj", "k_proj", "v_proj"] {
@@ -932,11 +1271,23 @@ impl Loader<'_> {
         self.bytes += qkv_bias.len() as u64 * 4;
         Ok(LayerWeights {
             ln1: self.norm(&format!("{l}.layer_norm1"))?,
-            qkv: [self.weight(&qkv_names, HIDDEN, HIDDEN)?, upload(self.dev, "qkv bias", &qkv_bias)],
-            o: [self.weight(&[&format!("{a}.o_proj.weight")], HIDDEN, HIDDEN)?, self.small(&format!("{a}.o_proj.bias"), &[HIDDEN])?],
+            qkv: [
+                self.weight(&qkv_names, HIDDEN, HIDDEN)?,
+                upload(self.dev, "qkv bias", &qkv_bias),
+            ],
+            o: [
+                self.weight(&[&format!("{a}.o_proj.weight")], HIDDEN, HIDDEN)?,
+                self.small(&format!("{a}.o_proj.bias"), &[HIDDEN])?,
+            ],
             ln2: self.norm(&format!("{l}.layer_norm2"))?,
-            fc1: [self.weight(&[&format!("{l}.mlp.fc1.weight")], MLP, HIDDEN)?, self.small(&format!("{l}.mlp.fc1.bias"), &[MLP])?],
-            fc2: [self.weight(&[&format!("{l}.mlp.fc2.weight")], HIDDEN, MLP)?, self.small(&format!("{l}.mlp.fc2.bias"), &[HIDDEN])?],
+            fc1: [
+                self.weight(&[&format!("{l}.mlp.fc1.weight")], MLP, HIDDEN)?,
+                self.small(&format!("{l}.mlp.fc1.bias"), &[MLP])?,
+            ],
+            fc2: [
+                self.weight(&[&format!("{l}.mlp.fc2.weight")], HIDDEN, MLP)?,
+                self.small(&format!("{l}.mlp.fc2.bias"), &[HIDDEN])?,
+            ],
         })
     }
 }
@@ -988,17 +1339,29 @@ const NO_MEMORY: &str = "not enough GPU memory for the SAM 3 backbone";
 /// [`backbone`] with the linear layers' weights stored in `precision`.
 pub fn load(weights: &WeightReader, precision: Precision) -> Result<Sam3Gpu, String> {
     let dev = dev()?;
-    let Some(_work) = crate::exit::enter() else { return Err("LightCraft is closing".into()) };
+    let Some(_work) = crate::exit::enter() else {
+        return Err("LightCraft is closing".into());
+    };
     guarded("the SAM 3 backbone", || build(dev, weights, precision))
 }
 
-fn build(dev: &'static Dev, weights: &WeightReader, precision: Precision) -> Result<Sam3Gpu, String> {
+fn build(
+    dev: &'static Dev,
+    weights: &WeightReader,
+    precision: Precision,
+) -> Result<Sam3Gpu, String> {
     let oom = dev.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
     let validation = dev.device.push_error_scope(wgpu::ErrorFilter::Validation);
     let made = build_inner(dev, weights, precision);
     // let the uploads land before the scopes close
-    let _ = dev.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: Some(TIMEOUT) });
-    let (validation, oom) = (pollster::block_on(validation.pop()), pollster::block_on(oom.pop()));
+    let _ = dev.device.poll(wgpu::PollType::Wait {
+        submission_index: None,
+        timeout: Some(TIMEOUT),
+    });
+    let (validation, oom) = (
+        pollster::block_on(validation.pop()),
+        pollster::block_on(oom.pop()),
+    );
     if let Some(e) = oom {
         return Err(format!("{NO_MEMORY}: {e}"));
     }
@@ -1008,12 +1371,27 @@ fn build(dev: &'static Dev, weights: &WeightReader, precision: Precision) -> Res
     made
 }
 
-fn build_inner(dev: &'static Dev, weights: &WeightReader, precision: Precision) -> Result<Sam3Gpu, String> {
-    let mut ld = Loader { weights, dev, precision: Precision::F32, bytes: 0 };
+fn build_inner(
+    dev: &'static Dev,
+    weights: &WeightReader,
+    precision: Precision,
+) -> Result<Sam3Gpu, String> {
+    let mut ld = Loader {
+        weights,
+        dev,
+        precision: Precision::F32,
+        bytes: 0,
+    };
     // the patch embedding (K = 588, not a multiple of the f16 tile) and its position table stay f32
-    let patch = ld.read("embeddings.patch_embeddings.projection.weight", &[HIDDEN, 3, PATCH, PATCH])?;
+    let patch = ld.read(
+        "embeddings.patch_embeddings.projection.weight",
+        &[HIDDEN, 3, PATCH, PATCH],
+    )?;
     let patch = ld.store("patch embedding", &patch)?;
-    let pos = ld.small("embeddings.position_embeddings", &[1, POS_SIDE * POS_SIDE, HIDDEN])?;
+    let pos = ld.small(
+        "embeddings.position_embeddings",
+        &[1, POS_SIDE * POS_SIDE, HIDDEN],
+    )?;
     let ln_pre = ld.norm("layer_norm")?;
     ld.precision = precision;
     let mut layers = Vec::with_capacity(LAYERS);
@@ -1023,7 +1401,11 @@ fn build_inner(dev: &'static Dev, weights: &WeightReader, precision: Precision) 
         dev.queue.submit([]);
     }
     let rope_window = upload(dev, "rope window", &rope_table(WINDOW, WINDOW, 1.0));
-    let rope_global = upload(dev, "rope global", &rope_table(GRID, WINDOW, WINDOW as f64 / GRID as f64));
+    let rope_global = upload(
+        dev,
+        "rope global",
+        &rope_table(GRID, WINDOW, WINDOW as f64 / GRID as f64),
+    );
 
     let pixels = buffer(dev, "sam3 pixels", 3 * IMAGE * IMAGE);
     let x = buffer(dev, "sam3 hidden", TOKENS * HIDDEN);
@@ -1040,20 +1422,65 @@ fn build_inner(dev: &'static Dev, weights: &WeightReader, precision: Precision) 
 
     let mut g = Graph::new(dev);
     g.im2col(&pixels, &big, (IMAGE, PATCH, 3), WINDOW)?;
-    g.matmul([&big, &patch, &pos, &y], (TOKENS, HIDDEN, PATCH_K), POS_SIDE * POS_SIDE, false, false, Precision::F32)?;
+    g.matmul(
+        [&big, &patch, &pos, &y],
+        (TOKENS, HIDDEN, PATCH_K),
+        POS_SIDE * POS_SIDE,
+        false,
+        false,
+        Precision::F32,
+    )?;
     g.layernorm([&y, &ln_pre[0], &ln_pre[1], &x], TOKENS, HIDDEN)?;
     g.cut();
     for (i, l) in layers.iter().enumerate() {
         let global = GLOBAL.contains(&i);
         g.layernorm([&x, &l.ln1[0], &l.ln1[1], &y], TOKENS, HIDDEN)?;
-        g.matmul([&y, &l.qkv[0], &l.qkv[1], &big], (TOKENS, 3 * HIDDEN, HIDDEN), 1, false, false, precision)?;
-        let (table, rows, span) = if global { (&rope_global, TOKENS, TOKENS) } else { (&rope_window, WINDOW * WINDOW, WINDOW * WINDOW) };
-        g.rope(&big, table, (TOKENS, 3 * HIDDEN, HIDDEN), rows, 1.0 / (HEAD_DIM as f32).sqrt())?;
+        g.matmul(
+            [&y, &l.qkv[0], &l.qkv[1], &big],
+            (TOKENS, 3 * HIDDEN, HIDDEN),
+            1,
+            false,
+            false,
+            precision,
+        )?;
+        let (table, rows, span) = if global {
+            (&rope_global, TOKENS, TOKENS)
+        } else {
+            (&rope_window, WINDOW * WINDOW, WINDOW * WINDOW)
+        };
+        g.rope(
+            &big,
+            table,
+            (TOKENS, 3 * HIDDEN, HIDDEN),
+            rows,
+            1.0 / (HEAD_DIM as f32).sqrt(),
+        )?;
         g.attention(&big, &y, (TOKENS, 3 * HIDDEN, HIDDEN), span)?;
-        g.matmul([&y, &l.o[0], &l.o[1], &x], (TOKENS, HIDDEN, HIDDEN), 1, false, true, precision)?;
+        g.matmul(
+            [&y, &l.o[0], &l.o[1], &x],
+            (TOKENS, HIDDEN, HIDDEN),
+            1,
+            false,
+            true,
+            precision,
+        )?;
         g.layernorm([&x, &l.ln2[0], &l.ln2[1], &y], TOKENS, HIDDEN)?;
-        g.matmul([&y, &l.fc1[0], &l.fc1[1], &big], (TOKENS, MLP, HIDDEN), 1, true, false, precision)?;
-        g.matmul([&big, &l.fc2[0], &l.fc2[1], &x], (TOKENS, HIDDEN, MLP), 1, false, true, precision)?;
+        g.matmul(
+            [&y, &l.fc1[0], &l.fc1[1], &big],
+            (TOKENS, MLP, HIDDEN),
+            1,
+            true,
+            false,
+            precision,
+        )?;
+        g.matmul(
+            [&big, &l.fc2[0], &l.fc2[1], &x],
+            (TOKENS, HIDDEN, MLP),
+            1,
+            false,
+            true,
+            precision,
+        )?;
         g.cut();
     }
     g.channels_first(&x, &y, HIDDEN, GRID, WINDOW)?;
@@ -1064,7 +1491,11 @@ fn build_inner(dev: &'static Dev, weights: &WeightReader, precision: Precision) 
     Ok(Sam3Gpu {
         dev,
         recorded,
-        work: Mutex::new(Work { pixels, out: y, staging }),
+        work: Mutex::new(Work {
+            pixels,
+            out: y,
+            staging,
+        }),
         weight_bytes: ld.bytes,
         work_bytes,
         precision,
@@ -1105,12 +1536,25 @@ impl Sam3Gpu {
 
     fn run(&self, pixels: &[f32]) -> Result<Vec<f32>, String> {
         if pixels.len() != 3 * IMAGE * IMAGE {
-            return Err(format!("{} pixel values, expected 3 × {IMAGE} × {IMAGE}", pixels.len()));
+            return Err(format!(
+                "{} pixel values, expected 3 × {IMAGE} × {IMAGE}",
+                pixels.len()
+            ));
         }
-        let Some(_work) = crate::exit::enter() else { return Err("LightCraft is closing".into()) };
+        let Some(_work) = crate::exit::enter() else {
+            return Err("LightCraft is closing".into());
+        };
         let work = self.work.lock().unwrap_or_else(PoisonError::into_inner);
-        self.dev.queue.write_buffer(&work.pixels, 0, bytemuck::cast_slice(pixels));
-        let out = self.recorded.run("the SAM 3 backbone", self.dev, &work.out, &work.staging, TOKENS * HIDDEN)?;
+        self.dev
+            .queue
+            .write_buffer(&work.pixels, 0, bytemuck::cast_slice(pixels));
+        let out = self.recorded.run(
+            "the SAM 3 backbone",
+            self.dev,
+            &work.out,
+            &work.staging,
+            TOKENS * HIDDEN,
+        )?;
         if out.iter().any(|v| !v.is_finite()) {
             return Err("the GPU backbone produced non-finite values".into());
         }
@@ -1136,18 +1580,30 @@ impl BackboneAccel for Sam3Gpu {
         if let Some(why) = crate::switched_off() {
             return Err(why);
         }
-        guarded("a SAM 3 neck", || self.necks.run(self.dev, which, backbone, n))
+        guarded("a SAM 3 neck", || {
+            self.necks.run(self.dev, which, backbone, n)
+        })
     }
 
-    fn detr_encoder(&self, image: &[f32], pos: &[f32], text: &[f32], valid: &[bool]) -> Result<Vec<f32>, String> {
+    fn detr_encoder(
+        &self,
+        image: &[f32],
+        pos: &[f32],
+        text: &[f32],
+        valid: &[bool],
+    ) -> Result<Vec<f32>, String> {
         if let Some(why) = broken_reason() {
             return Err(format!("the GPU is not used any more: {why}"));
         }
         if let Some(why) = crate::switched_off() {
             return Err(why);
         }
-        let Some(_work) = crate::exit::enter() else { return Err("LightCraft is closing".into()) };
-        guarded("the SAM 3 DETR encoder", || self.detr.run(self.dev, image, pos, text, valid))
+        let Some(_work) = crate::exit::enter() else {
+            return Err("LightCraft is closing".into());
+        };
+        guarded("the SAM 3 DETR encoder", || {
+            self.detr.run(self.dev, image, pos, text, valid)
+        })
     }
 
     fn mask_decoder(
@@ -1165,8 +1621,13 @@ impl BackboneAccel for Sam3Gpu {
         if let Some(why) = crate::switched_off() {
             return Err(why);
         }
-        let Some(_work) = crate::exit::enter() else { return Err("LightCraft is closing".into()) };
-        guarded("the SAM 3 mask decoder", || self.masks.run(self.dev, memory, text, valid, levels, rows, bias))
+        let Some(_work) = crate::exit::enter() else {
+            return Err("LightCraft is closing".into());
+        };
+        guarded("the SAM 3 mask decoder", || {
+            self.masks
+                .run(self.dev, memory, text, valid, levels, rows, bias)
+        })
     }
 
     fn closing(&self) -> bool {
@@ -1190,6 +1651,9 @@ impl BackboneAccel for Sam3Gpu {
             Precision::F32 => "",
             Precision::F16 => ", f16 weights",
         };
-        format!("{} ({:?}{weights})", self.dev.info.name, self.dev.info.backend)
+        format!(
+            "{} ({:?}{weights})",
+            self.dev.info.name, self.dev.info.backend
+        )
     }
 }

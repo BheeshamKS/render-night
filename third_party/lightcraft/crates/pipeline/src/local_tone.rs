@@ -26,8 +26,15 @@ pub fn apply(img: &mut Rgb32f, info: &SourceInfo, p: &Plan<'_>) {
 }
 
 /// [`apply`] to `img`, the output of `frame` under settings `s`.
-pub(crate) fn apply_in(img: &mut Rgb32f, info: &SourceInfo, s: &DevelopSettings, frame: &crate::geometry::Frame) {
-    let Some(lt) = info.local_tone.as_deref().filter(|_| enabled(info, s)) else { return };
+pub(crate) fn apply_in(
+    img: &mut Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    frame: &crate::geometry::Frame,
+) {
+    let Some(lt) = info.local_tone.as_deref().filter(|_| enabled(info, s)) else {
+        return;
+    };
     let (w, h) = (img.width, img.height);
     let (ow, oh) = (frame.ow.max(1e-9), frame.oh.max(1e-9));
     let o2t = frame.out_to_oriented(w, h);

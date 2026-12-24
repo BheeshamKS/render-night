@@ -39,7 +39,9 @@ fn cell_means(f: &Frame, pw: usize, ph: usize) -> Option<Vec<([f64; 3], bool)>> 
     }
     let mut cells = vec![([0f64; 3], [0u32; 3], false); pw.checked_mul(ph)?];
     for y in c.y..c.y.saturating_add(c.height) {
-        let row = f.data.get(y.checked_mul(f.width)?..y.checked_mul(f.width)?.checked_add(f.width)?)?;
+        let row = f
+            .data
+            .get(y.checked_mul(f.width)?..y.checked_mul(f.width)?.checked_add(f.width)?)?;
         let cy = (y - c.y) * ph / c.height;
         for x in c.x..c.x.saturating_add(c.width).min(f.width) {
             let v = f32::from(*row.get(x)?);
@@ -53,7 +55,23 @@ fn cell_means(f: &Frame, pw: usize, ph: usize) -> Option<Vec<([f64; 3], bool)>> 
             cell.1[col] += 1;
         }
     }
-    Some(cells.into_iter().map(|(s, n, clip)| ([0, 1, 2].map(|k| if n[k] > 0 { s[k] / f64::from(n[k]) } else { 0.0 }), clip)).collect())
+    Some(
+        cells
+            .into_iter()
+            .map(|(s, n, clip)| {
+                (
+                    [0, 1, 2].map(|k| {
+                        if n[k] > 0 {
+                            s[k] / f64::from(n[k])
+                        } else {
+                            0.0
+                        }
+                    }),
+                    clip,
+                )
+            })
+            .collect(),
+    )
 }
 
 fn median(v: &mut [f64]) -> Option<f64> {
@@ -75,7 +93,8 @@ fn from_preview(bytes: &[u8], f: &Frame) -> Option<[f32; 3]> {
         },
         keep_orientation: true,
     };
-    let img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Jpeg, &jpeg, &ic_opts).ok()?;
+    let img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Jpeg, &jpeg, &ic_opts)
+        .ok()?;
     let (pw, ph) = (img.width() as usize, img.height() as usize);
     if pw == 0 || ph == 0 || pw.saturating_mul(ph).saturating_mul(3) > MAX_PREVIEW_PIXELS * 3 {
         return None;
@@ -83,7 +102,11 @@ fn from_preview(bytes: &[u8], f: &Frame) -> Option<[f32; 3]> {
     let px = img.as_u8()?;
     let rgb: std::borrow::Cow<[u8]> = match img.layout() {
         craft_image_codecs::ChannelLayout::Rgb => px.into(),
-        craft_image_codecs::ChannelLayout::Gray => px.iter().flat_map(|&y| [y, y, y]).collect::<Vec<_>>().into(),
+        craft_image_codecs::ChannelLayout::Gray => px
+            .iter()
+            .flat_map(|&y| [y, y, y])
+            .collect::<Vec<_>>()
+            .into(),
         _ => return None,
     };
     from_rgb(&rgb, pw, ph, f)
@@ -100,7 +123,10 @@ fn from_rgb(px: &[u8], pw: usize, ph: usize, f: &Frame) -> Option<[f32; 3]> {
         return None;
     }
     // the preview must show the crop: aspect ratios within 3%
-    let (ra, pa) = (f.crop.width as f64 / f.crop.height.max(1) as f64, pw as f64 / ph as f64);
+    let (ra, pa) = (
+        f.crop.width as f64 / f.crop.height.max(1) as f64,
+        pw as f64 / ph as f64,
+    );
     if (ra / pa - 1.0).abs() > 0.03 {
         return None;
     }
@@ -108,8 +134,12 @@ fn from_rgb(px: &[u8], pw: usize, ph: usize, f: &Frame) -> Option<[f32; 3]> {
     let (mut gr, mut gb) = (Vec::new(), Vec::new());
     for (i, (m, clip)) in cells.iter().enumerate() {
         let p = px.get(i * 3..i * 3 + 3)?;
-        let (lo, hi) = (p.iter().min().copied().unwrap_or(0), p.iter().max().copied().unwrap_or(255));
-        if *clip || lo < 30 || hi > 240 || hi - lo >= NEUTRAL_SPREAD || m.iter().any(|v| *v <= 1.0) {
+        let (lo, hi) = (
+            p.iter().min().copied().unwrap_or(0),
+            p.iter().max().copied().unwrap_or(255),
+        );
+        if *clip || lo < 30 || hi > 240 || hi - lo >= NEUTRAL_SPREAD || m.iter().any(|v| *v <= 1.0)
+        {
             continue;
         }
         gr.push(m[1] / m[0]);
@@ -131,7 +161,9 @@ fn grey_world(f: &Frame) -> Option<[f32; 3]> {
     let (mut s, mut n) = ([0f64; 3], [0u64; 3]);
     for y in c.y..c.y.saturating_add(c.height) {
         for x in c.x..c.x.saturating_add(c.width).min(f.width) {
-            let Some(&v) = f.data.get(y.checked_mul(f.width)?.checked_add(x)?) else { continue };
+            let Some(&v) = f.data.get(y.checked_mul(f.width)?.checked_add(x)?) else {
+                continue;
+            };
             let v = f32::from(v);
             if v >= f.white * 0.98 {
                 continue;
@@ -159,17 +191,29 @@ mod tests {
     fn grey_world_balances_a_tinted_flat_frame() {
         // RGGB, R at 400, G at 800, B at 200 above a black of 100
         let (w, h) = (8, 8);
-        let d: Vec<u16> = (0..w * h).map(|i| [500, 900, 900, 300][(i / w % 2) * 2 + i % 2]).collect();
+        let d: Vec<u16> = (0..w * h)
+            .map(|i| [500, 900, 900, 300][(i / w % 2) * 2 + i % 2])
+            .collect();
         let cfa = crate::bayer("RGGB");
         let black = BlackLevel::uniform(100.0);
-        let f = Frame { data: &d, width: w, crop: Rect::new(0, 0, w, h), cfa: &cfa, black: &black, white: 4095.0 };
+        let f = Frame {
+            data: &d,
+            width: w,
+            crop: Rect::new(0, 0, w, h),
+            cfa: &cfa,
+            black: &black,
+            white: 4095.0,
+        };
         assert_eq!(as_shot(b"not a raw", &f), Some([2.0, 1.0, 4.0]));
         // degenerate: everything clipped
         let d = vec![4095u16; w * h];
         let f = Frame { data: &d, ..f };
         assert_eq!(as_shot(b"", &f), None);
         // a crop outside the data never panics
-        let f = Frame { crop: Rect::new(4, 4, 100, 100), ..f };
+        let f = Frame {
+            crop: Rect::new(4, 4, 100, 100),
+            ..f
+        };
         let _ = as_shot(b"", &f);
     }
 }

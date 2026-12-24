@@ -7,7 +7,8 @@ use lightcraft_color::perceptual::{oklab_from_2020, oklab_to_2020};
 use lightcraft_develop::{Calibration, ChannelMixer, DevelopSettings, MixRow, Process};
 
 pub use craft_develop::colorops::{
-    CALIB_HUE, CALIB_SAT, POINT_WORDS, PointK, SHADOW_TINT, WheelK, band_hues, band_weights, calibrate, oklch_hue_of_srgb_hue,
+    CALIB_HUE, CALIB_SAT, POINT_WORDS, PointK, SHADOW_TINT, WheelK, band_hues, band_weights,
+    calibrate, oklch_hue_of_srgb_hue,
 };
 
 /// The operation whose input a targeted adjustment or picker needs.
@@ -35,7 +36,14 @@ pub fn sample(
     let rendition = crate::settings_for(&effective, &req);
     crate::check_brush_budget(src, info, &rendition, &req)?;
     let plan = crate::plan(src, info, &rendition, &req);
-    let p = crate::prepare_cpu(&crate::Src::Borrowed(src), info, &plan, &req, None, &mut None);
+    let p = crate::prepare_cpu(
+        &crate::Src::Borrowed(src),
+        info,
+        &plan,
+        &req,
+        None,
+        &mut None,
+    );
     let (w, h) = (plan.w, plan.h);
     let mut fp = FinishParams::new(FinishParamsInput {
         settings: &plan.settings,
@@ -130,10 +138,18 @@ impl ColorOps {
         if self.vibrance != 0. {
             let low = 1. - (c / 0.22).clamp(0., 1.);
             let angle = (h - self.skin + PI).rem_euclid(TAU) - PI;
-            let skin = if self.vibrance > 0. { 1. - 0.6 * (-(angle / 0.35).powi(2)).exp() } else { 1. };
+            let skin = if self.vibrance > 0. {
+                1. - 0.6 * (-(angle / 0.35).powi(2)).exp()
+            } else {
+                1.
+            };
             c *= (1. + self.vibrance * low * low * skin * 1.2).max(0.);
         }
-        [l, c * (1. + self.saturation + local_sat).max(0.), h + local_hue]
+        [
+            l,
+            c * (1. + self.saturation + local_sat).max(0.),
+            h + local_hue,
+        ]
     }
 
     pub fn new(s: &DevelopSettings) -> ColorOps {
@@ -147,7 +163,10 @@ impl ColorOps {
         if s.process.process() >= Process::V18 {
             ops.grading = None;
         }
-        ColorOps { ops, measured_grading: crate::grading_stage::GradingStage::new(s) }
+        ColorOps {
+            ops,
+            measured_grading: crate::grading_stage::GradingStage::new(s),
+        }
     }
 
     pub fn is_identity(&self) -> bool {
@@ -175,7 +194,15 @@ pub const GLOBAL_WHEEL_V13: f32 = 0.45;
 /// highlights wheels measured right as they are (Highlights 23 got further from the exports when halved). Its
 /// luminance is unchanged.
 fn global_wheel(k: WheelK, process: Process) -> WheelK {
-    if process >= Process::V13 { WheelK { a: k.a * GLOBAL_WHEEL_V13, b: k.b * GLOBAL_WHEEL_V13, ..k } } else { k }
+    if process >= Process::V13 {
+        WheelK {
+            a: k.a * GLOBAL_WHEEL_V13,
+            b: k.b * GLOBAL_WHEEL_V13,
+            ..k
+        }
+    } else {
+        k
+    }
 }
 
 /// The calibration panel's primaries as a white-preserving 3×3 matrix on linear Rec.2020.
@@ -196,23 +223,33 @@ pub fn channel_mixer_matrix(m: &ChannelMixer) -> Option<[[f32; 3]; 3]> {
 /// The matrix the scene-linear colour step applies: the channel mixer first, then the calibration primaries, each
 /// only when its section is on. `None` when both are neutral or off, so an untouched photo renders as before.
 pub fn scene_colour_matrix(s: &DevelopSettings) -> Option<[[f32; 3]; 3]> {
-    let calib = if s.section_enabled("calibration") { calibration_matrix(&s.calibration) } else { None };
-    let mixer = if s.section_enabled("channelMixer") { channel_mixer_matrix(&s.channel_mixer) } else { None };
+    let calib = if s.section_enabled("calibration") {
+        calibration_matrix(&s.calibration)
+    } else {
+        None
+    };
+    let mixer = if s.section_enabled("channelMixer") {
+        channel_mixer_matrix(&s.channel_mixer)
+    } else {
+        None
+    };
     match (calib, mixer) {
-        (Some(c), Some(m)) => Some(std::array::from_fn(|r| std::array::from_fn(|col| (0..3).map(|k| c[r][k] * m[k][col]).sum()))),
+        (Some(c), Some(m)) => Some(std::array::from_fn(|r| {
+            std::array::from_fn(|col| (0..3).map(|k| c[r][k] * m[k][col]).sum())
+        })),
         (c, m) => c.or(m),
     }
 }
 
 /// What the spot-dependent refusals of [`mixer_neutral`] say: one message the UI can translate and
 /// the user act on.
-pub const MIXER_NEUTRAL_ERROR: &str = "This spot can't be made neutral: pick a brighter, less saturated area";
+pub const MIXER_NEUTRAL_ERROR: &str =
+    "This spot can't be made neutral: pick a brighter, less saturated area";
 
 /// What a mixer that no spot can fix refuses with: the rows can't be inverted, or the gains'
 /// direction `M⁻¹ · [1,1,1]` has a non-positive part (so every spot's gains come out non-positive).
 /// Picking elsewhere can't help — the mixer has to change or be reset (issue #2158).
-pub const MIXER_IMPOSSIBLE_ERROR: &str =
-    "The Channel Mixer's current mix can't be made neutral at any spot: change or reset the mixer, then pick again";
+pub const MIXER_IMPOSSIBLE_ERROR: &str = "The Channel Mixer's current mix can't be made neutral at any spot: change or reset the mixer, then pick again";
 
 /// The Rec.2020 luminance weights, as the tone map reads them.
 fn luminance(c: [f64; 3]) -> f64 {
@@ -246,10 +283,17 @@ fn luminance(c: [f64; 3]) -> f64 {
 /// when no spot can fix the mixer, or ([`MIXER_NEUTRAL_ERROR`]) when the sample has no usable signal (a
 /// component ≤ 1e-6, or not a number) or the gains come out non-finite or non-positive; nothing is
 /// changed then.
-pub fn mixer_neutral(m: &ChannelMixer, c: [f64; 3], calib: Option<[[f64; 3]; 3]>) -> Result<(ChannelMixer, f64), &'static str> {
+pub fn mixer_neutral(
+    m: &ChannelMixer,
+    c: [f64; 3],
+    calib: Option<[[f64; 3]; 3]>,
+) -> Result<(ChannelMixer, f64), &'static str> {
     let rows = m.rows().map(|r| r.map(|v| v.clamp(-200.0, 200.0) / 100.0));
     let mat = Mat3(rows);
-    let u = mat.inverse().ok_or(MIXER_IMPOSSIBLE_ERROR)?.apply([1.0, 1.0, 1.0]);
+    let u = mat
+        .inverse()
+        .ok_or(MIXER_IMPOSSIBLE_ERROR)?
+        .apply([1.0, 1.0, 1.0]);
     // the gains are g ∝ (M⁻¹ · 1) / c with c > 0: a non-positive (or not finite) component there
     // refuses every spot, whatever and wherever it is — a mixer-level refusal, before the spot is
     // even looked at (so a dark spot under such a mixer is told to fix the mixer, not to pick again)
@@ -277,14 +321,28 @@ pub fn mixer_neutral(m: &ChannelMixer, c: [f64; 3], calib: Option<[[f64; 3]; 3]>
     }
     // the inverse earned trust: the point this was all for really comes out neutral
     let done = Mat3(new).apply(c);
-    if done.iter().any(|v| !v.is_finite()) || (done[0] - done[1]).abs() > 1e-6 * q || (done[1] - done[2]).abs() > 1e-6 * q {
+    if done.iter().any(|v| !v.is_finite())
+        || (done[0] - done[1]).abs() > 1e-6 * q
+        || (done[1] - done[2]).abs() > 1e-6 * q
+    {
         return Err(MIXER_NEUTRAL_ERROR);
     }
     // past ±200 % the whole matrix scales down to fit: neutral stays neutral, luminance falls by it
     let max = new.iter().flatten().map(|v| v.abs()).fold(0.0, f64::max);
     let scaled = if max > 2.0 { 2.0 / max } else { 1.0 };
-    let row = |r: usize| MixRow { red: new[r][0] * scaled * 100.0, green: new[r][1] * scaled * 100.0, blue: new[r][2] * scaled * 100.0 };
-    Ok((ChannelMixer { red: row(0), green: row(1), blue: row(2) }, scaled))
+    let row = |r: usize| MixRow {
+        red: new[r][0] * scaled * 100.0,
+        green: new[r][1] * scaled * 100.0,
+        blue: new[r][2] * scaled * 100.0,
+    };
+    Ok((
+        ChannelMixer {
+            red: row(0),
+            green: row(1),
+            blue: row(2),
+        },
+        scaled,
+    ))
 }
 
 #[cfg(test)]
@@ -309,7 +367,10 @@ mod tests {
                 ops.ops.bw = Some(bands);
                 let rendered = oklab_from_2020(ops.apply(rgb, 0.1, 1.8))[0];
                 let expected = l + weight * (c / 0.2).min(1.) * 0.25;
-                assert!((rendered - expected).abs() < 1e-5, "{i}: {rendered} vs {expected}");
+                assert!(
+                    (rendered - expected).abs() < 1e-5,
+                    "{i}: {rendered} vs {expected}"
+                );
             }
         }
     }
@@ -328,21 +389,37 @@ mod tests {
                 name: None,
                 op: MaskOp::Add,
                 invert: false,
-                shape: MaskShape::Radial { center: pos, rx: 0.4, ry: 0.4, angle: 0.0, feather: 0.0, invert: false },
+                shape: MaskShape::Radial {
+                    center: pos,
+                    rx: 0.4,
+                    ry: 0.4,
+                    angle: 0.0,
+                    feather: 0.0,
+                    invert: false,
+                },
             });
             mask.adjust.hue = hue;
             mask.adjust.saturation = local;
             s.masks.push(mask);
             sample(&src, &crate::SourceInfo::default(), &s, pos, ColorInput::Bw).unwrap()
         };
-        assert_ne!(band_weights(probe(0., 0., 0.)[2]), band_weights(probe(120., 0., 0.)[2]));
+        assert_ne!(
+            band_weights(probe(0., 0., 0.)[2]),
+            band_weights(probe(120., 0., 0.)[2])
+        );
         for hue in [0., 120.] {
             let expected = band_weights(probe(hue, 0., 0.)[2]);
             for (global, local) in [(-100., 0.), (0., -100.), (-50., -50.)] {
                 let [_, chroma, h] = probe(hue, global, local);
                 assert!(chroma < 1e-5);
                 let actual = band_weights(h);
-                assert!(actual.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-4), "{actual:?} vs {expected:?}");
+                assert!(
+                    actual
+                        .iter()
+                        .zip(expected)
+                        .all(|(a, b)| (a - b).abs() < 1e-4),
+                    "{actual:?} vs {expected:?}"
+                );
             }
         }
     }
@@ -350,8 +427,15 @@ mod tests {
     #[test]
     fn v13_global_wheel_tints_less_and_earlier_processes_keep_it() {
         let tint = |p: Process, global: bool| {
-            let mut s = DevelopSettings { process: p.version(), ..Default::default() };
-            let w = lightcraft_develop::Wheel { hue: 35.0, sat: 16.0, lum: 10.0 };
+            let mut s = DevelopSettings {
+                process: p.version(),
+                ..Default::default()
+            };
+            let w = lightcraft_develop::Wheel {
+                hue: 35.0,
+                sat: 16.0,
+                lum: 10.0,
+            };
             if global {
                 s.grading.global = w
             } else {
@@ -368,15 +452,29 @@ mod tests {
         }
         let v13 = tint(Process::V13, true);
         assert!(v10.0 != 0.0 && v10.1 != 0.0);
-        assert!(v13.0.abs() < v10.0.abs() && v13.1.abs() < v10.1.abs(), "V13's Global wheel tints less: {v13:?} {v10:?}");
-        assert_eq!((v13.0.signum(), v13.1.signum(), v13.2), (v10.0.signum(), v10.1.signum(), v10.2), "same hue, same luminance");
-        assert_eq!(tint(Process::V10, false), tint(Process::V13, false), "the shadows wheel is unchanged");
+        assert!(
+            v13.0.abs() < v10.0.abs() && v13.1.abs() < v10.1.abs(),
+            "V13's Global wheel tints less: {v13:?} {v10:?}"
+        );
+        assert_eq!(
+            (v13.0.signum(), v13.1.signum(), v13.2),
+            (v10.0.signum(), v10.1.signum(), v10.2),
+            "same hue, same luminance"
+        );
+        assert_eq!(
+            tint(Process::V10, false),
+            tint(Process::V13, false),
+            "the shadows wheel is unchanged"
+        );
     }
 
     #[test]
     fn v18_leaves_the_mixer_to_the_mixer_stage() {
         // from V18 `crate::mixer_stage` applies the mixer, so `ColorOps` must not apply it again
-        let mut s = DevelopSettings { process: Process::V7.version(), ..DevelopSettings::default() };
+        let mut s = DevelopSettings {
+            process: Process::V7.version(),
+            ..DevelopSettings::default()
+        };
         s.mixer.blue.sat = -100.0;
         assert!(ColorOps::new(&s).mixer);
         // V17 still applies the earlier mixer, and has no mixer stage
@@ -393,31 +491,63 @@ mod tests {
         use lightcraft_develop::{ChannelMixer, MixRow};
         let mut s = DevelopSettings::default();
         assert!(channel_mixer_matrix(&s.channel_mixer).is_none());
-        assert!(scene_colour_matrix(&s).is_none(), "an untouched photo keeps the step off");
+        assert!(
+            scene_colour_matrix(&s).is_none(),
+            "an untouched photo keeps the step off"
+        );
 
         // swap red and blue: a red patch comes out blue, green stays
         s.channel_mixer = ChannelMixer {
-            red: MixRow { blue: 100.0, ..MixRow::default() },
-            green: MixRow { green: 100.0, ..MixRow::default() },
-            blue: MixRow { red: 100.0, ..MixRow::default() },
+            red: MixRow {
+                blue: 100.0,
+                ..MixRow::default()
+            },
+            green: MixRow {
+                green: 100.0,
+                ..MixRow::default()
+            },
+            blue: MixRow {
+                red: 100.0,
+                ..MixRow::default()
+            },
         };
         let m = scene_colour_matrix(&s).unwrap();
         assert_eq!(calibrate([0.4, 0.1, 0.02], Some(&m), 0.0), [0.02, 0.1, 0.4]);
 
         // a negative weight can pull a channel below zero, which the step clamps
-        s.channel_mixer.green = MixRow { green: 100.0, red: -200.0, ..MixRow::default() };
-        let out = calibrate([0.4, 0.1, 0.02], Some(&scene_colour_matrix(&s).unwrap()), 0.0);
+        s.channel_mixer.green = MixRow {
+            green: 100.0,
+            red: -200.0,
+            ..MixRow::default()
+        };
+        let out = calibrate(
+            [0.4, 0.1, 0.02],
+            Some(&scene_colour_matrix(&s).unwrap()),
+            0.0,
+        );
         assert_eq!(out[1], 0.0);
 
         // with calibration too: mixer first, then the primaries (calib × mixer)
-        s.channel_mixer.green = MixRow { green: 100.0, ..MixRow::default() };
-        s.calibration = Calibration { red_hue: 60.0, ..Default::default() };
+        s.channel_mixer.green = MixRow {
+            green: 100.0,
+            ..MixRow::default()
+        };
+        s.calibration = Calibration {
+            red_hue: 60.0,
+            ..Default::default()
+        };
         let both = scene_colour_matrix(&s).unwrap();
-        let (c, x) = (calibration_matrix(&s.calibration).unwrap(), channel_mixer_matrix(&s.channel_mixer).unwrap());
+        let (c, x) = (
+            calibration_matrix(&s.calibration).unwrap(),
+            channel_mixer_matrix(&s.channel_mixer).unwrap(),
+        );
         let input = [0.3, 0.2, 0.1];
         let seq = calibrate(calibrate(input, Some(&x), 0.0), Some(&c), 0.0);
         let one = calibrate(input, Some(&both), 0.0);
-        assert!(seq.iter().zip(one).all(|(a, b)| (a - b).abs() < 1e-5), "{seq:?} vs {one:?}");
+        assert!(
+            seq.iter().zip(one).all(|(a, b)| (a - b).abs() < 1e-5),
+            "{seq:?} vs {one:?}"
+        );
 
         // each section's eye switches its part off
         s.set_section_enabled("channelMixer", false);
@@ -437,7 +567,8 @@ mod tests {
     #[test]
     fn mixer_neutral_picks_input_gains() {
         use lightcraft_develop::{ChannelMixer, MixRow};
-        let apply = |m: &ChannelMixer, c: [f64; 3]| Mat3(m.rows().map(|r| r.map(|v| v / 100.0))).apply(c);
+        let apply =
+            |m: &ChannelMixer, c: [f64; 3]| Mat3(m.rows().map(|r| r.map(|v| v / 100.0))).apply(c);
         // a mild red cast: within the ±200 % sliders, so nothing has to scale down
         let red_cast = [0.4, 0.2, 0.15];
 
@@ -445,26 +576,51 @@ mod tests {
         let (m, scaled) = mixer_neutral(&ChannelMixer::default(), red_cast, None).unwrap();
         assert_eq!(scaled, 1.0);
         let out = apply(&m, red_cast);
-        assert!((out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4, "{out:?}");
-        assert!((luminance(out) - luminance(red_cast)).abs() < 1e-9, "{} vs {}", luminance(out), luminance(red_cast));
+        assert!(
+            (out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4,
+            "{out:?}"
+        );
+        assert!(
+            (luminance(out) - luminance(red_cast)).abs() < 1e-9,
+            "{} vs {}",
+            luminance(out),
+            luminance(red_cast)
+        );
 
         // a swapped mixer: the point still comes out neutral and the swap is kept (red takes from blue only)
         let swap = ChannelMixer {
-            red: MixRow { blue: 100.0, ..MixRow::default() },
-            green: MixRow { green: 100.0, ..MixRow::default() },
-            blue: MixRow { red: 100.0, ..MixRow::default() },
+            red: MixRow {
+                blue: 100.0,
+                ..MixRow::default()
+            },
+            green: MixRow {
+                green: 100.0,
+                ..MixRow::default()
+            },
+            blue: MixRow {
+                red: 100.0,
+                ..MixRow::default()
+            },
         };
         let (m, scaled) = mixer_neutral(&swap, red_cast, None).unwrap();
         assert_eq!(scaled, 1.0);
         let out = apply(&m, red_cast);
-        assert!((out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4, "{out:?}");
+        assert!(
+            (out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4,
+            "{out:?}"
+        );
         // at the spot's own brightness, not at what the swap made of it (testers of the PR)
         assert!((luminance(out) - luminance(red_cast)).abs() < 1e-9);
         assert_eq!(m.red.red, 0.0, "red still takes no red: {:?}", m.red);
         assert_eq!(m.red.green, 0.0);
         assert!(m.red.blue > 0.0, "red takes blue: {:?}", m.red);
         // and blue takes only red
-        assert_eq!((m.blue.red > 0.0, m.blue.green, m.blue.blue), (true, 0.0, 0.0), "{:?}", m.blue);
+        assert_eq!(
+            (m.blue.red > 0.0, m.blue.green, m.blue.blue),
+            (true, 0.0, 0.0),
+            "{:?}",
+            m.blue
+        );
 
         // a spot whose gains run past ±200 %: the whole matrix scales down to fit and stays neutral
         let extreme = [1.0, 0.01, 0.02];
@@ -474,26 +630,66 @@ mod tests {
             assert!(*v >= -200.0 && *v <= 200.0 && v.is_finite(), "{v}");
         }
         let out = apply(&m, extreme);
-        assert!((out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4, "{out:?}");
-        assert!((luminance(out) - scaled * luminance(extreme)).abs() < 1e-9, "darker by the factor");
+        assert!(
+            (out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4,
+            "{out:?}"
+        );
+        assert!(
+            (luminance(out) - scaled * luminance(extreme)).abs() < 1e-9,
+            "darker by the factor"
+        );
 
         // what can't work is an error, not a panic: a singular mixer, a spot without signal
         let singular = ChannelMixer {
-            red: MixRow { red: 100.0, ..MixRow::default() },
-            green: MixRow { red: 100.0, ..MixRow::default() },
-            blue: MixRow { red: 100.0, ..MixRow::default() },
+            red: MixRow {
+                red: 100.0,
+                ..MixRow::default()
+            },
+            green: MixRow {
+                red: 100.0,
+                ..MixRow::default()
+            },
+            blue: MixRow {
+                red: 100.0,
+                ..MixRow::default()
+            },
         };
-        assert!(mixer_neutral(&singular, red_cast, None).is_err(), "a singular mixer");
-        for bad_spot in [[0.0, 0.1, 0.1], [0.2, 1e-6, 0.1], [0.2, f64::NAN, 0.1], [f64::NEG_INFINITY, 0.1, 0.1]] {
-            assert!(mixer_neutral(&ChannelMixer::default(), bad_spot, None).is_err(), "{bad_spot:?}");
+        assert!(
+            mixer_neutral(&singular, red_cast, None).is_err(),
+            "a singular mixer"
+        );
+        for bad_spot in [
+            [0.0, 0.1, 0.1],
+            [0.2, 1e-6, 0.1],
+            [0.2, f64::NAN, 0.1],
+            [f64::NEG_INFINITY, 0.1, 0.1],
+        ] {
+            assert!(
+                mixer_neutral(&ChannelMixer::default(), bad_spot, None).is_err(),
+                "{bad_spot:?}"
+            );
         }
         // gains that come out non-positive (a mixer whose inverse answers a negative input share)
         let flip = ChannelMixer {
-            red: MixRow { red: 100.0, green: 200.0, ..MixRow::default() },
-            green: MixRow { red: -100.0, green: 100.0, ..MixRow::default() },
-            blue: MixRow { blue: 100.0, ..MixRow::default() },
+            red: MixRow {
+                red: 100.0,
+                green: 200.0,
+                ..MixRow::default()
+            },
+            green: MixRow {
+                red: -100.0,
+                green: 100.0,
+                ..MixRow::default()
+            },
+            blue: MixRow {
+                blue: 100.0,
+                ..MixRow::default()
+            },
         };
-        assert!(mixer_neutral(&flip, red_cast, None).is_err(), "a negative gain is refused");
+        assert!(
+            mixer_neutral(&flip, red_cast, None).is_err(),
+            "a negative gain is refused"
+        );
     }
 
     /// Issue #2158 review: a mixer no spot can fix says so even when the spot is also too dark — the
@@ -502,21 +698,54 @@ mod tests {
     #[test]
     fn mixer_neutral_refuses_the_mixer_before_the_spot() {
         use lightcraft_develop::{ChannelMixer, MixRow};
-        let same = MixRow { red: 100.0, green: 0.0, blue: 0.0 };
-        let singular = ChannelMixer { red: same, green: same, blue: same };
+        let same = MixRow {
+            red: 100.0,
+            green: 0.0,
+            blue: 0.0,
+        };
+        let singular = ChannelMixer {
+            red: same,
+            green: same,
+            blue: same,
+        };
         // no inverse, and an inverse with a negative gain: both mixer-level, whatever the spot
         // M⁻¹ · 1 = (1, 1, −1)
         let negative = ChannelMixer {
-            red: MixRow { red: 100.0, green: 0.0, blue: 0.0 },
-            green: MixRow { red: 0.0, green: 100.0, blue: 0.0 },
-            blue: MixRow { red: 100.0, green: 100.0, blue: 100.0 },
+            red: MixRow {
+                red: 100.0,
+                green: 0.0,
+                blue: 0.0,
+            },
+            green: MixRow {
+                red: 0.0,
+                green: 100.0,
+                blue: 0.0,
+            },
+            blue: MixRow {
+                red: 100.0,
+                green: 100.0,
+                blue: 100.0,
+            },
         };
         for (name, m) in [("singular", singular), ("negative gain", negative)] {
-            for spot in [[0.0, 0.0, 0.0], [1e-9, 0.2, 0.2], [f64::NAN, 0.2, 0.2], [0.3, 0.3, 0.3]] {
-                assert_eq!(mixer_neutral(&m, spot, None), Err(MIXER_IMPOSSIBLE_ERROR), "{name} at {spot:?}");
+            for spot in [
+                [0.0, 0.0, 0.0],
+                [1e-9, 0.2, 0.2],
+                [f64::NAN, 0.2, 0.2],
+                [0.3, 0.3, 0.3],
+            ] {
+                assert_eq!(
+                    mixer_neutral(&m, spot, None),
+                    Err(MIXER_IMPOSSIBLE_ERROR),
+                    "{name} at {spot:?}"
+                );
             }
         }
-        assert_eq!(mixer_neutral(&ChannelMixer::default(), [0.0, 0.0, 0.0], None), Err(MIXER_NEUTRAL_ERROR), "a black spot");
+        assert_eq!(
+            mixer_neutral(&ChannelMixer::default(), [0.0, 0.0, 0.0], None),
+            Err(MIXER_NEUTRAL_ERROR),
+            "a black spot"
+        );
     }
 
     /// Issue #2158 review: the render clamps each mixer output channel at zero before the tone map
@@ -527,28 +756,69 @@ mod tests {
     #[test]
     fn mixer_neutral_targets_the_spots_own_brightness_whatever_the_mix() {
         use lightcraft_develop::{ChannelMixer, MixRow};
-        let apply = |m: &ChannelMixer, c: [f64; 3]| Mat3(m.rows().map(|r| r.map(|v| v / 100.0))).apply(c);
+        let apply =
+            |m: &ChannelMixer, c: [f64; 3]| Mat3(m.rows().map(|r| r.map(|v| v / 100.0))).apply(c);
         let spot = [0.05, 0.4, 0.1];
         // red takes −200 % of green: on this green-dominant spot the red output goes negative
         let negative = ChannelMixer {
-            red: MixRow { red: 100.0, green: -200.0, ..MixRow::default() },
-            green: MixRow { green: 100.0, ..MixRow::default() },
-            blue: MixRow { blue: 100.0, ..MixRow::default() },
+            red: MixRow {
+                red: 100.0,
+                green: -200.0,
+                ..MixRow::default()
+            },
+            green: MixRow {
+                green: 100.0,
+                ..MixRow::default()
+            },
+            blue: MixRow {
+                blue: 100.0,
+                ..MixRow::default()
+            },
         };
-        assert!(apply(&negative, spot)[0] < 0.0, "sanity: the mixer drives red negative: {:?}", apply(&negative, spot));
+        assert!(
+            apply(&negative, spot)[0] < 0.0,
+            "sanity: the mixer drives red negative: {:?}",
+            apply(&negative, spot)
+        );
         // green takes 150 % of itself and 50 % of red: the spot comes out much brighter
-        let brighter = ChannelMixer { green: MixRow { red: 50.0, green: 150.0, ..MixRow::default() }, ..ChannelMixer::default() };
-        assert!(luminance(apply(&brighter, spot)) > luminance(spot) * 1.4, "sanity: the mixer brightens the spot");
+        let brighter = ChannelMixer {
+            green: MixRow {
+                red: 50.0,
+                green: 150.0,
+                ..MixRow::default()
+            },
+            ..ChannelMixer::default()
+        };
+        assert!(
+            luminance(apply(&brighter, spot)) > luminance(spot) * 1.4,
+            "sanity: the mixer brightens the spot"
+        );
         // a red/blue swap of an infrared-like (red-heavy) spot
         let swap = ChannelMixer {
-            red: MixRow { blue: 100.0, ..MixRow::default() },
-            green: MixRow { green: 100.0, ..MixRow::default() },
-            blue: MixRow { red: 100.0, ..MixRow::default() },
+            red: MixRow {
+                blue: 100.0,
+                ..MixRow::default()
+            },
+            green: MixRow {
+                green: 100.0,
+                ..MixRow::default()
+            },
+            blue: MixRow {
+                red: 100.0,
+                ..MixRow::default()
+            },
         };
-        for (name, m, spot) in [("negative", negative, spot), ("brighter", brighter, spot), ("swap", swap, [0.6, 0.2, 0.05])] {
+        for (name, m, spot) in [
+            ("negative", negative, spot),
+            ("brighter", brighter, spot),
+            ("swap", swap, [0.6, 0.2, 0.05]),
+        ] {
             let (picked, scaled) = mixer_neutral(&m, spot, None).unwrap();
             let out = apply(&picked, spot);
-            assert!((out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4, "{name}: still neutral: {out:?}");
+            assert!(
+                (out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4,
+                "{name}: still neutral: {out:?}"
+            );
             assert!(
                 (luminance(out) - scaled * luminance(spot)).abs() < 1e-9,
                 "{name}: the spot's own brightness is kept (scaled by the fit factor {scaled}): {} vs {}",
@@ -564,10 +834,16 @@ mod tests {
     #[test]
     fn mixer_neutral_targets_the_calibrated_luminance() {
         use lightcraft_develop::Calibration;
-        let apply = |m: &lightcraft_develop::ChannelMixer, c: [f64; 3]| Mat3(m.rows().map(|r| r.map(|v| v / 100.0))).apply(c);
-        let calib = calibration_matrix(&Calibration { red_hue: 40.0, red_sat: 30.0, ..Default::default() })
-            .map(|m| m.map(|r| r.map(f64::from)))
-            .expect("an invertible calibration");
+        let apply = |m: &lightcraft_develop::ChannelMixer, c: [f64; 3]| {
+            Mat3(m.rows().map(|r| r.map(|v| v / 100.0))).apply(c)
+        };
+        let calib = calibration_matrix(&Calibration {
+            red_hue: 40.0,
+            red_sat: 30.0,
+            ..Default::default()
+        })
+        .map(|m| m.map(|r| r.map(f64::from)))
+        .expect("an invertible calibration");
         let spot = [0.4, 0.2, 0.15];
         let shown = Mat3(calib).apply(spot).map(|v| v.max(0.0));
         assert!(
@@ -576,9 +852,17 @@ mod tests {
             luminance(shown),
             luminance(spot)
         );
-        let (picked, scaled) = mixer_neutral(&lightcraft_develop::ChannelMixer::default(), spot, Some(calib)).unwrap();
+        let (picked, scaled) = mixer_neutral(
+            &lightcraft_develop::ChannelMixer::default(),
+            spot,
+            Some(calib),
+        )
+        .unwrap();
         let out = apply(&picked, spot);
-        assert!((out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4, "still neutral: {out:?}");
+        assert!(
+            (out[0] - out[1]).abs() < 1e-4 && (out[1] - out[2]).abs() < 1e-4,
+            "still neutral: {out:?}"
+        );
         assert!(
             (luminance(out) - scaled * luminance(shown)).abs() < 1e-9,
             "the calibrated luminance is kept: {} vs {}",
@@ -586,7 +870,8 @@ mod tests {
             luminance(shown)
         );
         // without the calibration the target is the spot itself
-        let (plain, _) = mixer_neutral(&lightcraft_develop::ChannelMixer::default(), spot, None).unwrap();
+        let (plain, _) =
+            mixer_neutral(&lightcraft_develop::ChannelMixer::default(), spot, None).unwrap();
         assert!((luminance(apply(&plain, spot)) - luminance(spot)).abs() < 1e-9);
     }
 }

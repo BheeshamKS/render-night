@@ -25,11 +25,15 @@ impl Deref for ParametricCurve {
 
 impl ParametricCurve {
     pub fn new(c: &ToneCurve) -> ParametricCurve {
-        ParametricCurve(craft_develop::curve::ParametricCurve::new(&crate::bridge::to_craft_tone_curve(c)))
+        ParametricCurve(craft_develop::curve::ParametricCurve::new(
+            &crate::bridge::to_craft_tone_curve(c),
+        ))
     }
 
     /// Convert the evaluated parametric curve into a 1024-entry [`Lut1`].
     pub fn to_lut(&self) -> Lut1 {
-        Lut1 { v: self.0.to_lut().v }
+        Lut1 {
+            v: self.0.to_lut().v,
+        }
     }
 }

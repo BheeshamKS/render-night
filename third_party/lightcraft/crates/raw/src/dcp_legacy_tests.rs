@@ -33,7 +33,11 @@ impl DcpProfile {
     /// camera calibration when the profile has the same calibration illuminants (DNG 6.3:
     /// calibration belongs to the camera, the profile to the look).
     pub fn applied_to(&self, color: &ColorData) -> ColorData {
-        let calibration = if self.color.illuminant == color.illuminant { color.camera_calibration } else { [None, None] };
+        let calibration = if self.color.illuminant == color.illuminant {
+            color.camera_calibration
+        } else {
+            [None, None]
+        };
         ColorData {
             illuminant: self.color.illuminant,
             color_matrix: self.color.color_matrix,
@@ -44,7 +48,10 @@ impl DcpProfile {
             as_shot_white_xy: color.as_shot_white_xy,
             baseline_exposure: color.baseline_exposure + self.color.baseline_exposure,
             baseline_sharpness: color.baseline_sharpness,
-            profile: crate::profile::ProfileLook { gain_table_map: color.profile.gain_table_map.clone(), ..self.color.profile.clone() },
+            profile: crate::profile::ProfileLook {
+                gain_table_map: color.profile.gain_table_map.clone(),
+                ..self.color.profile.clone()
+            },
             kelvin_presets: color.kelvin_presets.clone(),
             balanced_with: color.balanced_with,
         }
@@ -64,7 +71,10 @@ pub enum DcpError {
 
 /// Is `bytes` a DCP file (by its header)?
 pub fn is_dcp(bytes: &[u8]) -> bool {
-    matches!(bytes.get(0..4), Some([b'I', b'I', b'R', b'C'] | [b'M', b'M', b'C', b'R']))
+    matches!(
+        bytes.get(0..4),
+        Some([b'I', b'I', b'R', b'C'] | [b'M', b'M', b'C', b'R'])
+    )
 }
 
 /// The largest `.dcp` file read or parsed (real profiles are kilobytes to a few MB).
@@ -75,9 +85,14 @@ pub const MAX_DCP_BYTES: u64 = 64 << 20;
 pub fn read_dcp(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     let mut bytes = Vec::new();
-    std::fs::File::open(path)?.take(MAX_DCP_BYTES.saturating_add(1)).read_to_end(&mut bytes)?;
+    std::fs::File::open(path)?
+        .take(MAX_DCP_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_DCP_BYTES {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "the camera profile is larger than 64 MiB"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "the camera profile is larger than 64 MiB",
+        ));
     }
     Ok(bytes)
 }
@@ -92,13 +107,25 @@ pub fn parse_dcp(bytes: &[u8]) -> Result<DcpProfile, DcpError> {
     }
     // the TIFF reader only knows 42 / BigTIFF / raw magics: give it a header with 42 in place of RC
     let mut data = bytes.to_vec();
-    let forty_two: [u8; 2] = if bytes.first() == Some(&b'I') { [42, 0] } else { [0, 42] };
+    let forty_two: [u8; 2] = if bytes.first() == Some(&b'I') {
+        [42, 0]
+    } else {
+        [0, 42]
+    };
     if let Some(m) = data.get_mut(2..4) {
         m.copy_from_slice(&forty_two);
     }
-    let opts = ParseOptions { follow_children: false, max_ifds: 4, value_budget: Some(64 << 20), ..Default::default() };
+    let opts = ParseOptions {
+        follow_children: false,
+        max_ifds: 4,
+        value_budget: Some(64 << 20),
+        ..Default::default()
+    };
     let tiff = Tiff::parse_with(&data, &opts).map_err(|e| DcpError::Damaged(e.to_string()))?;
-    let ifd: &Ifd = tiff.ifds.first().ok_or_else(|| DcpError::Damaged("no IFD".into()))?;
+    let ifd: &Ifd = tiff
+        .ifds
+        .first()
+        .ok_or_else(|| DcpError::Damaged("no IFD".into()))?;
     let mut color = color_data(ifd, ifd, tiff.order);
     // a profile carries no white balance or calibration of a particular shot
     color.as_shot_neutral = None;
@@ -108,15 +135,27 @@ pub fn parse_dcp(bytes: &[u8]) -> Result<DcpProfile, DcpError> {
     color.baseline_sharpness = None;
     color.profile.gain_table_map = None;
     // only BaselineExposureOffset belongs to a profile (BaselineExposure is the camera's)
-    color.baseline_exposure =
-        ifd.f64s(t::BASELINE_EXPOSURE_OFFSET).and_then(|v| v.first().copied()).filter(|v| v.is_finite()).unwrap_or(0.0).clamp(-4.0, 4.0);
+    color.baseline_exposure = ifd
+        .f64s(t::BASELINE_EXPOSURE_OFFSET)
+        .and_then(|v| v.first().copied())
+        .filter(|v| v.is_finite())
+        .unwrap_or(0.0)
+        .clamp(-4.0, 4.0);
     // a single-illuminant profile names one illuminant; its second matrix slot stays empty
     if color.color_matrix[0].is_none() {
         // the first slot is the one every profile must fill (DNG: ColorMatrix1 is required)
         return Err(DcpError::NoMatrix);
     }
-    let text = |tag: u16| ifd.string(tag).map(|s| s.trim_matches(char::from(0)).trim().to_string()).unwrap_or_default();
-    Ok(DcpProfile { name: text(t::PROFILE_NAME), camera_model: text(t::UNIQUE_CAMERA_MODEL), color })
+    let text = |tag: u16| {
+        ifd.string(tag)
+            .map(|s| s.trim_matches(char::from(0)).trim().to_string())
+            .unwrap_or_default()
+    };
+    Ok(DcpProfile {
+        name: text(t::PROFILE_NAME),
+        camera_model: text(t::UNIQUE_CAMERA_MODEL),
+        color,
+    })
 }
 
 /// Write `p` as a `.dcp` file (little-endian): its name, camera, illuminants, matrices, hue/saturation
@@ -128,29 +167,41 @@ pub fn write_dcp(p: &DcpProfile) -> Result<Vec<u8>, DcpError> {
     let mut ifd = IfdBuilder::new();
     ifd.set(t::UNIQUE_CAMERA_MODEL, Value::Ascii(p.camera_model.clone()));
     ifd.set(t::PROFILE_NAME, Value::Ascii(p.name.clone()));
-    let mat = |m: &lightcraft_color::Mat3| Value::SRational(m.0.iter().flatten().map(|v| srational(*v)).collect());
+    let mat = |m: &lightcraft_color::Mat3| {
+        Value::SRational(m.0.iter().flatten().map(|v| srational(*v)).collect())
+    };
     for i in 0..2 {
         if let Some(m) = &c.color_matrix[i] {
-            ifd.set([t::CALIBRATION_ILLUMINANT_1, t::CALIBRATION_ILLUMINANT_2][i], Value::Short(vec![c.illuminant[i]]));
+            ifd.set(
+                [t::CALIBRATION_ILLUMINANT_1, t::CALIBRATION_ILLUMINANT_2][i],
+                Value::Short(vec![c.illuminant[i]]),
+            );
             ifd.set([t::COLOR_MATRIX_1, t::COLOR_MATRIX_2][i], mat(m));
         }
         if let Some(m) = &c.forward_matrix[i] {
             ifd.set([t::FORWARD_MATRIX_1, t::FORWARD_MATRIX_2][i], mat(m));
         }
     }
-    let flat = |table: &crate::profile::HsvTable| Value::Float(table.data.iter().flatten().copied().collect());
-    let dims =
-        |table: &crate::profile::HsvTable| Value::Long(vec![table.hue_divisions as u32, table.sat_divisions as u32, table.val_divisions as u32]);
+    let flat = |table: &crate::profile::HsvTable| {
+        Value::Float(table.data.iter().flatten().copied().collect())
+    };
+    let dims = |table: &crate::profile::HsvTable| {
+        Value::Long(vec![
+            table.hue_divisions as u32,
+            table.sat_divisions as u32,
+            table.val_divisions as u32,
+        ])
+    };
     if let Some(a) = c.profile.hue_sat_map[0].as_ref() {
         ifd.set(t::PROFILE_HUE_SAT_MAP_DIMS, dims(a));
         ifd.set(t::PROFILE_HUE_SAT_MAP_DATA_1, flat(a));
         if a.srgb_value {
             ifd.set(t::PROFILE_HUE_SAT_MAP_ENCODING, Value::Long(vec![1]));
         }
-        if let Some(b) = c.profile.hue_sat_map[1]
-            .as_ref()
-            .filter(|b| (b.hue_divisions, b.sat_divisions, b.val_divisions) == (a.hue_divisions, a.sat_divisions, a.val_divisions))
-        {
+        if let Some(b) = c.profile.hue_sat_map[1].as_ref().filter(|b| {
+            (b.hue_divisions, b.sat_divisions, b.val_divisions)
+                == (a.hue_divisions, a.sat_divisions, a.val_divisions)
+        }) {
             ifd.set(t::PROFILE_HUE_SAT_MAP_DATA_2, flat(b));
         }
     }
@@ -162,12 +213,20 @@ pub fn write_dcp(p: &DcpProfile) -> Result<Vec<u8>, DcpError> {
         }
     }
     if let Some(tc) = &c.profile.tone_curve {
-        ifd.set(t::PROFILE_TONE_CURVE, Value::Float(tc.points.iter().flatten().copied().collect()));
+        ifd.set(
+            t::PROFILE_TONE_CURVE,
+            Value::Float(tc.points.iter().flatten().copied().collect()),
+        );
     }
     if c.baseline_exposure != 0.0 {
-        ifd.set(t::BASELINE_EXPOSURE_OFFSET, Value::SRational(vec![srational(c.baseline_exposure)]));
+        ifd.set(
+            t::BASELINE_EXPOSURE_OFFSET,
+            Value::SRational(vec![srational(c.baseline_exposure)]),
+        );
     }
-    let mut out = TiffWriter::new(ByteOrder::Little, false).write(&[ifd]).map_err(|e| DcpError::Damaged(e.to_string()))?;
+    let mut out = TiffWriter::new(ByteOrder::Little, false)
+        .write(&[ifd])
+        .map_err(|e| DcpError::Damaged(e.to_string()))?;
     // the DCP magic in place of 42
     if let Some(m) = out.get_mut(2..4) {
         m.copy_from_slice(&DCP_MAGIC.to_le_bytes());
@@ -197,17 +256,36 @@ fn color_data(ifd0: &Ifd, raw: &Ifd, order: ByteOrder) -> ColorData {
     let get = |tag: u16| raw.f64s(tag).or_else(|| ifd0.f64s(tag));
     let geti = |tag: u16| raw.u16(tag).or_else(|| ifd0.u16(tag));
     ColorData {
-        illuminant: [geti(t::CALIBRATION_ILLUMINANT_1).unwrap_or(0), geti(t::CALIBRATION_ILLUMINANT_2).unwrap_or(0)],
+        illuminant: [
+            geti(t::CALIBRATION_ILLUMINANT_1).unwrap_or(0),
+            geti(t::CALIBRATION_ILLUMINANT_2).unwrap_or(0),
+        ],
         color_matrix: [mat3(get(t::COLOR_MATRIX_1)), mat3(get(t::COLOR_MATRIX_2))],
-        forward_matrix: [mat3(get(t::FORWARD_MATRIX_1)), mat3(get(t::FORWARD_MATRIX_2))],
-        camera_calibration: [mat3(get(t::CAMERA_CALIBRATION_1)), mat3(get(t::CAMERA_CALIBRATION_2))],
+        forward_matrix: [
+            mat3(get(t::FORWARD_MATRIX_1)),
+            mat3(get(t::FORWARD_MATRIX_2)),
+        ],
+        camera_calibration: [
+            mat3(get(t::CAMERA_CALIBRATION_1)),
+            mat3(get(t::CAMERA_CALIBRATION_2)),
+        ],
         analog_balance: vec3(get(t::ANALOG_BALANCE)),
         as_shot_neutral: vec3(get(t::AS_SHOT_NEUTRAL)),
-        as_shot_white_xy: get(t::AS_SHOT_WHITE_XY).filter(|v| v.len() == 2 && v[0] > 0.0 && v[1] > 0.0).map(|v| Xy::new(v[0], v[1])),
-        baseline_exposure: get(t::BASELINE_EXPOSURE).and_then(|v| v.first().copied()).filter(|v| v.is_finite()).unwrap_or(0.0)
-            + get(t::BASELINE_EXPOSURE_OFFSET).and_then(|v| v.first().copied()).filter(|v| v.is_finite()).unwrap_or(0.0),
+        as_shot_white_xy: get(t::AS_SHOT_WHITE_XY)
+            .filter(|v| v.len() == 2 && v[0] > 0.0 && v[1] > 0.0)
+            .map(|v| Xy::new(v[0], v[1])),
+        baseline_exposure: get(t::BASELINE_EXPOSURE)
+            .and_then(|v| v.first().copied())
+            .filter(|v| v.is_finite())
+            .unwrap_or(0.0)
+            + get(t::BASELINE_EXPOSURE_OFFSET)
+                .and_then(|v| v.first().copied())
+                .filter(|v| v.is_finite())
+                .unwrap_or(0.0),
         // DNG 1.7 BaselineSharpness (IFD 0 or the enhanced IFD); implausible values are ignored
-        baseline_sharpness: get(t::BASELINE_SHARPNESS).and_then(|v| v.first().copied()).filter(|v| v.is_finite() && *v > 0.0 && *v <= 16.0),
+        baseline_sharpness: get(t::BASELINE_SHARPNESS)
+            .and_then(|v| v.first().copied())
+            .filter(|v| v.is_finite() && *v > 0.0 && *v <= 16.0),
         profile: profile_look(ifd0, raw, order),
         kelvin_presets: None,
         balanced_with: None,
@@ -223,15 +301,33 @@ fn profile_look(ifd0: &Ifd, raw: &Ifd, order: ByteOrder) -> ProfileLook {
         let ifd = pick(dims);
         let dims = ifd.u64s(dims)?;
         let data = ifd.f64s(data)?;
-        HsvTable::from_tags(&dims, &data, ifd.u64s(enc).and_then(|v| v.first().copied()).unwrap_or(0))
+        HsvTable::from_tags(
+            &dims,
+            &data,
+            ifd.u64s(enc).and_then(|v| v.first().copied()).unwrap_or(0),
+        )
     };
     ProfileLook {
         hue_sat_map: [
-            table(t::PROFILE_HUE_SAT_MAP_DIMS, t::PROFILE_HUE_SAT_MAP_DATA_1, t::PROFILE_HUE_SAT_MAP_ENCODING),
-            table(t::PROFILE_HUE_SAT_MAP_DIMS, t::PROFILE_HUE_SAT_MAP_DATA_2, t::PROFILE_HUE_SAT_MAP_ENCODING),
+            table(
+                t::PROFILE_HUE_SAT_MAP_DIMS,
+                t::PROFILE_HUE_SAT_MAP_DATA_1,
+                t::PROFILE_HUE_SAT_MAP_ENCODING,
+            ),
+            table(
+                t::PROFILE_HUE_SAT_MAP_DIMS,
+                t::PROFILE_HUE_SAT_MAP_DATA_2,
+                t::PROFILE_HUE_SAT_MAP_ENCODING,
+            ),
         ],
-        look_table: table(t::PROFILE_LOOK_TABLE_DIMS, t::PROFILE_LOOK_TABLE_DATA, t::PROFILE_LOOK_TABLE_ENCODING),
-        tone_curve: pick(t::PROFILE_TONE_CURVE).f64s(t::PROFILE_TONE_CURVE).and_then(|v| ToneCurve::from_tag(&v)),
+        look_table: table(
+            t::PROFILE_LOOK_TABLE_DIMS,
+            t::PROFILE_LOOK_TABLE_DATA,
+            t::PROFILE_LOOK_TABLE_ENCODING,
+        ),
+        tone_curve: pick(t::PROFILE_TONE_CURVE)
+            .f64s(t::PROFILE_TONE_CURVE)
+            .and_then(|v| ToneCurve::from_tag(&v)),
         gain_table_map: gain_table_map(ifd0, raw, order),
     }
 }
@@ -241,7 +337,10 @@ fn profile_look(ifd0: &Ifd, raw: &Ifd, order: ByteOrder) -> ProfileLook {
 /// 1.6 put it, and where Apple writes it), else from IFD 0 (where DNG 1.7 says it was meant to be).
 /// A malformed tag falls through to the next one.
 fn gain_table_map(ifd0: &Ifd, raw: &Ifd, order: ByteOrder) -> Option<GainTableMap> {
-    let parse = |ifd: &Ifd, tag: u16| ifd.bytes(tag).and_then(|b| GainTableMap::parse(b, order, tag == t::PROFILE_GAIN_TABLE_MAP_2));
+    let parse = |ifd: &Ifd, tag: u16| {
+        ifd.bytes(tag)
+            .and_then(|b| GainTableMap::parse(b, order, tag == t::PROFILE_GAIN_TABLE_MAP_2))
+    };
     parse(ifd0, t::PROFILE_GAIN_TABLE_MAP_2)
         .or_else(|| parse(raw, t::PROFILE_GAIN_TABLE_MAP_2))
         .or_else(|| parse(raw, t::PROFILE_GAIN_TABLE_MAP))

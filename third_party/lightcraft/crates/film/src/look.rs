@@ -18,11 +18,18 @@ pub enum WbPreset {
 }
 
 impl WbPreset {
-    pub const ALL: [(WbPreset, &'static str); 4] =
-        [(WbPreset::AsIs, "as_is"), (WbPreset::Warm, "warm"), (WbPreset::Cool, "cool"), (WbPreset::TungstenFilm, "tungsten_film")];
+    pub const ALL: [(WbPreset, &'static str); 4] = [
+        (WbPreset::AsIs, "as_is"),
+        (WbPreset::Warm, "warm"),
+        (WbPreset::Cool, "cool"),
+        (WbPreset::TungstenFilm, "tungsten_film"),
+    ];
 
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.iter().find(|(_, name)| *name == s).map(|(t, _)| *t)
+        Self::ALL
+            .iter()
+            .find(|(_, name)| *name == s)
+            .map(|(t, _)| *t)
     }
 
     /// (temperature, tint) offsets in slider units.
@@ -53,15 +60,26 @@ pub enum Look {
 }
 
 impl Look {
-    pub const ALL: [(Look, &'static str); 5] =
-        [(Look::Neutral, "neutral"), (Look::LabWarm, "lab_warm"), (Look::LabCool, "lab_cool"), (Look::Print, "print"), (Look::Clean, "clean")];
+    pub const ALL: [(Look, &'static str); 5] = [
+        (Look::Neutral, "neutral"),
+        (Look::LabWarm, "lab_warm"),
+        (Look::LabCool, "lab_cool"),
+        (Look::Print, "print"),
+        (Look::Clean, "clean"),
+    ];
 
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.iter().find(|(_, name)| *name == s).map(|(t, _)| *t)
+        Self::ALL
+            .iter()
+            .find(|(_, name)| *name == s)
+            .map(|(t, _)| *t)
     }
 
     pub fn name(self) -> &'static str {
-        Self::ALL.iter().find(|(t, _)| *t == self).map_or("neutral", |(_, name)| name)
+        Self::ALL
+            .iter()
+            .find(|(t, _)| *t == self)
+            .map_or("neutral", |(_, name)| name)
     }
 
     /// A row-major matrix on linear RGB (rows sum to 1, so neutrals stay neutral), plus
@@ -70,9 +88,19 @@ impl Look {
     pub fn recipe(self) -> Recipe {
         let identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         match self {
-            Self::Neutral => Recipe { matrix: identity, temp: 0.0, tint: 0.0, saturation: 1.0, shadow_tint: [1.0; 3] },
+            Self::Neutral => Recipe {
+                matrix: identity,
+                temp: 0.0,
+                tint: 0.0,
+                saturation: 1.0,
+                shadow_tint: [1.0; 3],
+            },
             Self::LabWarm => Recipe {
-                matrix: [[1.00, 0.06, -0.06], [0.02, 1.00, -0.02], [-0.08, 0.12, 0.96]],
+                matrix: [
+                    [1.00, 0.06, -0.06],
+                    [0.02, 1.00, -0.02],
+                    [-0.08, 0.12, 0.96],
+                ],
                 temp: 5.0,
                 tint: 1.0,
                 saturation: 1.12,
@@ -85,8 +113,20 @@ impl Look {
                 saturation: 1.08,
                 shadow_tint: [1.0; 3],
             },
-            Self::Print => Recipe { matrix: identity, temp: 2.0, tint: -1.0, saturation: 1.1, shadow_tint: [0.97, 1.02, 0.98] },
-            Self::Clean => Recipe { matrix: identity, temp: 0.0, tint: 0.0, saturation: 0.92, shadow_tint: [1.0; 3] },
+            Self::Print => Recipe {
+                matrix: identity,
+                temp: 2.0,
+                tint: -1.0,
+                saturation: 1.1,
+                shadow_tint: [0.97, 1.02, 0.98],
+            },
+            Self::Clean => Recipe {
+                matrix: identity,
+                temp: 0.0,
+                tint: 0.0,
+                saturation: 0.92,
+                shadow_tint: [1.0; 3],
+            },
         }
     }
 }
@@ -106,7 +146,11 @@ pub struct Recipe {
 pub fn white_balance(temp: f32, tint: f32) -> [f32; 3] {
     let t = finite(temp, 0.0).clamp(-100.0, 100.0) / 50.0;
     let u = finite(tint, 0.0).clamp(-100.0, 100.0) / 50.0;
-    [(1.0 + 0.4 * t).max(0.05), (1.0 - 0.3 * u).max(0.05), (1.0 - 0.4 * t).max(0.05)]
+    [
+        (1.0 + 0.4 * t).max(0.05),
+        (1.0 - 0.3 * u).max(0.05),
+        (1.0 - 0.4 * t).max(0.05),
+    ]
 }
 
 /// Gains that make the linear positive `sample` neutral (the colour picker on a grey card or a
@@ -116,7 +160,11 @@ pub fn neutralise(sample: [f32; 3]) -> Option<[f32; 3]> {
     if !y.is_finite() || y <= 1e-6 || sample.iter().any(|v| !v.is_finite() || *v <= 1e-6) {
         return None;
     }
-    Some([(y / sample[0]).clamp(0.2, 5.0), (y / sample[1]).clamp(0.2, 5.0), (y / sample[2]).clamp(0.2, 5.0)])
+    Some([
+        (y / sample[0]).clamp(0.2, 5.0),
+        (y / sample[1]).clamp(0.2, 5.0),
+        (y / sample[2]).clamp(0.2, 5.0),
+    ])
 }
 
 /// Weight of the highlights for toning: 0 below `1 − reach`, 1 at white (`reach` 0..1).
@@ -169,7 +217,10 @@ impl Colour {
     pub fn new(p: &Params, neutral: Option<[f32; 3]>) -> Self {
         let recipe = p.look.recipe();
         let (pt, pu) = p.wb.offsets();
-        let mut gains = white_balance(finite(p.temp, 0.0) + pt + recipe.temp, finite(p.tint, 0.0) + pu + recipe.tint);
+        let mut gains = white_balance(
+            finite(p.temp, 0.0) + pt + recipe.temp,
+            finite(p.tint, 0.0) + pu + recipe.tint,
+        );
         let neutralised = neutral.and_then(neutralise);
         if let Some(n) = neutralised {
             for (g, k) in gains.iter_mut().zip(n) {
@@ -183,7 +234,11 @@ impl Colour {
         }
         // A monochrome positive is reduced to its luminance after the colour stage, which would
         // discard a mid-tone balance's hue: it acts on the grey instead ([`Colour::tint_grey`]).
-        let (mids, grey_mids) = if p.monochrome { ([1.0; 3], mids) } else { (mids, [1.0; 3]) };
+        let (mids, grey_mids) = if p.monochrome {
+            ([1.0; 3], mids)
+        } else {
+            (mids, [1.0; 3])
+        };
         let mixes = recipe.matrix != Look::Neutral.recipe().matrix;
         let weighted = mids != [1.0; 3] || recipe.shadow_tint != [1.0; 3];
         let is_identity = gains == [1.0; 3] && !mixes && (presat - 1.0).abs() < 1e-6 && !weighted;
@@ -244,7 +299,8 @@ impl Colour {
             return [y; 3];
         }
         let w_mid = mids_weight(libm::sqrtf(y));
-        self.grey_mids.map(|m| (y * (1.0 + (m - 1.0) * w_mid)).max(0.0))
+        self.grey_mids
+            .map(|m| (y * (1.0 + (m - 1.0) * w_mid)).max(0.0))
     }
 }
 
@@ -266,11 +322,26 @@ impl Toning {
     pub fn new(p: &Params) -> Self {
         let slider = |v: f32| finite(v, 0.0).clamp(-50.0, 50.0) / 50.0 * 0.15;
         let reach = |v: f32| 0.2 + finite(v, 30.0).clamp(0.0, 100.0) / 100.0 * 0.6;
-        let highs = [slider(p.highs_red), slider(p.highs_green), slider(p.highs_blue)];
-        let lows = [slider(p.lows_red), slider(p.lows_green), slider(p.lows_blue)];
+        let highs = [
+            slider(p.highs_red),
+            slider(p.highs_green),
+            slider(p.highs_blue),
+        ];
+        let lows = [
+            slider(p.lows_red),
+            slider(p.lows_green),
+            slider(p.lows_blue),
+        ];
         let saturation = (1.0 + finite(p.saturation, 0.0).clamp(-50.0, 50.0) / 50.0).max(0.0);
         let is_identity = highs == [0.0; 3] && lows == [0.0; 3] && (saturation - 1.0).abs() < 1e-6;
-        Self { highs, highs_reach: reach(p.highs_range), lows, lows_reach: reach(p.lows_range), saturation, is_identity }
+        Self {
+            highs,
+            highs_reach: reach(p.highs_range),
+            lows,
+            lows_reach: reach(p.lows_range),
+            saturation,
+            is_identity,
+        }
     }
 
     /// One encoded RGB sample (0..1) toned and saturated, 0..1.
@@ -302,13 +373,25 @@ mod tests {
             assert_eq!(Look::parse(name), Some(look));
             let m = look.recipe().matrix;
             for row in m {
-                assert!((row.iter().sum::<f32>() - 1.0).abs() < 1e-6, "{name}: {row:?}");
+                assert!(
+                    (row.iter().sum::<f32>() - 1.0).abs() < 1e-6,
+                    "{name}: {row:?}"
+                );
             }
         }
         assert_eq!(Look::parse("frontier"), None);
-        let warm = Colour::new(&Params { look: Look::LabWarm, ..Params::default() }, None);
+        let warm = Colour::new(
+            &Params {
+                look: Look::LabWarm,
+                ..Params::default()
+            },
+            None,
+        );
         let grey = warm.apply([0.3, 0.3, 0.3]);
-        assert!(grey[0] > grey[2], "the warm lab look warms neutrals: {grey:?}");
+        assert!(
+            grey[0] > grey[2],
+            "the warm lab look warms neutrals: {grey:?}"
+        );
         let neutral = Colour::new(&Params::default(), None);
         assert!(neutral.is_identity);
         assert_eq!(neutral.apply([0.2, 0.4, 0.6]), [0.2, 0.4, 0.6]);
@@ -316,16 +399,32 @@ mod tests {
 
     #[test]
     fn toning_colours_the_ends_and_post_saturation_scales_chroma() {
-        let warm_highs = Toning::new(&Params { highs_blue: -50.0, highs_range: 10.0, ..Params::default() });
+        let warm_highs = Toning::new(&Params {
+            highs_blue: -50.0,
+            highs_range: 10.0,
+            ..Params::default()
+        });
         assert!(!warm_highs.is_identity);
         let hi = warm_highs.apply([0.95, 0.95, 0.95]);
         assert!(hi[2] < hi[0] && hi[0] == 0.95, "yellow highlights: {hi:?}");
-        assert_eq!(warm_highs.apply([0.3, 0.3, 0.3]), [0.3, 0.3, 0.3], "mid-tones untouched at a short range");
-        let cool_lows = Toning::new(&Params { lows_blue: 50.0, lows_range: 100.0, ..Params::default() });
+        assert_eq!(
+            warm_highs.apply([0.3, 0.3, 0.3]),
+            [0.3, 0.3, 0.3],
+            "mid-tones untouched at a short range"
+        );
+        let cool_lows = Toning::new(&Params {
+            lows_blue: 50.0,
+            lows_range: 100.0,
+            ..Params::default()
+        });
         let lo = cool_lows.apply([0.1, 0.1, 0.1]);
         assert!(lo[2] > lo[0], "{lo:?}");
         assert_eq!(cool_lows.apply([1.0; 3]), [1.0; 3]);
-        let grey = Toning::new(&Params { saturation: -50.0, ..Params::default() }).apply([0.2, 0.5, 0.8]);
+        let grey = Toning::new(&Params {
+            saturation: -50.0,
+            ..Params::default()
+        })
+        .apply([0.2, 0.5, 0.8]);
         assert!((grey[0] - grey[2]).abs() < 1e-6, "{grey:?}");
         assert!(Toning::new(&Params::default()).is_identity);
     }
@@ -335,17 +434,43 @@ mod tests {
         let sample = [0.5, 0.4, 0.3];
         let c = Colour::new(&Params::default(), Some(sample));
         let out = c.apply(sample);
-        assert!((out[0] - out[1]).abs() < 1e-5 && (out[1] - out[2]).abs() < 1e-5, "{out:?}");
+        assert!(
+            (out[0] - out[1]).abs() < 1e-5 && (out[1] - out[2]).abs() < 1e-5,
+            "{out:?}"
+        );
         assert_eq!(neutralise([0.0, 0.5, 0.5]), None);
         assert_eq!(neutralise([f32::NAN; 3]), None);
     }
 
     #[test]
     fn presat_mids_and_toning_helpers() {
-        let vivid = Colour::new(&Params { presat: 5.0, ..Params::default() }, None).apply([0.6, 0.3, 0.3]);
-        let flat = Colour::new(&Params { presat: 1.0, ..Params::default() }, None).apply([0.6, 0.3, 0.3]);
-        assert!(vivid[0] - vivid[1] > 0.3 && flat[0] - flat[1] < 0.3, "{vivid:?} {flat:?}");
-        let mids = Colour::new(&Params { mids_red: 50.0, ..Params::default() }, None);
+        let vivid = Colour::new(
+            &Params {
+                presat: 5.0,
+                ..Params::default()
+            },
+            None,
+        )
+        .apply([0.6, 0.3, 0.3]);
+        let flat = Colour::new(
+            &Params {
+                presat: 1.0,
+                ..Params::default()
+            },
+            None,
+        )
+        .apply([0.6, 0.3, 0.3]);
+        assert!(
+            vivid[0] - vivid[1] > 0.3 && flat[0] - flat[1] < 0.3,
+            "{vivid:?} {flat:?}"
+        );
+        let mids = Colour::new(
+            &Params {
+                mids_red: 50.0,
+                ..Params::default()
+            },
+            None,
+        );
         let mid = mids.apply([0.2, 0.2, 0.2]);
         assert!(mid[0] > mid[1], "{mid:?}");
         let black = mids.apply([0.0; 3]);

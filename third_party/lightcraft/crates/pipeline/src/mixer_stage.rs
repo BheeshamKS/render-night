@@ -51,14 +51,27 @@ pub struct MixerStage {
 /// dependence shared by all bands' sliders of one kind (docs/mixer-stage.md).
 fn response(slider: usize, out: usize, t: f64, c: f64, l: f64, h: f64) -> f64 {
     let (band, kind) = (slider / 3, slider % 3);
-    let (Some([centre, left, right]), Some(k), Some(amp)) =
-        (m::BANDS.get(band), m::KINDS.get(kind).and_then(|k| k.get(out)), m::AMPS.get(band).and_then(|a| a.get(kind)).and_then(|a| a.get(out)))
-    else {
+    let (Some([centre, left, right]), Some(k), Some(amp)) = (
+        m::BANDS.get(band),
+        m::KINDS.get(kind).and_then(|k| k.get(out)),
+        m::AMPS
+            .get(band)
+            .and_then(|a| a.get(kind))
+            .and_then(|a| a.get(out)),
+    ) else {
         return 0.0;
     };
     let [g1, g2, g3, g4, g5, g6, ac, al] = *k;
-    let (at, dc, dl) = (t.abs(), (c - m::REF_CHROMA.0) / m::REF_CHROMA.1, (l - m::REF_LIGHT.0) / m::REF_LIGHT.1);
-    let gain = if t < 0.0 { g1 * at + g2 * at * at + g3 * at * at * at } else { g4 * at + g5 * at * at + g6 * at * at * at };
+    let (at, dc, dl) = (
+        t.abs(),
+        (c - m::REF_CHROMA.0) / m::REF_CHROMA.1,
+        (l - m::REF_LIGHT.0) / m::REF_LIGHT.1,
+    );
+    let gain = if t < 0.0 {
+        g1 * at + g2 * at * at + g3 * at * at * at
+    } else {
+        g4 * at + g5 * at * at + g6 * at * at * at
+    };
     let d = (h - centre + 180.0).rem_euclid(360.0) - 180.0;
     let z = d / (if d < 0.0 { *left } else { *right }).exp();
     amp * gain * (-0.5 * z * z).exp() * (ac * dc + al * dl).exp()
@@ -78,7 +91,13 @@ fn combine(sliders: &[(usize, f32)]) -> Option<Box<[f32; TABLE_LEN]>> {
     for row in 0..ROWS {
         let (li, ci) = (row / 3, row % 3);
         let l = f64::from(LIGHT.get(li).copied().unwrap_or(0.0));
-        let c = f64::from(CHROMA.get(li).and_then(|r| r.get(ci)).copied().unwrap_or(0.0));
+        let c = f64::from(
+            CHROMA
+                .get(li)
+                .and_then(|r| r.get(ci))
+                .copied()
+                .unwrap_or(0.0),
+        );
         for out in 0..OUTPUTS {
             for bin in 0..HUES {
                 let h = bin as f64 * (360.0 / HUES as f64);
@@ -133,12 +152,25 @@ impl MixerStage {
     /// treatment or a monochrome profile, as `craft_develop::colorops::is_bw`) converts through its B&W mix in the
     /// colour stage; its colour mixer sliders are not shown and must not change the render.
     pub fn new(s: &DevelopSettings) -> Option<MixerStage> {
-        let bw = s.treatment == Treatment::Bw || s.profile.id == "lc.mono" || s.profile.id.starts_with("lc.bw.");
+        let bw = s.treatment == Treatment::Bw
+            || s.profile.id == "lc.mono"
+            || s.profile.id.starts_with("lc.bw.");
         if s.process.process() < Process::V18 || bw {
             return None;
         }
-        let sliders: Vec<(usize, f32)> = s.mixer.bands().iter().flat_map(|b| [b.hue, b.sat, b.lum]).enumerate().map(|(i, v)| (i, v as f32)).collect();
-        combine(&sliders).map(|table| MixerStage { chroma: CHROMA, light: LIGHT, table })
+        let sliders: Vec<(usize, f32)> = s
+            .mixer
+            .bands()
+            .iter()
+            .flat_map(|b| [b.hue, b.sat, b.lum])
+            .enumerate()
+            .map(|(i, v)| (i, v as f32))
+            .collect();
+        combine(&sliders).map(|table| MixerStage {
+            chroma: CHROMA,
+            light: LIGHT,
+            table,
+        })
     }
 
     /// The (hue shift, chroma factor, lightness change) for OkLCh `l`, `c`, `h`: linear in hue, bilinear in the chroma
@@ -150,7 +182,12 @@ impl MixerStage {
         let i1 = (i0 + 1) % HUES;
         let fh = hd - hd.floor();
         let (l0, l1, fl) = level(&self.light, l);
-        let at = |row: usize, out: usize, bin: usize| self.table.get((row * OUTPUTS + out) * HUES + bin).copied().unwrap_or(0.0);
+        let at = |row: usize, out: usize, bin: usize| {
+            self.table
+                .get((row * OUTPUTS + out) * HUES + bin)
+                .copied()
+                .unwrap_or(0.0)
+        };
         // per lightness level: bilinear in its own chroma keys, the lightness change faded out below the lowest
         let per_level = |m: usize| {
             let keys = self.chroma.get(m).copied().unwrap_or([1.0; 3]);
@@ -184,7 +221,10 @@ mod tests {
 
     /// Default settings on process V18.
     fn v18() -> DevelopSettings {
-        DevelopSettings { process: Process::V18.version(), ..Default::default() }
+        DevelopSettings {
+            process: Process::V18.version(),
+            ..Default::default()
+        }
     }
 
     /// OkLCh of a linear Rec.2020 colour (`h` in radians).
@@ -215,8 +255,18 @@ mod tests {
                     for (li, row) in CHROMA.iter().enumerate() {
                         for c in row {
                             for bin in 0..HUES {
-                                let r = response(slider, out, t, f64::from(*c), f64::from(LIGHT[li]), bin as f64 * 5.0);
-                                assert!(r.is_finite() && r.abs() <= limit, "slider {slider} out {out} at {t}: {r}");
+                                let r = response(
+                                    slider,
+                                    out,
+                                    t,
+                                    f64::from(*c),
+                                    f64::from(LIGHT[li]),
+                                    bin as f64 * 5.0,
+                                );
+                                assert!(
+                                    r.is_finite() && r.abs() <= limit,
+                                    "slider {slider} out {out} at {t}: {r}"
+                                );
                             }
                         }
                     }
@@ -232,7 +282,12 @@ mod tests {
     fn each_band_acts_around_its_own_centre() {
         for (band, [centre, ..]) in m::BANDS.iter().enumerate() {
             let at = |h: f64| response(band * 3 + 1, 1, 1.0, 0.09, 0.75, h).abs();
-            assert!(at(*centre) > 5.0 * at(centre + 180.0), "band {band}: {} vs {}", at(*centre), at(centre + 180.0));
+            assert!(
+                at(*centre) > 5.0 * at(centre + 180.0),
+                "band {band}: {} vs {}",
+                at(*centre),
+                at(centre + 180.0)
+            );
         }
     }
 
@@ -246,7 +301,10 @@ mod tests {
         // every band weighs most at its own centre
         for (band, [centre, ..]) in m::BANDS.iter().enumerate() {
             let w = band_weights((*centre as f32).to_radians());
-            assert!((w[band] - 1.0).abs() < 1e-4 && w.iter().all(|v| *v <= w[band]), "{band}: {w:?}");
+            assert!(
+                (w[band] - 1.0).abs() < 1e-4 && w.iter().all(|v| *v <= w[band]),
+                "{band}: {w:?}"
+            );
         }
     }
 
@@ -255,7 +313,10 @@ mod tests {
         assert!(MixerStage::new(&v18()).is_none());
         let mut s = v18();
         s.calibration.blue_hue = -20.0;
-        assert!(MixerStage::new(&s).is_none(), "Calibration keeps the earlier operator");
+        assert!(
+            MixerStage::new(&s).is_none(),
+            "Calibration keeps the earlier operator"
+        );
         s.mixer.orange.sat = 30.0;
         assert!(MixerStage::new(&s).is_some());
         s.process = Process::V7.version();
@@ -278,15 +339,27 @@ mod tests {
     #[test]
     fn a_band_moves_its_own_colours_and_leaves_the_others() {
         let mut s = v18();
-        s.mixer.orange = Hsl { hue: 0.0, sat: -60.0, lum: 0.0 };
+        s.mixer.orange = Hsl {
+            hue: 0.0,
+            sat: -60.0,
+            lum: 0.0,
+        };
         let st = MixerStage::new(&s).expect("stage");
         // the Orange band's centre sits near OkLab hue 51
         let orange = colour(0.7, 0.1, 55.0);
         let out = st.apply(orange);
-        assert!(lch_of(out)[1] < lch_of(orange)[1] * 0.7, "{:?} -> {:?}", lch_of(orange), lch_of(out));
+        assert!(
+            lch_of(out)[1] < lch_of(orange)[1] * 0.7,
+            "{:?} -> {:?}",
+            lch_of(orange),
+            lch_of(out)
+        );
         let blue = colour(0.6, 0.1, 255.0);
         let b = lch_of(st.apply(blue));
-        assert!((b[1] / lch_of(blue)[1] - 1.0).abs() < 0.03 && (b[0] - lch_of(blue)[0]).abs() < 0.005, "{b:?}");
+        assert!(
+            (b[1] / lch_of(blue)[1] - 1.0).abs() < 0.03 && (b[0] - lch_of(blue)[0]).abs() < 0.005,
+            "{b:?}"
+        );
     }
 
     #[test]
@@ -296,7 +369,11 @@ mod tests {
         let st = MixerStage::new(&s).expect("stage");
         let blue = colour(0.6, 0.1, 255.0);
         // Blue Hue −100 turns blue towards aqua (lower OkLab hue)
-        assert!(hue_shift(blue, st.apply(blue)) < -10.0, "{}", hue_shift(blue, st.apply(blue)));
+        assert!(
+            hue_shift(blue, st.apply(blue)) < -10.0,
+            "{}",
+            hue_shift(blue, st.apply(blue))
+        );
         let mut s = v18();
         s.mixer.green.lum = -80.0;
         let st = MixerStage::new(&s).expect("stage");
@@ -334,7 +411,10 @@ mod tests {
         // on a table node (lightness and chroma level 1, hue bin 11), where no interpolation blurs the rule
         let (l, c, h) = (a.light[1], a.chroma[1][1], 55f32.to_radians());
         let (ra, rb, r) = (a.look(l, c, h), b.look(l, c, h), both.look(l, c, h));
-        assert!((r[1] - ra[1] * rb[1]).abs() < 1e-5, "chroma changes multiply: {ra:?} {rb:?} {r:?}");
+        assert!(
+            (r[1] - ra[1] * rb[1]).abs() < 1e-5,
+            "chroma changes multiply: {ra:?} {rb:?} {r:?}"
+        );
         assert!((r[2] - ra[2] - rb[2]).abs() < 1e-5, "lightness changes add");
     }
 
@@ -346,7 +426,10 @@ mod tests {
         let st = MixerStage::new(&s).expect("stage");
         for g in [0.02f32, 0.18, 0.7] {
             let out = st.apply([g; 3]);
-            assert!(out.iter().all(|v| (v - g).abs() < 5e-4 * g.max(0.1)), "{g}: {out:?}");
+            assert!(
+                out.iter().all(|v| (v - g).abs() < 5e-4 * g.max(0.1)),
+                "{g}: {out:?}"
+            );
         }
     }
 }

@@ -45,7 +45,10 @@ fn scene() -> Rgb32f {
 }
 
 fn settings() -> DevelopSettings {
-    let mut s = DevelopSettings { process: Process::V19.version(), ..Default::default() };
+    let mut s = DevelopSettings {
+        process: Process::V19.version(),
+        ..Default::default()
+    };
     s.detail.nr_color = 100.0;
     s.detail.sharpen_amount = 0.0;
     s
@@ -75,8 +78,19 @@ fn cases() -> Vec<(&'static str, DevelopSettings)> {
     s.optics.defringe_green_hue_lo = 0.0;
     s.optics.defringe_green_hue_hi = 100.0;
     out.push(("defringe", s));
-    for (name, mode) in [("remove", SpotMode::Remove), ("heal", SpotMode::Heal), ("clone", SpotMode::Clone), ("fill", SpotMode::Fill)] {
-        out.push((name, DevelopSettings { spots: vec![spot(mode)], ..settings() }));
+    for (name, mode) in [
+        ("remove", SpotMode::Remove),
+        ("heal", SpotMode::Heal),
+        ("clone", SpotMode::Clone),
+        ("fill", SpotMode::Fill),
+    ] {
+        out.push((
+            name,
+            DevelopSettings {
+                spots: vec![spot(mode)],
+                ..settings()
+            },
+        ));
     }
     for (name, pet) in [("red eye", false), ("pet eye", true)] {
         let eye = RedEye {
@@ -88,7 +102,13 @@ fn cases() -> Vec<(&'static str, DevelopSettings)> {
             pet,
             catchlight: pet.then_some(Point::new(0.3, -0.3)),
         };
-        out.push((name, DevelopSettings { red_eye: vec![eye], ..settings() }));
+        out.push((
+            name,
+            DevelopSettings {
+                red_eye: vec![eye],
+                ..settings()
+            },
+        ));
     }
     out
 }
@@ -97,11 +117,18 @@ fn cases() -> Vec<(&'static str, DevelopSettings)> {
 /// noise reduction and the clamp to black: signed (V19's order) or clamped at the white balance as
 /// before V19.
 fn linear(src: &Rgb32f, s: &DevelopSettings, signed: bool) -> (Rgb32f, Rgb32f) {
-    let info = SourceInfo { raw: true, ..Default::default() };
+    let info = SourceInfo {
+        raw: true,
+        ..Default::default()
+    };
     let mut p = plan(src, &info, s, &RenderRequest::fit(N, N));
     assert!(p.signed_nr, "V19 keeps the RAW's signed samples");
     let black = crate::black_noise(src, &info, &p);
-    assert_eq!(black.is_some(), !s.spots.is_empty(), "the noise at black is measured for the spots");
+    assert_eq!(
+        black.is_some(),
+        !s.spots.is_empty(),
+        "the noise at black is measured for the spots"
+    );
     p.signed_nr = signed;
     let mut img = src.clone();
     crate::lin_cpu(&mut img, &info, &p, black);
@@ -133,16 +160,34 @@ fn mean_in(img: &Rgb32f, inside: impl Fn(f32) -> bool) -> [f64; 3] {
 #[test]
 fn retouch_stages_stay_finite_and_bounded_on_signed_shadows() {
     let src = scene();
-    let (lo, hi) = src.data.iter().flatten().fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+    let (lo, hi) = src
+        .data
+        .iter()
+        .flatten()
+        .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
     assert!(lo < -0.02, "the scene has signed noise: {lo}");
     for (name, s) in cases() {
         let (retouched, out) = linear(&src, &s, true);
         let (_, before) = linear(&src, &s, false);
         for v in retouched.data.iter().flatten() {
-            assert!(v.is_finite() && *v >= lo - 1e-6 && *v <= hi.max(0.9) + 1e-6, "{name}: retouched {v} outside {lo}..{hi}");
+            assert!(
+                v.is_finite() && *v >= lo - 1e-6 && *v <= hi.max(0.9) + 1e-6,
+                "{name}: retouched {v} outside {lo}..{hi}"
+            );
         }
-        assert!(out.data.iter().flatten().all(|v| v.is_finite() && *v >= 0.0), "{name}: output not finite and nonnegative");
-        let worst = out.data.iter().zip(&before.data).flat_map(|(a, b)| a.iter().zip(b).map(|(a, b)| (a - b).abs())).fold(0f32, f32::max);
+        assert!(
+            out.data
+                .iter()
+                .flatten()
+                .all(|v| v.is_finite() && *v >= 0.0),
+            "{name}: output not finite and nonnegative"
+        );
+        let worst = out
+            .data
+            .iter()
+            .zip(&before.data)
+            .flat_map(|(a, b)| a.iter().zip(b).map(|(a, b)| (a - b).abs()))
+            .fold(0f32, f32::max);
         // (the signed order only lowers what clamping lifted: the noise's spread, 0.01 here)
         assert!(worst < 0.05, "{name}: {worst} from the clamped-first order");
     }
@@ -154,7 +199,10 @@ fn retouch_stages_stay_finite_and_bounded_on_signed_shadows() {
 #[test]
 fn defringe_and_red_eye_commute_with_the_clamp() {
     let src = scene();
-    for (name, s) in cases().into_iter().filter(|(n, _)| !matches!(*n, "remove" | "heal" | "clone" | "fill")) {
+    for (name, s) in cases()
+        .into_iter()
+        .filter(|(n, _)| !matches!(*n, "remove" | "heal" | "clone" | "fill"))
+    {
         let (signed, _) = linear(&src, &s, true);
         let (clamped, _) = linear(&src, &s, false);
         let mut differ = 0;
@@ -162,7 +210,10 @@ fn defringe_and_red_eye_commute_with_the_clamp() {
             let a = a.map(|v| v.max(0.0));
             if a != *b {
                 differ += 1;
-                assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.02), "{name}: {a:?} vs {b:?}");
+                assert!(
+                    a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.02),
+                    "{name}: {a:?} vs {b:?}"
+                );
             }
         }
         if name == "defringe" {
@@ -177,12 +228,18 @@ fn defringe_and_red_eye_commute_with_the_clamp() {
 #[test]
 fn spots_in_a_signed_shadow_match_their_surroundings() {
     let src = scene();
-    for (name, s) in cases().into_iter().filter(|(n, _)| matches!(*n, "remove" | "heal" | "clone" | "fill")) {
+    for (name, s) in cases()
+        .into_iter()
+        .filter(|(n, _)| matches!(*n, "remove" | "heal" | "clone" | "fill"))
+    {
         let (_, out) = linear(&src, &s, true);
         let inside = mean_in(&out, |d| d < 12.0);
         let around = mean_in(&out, |d| (30.0..50.0).contains(&d));
         for c in 0..3 {
-            assert!((inside[c] - around[c]).abs() < 0.0015, "{name}: inside {inside:?}, around {around:?}");
+            assert!(
+                (inside[c] - around[c]).abs() < 0.0015,
+                "{name}: inside {inside:?}, around {around:?}"
+            );
         }
     }
 }
@@ -193,7 +250,10 @@ fn spots_in_a_signed_shadow_match_their_surroundings() {
 #[test]
 fn one_outlier_does_not_move_the_heal() {
     let src = scene();
-    let s = DevelopSettings { spots: vec![spot(SpotMode::Heal)], ..settings() };
+    let s = DevelopSettings {
+        spots: vec![spot(SpotMode::Heal)],
+        ..settings()
+    };
     let mut odd = src.clone();
     // (the source pixel copied to the spot's centre: the heal's source is 80 pixels above it)
     odd.set(176, 96, [-0.5; 3]);
@@ -203,7 +263,10 @@ fn one_outlier_does_not_move_the_heal() {
     let ring = |img: &Rgb32f| mean_in(img, |d| (5.0..12.0).contains(&d));
     let (ma, mb) = (ring(&a), ring(&b));
     for c in 0..3 {
-        assert!((ma[c] - mb[c]).abs() < 2e-4, "one sample moved the heal: {ma:?} vs {mb:?}");
+        assert!(
+            (ma[c] - mb[c]).abs() < 2e-4,
+            "one sample moved the heal: {ma:?} vs {mb:?}"
+        );
     }
 }
 
@@ -216,10 +279,17 @@ fn one_outlier_does_not_move_the_heal() {
 fn luminance_nr_on_signed_shadows_makes_no_specks() {
     for (base, sd) in [(0.003f32, 0.0005f32), (0.01, 0.002)] {
         let rng = std::cell::RefCell::new(Rng(7));
-        let mut src = Rgb32f::from_fn(N, N, |_, _| [base; 3].map(|v| v + sd * rng.borrow_mut().normal()));
+        let mut src = Rgb32f::from_fn(N, N, |_, _| {
+            [base; 3].map(|v| v + sd * rng.borrow_mut().normal())
+        });
         let odd = [-0.002, -0.001, 0.004];
         src.set(176, 176, odd);
-        for (lum, contrast, col) in [(100.0, 0.0, 100.0), (100.0, 0.0, 25.0), (100.0, 50.0, 100.0), (50.0, 0.0, 100.0)] {
+        for (lum, contrast, col) in [
+            (100.0, 0.0, 100.0),
+            (100.0, 0.0, 25.0),
+            (100.0, 50.0, 100.0),
+            (50.0, 0.0, 100.0),
+        ] {
             let mut s = settings();
             s.detail.nr_luminance = lum;
             s.detail.nr_contrast = contrast;
@@ -227,11 +297,27 @@ fn luminance_nr_on_signed_shadows_makes_no_specks() {
             let (_, signed) = linear(&src, &s, true);
             let (_, before) = linear(&src, &s, false);
             let at = signed.get(176, 176);
-            let case = format!("shadow {base} ± {sd}, Luminance {lum}, Contrast {contrast}, Color {col}");
-            assert!(signed.data.iter().flatten().all(|v| v.is_finite() && *v >= 0.0), "{case}");
-            assert!(at.iter().zip(odd).all(|(a, o)| *a <= o.max(0.0) + 1e-4), "{case}: {odd:?} became {at:?}");
+            let case =
+                format!("shadow {base} ± {sd}, Luminance {lum}, Contrast {contrast}, Color {col}");
+            assert!(
+                signed
+                    .data
+                    .iter()
+                    .flatten()
+                    .all(|v| v.is_finite() && *v >= 0.0),
+                "{case}"
+            );
+            assert!(
+                at.iter().zip(odd).all(|(a, o)| *a <= o.max(0.0) + 1e-4),
+                "{case}: {odd:?} became {at:?}"
+            );
             let top = |img: &Rgb32f| img.data.iter().flatten().fold(0f32, |m, v| m.max(*v));
-            assert!(top(&signed) <= top(&before) + 1e-5, "{case}: brightest {} against {} with the clamp first", top(&signed), top(&before));
+            assert!(
+                top(&signed) <= top(&before) + 1e-5,
+                "{case}: brightest {} against {} with the clamp first",
+                top(&signed),
+                top(&before)
+            );
         }
     }
 }
@@ -241,9 +327,15 @@ fn luminance_nr_on_signed_shadows_makes_no_specks() {
 #[test]
 fn luminance_nr_on_nonnegative_pixels_is_unchanged() {
     let rng = std::cell::RefCell::new(Rng(11));
-    let src = Rgb32f::from_fn(N, N, |x, _| [0.02 + 0.3 * (x as f32 / N as f32); 3].map(|v| (v + 0.01 * rng.borrow_mut().normal()).max(0.0)));
+    let src = Rgb32f::from_fn(N, N, |x, _| {
+        [0.02 + 0.3 * (x as f32 / N as f32); 3]
+            .map(|v| (v + 0.01 * rng.borrow_mut().normal()).max(0.0))
+    });
     for lum in [10.0, 60.0, 100.0] {
-        let mut s = DevelopSettings { process: Process::V18.version(), ..Default::default() };
+        let mut s = DevelopSettings {
+            process: Process::V18.version(),
+            ..Default::default()
+        };
         s.detail.nr_luminance = lum;
         let (nr, _) = local::nr_params(&s, 1.0);
         let mut ours = src.clone();
@@ -251,7 +343,10 @@ fn luminance_nr_on_nonnegative_pixels_is_unchanged() {
         let mut shared = src.clone();
         local::apply_nr(&mut shared, nr, None);
         assert!(nr.is_some());
-        assert!(ours.data == shared.data, "Luminance {lum}: the filter changed on nonnegative pixels");
+        assert!(
+            ours.data == shared.data,
+            "Luminance {lum}: the filter changed on nonnegative pixels"
+        );
     }
 }
 
@@ -260,10 +355,16 @@ fn luminance_nr_on_nonnegative_pixels_is_unchanged() {
 #[test]
 fn a_colour_range_pick_in_a_noisy_shadow_is_neutral() {
     let src = scene();
-    let info = SourceInfo { raw: true, ..Default::default() };
+    let info = SourceInfo {
+        raw: true,
+        ..Default::default()
+    };
     let req = RenderRequest::fit(N, N);
     let s = settings();
-    assert!(plan(&src, &info, &s, &req).signed_nr, "V19 keeps the RAW's signed samples");
+    assert!(
+        plan(&src, &info, &s, &req).signed_nr,
+        "V19 keeps the RAW's signed samples"
+    );
     let chroma = |p: [f64; 3]| p[1].hypot(p[2]);
     let mut worst = 0f64;
     // points in the plain shadow, away from the square, the fringe and the pupil
@@ -272,7 +373,10 @@ fn a_colour_range_pick_in_a_noisy_shadow_is_neutral() {
         let pick = crate::color_range_sample(&src, &info, &s, &req, at).unwrap();
         worst = worst.max(chroma(pick));
     }
-    assert!(worst < 0.01, "a neutral shadow picks a tint: chroma {worst}");
+    assert!(
+        worst < 0.01,
+        "a neutral shadow picks a tint: chroma {worst}"
+    );
 }
 
 /// The noise at black is measured before noise reduction, so moving only Luminance NR keeps the measurement a render
@@ -280,14 +384,27 @@ fn a_colour_range_pick_in_a_noisy_shadow_is_neutral() {
 #[test]
 fn luminance_nr_alone_keeps_the_noise_at_black() {
     let src = scene();
-    let info = SourceInfo { raw: true, ..Default::default() };
+    let info = SourceInfo {
+        raw: true,
+        ..Default::default()
+    };
     let req = RenderRequest::fit(N, N);
-    let mut s = DevelopSettings { spots: vec![spot(SpotMode::Heal)], ..settings() };
+    let mut s = DevelopSettings {
+        spots: vec![spot(SpotMode::Heal)],
+        ..settings()
+    };
     s.detail.nr_luminance = 20.0;
     let before = plan(&src, &info, &s, &req);
-    assert!(before.signed_nr && crate::black_noise(&src, &info, &before).is_some(), "the heal works in the noise at black");
+    assert!(
+        before.signed_nr && crate::black_noise(&src, &info, &before).is_some(),
+        "the heal works in the noise at black"
+    );
 
-    for (control, change) in [("nr_luminance", 60.0), ("nr_detail", 80.0), ("nr_contrast", 40.0)] {
+    for (control, change) in [
+        ("nr_luminance", 60.0),
+        ("nr_detail", 80.0),
+        ("nr_contrast", 40.0),
+    ] {
         let mut moved = s.clone();
         match control {
             "nr_luminance" => moved.detail.nr_luminance = change,
@@ -295,10 +412,20 @@ fn luminance_nr_alone_keeps_the_noise_at_black() {
             _ => moved.detail.nr_contrast = change,
         }
         let after = plan(&src, &info, &moved, &req);
-        assert_ne!(after.lin_key, before.lin_key, "{control}: the image is rendered again");
-        assert_eq!(after.black_key, before.black_key, "{control}: the noise at black is kept");
+        assert_ne!(
+            after.lin_key, before.lin_key,
+            "{control}: the image is rendered again"
+        );
+        assert_eq!(
+            after.black_key, before.black_key,
+            "{control}: the noise at black is kept"
+        );
     }
     let mut tungsten = s.clone();
     tungsten.wb.mode = lightcraft_develop::WbMode::Tungsten;
-    assert_ne!(plan(&src, &info, &tungsten, &req).black_key, before.black_key, "the white balance is measured through");
+    assert_ne!(
+        plan(&src, &info, &tungsten, &req).black_key,
+        before.black_key,
+        "the white balance is measured through"
+    );
 }

@@ -66,11 +66,25 @@ impl Frame {
     }
 
     /// Like [`Frame::new`], with the source's embedded lens corrections (relative to the EXIF-oriented source).
-    pub fn with_lens(src_w: usize, src_h: usize, s: &DevelopSettings, apply_crop: bool, lens: Option<&EmbeddedLens>) -> Frame {
+    pub fn with_lens(
+        src_w: usize,
+        src_h: usize,
+        s: &DevelopSettings,
+        apply_crop: bool,
+        lens: Option<&EmbeddedLens>,
+    ) -> Frame {
         let orient = s.orientation;
-        let (ow, oh) = if orient.swaps_axes() { (src_h as f64, src_w as f64) } else { (src_w as f64, src_h as f64) };
+        let (ow, oh) = if orient.swaps_axes() {
+            (src_h as f64, src_w as f64)
+        } else {
+            (src_w as f64, src_h as f64)
+        };
         // bounded: a crop from a sidecar or an agent can reach far past the photo (issue #2555)
-        let crop = if apply_crop { s.crop.geometry.bounded(ow, oh) } else { CropGeometry::default() };
+        let crop = if apply_crop {
+            s.crop.geometry.bounded(ow, oh)
+        } else {
+            CropGeometry::default()
+        };
         let lens = lens.map(|l| reorient_lens(l, orient, src_w as f64, src_h as f64));
         let mut warp = Warp::from_settings(ow, oh, s, lens.as_ref());
         let persp = perspective(s, ow, oh);
@@ -109,7 +123,9 @@ impl Frame {
     /// a corrected lens never shows the blank past the photo's edge (issue #2361); perspective only
     /// with "Constrain Crop" (`with_persp`), so a keystone fix can keep its corners.
     pub(crate) fn constrain_to_image(&mut self, with_persp: bool) {
-        let Some(full) = self.warp.as_ref().filter(|w| w.moves_pixels()) else { return };
+        let Some(full) = self.warp.as_ref().filter(|w| w.moves_pixels()) else {
+            return;
+        };
         let optics;
         let wp = if with_persp || full.persp == Homography::IDENTITY {
             full
@@ -129,13 +145,18 @@ impl Frame {
         let fits = |t: f64| {
             (0..=48).all(|i| {
                 let u = i as f64 / 48.0;
-                [(u, 0.0), (u, 1.0), (0.0, u), (1.0, u)].iter().all(|&(x, y)| {
-                    let p = Point::new(0.5 + t * (x - 0.5), 0.5 + t * (y - 0.5));
-                    planes.iter().all(|&ch| {
-                        let s = wp.to_source(a.apply(p), ch);
-                        s.x >= -1e-6 * w && s.y >= -1e-6 * h && s.x <= w * (1.0 + 1e-6) && s.y <= h * (1.0 + 1e-6)
+                [(u, 0.0), (u, 1.0), (0.0, u), (1.0, u)]
+                    .iter()
+                    .all(|&(x, y)| {
+                        let p = Point::new(0.5 + t * (x - 0.5), 0.5 + t * (y - 0.5));
+                        planes.iter().all(|&ch| {
+                            let s = wp.to_source(a.apply(p), ch);
+                            s.x >= -1e-6 * w
+                                && s.y >= -1e-6 * h
+                                && s.x <= w * (1.0 + 1e-6)
+                                && s.y <= h * (1.0 + 1e-6)
+                        })
                     })
-                })
             })
         };
         if fits(1.0) {
@@ -155,7 +176,8 @@ impl Frame {
     /// window of a larger one): what size-relative effects (noise reduction, edge refinement)
     /// must scale with, so a window matches the same pixels of the whole render.
     pub fn output_long(&self, w: usize, h: usize) -> usize {
-        self.view.map_or(w.max(h), |v| v.full_w.max(v.full_h) as usize)
+        self.view
+            .map_or(w.max(h), |v| v.full_w.max(v.full_h) as usize)
     }
 
     /// This frame narrowed to `win` of its `full_w × full_h` output: the same mapping, but the
@@ -165,13 +187,31 @@ impl Frame {
         let (x0, x1) = (win.x as f64 / fw, (win.x + win.w) as f64 / fw);
         let (y0, y1) = (win.y as f64 / fh, (win.y + win.h) as f64 / fh);
         // flips happen on the output before it maps onto the crop: undo them for the range
-        let (x0, x1) = if self.flip_h { (1.0 - x1, 1.0 - x0) } else { (x0, x1) };
-        let (y0, y1) = if self.flip_v { (1.0 - y1, 1.0 - y0) } else { (y0, y1) };
+        let (x0, x1) = if self.flip_h {
+            (1.0 - x1, 1.0 - x0)
+        } else {
+            (x0, x1)
+        };
+        let (y0, y1) = if self.flip_v {
+            (1.0 - y1, 1.0 - y0)
+        } else {
+            (y0, y1)
+        };
         let r = self.crop.rect;
         let (rw, rh) = (r.width(), r.height());
         let mut f = self.clone();
-        f.crop.rect = Rect { x0: r.x0 + x0 * rw, y0: r.y0 + y0 * rh, x1: r.x0 + x1 * rw, y1: r.y0 + y1 * rh };
-        f.view = Some(ViewWindow { x: win.x as f64, y: win.y as f64, full_w: fw, full_h: fh });
+        f.crop.rect = Rect {
+            x0: r.x0 + x0 * rw,
+            y0: r.y0 + y0 * rh,
+            x1: r.x0 + x1 * rw,
+            y1: r.y0 + y1 * rh,
+        };
+        f.view = Some(ViewWindow {
+            x: win.x as f64,
+            y: win.y as f64,
+            full_w: fw,
+            full_h: fh,
+        });
         f
     }
 
@@ -180,7 +220,9 @@ impl Frame {
         if ca == [0.0; 2] {
             return;
         }
-        let w = self.warp.get_or_insert_with(|| Warp::identity(self.ow, self.oh));
+        let w = self
+            .warp
+            .get_or_insert_with(|| Warp::identity(self.ow, self.oh));
         w.ca[0] += ca[0];
         w.ca[2] += ca[1];
     }
@@ -191,7 +233,9 @@ impl Frame {
     /// `smallest_edge` is the long edge of the smallest source level that
     /// can supply the estimate. The crop stays in native coordinates.
     pub fn constrain_for_unmeasured_ca(&mut self, with_persp: bool, smallest_edge: usize) {
-        self.add_lateral_ca([crate::optics::lateral_ca_bound(self.src_w, self.src_h, smallest_edge); 2]);
+        self.add_lateral_ca(
+            [crate::optics::lateral_ca_bound(self.src_w, self.src_h, smallest_edge); 2],
+        );
         self.constrain_to_image(with_persp);
     }
 
@@ -239,7 +283,11 @@ impl Frame {
         if (mw - 0.5) / a <= mh + 0.5 && (mw + 0.5) / a >= mh - 0.5 {
             return (max_w.max(1), max_h.max(1));
         }
-        let (w, h) = if mw / mh > a { (mh * a, mh) } else { (mw, mw / a) };
+        let (w, h) = if mw / mh > a {
+            (mh * a, mh)
+        } else {
+            (mw, mw / a)
+        };
         ((w.round() as usize).max(1), (h.round() as usize).max(1))
     }
 
@@ -269,7 +317,9 @@ impl Frame {
 
     /// Normalized oriented coords → output pixel (inverse of `out_to_norm`).
     pub fn norm_to_out(&self, out_w: usize, out_h: usize) -> Affine {
-        self.out_to_norm(out_w, out_h).inverse().unwrap_or(Affine::IDENTITY)
+        self.out_to_norm(out_w, out_h)
+            .inverse()
+            .unwrap_or(Affine::IDENTITY)
     }
 
     /// This frame for evaluating mask `m`: whether its coordinates are on the photo before the
@@ -278,7 +328,10 @@ impl Frame {
         if self.masks_on_photo == on_photo {
             std::borrow::Cow::Borrowed(self)
         } else {
-            std::borrow::Cow::Owned(Frame { masks_on_photo: on_photo, ..self.clone() })
+            std::borrow::Cow::Owned(Frame {
+                masks_on_photo: on_photo,
+                ..self.clone()
+            })
         }
     }
 
@@ -286,7 +339,9 @@ impl Frame {
     /// photo and the warp moves pixels, else none (mask coordinates are then this frame's
     /// normalized coordinates).
     pub fn mask_warp(&self) -> Option<&Warp> {
-        self.warp.as_ref().filter(|w| self.masks_on_photo && w.moves_pixels())
+        self.warp
+            .as_ref()
+            .filter(|w| self.masks_on_photo && w.moves_pixels())
     }
 
     /// Output pixel → mask coordinates (see [`Frame::masks_on_photo`]).
@@ -302,11 +357,17 @@ impl Frame {
 
     /// Mask coordinates → output pixel (the inverse of [`Frame::out_to_mask`]); `None` for a
     /// point the warp can't invert (far outside a strong one), which has no place in the output.
-    pub fn mask_to_out(&self, out_w: usize, out_h: usize) -> impl Fn(Point) -> Option<Point> + use<> {
+    pub fn mask_to_out(
+        &self,
+        out_w: usize,
+        out_h: usize,
+    ) -> impl Fn(Point) -> Option<Point> + use<> {
         let to_out = self.norm_to_out(out_w, out_h);
         let (warp, ow, oh) = (self.mask_warp().cloned(), self.ow, self.oh);
         move |n: Point| match &warp {
-            Some(w) => w.from_source(Point::new(n.x * ow, n.y * oh)).map(|t| to_out.apply(Point::new(t.x / ow, t.y / oh))),
+            Some(w) => w
+                .from_source(Point::new(n.x * ow, n.y * oh))
+                .map(|t| to_out.apply(Point::new(t.x / ow, t.y / oh))),
             None => Some(to_out.apply(n)),
         }
     }
@@ -335,14 +396,27 @@ impl Frame {
 
     /// How [`Frame::sample`] resamples a (EXIF-oriented) source of `src_w × src_h` into `w × h`.
     pub fn sample_plan(&self, src_w: usize, src_h: usize, w: usize, h: usize) -> SamplePlan {
-        let (ow, oh) = if self.orient.swaps_axes() { (src_h, src_w) } else { (src_w, src_h) };
+        let (ow, oh) = if self.orient.swaps_axes() {
+            (src_h, src_w)
+        } else {
+            (src_w, src_h)
+        };
         let crop_px = self.crop.rect_px(self.ow, self.oh);
         // the larger of the two axes' reductions: the prefilter then takes every axis at least as small
         // as its output needs, so the bilinear pass after it never minifies (and aliases) either one
         let k = (crop_px.width() / w as f64).max(crop_px.height() / h as f64);
         // Sharp exports use their selected filter for every downscale; keep smooth previews' threshold.
-        let threshold = if self.downscale == Filter::Lanczos3 { 1.0 } else { 1.25 };
-        let prefilter = (k > threshold).then(|| (((ow as f64 / k).round() as usize).max(1), ((oh as f64 / k).round() as usize).max(1)));
+        let threshold = if self.downscale == Filter::Lanczos3 {
+            1.0
+        } else {
+            1.25
+        };
+        let prefilter = (k > threshold).then(|| {
+            (
+                ((ow as f64 / k).round() as usize).max(1),
+                ((oh as f64 / k).round() as usize).max(1),
+            )
+        });
         let (bw, bh) = prefilter.unwrap_or((ow, oh));
         let (sx, sy) = (bw as f64 / ow as f64, bh as f64 / oh as f64);
         let mode = if self.warp.is_some() {
@@ -352,13 +426,24 @@ impl Frame {
         } else {
             SampleMode::Affine(Affine::scale(sx, sy) * self.out_to_oriented(w, h))
         };
-        SamplePlan { ow, oh, prefilter, sx, sy, mode }
+        SamplePlan {
+            ow,
+            oh,
+            prefilter,
+            sx,
+            sy,
+            mode,
+        }
     }
 
     /// Sample the source into a `w × h` output buffer: orientation, crop, rotation, flips — one
     /// bilinear resample from a pre-filtered (area-downscaled) copy, so minification never aliases.
     pub fn sample(&self, src: &Rgb32f, w: usize, h: usize) -> Rgb32f {
-        let oriented = if self.orient == Orientation::Normal { None } else { Some(src.oriented(self.orient)) };
+        let oriented = if self.orient == Orientation::Normal {
+            None
+        } else {
+            Some(src.oriented(self.orient))
+        };
         let o = oriented.as_ref().unwrap_or(src);
         let plan = self.sample_plan(src.width, src.height, w, h);
         let base = match plan.prefilter {
@@ -370,13 +455,27 @@ impl Frame {
 
     /// [`Frame::sample`] of each of `windows` of this frame at its `full_w × full_h` output size: the
     /// same pixels, with the source oriented and prefiltered once for all of them rather than per window.
-    pub fn sample_windows(&self, src: &Rgb32f, full_w: usize, full_h: usize, windows: &[crate::PixelWindow]) -> Vec<Rgb32f> {
-        let oriented = if self.orient == Orientation::Normal { None } else { Some(src.oriented(self.orient)) };
+    pub fn sample_windows(
+        &self,
+        src: &Rgb32f,
+        full_w: usize,
+        full_h: usize,
+        windows: &[crate::PixelWindow],
+    ) -> Vec<Rgb32f> {
+        let oriented = if self.orient == Orientation::Normal {
+            None
+        } else {
+            Some(src.oriented(self.orient))
+        };
         let o = oriented.as_ref().unwrap_or(src);
         let plans: Vec<(Frame, SamplePlan)> = windows
             .iter()
             .map(|t| {
-                let frame = if (t.w, t.h) == (full_w, full_h) { self.clone() } else { self.window(full_w, full_h, *t) };
+                let frame = if (t.w, t.h) == (full_w, full_h) {
+                    self.clone()
+                } else {
+                    self.window(full_w, full_h, *t)
+                };
                 let plan = frame.sample_plan(src.width, src.height, t.w, t.h);
                 (frame, plan)
             })
@@ -391,7 +490,10 @@ impl Frame {
             .into_iter()
             .zip(windows)
             .map(|((frame, plan), t)| {
-                let base = match plan.prefilter.and_then(|dims| bases.iter().find(|b| b.0 == dims)) {
+                let base = match plan
+                    .prefilter
+                    .and_then(|dims| bases.iter().find(|b| b.0 == dims))
+                {
                     Some(b) => std::borrow::Cow::Borrowed(&b.1),
                     None => std::borrow::Cow::Borrowed(o),
                 };
@@ -411,11 +513,20 @@ impl Frame {
         if plan.prefilter.is_some() {
             return None;
         }
-        Some(SourceMap { plan, warp: self.warp.clone() })
+        Some(SourceMap {
+            plan,
+            warp: self.warp.clone(),
+        })
     }
 
     /// The sampling of [`Frame::sample`] from the oriented, prefiltered source `base`.
-    fn sample_base(&self, base: std::borrow::Cow<'_, Rgb32f>, plan: SamplePlan, w: usize, h: usize) -> Rgb32f {
+    fn sample_base(
+        &self,
+        base: std::borrow::Cow<'_, Rgb32f>,
+        plan: SamplePlan,
+        w: usize,
+        h: usize,
+    ) -> Rgb32f {
         let affine = |xf: Affine| {
             let mut out = Rgb32f::new(w, h);
             par_rows(&mut out.data, w, |y, row| {
@@ -428,7 +539,9 @@ impl Frame {
         };
         match (plan.mode, self.warp.as_ref()) {
             (SampleMode::Copy, _) => base.into_owned(),
-            (SampleMode::Warp(o2t), Some(warp)) => sample_warped(&base, plan.sx, plan.sy, warp, o2t, w, h),
+            (SampleMode::Warp(o2t), Some(warp)) => {
+                sample_warped(&base, plan.sx, plan.sy, warp, o2t, w, h)
+            }
             // `sample_plan` plans a warp only when there is one; without it the same mapping is affine
             (SampleMode::Warp(o2t), None) => affine(Affine::scale(plan.sx, plan.sy) * o2t),
             (SampleMode::Affine(xf), _) => affine(xf),
@@ -438,7 +551,10 @@ impl Frame {
     /// The crop rectangle as a quad in normalized oriented coordinates (for overlays).
     pub fn crop_quad_norm(&self) -> [Point; 4] {
         let r = self.crop.rect_px(self.ow, self.oh);
-        let back = Affine::rotate_about(-self.crop.angle.to_radians(), Point::new(self.ow / 2.0, self.oh / 2.0));
+        let back = Affine::rotate_about(
+            -self.crop.angle.to_radians(),
+            Point::new(self.ow / 2.0, self.oh / 2.0),
+        );
         r.corners().map(|p| {
             let q = back.apply(p);
             Point::new(q.x / self.ow, q.y / self.oh)
@@ -497,7 +613,11 @@ impl SourceMap {
             (SampleMode::Copy, _) => Some(centre),
             (SampleMode::Warp(o2t), Some(wp)) => {
                 let (c, g) = wp.frame(o2t, x, y)?;
-                let q = if ch != 1 && wp.per_channel() { wp.corrected_to_source(c, ch) } else { g };
+                let q = if ch != 1 && wp.per_channel() {
+                    wp.corrected_to_source(c, ch)
+                } else {
+                    g
+                };
                 Some(Point::new(q.x * sx, q.y * sy))
             }
             (SampleMode::Warp(o2t), None) => Some((Affine::scale(sx, sy) * *o2t).apply(centre)),
@@ -546,7 +666,15 @@ pub fn perspective(s: &DevelopSettings, ow: f64, oh: f64) -> Homography {
 
 /// One resample through the warp: `o2t` maps output px → transformed px, the warp maps those to source px
 /// (scaled by `sx, sy` into `base`).
-fn sample_warped(base: &Rgb32f, sx: f64, sy: f64, wp: &Warp, o2t: Affine, w: usize, h: usize) -> Rgb32f {
+fn sample_warped(
+    base: &Rgb32f,
+    sx: f64,
+    sy: f64,
+    wp: &Warp,
+    o2t: Affine,
+    w: usize,
+    h: usize,
+) -> Rgb32f {
     let per_channel = wp.per_channel();
     let gain = wp.has_gain();
     let mut out = Rgb32f::new(w, h);
@@ -585,11 +713,17 @@ mod tests {
     #[test]
     fn a_crop_far_past_the_photo_keeps_the_native_size_near_the_source() {
         let mut s = DevelopSettings::default();
-        s.crop.geometry = lightcraft_geom::CropGeometry { rect: lightcraft_geom::Rect::new(0.0, 0.0, 1000.0, 1000.0), angle: 5.0 };
+        s.crop.geometry = lightcraft_geom::CropGeometry {
+            rect: lightcraft_geom::Rect::new(0.0, 0.0, 1000.0, 1000.0),
+            angle: 5.0,
+        };
         let (w, h) = crate::native_output_size(6000, 4000, &s);
         assert!(w <= 12_000.0 && h <= 8_000.0, "{w} x {h}");
         // an untouched photo is its own size
-        assert_eq!(crate::native_output_size(6000, 4000, &DevelopSettings::default()), (6000.0, 4000.0));
+        assert_eq!(
+            crate::native_output_size(6000, 4000, &DevelopSettings::default()),
+            (6000.0, 4000.0)
+        );
     }
 
     #[test]
@@ -610,8 +744,14 @@ mod tests {
             let mut f = Frame::new(100, 100, &DevelopSettings::default(), true);
             f.downscale = filter;
             let edge = if filter == Filter::Lanczos3 { 90 } else { 70 };
-            assert_eq!(f.sample_plan(100, 100, edge, edge).prefilter, Some((edge, edge)));
-            assert_eq!(f.sample(&src, edge, edge).data, resize(&src, edge, edge, filter).data);
+            assert_eq!(
+                f.sample_plan(100, 100, edge, edge).prefilter,
+                Some((edge, edge))
+            );
+            assert_eq!(
+                f.sample(&src, edge, edge).data,
+                resize(&src, edge, edge, filter).data
+            );
             if filter == Filter::Mitchell {
                 assert_eq!(f.sample_plan(100, 100, 90, 90).prefilter, None);
             }
@@ -623,7 +763,10 @@ mod tests {
 
     #[test]
     fn rotation_swaps_aspect() {
-        let s = DevelopSettings { orientation: Orientation::Rotate90, ..Default::default() };
+        let s = DevelopSettings {
+            orientation: Orientation::Rotate90,
+            ..Default::default()
+        };
         let f = Frame::new(300, 200, &s, true);
         assert_eq!(f.fit(1000, 1000), (667, 1000));
     }
@@ -655,7 +798,10 @@ mod tests {
             let f = Frame::new(400, 200, &s, true);
             assert!((f.aspect() - want).abs() < 1e-9, "{rect:?}: {}", f.aspect());
             let (w, h) = f.fit(1000, 1000);
-            assert!((1..=1000).contains(&w) && (1..=1000).contains(&h), "{rect:?}: {w}×{h}");
+            assert!(
+                (1..=1000).contains(&w) && (1..=1000).contains(&h),
+                "{rect:?}: {w}×{h}"
+            );
         }
     }
 
@@ -681,10 +827,21 @@ mod tests {
         let src = Rgb32f::from_fn(4, 2, |x, y| [x as f32, y as f32, 0.0]);
         let f = Frame::new(4, 2, &s, false);
         let out = f.sample(&src, 4, 2);
-        assert!((out.get(0, 0)[0] - 3.0).abs() < 1e-5 && (out.get(0, 0)[1] - 1.0).abs() < 1e-5, "{:?}", out.get(0, 0));
-        assert!((out.get(3, 1)[0] - 0.0).abs() < 1e-5 && (out.get(3, 1)[1] - 0.0).abs() < 1e-5, "{:?}", out.get(3, 1));
+        assert!(
+            (out.get(0, 0)[0] - 3.0).abs() < 1e-5 && (out.get(0, 0)[1] - 1.0).abs() < 1e-5,
+            "{:?}",
+            out.get(0, 0)
+        );
+        assert!(
+            (out.get(3, 1)[0] - 0.0).abs() < 1e-5 && (out.get(3, 1)[1] - 0.0).abs() < 1e-5,
+            "{:?}",
+            out.get(3, 1)
+        );
         // the whole image, mirrored: output top-left is the image's bottom-right
         let p = f.out_to_norm(400, 200).apply(Point::new(0.0, 0.0));
-        assert!((p.x - 1.0).abs() < 1e-9 && (p.y - 1.0).abs() < 1e-9, "{p:?}");
+        assert!(
+            (p.x - 1.0).abs() < 1e-9 && (p.y - 1.0).abs() < 1e-9,
+            "{p:?}"
+        );
     }
 }

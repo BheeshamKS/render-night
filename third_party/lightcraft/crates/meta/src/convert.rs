@@ -1,11 +1,21 @@
 use crate::{FilmNotes, FocusPoint, Metadata, Orientation, Rect, Region, XmpData};
 
 pub(crate) fn rect_from_craft(r: craft_metadata::Rect) -> Rect {
-    Rect { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 }
+    Rect {
+        x0: r.x0,
+        y0: r.y0,
+        x1: r.x1,
+        y1: r.y1,
+    }
 }
 
 pub(crate) fn rect_to_craft(r: Rect) -> craft_metadata::Rect {
-    craft_metadata::Rect { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 }
+    craft_metadata::Rect {
+        x0: r.x0,
+        y0: r.y0,
+        x1: r.x1,
+        y1: r.y1,
+    }
 }
 
 pub(crate) fn orientation_from_craft(o: craft_metadata::Orientation) -> Orientation {
@@ -17,19 +27,39 @@ pub(crate) fn orientation_to_craft(o: Orientation) -> craft_metadata::Orientatio
 }
 
 pub(crate) fn focus_from_craft(f: craft_metadata::FocusPoint) -> FocusPoint {
-    FocusPoint { rect: rect_from_craft(f.rect), mode: f.mode, area: f.area, tracking: f.tracking }
+    FocusPoint {
+        rect: rect_from_craft(f.rect),
+        mode: f.mode,
+        area: f.area,
+        tracking: f.tracking,
+    }
 }
 
 pub(crate) fn focus_to_craft(f: &FocusPoint) -> craft_metadata::FocusPoint {
-    craft_metadata::FocusPoint { rect: rect_to_craft(f.rect), mode: f.mode.clone(), area: f.area.clone(), tracking: f.tracking.clone() }
+    craft_metadata::FocusPoint {
+        rect: rect_to_craft(f.rect),
+        mode: f.mode.clone(),
+        area: f.area.clone(),
+        tracking: f.tracking.clone(),
+    }
 }
 
 pub(crate) fn region_from_craft(r: craft_metadata::Region) -> Region {
-    Region { rect: rect_from_craft(r.rect), kind: r.kind, name: r.name, description: r.description }
+    Region {
+        rect: rect_from_craft(r.rect),
+        kind: r.kind,
+        name: r.name,
+        description: r.description,
+    }
 }
 
 pub(crate) fn region_to_craft(r: &Region) -> craft_metadata::Region {
-    craft_metadata::Region { rect: rect_to_craft(r.rect), kind: r.kind.clone(), name: r.name.clone(), description: r.description.clone() }
+    craft_metadata::Region {
+        rect: rect_to_craft(r.rect),
+        kind: r.kind.clone(),
+        name: r.name.clone(),
+        description: r.description.clone(),
+    }
 }
 
 pub(crate) fn from_craft(m: craft_metadata::Metadata) -> Metadata {
@@ -129,8 +159,17 @@ pub(crate) fn to_craft(m: &Metadata) -> craft_metadata::Metadata {
 }
 
 pub(crate) fn xmp_from_craft(d: craft_metadata::XmpData) -> XmpData {
-    let lc_settings = d.properties.get("lc:settings").and_then(|v| v.first()).cloned();
-    let lc = |name: &str| d.properties.get(&format!("lc:{name}")).and_then(|v| v.first()).cloned();
+    let lc_settings = d
+        .properties
+        .get("lc:settings")
+        .and_then(|v| v.first())
+        .cloned();
+    let lc = |name: &str| {
+        d.properties
+            .get(&format!("lc:{name}"))
+            .and_then(|v| v.first())
+            .cloned()
+    };
     let film = FilmNotes {
         stock: lc("filmStock"),
         camera: lc("filmCamera"),
@@ -142,5 +181,10 @@ pub(crate) fn xmp_from_craft(d: craft_metadata::XmpData) -> XmpData {
     };
     let mut metadata = from_craft(d.metadata);
     metadata.film = film;
-    XmpData { metadata, lc_settings, properties: d.properties, values: d.values }
+    XmpData {
+        metadata,
+        lc_settings,
+        properties: d.properties,
+        values: d.values,
+    }
 }

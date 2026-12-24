@@ -13,28 +13,43 @@ const HEADER_DECODE_MAX_PIXELS: u64 = 4_000_000;
 /// decoded (to catch truncation). Orientation is always 1: neither format carries EXIF here.
 pub(crate) fn header(bytes: &[u8], format: Format) -> Result<(u32, u32, u16)> {
     if format == Format::Gif {
-        let info = craft_gif::scan(bytes, 1).ok_or_else(|| Error::Malformed(format, "invalid GIF header".into()))?;
+        let info = craft_gif::scan(bytes, 1)
+            .ok_or_else(|| Error::Malformed(format, "invalid GIF header".into()))?;
         let (w, h) = (u32::from(info.width), u32::from(info.height));
-        check_size(format, u64::from(w), u64::from(h), &DecodeOptions::default())?;
+        check_size(
+            format,
+            u64::from(w),
+            u64::from(h),
+            &DecodeOptions::default(),
+        )?;
         check_fillable(format, bytes, w, h)?;
         if craft_gif::palette(bytes).is_none() {
-            return Err(Error::Malformed(format, "GIF has no readable colour table".into()));
+            return Err(Error::Malformed(
+                format,
+                "GIF has no readable colour table".into(),
+            ));
         }
         if u64::from(w).saturating_mul(u64::from(h)) <= HEADER_DECODE_MAX_PIXELS {
             let decoded = decode(bytes, format, &DecodeOptions::fit(64, 64))?;
-            return Ok((decoded.source_width, decoded.source_height, decoded.orientation));
+            return Ok((
+                decoded.source_width,
+                decoded.source_height,
+                decoded.orientation,
+            ));
         }
         return Ok((w, h, 1));
     }
     if format == Format::Bmp {
-        let (w, h) = craft_image_codecs::bmp_probe::dimensions(bytes).ok_or_else(|| Error::Malformed(format, "invalid BMP header".into()))?;
+        let (w, h) = craft_image_codecs::bmp_probe::dimensions(bytes)
+            .ok_or_else(|| Error::Malformed(format, "invalid BMP header".into()))?;
         if w == 0 || h == 0 {
             return Err(Error::Malformed(format, "zero dimension".into()));
         }
         check_fillable(format, bytes, w, h)?;
     }
     let (w, h) = match format {
-        Format::Bmp => craft_image_codecs::probe_size(bytes).map_err(|e| Error::Malformed(format, e.to_string()))?,
+        Format::Bmp => craft_image_codecs::probe_size(bytes)
+            .map_err(|e| Error::Malformed(format, e.to_string()))?,
         _ => return Err(Error::Unsupported(format, "not handled by this decoder")),
     };
     if w == 0 || h == 0 {
@@ -75,18 +90,21 @@ fn check_fillable(format: Format, bytes: &[u8], w: u32, h: u32) -> Result<()> {
         Format::Gif => {
             // A frame's compressed data must cover its declared raster before it can justify the
             // logical screen. This retains the old "can hold" refusal for truncated/empty frames.
-            let info = craft_gif::scan(bytes, 1).ok_or_else(|| Error::Malformed(format, "no readable first frame".into()))?;
+            let info = craft_gif::scan(bytes, 1)
+                .ok_or_else(|| Error::Malformed(format, "no readable first frame".into()))?;
             let Some(frame) = info.frames.first() else {
                 return Err(Error::Malformed(format, "no readable first frame".into()));
             };
             let frame_width = u32::from(frame.width);
             let frame_height = u32::from(frame.height);
-            let compressed_bytes =
-                craft_gif::first_frame_compressed_bytes(bytes).ok_or_else(|| Error::Malformed(format, "no readable first frame".into()))?;
+            let compressed_bytes = craft_gif::first_frame_compressed_bytes(bytes)
+                .ok_or_else(|| Error::Malformed(format, "no readable first frame".into()))?;
             if area(frame_width, frame_height) > (compressed_bytes as u64).saturating_mul(2_731) {
                 return Err(Error::Malformed(
                     format,
-                    format!("a {frame_width} × {frame_height} frame is far larger than its {compressed_bytes} bytes of pixel data can hold"),
+                    format!(
+                        "a {frame_width} × {frame_height} frame is far larger than its {compressed_bytes} bytes of pixel data can hold"
+                    ),
                 ));
             }
             craft_gif::first_frame_decoded_pixels(bytes).unwrap_or(0)
@@ -98,7 +116,9 @@ fn check_fillable(format: Format, bytes: &[u8], w: u32, h: u32) -> Result<()> {
             {
                 return Err(Error::Malformed(
                     format,
-                    format!("a {w} × {h} canvas is larger than its {held} bytes of pixel data can hold ({needed} needed)"),
+                    format!(
+                        "a {w} × {h} canvas is larger than its {held} bytes of pixel data can hold ({needed} needed)"
+                    ),
                 ));
             }
             coverage.pixels
@@ -122,10 +142,12 @@ pub(crate) fn decode(bytes: &[u8], format: Format, opts: &DecodeOptions) -> Resu
     if format != Format::Bmp {
         return Err(Error::Unsupported(format, "not handled by this decoder"));
     }
-    let (w, h) = craft_image_codecs::bmp_probe::dimensions(bytes).ok_or_else(|| Error::Malformed(format, "invalid BMP header".into()))?;
+    let (w, h) = craft_image_codecs::bmp_probe::dimensions(bytes)
+        .ok_or_else(|| Error::Malformed(format, "invalid BMP header".into()))?;
     check_size(format, w as u64, h as u64, opts)?;
     check_fillable(format, bytes, w, h)?;
-    let (w, h) = craft_image_codecs::probe_size(bytes).map_err(|e| Error::Malformed(format, e.to_string()))?;
+    let (w, h) = craft_image_codecs::probe_size(bytes)
+        .map_err(|e| Error::Malformed(format, e.to_string()))?;
     let ic_opts = craft_image_codecs::DecodeOptions {
         limits: craft_image_codecs::Limits {
             max_width: u32::MAX,
@@ -135,18 +157,40 @@ pub(crate) fn decode(bytes: &[u8], format: Format, opts: &DecodeOptions) -> Resu
         },
         keep_orientation: true,
     };
-    let mut img = craft_image_codecs::decode_as_with(craft_image_codecs::Format::Bmp, bytes, &ic_opts).map_err(|e| match e {
-        craft_image_codecs::CodecError::LimitExceeded(_) => Error::TooLarge(w as u64, h as u64),
-        other => Error::Malformed(format, other.to_string()),
-    })?;
+    let mut img =
+        craft_image_codecs::decode_as_with(craft_image_codecs::Format::Bmp, bytes, &ic_opts)
+            .map_err(|e| match e {
+                craft_image_codecs::CodecError::LimitExceeded(_) => {
+                    Error::TooLarge(w as u64, h as u64)
+                }
+                other => Error::Malformed(format, other.to_string()),
+            })?;
     let (w, h) = (img.width(), img.height());
     let alpha = img.layout().has_alpha();
-    let model = if img.layout().is_gray() { Model::Gray } else { Model::Rgb };
+    let model = if img.layout().is_gray() {
+        Model::Gray
+    } else {
+        Model::Rgb
+    };
     if img.sample_type() != craft_image_codecs::SampleType::U8 {
-        return Err(Error::Malformed(format, "expected 8-bit BMP samples".into()));
+        return Err(Error::Malformed(
+            format,
+            "expected 8-bit BMP samples".into(),
+        ));
     }
-    let meta = Meta { icc: img.icc.take(), ..Default::default() };
-    let raw = Raw { width: w as usize, height: h as usize, model, alpha, premultiplied: false, buf: Buf::U8(img.into_data()), bit_depth: 8 };
+    let meta = Meta {
+        icc: img.icc.take(),
+        ..Default::default()
+    };
+    let raw = Raw {
+        width: w as usize,
+        height: h as usize,
+        model,
+        alpha,
+        premultiplied: false,
+        buf: Buf::U8(img.into_data()),
+        bit_depth: 8,
+    };
     finish(format, raw, meta, (w, h), opts)
 }
 
@@ -160,7 +204,12 @@ fn decode_gif(bytes: &[u8], opts: &DecodeOptions) -> Result<Decoded> {
     let Some(frame) = info.frames.first() else {
         return Err(Error::Malformed(format, "no readable first frame".into()));
     };
-    check_size(format, u64::from(frame.width), u64::from(frame.height), opts)?;
+    check_size(
+        format,
+        u64::from(frame.width),
+        u64::from(frame.height),
+        opts,
+    )?;
     check_fillable(format, bytes, width, height)?;
     let max_bytes = opts.max_pixels.saturating_mul(4);
     let mut limits = craft_gif::frames::FrameLimits::default();
@@ -168,7 +217,8 @@ fn decode_gif(bytes: &[u8], opts: &DecodeOptions) -> Result<Decoded> {
     limits.max_bytes = max_bytes;
     limits.max_canvas_bytes = max_bytes;
     limits.max_decode_bytes = Some(max_bytes);
-    let animation = craft_gif::frames::read_frames(bytes, &limits).map_err(|e| Error::Malformed(format, e.to_string()))?;
+    let animation = craft_gif::frames::read_frames(bytes, &limits)
+        .map_err(|e| Error::Malformed(format, e.to_string()))?;
     let Some(decoded) = animation.frames.into_iter().next() else {
         return Err(Error::Malformed(format, "no decoded frame".into()));
     };
@@ -182,7 +232,16 @@ fn decode_gif(bytes: &[u8], opts: &DecodeOptions) -> Result<Decoded> {
         bit_depth: 8,
     };
     let icc = craft_gif::frames::icc_profile(bytes);
-    finish(format, raw, Meta { icc, ..Default::default() }, (animation.width, animation.height), opts)
+    finish(
+        format,
+        raw,
+        Meta {
+            icc,
+            ..Default::default()
+        },
+        (animation.width, animation.height),
+        opts,
+    )
 }
 
 #[cfg(test)]
@@ -215,7 +274,10 @@ mod tests {
     fn a_first_frame_within_the_bound_is_not_refused() {
         let bytes = gif(&[0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x00]);
         let r = crate::decode(&bytes, DecodeOptions::default());
-        assert!(matches!(r, Err(Error::Malformed(..)) | Err(Error::TooLarge(..))), "{r:?}");
+        assert!(
+            matches!(r, Err(Error::Malformed(..)) | Err(Error::TooLarge(..))),
+            "{r:?}"
+        );
     }
 
     /// A GIF whose blocks can't be walked to a first frame (here a comment that runs to the end of the
@@ -233,7 +295,10 @@ mod tests {
             b.extend([b'x'; 255]);
         }
         let r = check_fillable(Format::Gif, &b, 20_000, 20_000);
-        assert!(matches!(&r, Err(Error::Malformed(_, m)) if m.contains("no readable first frame")), "{r:?}");
+        assert!(
+            matches!(&r, Err(Error::Malformed(_, m)) if m.contains("no readable first frame")),
+            "{r:?}"
+        );
     }
 
     /// The LZW walk counts exactly the pixels an encoder wrote up to its end code: a frame of one
@@ -248,8 +313,19 @@ mod tests {
             (seed >> 24) as u8
         };
         let encode_gif = |rgba: Vec<u8>| -> Vec<u8> {
-            let img = craft_image_codecs::Image::from_u8(w, h, craft_image_codecs::ChannelLayout::Rgba, rgba).unwrap();
-            craft_image_codecs::encode(&img, craft_image_codecs::Format::Gif, &craft_image_codecs::EncodeOptions::default()).unwrap()
+            let img = craft_image_codecs::Image::from_u8(
+                w,
+                h,
+                craft_image_codecs::ChannelLayout::Rgba,
+                rgba,
+            )
+            .unwrap();
+            craft_image_codecs::encode(
+                &img,
+                craft_image_codecs::Format::Gif,
+                &craft_image_codecs::EncodeOptions::default(),
+            )
+            .unwrap()
         };
         let solid = [90, 90, 90, 255].repeat((w * h) as usize);
         let mut gradient = Vec::with_capacity((w * h * 4) as usize);
@@ -260,18 +336,41 @@ mod tests {
                 noise_buf.extend_from_slice(&[noise(), noise(), noise(), 255]);
             }
         }
-        for (name, rgba) in [("solid", solid), ("gradient", gradient), ("noise", noise_buf)] {
+        for (name, rgba) in [
+            ("solid", solid),
+            ("gradient", gradient),
+            ("noise", noise_buf),
+        ] {
             let gif = encode_gif(rgba);
             let first = craft_gif::scan(&gif, 1).unwrap().frames.remove(0);
-            assert_eq!((u32::from(first.width), u32::from(first.height)), (w, h), "{name}");
-            assert_eq!(craft_gif::first_frame_decoded_pixels(&gif), Some(u64::from(w * h)), "{name}");
+            assert_eq!(
+                (u32::from(first.width), u32::from(first.height)),
+                (w, h),
+                "{name}"
+            );
+            assert_eq!(
+                craft_gif::first_frame_decoded_pixels(&gif),
+                Some(u64::from(w * h)),
+                "{name}"
+            );
         }
     }
 
     #[test]
     fn gif_icc_profile_is_preserved_by_the_codec_adapter() {
-        let img = craft_image_codecs::Image::from_u8(2, 2, craft_image_codecs::ChannelLayout::Rgba, [80, 120, 160, 255].repeat(4)).unwrap();
-        let mut bytes = craft_image_codecs::encode(&img, craft_image_codecs::Format::Gif, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = craft_image_codecs::Image::from_u8(
+            2,
+            2,
+            craft_image_codecs::ChannelLayout::Rgba,
+            [80, 120, 160, 255].repeat(4),
+        )
+        .unwrap();
+        let mut bytes = craft_image_codecs::encode(
+            &img,
+            craft_image_codecs::Format::Gif,
+            &craft_image_codecs::EncodeOptions::default(),
+        )
+        .unwrap();
         let frame = craft_gif::scan(&bytes, 1).unwrap().frames[0];
         let profile = [1, 2, 3, 4, 5];
         let mut extension = vec![0x21, 0xff, 0x0b];
@@ -290,14 +389,33 @@ mod tests {
         let mut pixels = Vec::with_capacity(16 * 12 * 4);
         for y in 0..12 {
             for x in 0..16 {
-                pixels.extend_from_slice(&[(x * 13) as u8, (y * 17) as u8, 91, if (x + y) % 3 == 0 { 127 } else { 255 }]);
+                pixels.extend_from_slice(&[
+                    (x * 13) as u8,
+                    (y * 17) as u8,
+                    91,
+                    if (x + y) % 3 == 0 { 127 } else { 255 },
+                ]);
             }
         }
-        let img = craft_image_codecs::Image::from_u8(16, 12, craft_image_codecs::ChannelLayout::Rgba, pixels).unwrap();
-        let bytes = craft_image_codecs::encode(&img, craft_image_codecs::Format::Gif, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = craft_image_codecs::Image::from_u8(
+            16,
+            12,
+            craft_image_codecs::ChannelLayout::Rgba,
+            pixels,
+        )
+        .unwrap();
+        let bytes = craft_image_codecs::encode(
+            &img,
+            craft_image_codecs::Format::Gif,
+            &craft_image_codecs::EncodeOptions::default(),
+        )
+        .unwrap();
 
-        let decoded = craft_image_codecs::decode_as(craft_image_codecs::Format::Gif, &bytes).unwrap();
-        let shared = craft_gif::frames::read_frames(&bytes, &craft_gif::frames::FrameLimits::default()).unwrap();
+        let decoded =
+            craft_image_codecs::decode_as(craft_image_codecs::Format::Gif, &bytes).unwrap();
+        let shared =
+            craft_gif::frames::read_frames(&bytes, &craft_gif::frames::FrameLimits::default())
+                .unwrap();
         assert_eq!(shared.frames[0].rgba, decoded.as_u8().unwrap());
     }
 }

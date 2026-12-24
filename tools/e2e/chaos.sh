@@ -129,7 +129,8 @@ if [ -x "${MOCK}" ]; then
     sleep 2
     if pgrep -f "rn-mock-blender.*render_runner" >/dev/null; then
         fail kill9 "orphaned Blender child survived"
-        pkill -f "rn-mock-blender.*render_runner" || true
+        # Kill only the process group this test started (setsid made pid == pgid).
+        kill -KILL -- "-${pid}" 2>/dev/null || true
     elif [ -f "${dir}/state/render-night/unclean-shutdown.lock" ]; then
         pass kill9 "no orphan, unclean lock written"
     else
@@ -152,7 +153,7 @@ if [ -x "${GUI}" ]; then
     tools_e2e="${ROOT}/tools/e2e"
     tmp="${OUT}/gui-chaos"
     mkdir -p "${tmp}"
-    "${tools_e2e}/xvfb-session.sh" --display :97 --size 1600x1000 -- \
+    "${tools_e2e}/xvfb-session.sh" --display :99 --size 1600x1000 -- \
         python3 "${tools_e2e}/gui-chaos.py" --binary "${GUI}" --out "${tmp}" >"${tmp}/driver.log" 2>&1
     rc=$?
     if [ "${rc}" -eq 0 ]; then

@@ -1,0 +1,10 @@
+1797915410.059 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797915410.061 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797915411.518 shot 01-empty: captured on attempt 1
+1797915411.906 shot 02-queued: captured on attempt 1
+1797915412.848 shot 03-running: captured on attempt 1
+1797915415.004 shot 04-done: captured on attempt 1
+1797915418.992 shot 05-1100x700: captured on attempt 1
+1797915420.118 shot 05-1280x800: captured on attempt 1
+1797915421.436 shot 05-1920x1080: captured on attempt 1
+1797915421.990 WM_DELETE sent to window 4194305 rc=0 stderr=''

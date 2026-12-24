@@ -24,7 +24,14 @@ pub struct MeasureOptions {
 
 impl Default for MeasureOptions {
     fn default() -> Self {
-        Self { border: 0.08, base_clip: 0.001, black_clip: 0.003, white_clip: 0.003, neutral: true, max_samples: 1_000_000 }
+        Self {
+            border: 0.08,
+            base_clip: 0.001,
+            black_clip: 0.003,
+            white_clip: 0.003,
+            neutral: true,
+            max_samples: 1_000_000,
+        }
     }
 }
 
@@ -64,8 +71,21 @@ pub struct Frame<'a> {
 }
 
 /// Measures a `w × h` scan of linear samples (row-major, 0..1 per channel); `o.border` is left out.
-pub fn measure(pixels: &[[f32; 3]], w: usize, h: usize, o: &MeasureOptions) -> Result<Measurement, String> {
-    measure_pooled(&[Frame { pixels, w, h, border: o.border }], o)
+pub fn measure(
+    pixels: &[[f32; 3]],
+    w: usize,
+    h: usize,
+    o: &MeasureOptions,
+) -> Result<Measurement, String> {
+    measure_pooled(
+        &[Frame {
+            pixels,
+            w,
+            h,
+            border: o.border,
+        }],
+        o,
+    )
 }
 
 /// Measures several frames together: each is sampled on its own (inside its own `border`, at most
@@ -101,14 +121,19 @@ impl Pool {
         if f.pixels.len() < w.saturating_mul(h) {
             return Err("the image is smaller than its size says".into());
         }
-        let border = if f.border.is_finite() { f.border.clamp(0.0, 0.45) } else { 0.0 };
+        let border = if f.border.is_finite() {
+            f.border.clamp(0.0, 0.45)
+        } else {
+            0.0
+        };
         let (bx, by) = ((w as f32 * border) as usize, (h as f32 * border) as usize);
         let (x0, x1, y0, y1) = (bx, w.saturating_sub(bx), by, h.saturating_sub(by));
         if x1 <= x0 || y1 <= y0 {
             return Err("the border leaves no pixels to measure".into());
         }
         let area = (x1 - x0).saturating_mul(y1 - y0);
-        let step = (libm::ceil(libm::sqrt(area as f64 / o.max_samples.max(1) as f64)) as usize).max(1);
+        let step =
+            (libm::ceil(libm::sqrt(area as f64 / o.max_samples.max(1) as f64)) as usize).max(1);
         for y in (y0..y1).step_by(step) {
             for x in (x0..x1).step_by(step) {
                 if let Some(p) = f.pixels.get(y * w + x) {
@@ -125,8 +150,17 @@ impl Pool {
         if hist.count() == 0 {
             return Err("no pixels to measure".into());
         }
-        let q = |ch: usize, frac: f32| hist.quantile(ch, frac).map(color::srgb_decode).ok_or_else(|| "empty histogram".to_string());
-        let mut m = Measurement { base: [0.0; 3], black: [0.0; 3], white: [0.0; 3], balance: [1.0; 3] };
+        let q = |ch: usize, frac: f32| {
+            hist.quantile(ch, frac)
+                .map(color::srgb_decode)
+                .ok_or_else(|| "empty histogram".to_string())
+        };
+        let mut m = Measurement {
+            base: [0.0; 3],
+            black: [0.0; 3],
+            white: [0.0; 3],
+            balance: [1.0; 3],
+        };
         let mut median = [0.0; 3];
         for (ch, med) in median.iter_mut().enumerate() {
             m.base[ch] = q(ch, 1.0 - o.base_clip.clamp(0.0, 0.5))?;
@@ -147,13 +181,27 @@ impl Pool {
 /// Per-channel gammas that bring each channel's median positive to the geometric mean of the
 /// three: the scene averages grey, black and white stay put.
 fn neutral_balance(m: &Measurement, median: [f32; 3]) -> [f32; 3] {
-    let Some(a) = m.analysis(None) else { return [1.0; 3] };
-    let c = Converter::new(&a, &Params { tone: Tone::Linear, ..Params::default() }, Encoding::Linear, None);
+    let Some(a) = m.analysis(None) else {
+        return [1.0; 3];
+    };
+    let c = Converter::new(
+        &a,
+        &Params {
+            tone: Tone::Linear,
+            ..Params::default()
+        },
+        Encoding::Linear,
+        None,
+    );
     let out = c.convert(median).map(|v| v.clamp(1e-3, 0.999));
     let target = (libm::logf(out[0]) + libm::logf(out[1]) + libm::logf(out[2])) / 3.0;
     out.map(|v| {
         let b = target / libm::logf(v);
-        if b.is_finite() { b.clamp(0.4, 2.5) } else { 1.0 }
+        if b.is_finite() {
+            b.clamp(0.4, 2.5)
+        } else {
+            1.0
+        }
     })
 }
 
@@ -174,7 +222,11 @@ mod tests {
                 let s = x as f32 / (w - 1) as f32;
                 let e = libm::exp2f(s * RANGE_STOPS);
                 px.push(if inside {
-                    [film::transmittance(e, BASE[0]), film::transmittance(e, BASE[1]), film::transmittance(e, BASE[2]) * 0.8]
+                    [
+                        film::transmittance(e, BASE[0]),
+                        film::transmittance(e, BASE[1]),
+                        film::transmittance(e, BASE[2]) * 0.8,
+                    ]
                 } else {
                     BASE
                 });
@@ -187,13 +239,34 @@ mod tests {
     fn measures_base_levels_and_balance_of_a_synthetic_negative() {
         let (w, h) = (300, 200);
         let px = scan(w, h);
-        let m = measure(&px, w, h, &MeasureOptions { border: 0.12, ..MeasureOptions::default() }).unwrap();
+        let m = measure(
+            &px,
+            w,
+            h,
+            &MeasureOptions {
+                border: 0.12,
+                ..MeasureOptions::default()
+            },
+        )
+        .unwrap();
         for ch in 0..3 {
-            assert!(m.white[ch] < m.black[ch] && m.black[ch] <= m.base[ch] * 1.01, "{m:?}");
+            assert!(
+                m.white[ch] < m.black[ch] && m.black[ch] <= m.base[ch] * 1.01,
+                "{m:?}"
+            );
         }
         assert!(m.balance[2] != 1.0, "the blue cast gets a balance: {m:?}");
         // With the border in the measured area, the base is the border.
-        let framed = measure(&px, w, h, &MeasureOptions { border: 0.0, ..MeasureOptions::default() }).unwrap();
+        let framed = measure(
+            &px,
+            w,
+            h,
+            &MeasureOptions {
+                border: 0.0,
+                ..MeasureOptions::default()
+            },
+        )
+        .unwrap();
         for ch in 0..3 {
             assert!((framed.base[ch] - BASE[ch]).abs() < 0.01, "{framed:?}");
         }
@@ -209,11 +282,19 @@ mod tests {
     #[test]
     fn a_pooled_measurement_of_one_frame_is_its_own_and_two_frames_lie_between() {
         let (w, h) = (300, 200);
-        let o = MeasureOptions { border: 0.12, ..MeasureOptions::default() };
+        let o = MeasureOptions {
+            border: 0.12,
+            ..MeasureOptions::default()
+        };
         let px = scan(w, h);
         let alone = measure(&px, w, h, &o).unwrap();
         fn frame(pixels: &[[f32; 3]], w: usize, h: usize, border: f32) -> Frame<'_> {
-            Frame { pixels, w, h, border }
+            Frame {
+                pixels,
+                w,
+                h,
+                border,
+            }
         }
         let frame = |pixels| frame(pixels, w, h, o.border);
         assert_eq!(measure_pooled(&[frame(&px)], &o).unwrap(), alone);
@@ -223,23 +304,71 @@ mod tests {
         let pooled = measure_pooled(&[frame(&px), frame(&dense)], &o).unwrap();
         for ch in 0..3 {
             let (lo, hi) = (a.white[ch].min(b.white[ch]), a.white[ch].max(b.white[ch]));
-            assert!(pooled.white[ch] >= lo * 0.999 && pooled.white[ch] <= hi * 1.001, "white {ch}: {pooled:?} {a:?} {b:?}");
+            assert!(
+                pooled.white[ch] >= lo * 0.999 && pooled.white[ch] <= hi * 1.001,
+                "white {ch}: {pooled:?} {a:?} {b:?}"
+            );
             let (lo, hi) = (a.black[ch].min(b.black[ch]), a.black[ch].max(b.black[ch]));
-            assert!(pooled.black[ch] >= lo * 0.999 && pooled.black[ch] <= hi * 1.001, "black {ch}: {pooled:?} {a:?} {b:?}");
+            assert!(
+                pooled.black[ch] >= lo * 0.999 && pooled.black[ch] <= hi * 1.001,
+                "black {ch}: {pooled:?} {a:?} {b:?}"
+            );
         }
         // a frame with no pixels fails the roll
-        assert!(measure_pooled(&[frame(&px), Frame { border: 0.1, w: 0, h: 0, pixels: &[] }], &o).is_err());
+        assert!(
+            measure_pooled(
+                &[
+                    frame(&px),
+                    Frame {
+                        border: 0.1,
+                        w: 0,
+                        h: 0,
+                        pixels: &[]
+                    }
+                ],
+                &o
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn bad_input_is_an_error_not_a_panic() {
         assert!(measure(&[], 0, 0, &MeasureOptions::default()).is_err());
-        assert!(measure(&[[0.5; 3]; 4], 10, 10, &MeasureOptions::default()).is_err(), "short buffer");
-        assert!(measure(&[[0.5; 3]; 100], 10, 10, &MeasureOptions::default()).is_err(), "flat image");
+        assert!(
+            measure(&[[0.5; 3]; 4], 10, 10, &MeasureOptions::default()).is_err(),
+            "short buffer"
+        );
+        assert!(
+            measure(&[[0.5; 3]; 100], 10, 10, &MeasureOptions::default()).is_err(),
+            "flat image"
+        );
         let px = scan(40, 30);
-        assert!(measure(&px, 40, 30, &MeasureOptions { border: f32::NAN, ..MeasureOptions::default() }).is_ok());
+        assert!(
+            measure(
+                &px,
+                40,
+                30,
+                &MeasureOptions {
+                    border: f32::NAN,
+                    ..MeasureOptions::default()
+                }
+            )
+            .is_ok()
+        );
         // One sample has no range: an error too.
-        assert!(measure(&px, 40, 30, &MeasureOptions { max_samples: 0, ..MeasureOptions::default() }).is_err());
+        assert!(
+            measure(
+                &px,
+                40,
+                30,
+                &MeasureOptions {
+                    max_samples: 0,
+                    ..MeasureOptions::default()
+                }
+            )
+            .is_err()
+        );
         let nan = vec![[f32::NAN, f32::INFINITY, -1.0]; 100];
         assert!(measure(&nan, 10, 10, &MeasureOptions::default()).is_err());
     }

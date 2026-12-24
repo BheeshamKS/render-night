@@ -1,0 +1,49 @@
+{
+  "default_sink": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+  "monitor_id": "53",
+  "after_inspect_device": null,
+  "queue_wait_done": true,
+  "after_queue": {
+    "queue_status": "Idle",
+    "jobs": [
+      {
+        "blend_path": "/mnt/SSD_Storage/Coding/Render-Night/target/e2e/hardware-2026-12-22/fixtures/cycles-gui.blend",
+        "end": 3,
+        "id": "job_1_1",
+        "name": "cycles-gui.blend",
+        "start": 1,
+        "status": "Done"
+      }
+    ]
+  },
+  "queue_record_error": "",
+  "queue_sound": {
+    "channels": 1,
+    "rate": 48000,
+    "width": 2,
+    "frames": 468992,
+    "seconds": 9.771,
+    "peak": 23363,
+    "rms": 1834.5,
+    "max_50ms_peak": 23363
+  },
+  "test_sound_button_rect": {
+    "id": "btn-test-sound",
+    "found": true,
+    "x": 1130.0,
+    "y": 570.0,
+    "w": 113.0,
+    "h": 20.0
+  },
+  "test_sound_record_error": "",
+  "test_sound_button": {
+    "channels": 1,
+    "rate": 48000,
+    "width": 2,
+    "frames": 117760,
+    "seconds": 2.453,
+    "peak": 23363,
+    "rms": 3660.9,
+    "max_50ms_peak": 23363
+  }
+}

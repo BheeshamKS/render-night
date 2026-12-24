@@ -96,10 +96,23 @@ pub fn render(
         ..*request
     };
     crate::check_brush_budget(src, info, settings, &request)?;
-    Ok(crate::render_impl(crate::Src::Shared(src), info, settings, &request, cache, Some(input)))
+    Ok(crate::render_impl(
+        crate::Src::Shared(src),
+        info,
+        settings,
+        &request,
+        cache,
+        Some(input),
+    ))
 }
 
-pub(crate) fn finish(p: &crate::Prepared, plan: &crate::Plan<'_>, info: &SourceInfo, request: &RenderRequest, input: CurveInput) -> Rendered {
+pub(crate) fn finish(
+    p: &crate::Prepared,
+    plan: &crate::Plan<'_>,
+    info: &SourceInfo,
+    request: &RenderRequest,
+    input: CurveInput,
+) -> Rendered {
     let settings = &*plan.settings;
     let (w, h) = (p.img.width, p.img.height);
     let mut fp = FinishParams::new(FinishParamsInput {
@@ -119,29 +132,70 @@ pub(crate) fn finish(p: &crate::Prepared, plan: &crate::Plan<'_>, info: &SourceI
         fp.for_display(display, request.proof);
     }
     // only the predecessors, wherever the process applies its curves (encoded output, or V18's curve stage)
-    let predecessors = DevelopSettings { curve: input.predecessors(&settings.curve), ..settings.clone() };
-    fp.curves = if settings.process.process() < Process::V18 { crate::finish::curve_luts(&predecessors.curve) } else { None };
+    let predecessors = DevelopSettings {
+        curve: input.predecessors(&settings.curve),
+        ..settings.clone()
+    };
+    fp.curves = if settings.process.process() < Process::V18 {
+        crate::finish::curve_luts(&predecessors.curve)
+    } else {
+        None
+    };
     fp.curve_stage = crate::finish::curve_stage_for(&predecessors, fp.proraw.is_some());
     // V18's curves read sRGB-encoded linear ProPhoto after the tone map: sample there, not after the colour tools
     fp.sample_at_curve_stage = settings.process.process() >= Process::V18;
     fp.refine_sat = 1.0;
     // the samples, and the 8-bit pixels as `finish` dithers them at the same place in the output
-    let samples = crate::finish::finish_with(p, &fp, false, crate::finish::Stop::Curve, |x, y, e| {
-        let d = crate::finish::bayer_dither_offset(x, y);
-        (e, [crate::finish::enc(e[0], d), crate::finish::enc(e[1], d), crate::finish::enc(e[2], d), 255])
-    });
+    let samples =
+        crate::finish::finish_with(p, &fp, false, crate::finish::Stop::Curve, |x, y, e| {
+            let d = crate::finish::bayer_dither_offset(x, y);
+            (
+                e,
+                [
+                    crate::finish::enc(e[0], d),
+                    crate::finish::enc(e[1], d),
+                    crate::finish::enc(e[2], d),
+                    255,
+                ],
+            )
+        });
     let (samples, data): (Vec<[f32; 3]>, Vec<[u8; 4]>) = samples.into_iter().unzip();
-    let weights = if fp.sample_at_curve_stage { crate::light_v3::PRO_Y } else { fp.out_luma };
+    let weights = if fp.sample_at_curve_stage {
+        crate::light_v3::PRO_Y
+    } else {
+        fp.out_luma
+    };
     let histogram = of_encoded(&samples, weights);
-    let image = Rgba8 { width: w, height: h, data };
-    Rendered { image, histogram, deep: None }
+    let image = Rgba8 {
+        width: w,
+        height: h,
+        data,
+    };
+    Rendered {
+        image,
+        histogram,
+        deep: None,
+    }
 }
 
 fn of_encoded(samples: &[[f32; 3]], weights: [f32; 3]) -> Histogram {
-    let mut h = Histogram { r: vec![0; 256], g: vec![0; 256], b: vec![0; 256], luma: vec![0; 256], total: 0, hdr: None, hdr_union: None };
+    let mut h = Histogram {
+        r: vec![0; 256],
+        g: vec![0; 256],
+        b: vec![0; 256],
+        luma: vec![0; 256],
+        total: 0,
+        hdr: None,
+        hdr_union: None,
+    };
     for &[r, g, b] in samples.iter().take(EDGE * EDGE) {
         let y = r * weights[0] + g * weights[1] + b * weights[2];
-        for (bins, value) in [(&mut h.r, r), (&mut h.g, g), (&mut h.b, b), (&mut h.luma, y)] {
+        for (bins, value) in [
+            (&mut h.r, r),
+            (&mut h.g, g),
+            (&mut h.b, b),
+            (&mut h.luma, y),
+        ] {
             if value.is_finite()
                 && (0.0..=1.0).contains(&value)
                 && let Some(count) = bins.get_mut((value * 255.0 + 0.5) as usize)

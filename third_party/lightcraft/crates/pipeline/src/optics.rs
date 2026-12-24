@@ -18,7 +18,9 @@
 use std::sync::Mutex;
 
 use lightcraft_color::perceptual::{oklab_from_2020, oklab_to_2020};
-use lightcraft_develop::{DevelopSettings, EmbeddedLens, EmbeddedVignette, EmbeddedWarp, EmbeddedWarpStage};
+use lightcraft_develop::{
+    DevelopSettings, EmbeddedLens, EmbeddedVignette, EmbeddedWarp, EmbeddedWarpStage,
+};
 use lightcraft_geom::{Affine, Homography, Interval, Orientation, Point, Real};
 use lightcraft_raster::{Plane, Rgb32f};
 
@@ -80,7 +82,11 @@ impl Warp {
         wp.k1 = -DISTORTION_K * o.distortion / 100.0;
         wp.vig_stops = VIGNETTE_STOPS * o.vignetting / 100.0;
         wp.vig_power = 1.0 + 6.0 * (o.vignetting_midpoint / 100.0).clamp(0.0, 1.0);
-        wp.ca = [CA_SCALE * o.ca_red / 100.0, 0.0, CA_SCALE * o.ca_blue / 100.0];
+        wp.ca = [
+            CA_SCALE * o.ca_red / 100.0,
+            0.0,
+            CA_SCALE * o.ca_blue / 100.0,
+        ];
         if o.lens_profile
             && let Some(l) = lens
         {
@@ -104,7 +110,10 @@ impl Warp {
         self.persp != Homography::IDENTITY
             || self.k1 != 0.0
             || self.ca.iter().any(|c| *c != 0.0)
-            || (self.lens_dist != 0.0 && self.lens.is_some_and(|l| l.warp.is_some() || l.has_stages()))
+            || (self.lens_dist != 0.0
+                && self
+                    .lens
+                    .is_some_and(|l| l.warp.is_some() || l.has_stages()))
     }
 
     /// Whether the embedded lens warp is a `WarpRectilinear2` chain, whose degree-14 polynomials are ill-conditioned
@@ -117,13 +126,23 @@ impl Warp {
     pub fn per_channel(&self) -> bool {
         self.ca[0] != self.ca[1]
             || self.ca[1] != self.ca[2]
-            || (self.lens_dist != 0.0 && self.lens.and_then(|l| l.warp).is_some_and(|w| w.planes[0] != w.planes[1] || w.planes[1] != w.planes[2]))
             || (self.lens_dist != 0.0
-                && self.lens.is_some_and(|l| l.stages.iter().flatten().any(|s| s.planes[0] != s.planes[1] || s.planes[1] != s.planes[2])))
+                && self
+                    .lens
+                    .and_then(|l| l.warp)
+                    .is_some_and(|w| w.planes[0] != w.planes[1] || w.planes[1] != w.planes[2]))
+            || (self.lens_dist != 0.0
+                && self.lens.is_some_and(|l| {
+                    l.stages
+                        .iter()
+                        .flatten()
+                        .any(|s| s.planes[0] != s.planes[1] || s.planes[1] != s.planes[2])
+                }))
     }
 
     pub fn has_gain(&self) -> bool {
-        self.vig_stops != 0.0 || (self.lens_vig != 0.0 && self.lens.is_some_and(|l| l.vignette.is_some()))
+        self.vig_stops != 0.0
+            || (self.lens_vig != 0.0 && self.lens.is_some_and(|l| l.vignette.is_some()))
     }
 
     pub fn is_identity(&self) -> bool {
@@ -152,7 +171,9 @@ impl Warp {
             return p;
         }
         let (c, l) = (self.centre(), self.half_long());
-        let q = self.persp.apply(Point::new((p.x - c.x) / l, (p.y - c.y) / l));
+        let q = self
+            .persp
+            .apply(Point::new((p.x - c.x) / l, (p.y - c.y) / l));
         Point::new(c.x + q.x * l, c.y + q.y * l)
     }
 
@@ -177,7 +198,10 @@ impl Warp {
             && let Some(wp) = self.lens.and_then(|l| l.warp)
         {
             let (sx, sy) = embedded_warp_real(&wp, qx, qy, ch, self.w, self.h);
-            (qx, qy) = (qx + (sx - qx) * self.lens_dist, qy + (sy - qy) * self.lens_dist);
+            (qx, qy) = (
+                qx + (sx - qx) * self.lens_dist,
+                qy + (sy - qy) * self.lens_dist,
+            );
         }
         if self.lens_dist != 0.0
             && let Some(l) = self.lens.filter(|l| l.has_stages())
@@ -187,7 +211,10 @@ impl Warp {
             for st in l.stages.iter().rev().flatten() {
                 (sx, sy) = embedded_stage_real(st, sx, sy, ch, self.w, self.h);
             }
-            (qx, qy) = (qx + (sx - qx) * self.lens_dist, qy + (sy - qy) * self.lens_dist);
+            (qx, qy) = (
+                qx + (sx - qx) * self.lens_dist,
+                qy + (sy - qy) * self.lens_dist,
+            );
         }
         let k = self.ca[ch];
         if k != 0.0 {
@@ -294,7 +321,14 @@ impl Warp {
     /// and overflow make the bounds undecided (NaN), and NaN fails every test below. So when the bounds lie
     /// within [`edges`](Self::edges) every pixel's position does, and when they lie beyond one edge every
     /// pixel's position does: the same `f64` comparisons [`inside`](Self::inside) makes, no margin needed.
-    pub fn block_coverage(&self, o2t: &Affine, x0: usize, x1: usize, y0: usize, y1: usize) -> Option<bool> {
+    pub fn block_coverage(
+        &self,
+        o2t: &Affine,
+        x0: usize,
+        x1: usize,
+        y0: usize,
+        y1: usize,
+    ) -> Option<bool> {
         if x1 <= x0 || y1 <= y0 {
             return None;
         }
@@ -341,7 +375,14 @@ pub fn embedded_stage(st: &EmbeddedWarpStage, p: Point, ch: usize, w: f64, h: f6
 /// [`embedded_stage`] for any [`Real`]: DNG specification 1.6.0.0, "WarpRectilinear2" — the radial term is
 /// `f(clamp(r, min_valid_radius, max_valid_radius))` with `f(r) = Σ krₚ rᵖ` (p = 0..14), used as `d·f` or, with
 /// `reciprocalRadial`, `d/f`; the tangential terms are those of `WarpRectilinear` (with the unclamped `r`).
-fn embedded_stage_real<T: Real>(st: &EmbeddedWarpStage, x: T, y: T, ch: usize, w: f64, h: f64) -> (T, T) {
+fn embedded_stage_real<T: Real>(
+    st: &EmbeddedWarpStage,
+    x: T,
+    y: T,
+    ch: usize,
+    w: f64,
+    h: f64,
+) -> (T, T) {
     let (cx, cy) = (st.center.x * w, st.center.y * h);
     let m = (st.radius * w.max(h)).max(1e-9);
     let k = &st.planes[ch.min(2)];
@@ -353,7 +394,11 @@ fn embedded_stage_real<T: Real>(st: &EmbeddedWarpStage, x: T, y: T, ch: usize, w
     for &c in k[..13].iter().rev() {
         f = f * r + c;
     }
-    let (rx, ry) = if st.reciprocal { (dx / f, dy / f) } else { (dx * f, dy * f) };
+    let (rx, ry) = if st.reciprocal {
+        (dx / f, dy / f)
+    } else {
+        (dx * f, dy * f)
+    };
     let sx = rx + dx * (k[15] * 2.0) * dy + (r2 + dx * 2.0 * dx) * k[16];
     let sy = ry + dx * (k[16] * 2.0) * dy + (r2 + dy * 2.0 * dy) * k[15];
     (sx * m + cx, sy * m + cy)
@@ -386,9 +431,17 @@ pub fn reorient_lens(lens: &EmbeddedLens, o: Orientation, w: f64, h: f64) -> Emb
             let e = o.map(c.x + kt1, c.y + kt0, w, h);
             [a, b, cc, d, e.1 - c2.1, e.0 - c2.0]
         });
-        EmbeddedWarp { planes, center: map_pt(wp.center), radius: wp.radius * long_ratio }
+        EmbeddedWarp {
+            planes,
+            center: map_pt(wp.center),
+            radius: wp.radius * long_ratio,
+        }
     });
-    let vignette = lens.vignette.map(|v| EmbeddedVignette { center: map_pt(v.center), radius: v.radius * long_ratio, ..v });
+    let vignette = lens.vignette.map(|v| EmbeddedVignette {
+        center: map_pt(v.center),
+        radius: v.radius * long_ratio,
+        ..v
+    });
     let stages = lens.stages.map(|st| {
         st.map(|st| {
             let c = Point::new(st.center.x * w, st.center.y * h);
@@ -399,10 +452,20 @@ pub fn reorient_lens(lens: &EmbeddedLens, o: Orientation, w: f64, h: f64) -> Emb
                 (k[15], k[16]) = (e.1 - c2.1, e.0 - c2.0);
                 k
             });
-            EmbeddedWarpStage { planes, center: map_pt(st.center), radius: st.radius * long_ratio, reciprocal: st.reciprocal }
+            EmbeddedWarpStage {
+                planes,
+                center: map_pt(st.center),
+                radius: st.radius * long_ratio,
+                reciprocal: st.reciprocal,
+            }
         })
     });
-    EmbeddedLens { warp, vignette, stages, source: lens.source }
+    EmbeddedLens {
+        warp,
+        vignette,
+        stages,
+        source: lens.source,
+    }
 }
 
 // ------------------------------------------------------------------------------------------ lateral CA
@@ -435,7 +498,9 @@ pub(crate) fn fingerprint(img: &Rgb32f) -> u64 {
     let n = img.data.len();
     for i in 0..512usize {
         // (an empty image has no pixels to sample: its dimensions are the fingerprint)
-        let Some(p) = img.data.get((i.wrapping_mul(2_654_435_761) ^ i) % n.max(1)) else { break };
+        let Some(p) = img.data.get((i.wrapping_mul(2_654_435_761) ^ i) % n.max(1)) else {
+            break;
+        };
         for c in *p {
             h ^= c.to_bits() as u64;
             h = h.wrapping_mul(0x0100_0000_01b3);
@@ -456,7 +521,11 @@ pub(crate) fn lateral_ca_bound(w: usize, h: usize, smallest_edge: usize) -> f64 
     }
     // The displacement is measured in pixels at the selected source level.
     // Its diagonal is at least its long edge, even after aspect rounding.
-    let diagonal = if smallest_edge < w.max(h) { smallest_edge.max(CA_MIN_EDGE) as f64 } else { (w as f64).hypot(h as f64) };
+    let diagonal = if smallest_edge < w.max(h) {
+        smallest_edge.max(CA_MIN_EDGE) as f64
+    } else {
+        (w as f64).hypot(h as f64)
+    };
     f64::from(CA_MAX_SHIFT) / (CA_MIN_RADIUS * diagonal / 2.0)
 }
 
@@ -535,17 +604,28 @@ fn estimate_lateral_ca_uncached(img: &Rgb32f) -> [f64; 2] {
         let rr = vx.hypot(vy);
         let (ux, uy) = (vx / rr, vy / rr);
         let (px, py) = (x as f64, y as f64);
-        let mut gp: Vec<f32> = (-HALF..=HALF).map(|t| sample(g, px + ux * t as f64, py + uy * t as f64)).collect();
+        let mut gp: Vec<f32> = (-HALF..=HALF)
+            .map(|t| sample(g, px + ux * t as f64, py + uy * t as f64))
+            .collect();
         if !znorm(&mut gp) {
             continue;
         }
         for (k, ch) in [0usize, 2].into_iter().enumerate() {
             let reach = HALF + CA_MAX_SHIFT;
-            let fine: Vec<f32> =
-                (-reach * SUB..=reach * SUB).map(|i| sample(&planes[ch], px + ux * i as f64 / SUB as f64, py + uy * i as f64 / SUB as f64)).collect();
+            let fine: Vec<f32> = (-reach * SUB..=reach * SUB)
+                .map(|i| {
+                    sample(
+                        &planes[ch],
+                        px + ux * i as f64 / SUB as f64,
+                        py + uy * i as f64 / SUB as f64,
+                    )
+                })
+                .collect();
             let mut best = (f32::MAX, 0i32);
             for d in -CA_MAX_SHIFT * SUB..=CA_MAX_SHIFT * SUB {
-                let mut prof: Vec<f32> = (-HALF..=HALF).map(|t| fine[((t + reach) * SUB + d) as usize]).collect();
+                let mut prof: Vec<f32> = (-HALF..=HALF)
+                    .map(|t| fine[((t + reach) * SUB + d) as usize])
+                    .collect();
                 if !znorm(&mut prof) {
                     continue;
                 }
@@ -566,7 +646,9 @@ fn estimate_lateral_ca_uncached(img: &Rgb32f) -> [f64; 2] {
             return 0.0;
         }
         let solve = |o: &[&(f64, f64, f64)]| {
-            let (num, den) = o.iter().fold((0.0, 0.0), |(n, d), (r, dd, wt)| (n + wt * dd * r, d + wt * r * r));
+            let (num, den) = o.iter().fold((0.0, 0.0), |(n, d), (r, dd, wt)| {
+                (n + wt * dd * r, d + wt * r * r)
+            });
             if den > 0.0 { num / den } else { 0.0 }
         };
         let all: Vec<&(f64, f64, f64)> = o.iter().collect();
@@ -575,7 +657,10 @@ fn estimate_lateral_ca_uncached(img: &Rgb32f) -> [f64; 2] {
             let mut res: Vec<f64> = o.iter().map(|(r, d, _)| (d - a * r).abs()).collect();
             res.sort_by(f64::total_cmp);
             let mad = res[res.len() / 2].max(0.05);
-            let keep: Vec<&(f64, f64, f64)> = o.iter().filter(|(r, d, _)| (d - a * r).abs() <= 2.5 * mad).collect();
+            let keep: Vec<&(f64, f64, f64)> = o
+                .iter()
+                .filter(|(r, d, _)| (d - a * r).abs() <= 2.5 * mad)
+                .collect();
             if keep.len() < 8 {
                 break;
             }
@@ -628,16 +713,25 @@ pub struct DefringeParams {
 /// does nothing.
 pub fn defringe_params(s: &DevelopSettings, scale: f64) -> Option<DefringeParams> {
     let o = &s.optics;
-    if !s.section_enabled("optics") || (o.defringe_purple_amount <= 0.0 && o.defringe_green_amount <= 0.0) {
+    if !s.section_enabled("optics")
+        || (o.defringe_purple_amount <= 0.0 && o.defringe_green_amount <= 0.0)
+    {
         return None;
     }
     // as far as the sliders go (0–20): an amount from a damaged catalog or sidecar made the
     // radius overflow
-    let max_amt = o.defringe_purple_amount.max(o.defringe_green_amount).min(20.0);
+    let max_amt = o
+        .defringe_purple_amount
+        .max(o.defringe_green_amount)
+        .min(20.0);
     // fringe width in source px grows with the amount (1..7 px), in output px at least one
     let radius = ((1.0 + max_amt * 0.3) * scale).round().max(1.0);
     // (an absurd scale must not ask for a filter wider than any image; the stages clamp it to theirs)
-    let radius = if radius.is_finite() { radius.min(1e6) as usize } else { 1 };
+    let radius = if radius.is_finite() {
+        radius.min(1e6) as usize
+    } else {
+        1
+    };
     let range = |lo: f64, hi: f64, span: (f32, f32)| {
         let a = span.0 + (span.1 - span.0) * (lo / 100.0) as f32;
         let b = span.0 + (span.1 - span.0) * (hi / 100.0) as f32;
@@ -645,7 +739,11 @@ pub fn defringe_params(s: &DevelopSettings, scale: f64) -> Option<DefringeParams
     };
     Some(DefringeParams {
         radius,
-        purple: range(o.defringe_purple_hue_lo, o.defringe_purple_hue_hi, PURPLE_HUES),
+        purple: range(
+            o.defringe_purple_hue_lo,
+            o.defringe_purple_hue_hi,
+            PURPLE_HUES,
+        ),
         green: range(o.defringe_green_hue_lo, o.defringe_green_hue_hi, GREEN_HUES),
         purple_strength: (o.defringe_purple_amount / 8.0).min(1.0) as f32,
         green_strength: (o.defringe_green_amount / 8.0).min(1.0) as f32,
@@ -656,7 +754,14 @@ pub fn defringe_params(s: &DevelopSettings, scale: f64) -> Option<DefringeParams
 /// pixels per reference pixel (output long edge / [`DEFRINGE_REF_LONG`]) so the fringe width is the same
 /// fraction of the image at any size.
 pub fn defringe(img: &mut Rgb32f, s: &DevelopSettings, scale: f64) {
-    let Some(DefringeParams { radius, purple: pr, green: gr, purple_strength: ps, green_strength: gs }) = defringe_params(s, scale) else {
+    let Some(DefringeParams {
+        radius,
+        purple: pr,
+        green: gr,
+        purple_strength: ps,
+        green_strength: gs,
+    }) = defringe_params(s, scale)
+    else {
         return;
     };
     let (w, h) = (img.width, img.height);
@@ -680,7 +785,9 @@ pub fn defringe(img: &mut Rgb32f, s: &DevelopSettings, scale: f64) {
                 continue;
             }
             let hue = b.atan2(a).to_degrees().rem_euclid(360.0);
-            let k = (ps * hue_weight(hue, pr.0, pr.1)).max(gs * hue_weight(hue, gr.0, gr.1)) * edge * chroma_w;
+            let k = (ps * hue_weight(hue, pr.0, pr.1)).max(gs * hue_weight(hue, gr.0, gr.1))
+                * edge
+                * chroma_w;
             if k <= 0.0 {
                 continue;
             }
@@ -696,7 +803,9 @@ pub fn defringe(img: &mut Rgb32f, s: &DevelopSettings, scale: f64) {
 fn min_filter(p: &Plane, r: usize, max: bool) -> Plane {
     let (w, h) = (p.width, p.height);
     let mut tmp = Plane::new(w, h);
-    for_rows(&mut tmp.data, w, |y, row| extreme_1d(&p.data[y * w..(y + 1) * w], r, max, row));
+    for_rows(&mut tmp.data, w, |y, row| {
+        extreme_1d(&p.data[y * w..(y + 1) * w], r, max, row)
+    });
     // the vertical pass runs along the rows of the transposed plane
     let t = tmp.transpose();
     drop(tmp);
@@ -715,17 +824,29 @@ fn extreme_1d(src: &[f32], r: usize, max: bool, out: &mut [f32]) {
     }
     // past the line's length a wider window takes in nothing more
     let r = r.min(n);
-    let id = if max { f32::NEG_INFINITY } else { f32::INFINITY };
+    let id = if max {
+        f32::NEG_INFINITY
+    } else {
+        f32::INFINITY
+    };
     let pick = |a: f32, b: f32| if max { a.max(b) } else { a.min(b) };
     let (k, m) = (2 * r + 1, n + 2 * r);
     let pad = |i: usize| if i < r || i >= r + n { id } else { src[i - r] };
     let mut g = vec![id; m];
     let mut hh = vec![id; m];
     for i in 0..m {
-        g[i] = if i % k == 0 { pad(i) } else { pick(g[i - 1], pad(i)) };
+        g[i] = if i % k == 0 {
+            pad(i)
+        } else {
+            pick(g[i - 1], pad(i))
+        };
     }
     for i in (0..m).rev() {
-        hh[i] = if i % k == k - 1 || i == m - 1 { pad(i) } else { pick(hh[i + 1], pad(i)) };
+        hh[i] = if i % k == k - 1 || i == m - 1 {
+            pad(i)
+        } else {
+            pick(hh[i + 1], pad(i))
+        };
     }
     for (x, o) in out.iter_mut().enumerate().take(n) {
         *o = pick(hh[x], g[x + k - 1]);

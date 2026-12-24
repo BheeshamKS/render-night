@@ -34,26 +34,60 @@ const MODULES: &[Module] = &[
     Module {
         src: include_str!("wgsl/blur.wgsl"),
         bindings: &[("src", false, "f32"), ("dst", true, "f32")],
-        entries: &["box_h", "box_v", "minmax", "median_h", "median_v", "transpose"],
+        entries: &[
+            "box_h",
+            "box_v",
+            "minmax",
+            "median_h",
+            "median_v",
+            "transpose",
+        ],
     },
     Module {
         src: include_str!("wgsl/lens_blur.wgsl"),
-        bindings: &[("src", true, "f32"), ("coc", false, "f32"), ("cells", true, "vec4<f32>"), ("blurred", true, "f32")],
-        entries: &["lens_gather", "lens_gather_group", "lens_disc", "lens_compose"],
+        bindings: &[
+            ("src", true, "f32"),
+            ("coc", false, "f32"),
+            ("cells", true, "vec4<f32>"),
+            ("blurred", true, "f32"),
+        ],
+        entries: &[
+            "lens_gather",
+            "lens_gather_group",
+            "lens_disc",
+            "lens_compose",
+        ],
     },
     Module {
         src: include_str!("wgsl/gauss.wgsl"),
-        bindings: &[("src", false, "f32"), ("taps", false, "f32"), ("dst", true, "f32")],
+        bindings: &[
+            ("src", false, "f32"),
+            ("taps", false, "f32"),
+            ("dst", true, "f32"),
+        ],
         entries: &["gauss_h", "gauss_v"],
     },
     Module {
-        src: concat!(include_str!("wgsl/grid.wgsl"), include_str!("wgsl/resize.wgsl")),
-        bindings: &[("src", false, "f32"), ("table", false, "u32"), ("dst", true, "f32"), ("completed", true, "atomic<u32>")],
+        src: concat!(
+            include_str!("wgsl/grid.wgsl"),
+            include_str!("wgsl/resize.wgsl")
+        ),
+        bindings: &[
+            ("src", false, "f32"),
+            ("table", false, "u32"),
+            ("dst", true, "f32"),
+            ("completed", true, "atomic<u32>"),
+        ],
         entries: &["resize_h", "resize_v"],
     },
     Module {
         src: include_str!("wgsl/map.wgsl"),
-        bindings: &[("a", false, "f32"), ("b", false, "f32"), ("c", false, "f32"), ("dst", true, "f32")],
+        bindings: &[
+            ("a", false, "f32"),
+            ("b", false, "f32"),
+            ("c", false, "f32"),
+            ("dst", true, "f32"),
+        ],
         entries: &[
             "log_lum_k",
             "log_lum_pos_k",
@@ -77,7 +111,11 @@ const MODULES: &[Module] = &[
     },
     Module {
         src: include_str!("wgsl/nrcj.wgsl"),
-        bindings: &[("a", false, "f32"), ("b", false, "f32"), ("dst", true, "f32")],
+        bindings: &[
+            ("a", false, "f32"),
+            ("b", false, "f32"),
+            ("dst", true, "f32"),
+        ],
         entries: &[
             "nrcj_yuv",
             "nrcj_uv",
@@ -105,20 +143,42 @@ const MODULES: &[Module] = &[
         ],
         entries: &["spot_prep", "spot_apply", "spot_score"],
     },
-    Module { src: include_str!("wgsl/hist.wgsl"), bindings: &[("px", false, "u32"), ("bins", true, "atomic<u32>")], entries: &["histogram"] },
+    Module {
+        src: include_str!("wgsl/hist.wgsl"),
+        bindings: &[("px", false, "u32"), ("bins", true, "atomic<u32>")],
+        entries: &["histogram"],
+    },
     Module {
         src: include_str!("wgsl/mask.wgsl"),
-        bindings: &[("img", false, "f32"), ("log_l", false, "f32"), ("aux", false, "f32"), ("c", true, "f32"), ("alpha", true, "f32")],
+        bindings: &[
+            ("img", false, "f32"),
+            ("log_l", false, "f32"),
+            ("aux", false, "f32"),
+            ("c", true, "f32"),
+            ("alpha", true, "f32"),
+        ],
         entries: &["shape", "shape_pressure", "combine", "finalize"],
     },
     Module {
         src: include_str!("wgsl/present.wgsl"),
-        bindings: &[("px", false, "u32"), ("dst", true, "u32"), ("count", true, "atomic<u32>")],
+        bindings: &[
+            ("px", false, "u32"),
+            ("dst", true, "u32"),
+            ("count", true, "atomic<u32>"),
+        ],
         entries: &["unwritten", "pad_rows"],
     },
     Module {
-        src: concat!(include_str!("wgsl/grid.wgsl"), include_str!("wgsl/geom.wgsl")),
-        bindings: &[("src", false, "f32"), ("dst", true, "f32"), ("coverage", false, "u32"), ("completed", true, "atomic<u32>")],
+        src: concat!(
+            include_str!("wgsl/grid.wgsl"),
+            include_str!("wgsl/geom.wgsl")
+        ),
+        bindings: &[
+            ("src", false, "f32"),
+            ("dst", true, "f32"),
+            ("coverage", false, "u32"),
+            ("completed", true, "atomic<u32>"),
+        ],
         entries: &["orient", "sample_affine", "sample_warp", "wb_k"],
     },
 ];
@@ -139,13 +199,19 @@ struct Prepared {
 
 /// Validation and internal error scopes. They belong to the thread that pushed them.
 fn push_scopes(device: &wgpu::Device) -> [wgpu::ErrorScopeGuard; 2] {
-    [device.push_error_scope(wgpu::ErrorFilter::Validation), device.push_error_scope(wgpu::ErrorFilter::Internal)]
+    [
+        device.push_error_scope(wgpu::ErrorFilter::Validation),
+        device.push_error_scope(wgpu::ErrorFilter::Internal),
+    ]
 }
 
 /// The error the scopes caught, if any (popped innermost first).
 fn pop_scopes(scopes: [wgpu::ErrorScopeGuard; 2]) -> Option<String> {
     let [validation, internal] = scopes;
-    let (internal, validation) = (pollster::block_on(internal.pop()), pollster::block_on(validation.pop()));
+    let (internal, validation) = (
+        pollster::block_on(internal.pop()),
+        pollster::block_on(validation.pop()),
+    );
     internal.or(validation).map(|e| e.to_string())
 }
 
@@ -164,29 +230,58 @@ fn build_kernels(device: &wgpu::Device) -> Result<HashMap<&'static str, Kernel>,
         .iter()
         .map(|m| {
             let src = module_source(m, &consts);
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(src.into()) });
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: None,
+                source: wgpu::ShaderSource::Wgsl(src.into()),
+            });
             let mut entries = vec![storage_entry(0, true)];
-            entries.extend(m.bindings.iter().enumerate().map(|(i, (_, w, _))| storage_entry(i as u32 + 1, !w)));
-            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &entries });
+            entries.extend(
+                m.bindings
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (_, w, _))| storage_entry(i as u32 + 1, !w)),
+            );
+            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: None,
+                entries: &entries,
+            });
             let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
                 bind_group_layouts: &[Some(&layout)],
                 immediate_size: 0,
             });
-            Prepared { module, layout, pipeline_layout, nbuf: m.bindings.len() }
+            Prepared {
+                module,
+                layout,
+                pipeline_layout,
+                nbuf: m.bindings.len(),
+            }
         })
         .collect();
     if let Some(e) = pop_scopes(scopes) {
         return Err(e);
     }
-    let jobs: Vec<(&Prepared, &'static str)> = MODULES.iter().zip(&prepared).flat_map(|(m, p)| m.entries.iter().map(move |e| (p, *e))).collect();
+    let jobs: Vec<(&Prepared, &'static str)> = MODULES
+        .iter()
+        .zip(&prepared)
+        .flat_map(|(m, p)| m.entries.iter().map(move |e| (p, *e)))
+        .collect();
     let next = AtomicUsize::new(0);
     let built = std::sync::Mutex::new(HashMap::with_capacity(jobs.len()));
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(jobs.len()).saturating_sub(1);
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(jobs.len())
+        .saturating_sub(1);
     let errors: Vec<String> = std::thread::scope(|s| {
         let work = || build_jobs(device, &jobs, &next, &built);
-        let threads: Vec<_> =
-            (0..workers).filter_map(|_| std::thread::Builder::new().name("lc-gpu-kernels".into()).spawn_scoped(s, work).ok()).collect();
+        let threads: Vec<_> = (0..workers)
+            .filter_map(|_| {
+                std::thread::Builder::new()
+                    .name("lc-gpu-kernels".into())
+                    .spawn_scoped(s, work)
+                    .ok()
+            })
+            .collect();
         let mut errors: Vec<String> = work().into_iter().collect();
         for t in threads {
             match t.join() {
@@ -199,7 +294,9 @@ fn build_kernels(device: &wgpu::Device) -> Result<HashMap<&'static str, Kernel>,
     if let Some(e) = errors.into_iter().next() {
         return Err(e);
     }
-    Ok(built.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner))
+    Ok(built
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner))
 }
 
 /// One worker of [`build_kernels`]: build kernels until none is left; the first error its scopes caught.
@@ -220,11 +317,21 @@ fn build_jobs(
             // read before the barrier, so wgpu's default zeroing is not needed. On DX12 it is
             // written out as one assignment per element, which made FXC take about 87 s over
             // these kernels at every start of a release build.
-            compilation_options: wgpu::PipelineCompilationOptions { zero_initialize_workgroup_memory: false, ..Default::default() },
+            compilation_options: wgpu::PipelineCompilationOptions {
+                zero_initialize_workgroup_memory: false,
+                ..Default::default()
+            },
             cache: None,
         });
-        let kernel = Kernel { pipeline, layout: p.layout.clone(), nbuf: p.nbuf };
-        built.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(entry, kernel);
+        let kernel = Kernel {
+            pipeline,
+            layout: p.layout.clone(),
+            nbuf: p.nbuf,
+        };
+        built
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(entry, kernel);
     }
     pop_scopes(scopes)
 }
@@ -296,7 +403,9 @@ impl Drop for Retired {
 
 /// This thread's retired buffers (empty during thread teardown).
 fn take_retired() -> Vec<Tracked> {
-    let retired = RETIRED.try_with(|r| std::mem::take(&mut *r.0.borrow_mut())).unwrap_or_default();
+    let retired = RETIRED
+        .try_with(|r| std::mem::take(&mut *r.0.borrow_mut()))
+        .unwrap_or_default();
     RETIRED_BYTES.fetch_sub(retired.iter().map(|b| b.0.size()).sum(), Ordering::Relaxed);
     retired
 }
@@ -355,7 +464,8 @@ impl Drop for Tracked {
 /// can't take) fails the same way again, so it stops the renderer as before; a device that is really
 /// gone is reported by the device-lost callback.
 pub(crate) fn stops_renderer(window: bool, error: &str) -> bool {
-    const GPU_WAIT_TIMEOUT: &str = "Failed to wait for GPU to come idle before reconfiguring the Surface";
+    const GPU_WAIT_TIMEOUT: &str =
+        "Failed to wait for GPU to come idle before reconfiguring the Surface";
     !(window && error.contains("Surface::configure") && error.contains(GPU_WAIT_TIMEOUT))
 }
 
@@ -409,7 +519,11 @@ pub struct GpuMemory {
 }
 
 pub(crate) fn memory() -> GpuMemory {
-    GpuMemory { allocated: ALLOCATED.load(Ordering::Relaxed), pooled: POOLED.load(Ordering::Relaxed), retired: RETIRED_BYTES.load(Ordering::Relaxed) }
+    GpuMemory {
+        allocated: ALLOCATED.load(Ordering::Relaxed),
+        pooled: POOLED.load(Ordering::Relaxed),
+        retired: RETIRED_BYTES.load(Ordering::Relaxed),
+    }
 }
 
 pub struct Gpu {
@@ -426,7 +540,12 @@ pub struct Gpu {
     /// of a drag) copies them on the GPU instead of uploading their 12 MB again ([`Gpu::grain_tables`]).
     /// Shared with each render that recorded a copy from them until it submits: replacing them
     /// while another thread's copy is unsubmitted must not hand the buffer back to the pool.
-    grain: std::sync::Mutex<Option<(std::sync::Arc<lightcraft_pipeline::crystal::CrystalTile>, std::sync::Arc<Buf>)>>,
+    grain: std::sync::Mutex<
+        Option<(
+            std::sync::Arc<lightcraft_pipeline::crystal::CrystalTile>,
+            std::sync::Arc<Buf>,
+        )>,
+    >,
     /// The device is the window's (eframe's): renders can hand it textures to draw directly.
     pub window: bool,
 }
@@ -446,7 +565,10 @@ fn constants() -> String {
         ("PRO_FROM_2020", to_pro),
         ("PRO_TO_2020", from_pro),
     ] {
-        let rows: Vec<String> = m.iter().map(|r| format!("vec3<f32>({:?}, {:?}, {:?})", r[0], r[1], r[2])).collect();
+        let rows: Vec<String> = m
+            .iter()
+            .map(|r| format!("vec3<f32>({:?}, {:?}, {:?})", r[0], r[1], r[2]))
+            .collect();
         s += &format!("const {name} = array<vec3<f32>, 3>({});\n", rows.join(", "));
     }
     {
@@ -466,25 +588,59 @@ fn constants() -> String {
     );
     s += &format!("const TONE_MIN_GAIN: f32 = {:?};\n", 2f32.powf(LUT_MIN_EV));
     use lightcraft_pipeline::proraw::{LR_KNOT_STEP, LR_KNOT0, LR_KNOTS};
-    s += &format!("const LR_K0: f32 = {LR_KNOT0:?};\nconst LR_KSTEP: f32 = {LR_KNOT_STEP:?};\nconst LR_KN: u32 = {LR_KNOTS}u;\n");
+    s += &format!(
+        "const LR_K0: f32 = {LR_KNOT0:?};\nconst LR_KSTEP: f32 = {LR_KNOT_STEP:?};\nconst LR_KN: u32 = {LR_KNOTS}u;\n"
+    );
     let b = lightcraft_pipeline::geometry::BLANK;
-    s += &format!("const BLANK_R: f32 = {:?};\nconst BLANK_G: f32 = {:?};\nconst BLANK_B: f32 = {:?};\n", b[0], b[1], b[2]);
+    s += &format!(
+        "const BLANK_R: f32 = {:?};\nconst BLANK_G: f32 = {:?};\nconst BLANK_B: f32 = {:?};\n",
+        b[0], b[1], b[2]
+    );
     s += &format!(
         "const SRGB_N: u32 = {SRGB_LUT_N}u;\nconst CURVE_N: u32 = {}u;\nconst MASK_TERMS: u32 = {MASK_TERMS}u;\nconst MASK_SUMS: u32 = {MASK_SUMS}u;\n",
         crate::params::CURVE_N
     );
-    s += &format!("const POINT_WORDS: u32 = {}u;\n", lightcraft_pipeline::colorops::POINT_WORDS);
+    s += &format!(
+        "const POINT_WORDS: u32 = {}u;\n",
+        lightcraft_pipeline::colorops::POINT_WORDS
+    );
     let y = lightcraft_pipeline::light_v3::PRO_Y;
-    s += &format!("const PRO_Y = vec3<f32>({:?}, {:?}, {:?});\nconst LIGHT_N: u32 = {}u;\n", y[0], y[1], y[2], lightcraft_pipeline::light_v3::LUT_N);
-    s += &format!("const EYE_WORDS: u32 = {}u;\n", lightcraft_pipeline::redeye::EYE_WORDS);
+    s += &format!(
+        "const PRO_Y = vec3<f32>({:?}, {:?}, {:?});\nconst LIGHT_N: u32 = {}u;\n",
+        y[0],
+        y[1],
+        y[2],
+        lightcraft_pipeline::light_v3::LUT_N
+    );
+    s += &format!(
+        "const EYE_WORDS: u32 = {}u;\n",
+        lightcraft_pipeline::redeye::EYE_WORDS
+    );
     use lightcraft_pipeline::masks::{AUTO_TOL_CHROMA, AUTO_TOL_EV};
-    s += &format!("const AUTO_TOL_EV: f32 = {AUTO_TOL_EV:?};\nconst AUTO_TOL_CHROMA: f32 = {AUTO_TOL_CHROMA:?};\n");
-    s += &format!("const SHADOW_TINT_K: f32 = {:?};\n", lightcraft_pipeline::colorops::SHADOW_TINT);
-    s += &format!("const GAMUT_WARN: f32 = {:?};\n", lightcraft_pipeline::finish::GAMUT_WARN);
-    s += &format!("const NCAND: u32 = {}u;\n", lightcraft_pipeline::spots::candidates(1.0).len());
+    s += &format!(
+        "const AUTO_TOL_EV: f32 = {AUTO_TOL_EV:?};\nconst AUTO_TOL_CHROMA: f32 = {AUTO_TOL_CHROMA:?};\n"
+    );
+    s += &format!(
+        "const SHADOW_TINT_K: f32 = {:?};\n",
+        lightcraft_pipeline::colorops::SHADOW_TINT
+    );
+    s += &format!(
+        "const GAMUT_WARN: f32 = {:?};\n",
+        lightcraft_pipeline::finish::GAMUT_WARN
+    );
+    s += &format!(
+        "const NCAND: u32 = {}u;\n",
+        lightcraft_pipeline::spots::candidates(1.0).len()
+    );
     use lightcraft_pipeline::output::{PROOF_DEST_WARNING, PROOF_DISPLAY_WARNING};
-    for (name, c) in [("PROOF_DEST", PROOF_DEST_WARNING), ("PROOF_DISP", PROOF_DISPLAY_WARNING)] {
-        s += &format!("const {name}_R: f32 = {:?};\nconst {name}_G: f32 = {:?};\nconst {name}_B: f32 = {:?};\n", c[0], c[1], c[2]);
+    for (name, c) in [
+        ("PROOF_DEST", PROOF_DEST_WARNING),
+        ("PROOF_DISP", PROOF_DISPLAY_WARNING),
+    ] {
+        s += &format!(
+            "const {name}_R: f32 = {:?};\nconst {name}_G: f32 = {:?};\nconst {name}_B: f32 = {:?};\n",
+            c[0], c[1], c[2]
+        );
     }
     for (i, h) in GRAIN_HASH.iter().enumerate() {
         s += &format!("const GRAIN_H{i}: u32 = {h}u;\n");
@@ -494,7 +650,10 @@ fn constants() -> String {
         "const CRYSTAL_T0: u32 = {}u;\nconst CRYSTAL_T1: u32 = {}u;\nconst CRYSTAL_TPL: f32 = {:?};\n",
         TORI[0], TORI[1], TILE_PER_LONG as f32
     );
-    s += &format!("const DEEP_WRITTEN: u32 = {}u;\n", crate::params::DEEP_WRITTEN);
+    s += &format!(
+        "const DEEP_WRITTEN: u32 = {}u;\n",
+        crate::params::DEEP_WRITTEN
+    );
     for (name, idx) in crate::params::finish_fields() {
         s += &format!("const F_{name}: u32 = {idx}u;\n");
     }
@@ -506,7 +665,10 @@ fn module_source(m: &Module, consts: &str) -> String {
     s += "@group(0) @binding(0) var<storage, read> P: array<u32>;\n";
     for (i, (name, write, ty)) in m.bindings.iter().enumerate() {
         let access = if *write { "read_write" } else { "read" };
-        s += &format!("@group(0) @binding({}) var<storage, {access}> {name}: array<{ty}>;\n", i + 1);
+        s += &format!(
+            "@group(0) @binding({}) var<storage, {access}> {name}: array<{ty}>;\n",
+            i + 1
+        );
     }
     s += include_str!("wgsl/common.wgsl");
     s += m.src;
@@ -523,16 +685,28 @@ impl Gpu {
         let adapter = crate::backend::pick_adapter(&instance, backends)?;
         let info = adapter.get_info();
         if refuse_adapter(info.device_type, software_allowed()) {
-            log::info!("gpu: only a software adapter ({}), using the CPU pipeline", info.name);
-            return Err(format!("software adapter ({}) skipped: the CPU pipeline is faster", info.name));
+            log::info!(
+                "gpu: only a software adapter ({}), using the CPU pipeline",
+                info.name
+            );
+            return Err(format!(
+                "software adapter ({}) skipped: the CPU pipeline is faster",
+                info.name
+            ));
         }
         if info.device_type == wgpu::DeviceType::Cpu {
-            log::info!("gpu: LIGHTCRAFT_GPU_ALLOW_SOFTWARE: using the software adapter {}", info.name);
+            log::info!(
+                "gpu: LIGHTCRAFT_GPU_ALLOW_SOFTWARE: using the software adapter {}",
+                info.name
+            );
         }
         let mut limits = adapter.limits();
         if limits.max_storage_buffers_per_shader_stage < 10 {
             log::info!("gpu: {} has too few storage buffers per stage", info.name);
-            return Err(format!("{} has too few storage buffers per shader stage ({} < 10)", info.name, limits.max_storage_buffers_per_shader_stage));
+            return Err(format!(
+                "{} has too few storage buffers per shader stage ({} < 10)",
+                info.name, limits.max_storage_buffers_per_shader_stage
+            ));
         }
         limits = capped(limits, limits_override());
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
@@ -546,21 +720,39 @@ impl Gpu {
 
     /// The renderer on the window's device ([`crate::adopt_window_device`]), within its limits
     /// lowered by `LIGHTCRAFT_GPU_LIMITS` as a device of its own would be.
-    pub fn adopt(device: wgpu::Device, queue: wgpu::Queue, info: wgpu::AdapterInfo) -> Result<Gpu, String> {
+    pub fn adopt(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        info: wgpu::AdapterInfo,
+    ) -> Result<Gpu, String> {
         Gpu::adopt_capped(device, queue, info, limits_override())
     }
 
     /// [`Gpu::adopt`] with the limits override given (`LIGHTCRAFT_GPU_LIMITS`, parsed).
-    fn adopt_capped(device: wgpu::Device, queue: wgpu::Queue, info: wgpu::AdapterInfo, cap: Option<(u64, u64)>) -> Result<Gpu, String> {
+    fn adopt_capped(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        info: wgpu::AdapterInfo,
+        cap: Option<(u64, u64)>,
+    ) -> Result<Gpu, String> {
         let limits = capped(device.limits(), cap);
         Gpu::with_device(device, queue, info, limits, true)
     }
 
     /// The renderer on an existing device: the window's (`window`, see [`crate::adopt_window_device`])
     /// or one [`Gpu::new`] created with `limits`. Builds the kernels (~0.4–2 s: not on the UI thread).
-    pub fn with_device(device: wgpu::Device, queue: wgpu::Queue, info: wgpu::AdapterInfo, limits: wgpu::Limits, window: bool) -> Result<Gpu, String> {
+    pub fn with_device(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        info: wgpu::AdapterInfo,
+        limits: wgpu::Limits,
+        window: bool,
+    ) -> Result<Gpu, String> {
         if limits.max_storage_buffers_per_shader_stage < 10 {
-            return Err(format!("{} has too few storage buffers per shader stage ({} < 10)", info.name, limits.max_storage_buffers_per_shader_stage));
+            return Err(format!(
+                "{} has too few storage buffers per shader stage ({} < 10)",
+                info.name, limits.max_storage_buffers_per_shader_stage
+            ));
         }
         let started = std::time::Instant::now();
         let kernels = match build_kernels(&device) {
@@ -598,7 +790,9 @@ impl Gpu {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
-        let max_buffer = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
+        let max_buffer = limits
+            .max_storage_buffer_binding_size
+            .min(limits.max_buffer_size);
         log::info!(
             "gpu: {} ({:?}), {} kernels in {build_ms} ms, buffers ≤ {} MiB{}",
             info.name,
@@ -607,7 +801,17 @@ impl Gpu {
             max_buffer >> 20,
             if window { ", the window's device" } else { "" }
         );
-        Ok(Gpu { device, queue, info, kernels, dummy, free: Default::default(), max_buffer, window, grain: Default::default() })
+        Ok(Gpu {
+            device,
+            queue,
+            info,
+            kernels,
+            dummy,
+            free: Default::default(),
+            max_buffer,
+            window,
+            grain: Default::default(),
+        })
     }
 
     /// A buffer of `len` 32-bit values with undefined contents (a recycled one when possible).
@@ -618,18 +822,32 @@ impl Gpu {
         let size = (len.max(1) * 4) as u64;
         if size > self.limit() {
             self.over_limit(size);
-            return Buf { buf: Some(Tracked::new(self.placeholder())), len };
+            return Buf {
+                buf: Some(Tracked::new(self.placeholder())),
+                len,
+            };
         }
-        let buf =
-            self.take_pooled(size, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST).unwrap_or_else(|| {
+        let buf = self
+            .take_pooled(
+                size,
+                wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_SRC
+                    | wgpu::BufferUsages::COPY_DST,
+            )
+            .unwrap_or_else(|| {
                 Tracked::new(self.device.create_buffer(&wgpu::BufferDescriptor {
                     label: None,
                     size,
-                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+                    usage: wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::COPY_SRC
+                        | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 }))
             });
-        Buf { buf: Some(buf), len }
+        Buf {
+            buf: Some(buf),
+            len,
+        }
     }
 
     /// Take the smallest pooled buffer of exactly `usage` that holds `size` with at most 25 % to
@@ -640,7 +858,9 @@ impl Gpu {
         let i = f
             .iter()
             .enumerate()
-            .filter(|(_, b)| b.0.usage() == usage && b.0.size() >= size && b.0.size() <= size + size / 4)
+            .filter(|(_, b)| {
+                b.0.usage() == usage && b.0.size() >= size && b.0.size() <= size + size / 4
+            })
             .min_by_key(|(_, b)| b.0.size())
             .map(|(i, _)| i)?;
         let b = f.swap_remove(i);
@@ -652,8 +872,15 @@ impl Gpu {
     /// Nothing is submitted once this render has failed (the render is discarded and recomputed
     /// on the CPU, and the failure contract says no further GPU work runs after a fatal failure):
     /// the result is then `None`, otherwise the submission's index.
-    pub fn submit(&self, cmds: impl IntoIterator<Item = wgpu::CommandBuffer>) -> Option<wgpu::SubmissionIndex> {
-        let index = if failed() { None } else { Some(self.queue.submit(cmds)) };
+    pub fn submit(
+        &self,
+        cmds: impl IntoIterator<Item = wgpu::CommandBuffer>,
+    ) -> Option<wgpu::SubmissionIndex> {
+        let index = if failed() {
+            None
+        } else {
+            Some(self.queue.submit(cmds))
+        };
         let retired = take_retired();
         self.pool(retired);
         index
@@ -711,18 +938,33 @@ impl Gpu {
         // render is redone on the CPU): staging the bytes would still queue a copy for the next
         // submission, so the caller gets the placeholder with the requested length instead.
         if failed() {
-            return Buf { buf: Some(Tracked::new(self.placeholder())), len };
+            return Buf {
+                buf: Some(Tracked::new(self.placeholder())),
+                len,
+            };
         }
         if bytes.is_empty() {
             return self.buffer(1);
         }
         if bytes.len() as u64 > self.limit() {
             self.over_limit(bytes.len() as u64);
-            return Buf { buf: Some(Tracked::new(self.placeholder())), len };
+            return Buf {
+                buf: Some(Tracked::new(self.placeholder())),
+                len,
+            };
         }
-        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST;
-        if let Some(size) = wgpu::BufferSize::new(bytes.len() as u64).filter(|s| s.get() % wgpu::COPY_BUFFER_ALIGNMENT == 0) {
-            let buf = self.device.create_buffer(&wgpu::BufferDescriptor { label: None, size: size.get(), usage, mapped_at_creation: false });
+        let usage = wgpu::BufferUsages::STORAGE
+            | wgpu::BufferUsages::COPY_SRC
+            | wgpu::BufferUsages::COPY_DST;
+        if let Some(size) = wgpu::BufferSize::new(bytes.len() as u64)
+            .filter(|s| s.get() % wgpu::COPY_BUFFER_ALIGNMENT == 0)
+        {
+            let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: size.get(),
+                usage,
+                mapped_at_creation: false,
+            });
             // On Vulkan, gpu-allocator serves host-visible allocations of up to 64 MiB from its 64 MiB
             // host memory block. On at least one driver (NVIDIA Quadro M5000M) that block is mapped
             // uncached: the CPU copy into it runs at ~15 MB/s, so a 24 MiB photo takes ~1.7 s to
@@ -743,14 +985,24 @@ impl Gpu {
                         view.copy_from_slice(bytes);
                         drop(view);
                         staging.unmap();
-                        let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+                        let mut enc =
+                            self.device
+                                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                                    label: None,
+                                });
                         enc.copy_buffer_to_buffer(&staging, 0, &buf, 0, size.get());
                         self.queue.submit(Some(enc.finish()));
-                        return Buf { buf: Some(Tracked::new(buf)), len };
+                        return Buf {
+                            buf: Some(Tracked::new(buf)),
+                            len,
+                        };
                     }
                     Err(_) => {
                         fail(FailKind::OutOfMemory, "out of device memory: the upload's staging buffer couldn't be allocated".into());
-                        return Buf { buf: Some(Tracked::new(buf)), len };
+                        return Buf {
+                            buf: Some(Tracked::new(buf)),
+                            len,
+                        };
                     }
                 }
             }
@@ -763,11 +1015,15 @@ impl Gpu {
                     let (whole, mut tail) = view.slice(..).into_chunks::<PART>();
                     let (src, src_tail) = bytes.as_chunks::<PART>();
                     let mut parts: Vec<_> = whole.into_iter().zip(src).map(Some).collect();
-                    lightcraft_raster::par_rows(&mut parts, copy_chunks_per_task(bytes.len()), |_, part| {
-                        for (d, s) in part.iter_mut().filter_map(Option::take) {
-                            wgpu::WriteOnly::<[u8]>::from(d).copy_from_slice(s);
-                        }
-                    });
+                    lightcraft_raster::par_rows(
+                        &mut parts,
+                        copy_chunks_per_task(bytes.len()),
+                        |_, part| {
+                            for (d, s) in part.iter_mut().filter_map(Option::take) {
+                                wgpu::WriteOnly::<[u8]>::from(d).copy_from_slice(s);
+                            }
+                        },
+                    );
                     tail.copy_from_slice(src_tail);
                 }
                 // (dropping the view schedules the copy)
@@ -775,14 +1031,24 @@ impl Gpu {
             } else {
                 // recorded now, not only when the error scope pops: the zeroed buffer must not be
                 // shared before then (`render::shared_source`)
-                fail(FailKind::OutOfMemory, "out of device memory: the upload's staging buffer couldn't be allocated".into());
+                fail(
+                    FailKind::OutOfMemory,
+                    "out of device memory: the upload's staging buffer couldn't be allocated"
+                        .into(),
+                );
             }
             // no view: the buffer couldn't be allocated (out of device memory). The error scope has recorded why and
             // the render fails over to the CPU; allocating it again would only fail again (issue #1764)
-            return Buf { buf: Some(Tracked::new(buf)), len };
+            return Buf {
+                buf: Some(Tracked::new(buf)),
+                len,
+            };
         }
         let buf = self.init_buffer(bytes, usage);
-        Buf { buf: Some(Tracked::new(buf)), len }
+        Buf {
+            buf: Some(Tracked::new(buf)),
+            len,
+        }
     }
 
     /// A buffer holding `contents` (zero-padded to the copy alignment), written through the queue. Not
@@ -810,7 +1076,11 @@ impl Gpu {
     fn over_limit(&self, size: u64) {
         fail(
             FailKind::Limit,
-            format!("a {} MiB buffer exceeds the device's {} MiB storage-buffer limit", size.div_ceil(1 << 20), self.limit() >> 20),
+            format!(
+                "a {} MiB buffer exceeds the device's {} MiB storage-buffer limit",
+                size.div_ceil(1 << 20),
+                self.limit() >> 20
+            ),
         );
     }
 
@@ -832,7 +1102,10 @@ impl Gpu {
             return None;
         }
         let mut resident = self.grain.lock().unwrap_or_else(|e| e.into_inner());
-        if !resident.as_ref().is_some_and(|(t, b)| std::sync::Arc::ptr_eq(t, tile) && b.raw().size() >= bytes) {
+        if !resident
+            .as_ref()
+            .is_some_and(|(t, b)| std::sync::Arc::ptr_eq(t, tile) && b.raw().size() >= bytes)
+        {
             // the old tables go back to the pool first (once no unsubmitted copy holds them): one
             // pattern's tables are resident at a time
             *resident = None;
@@ -842,7 +1115,8 @@ impl Gpu {
             }
             let mut off = 0u64;
             for sat in &tile.sats {
-                self.queue.write_buffer(buf.raw(), off, bytemuck::cast_slice(sat));
+                self.queue
+                    .write_buffer(buf.raw(), off, bytemuck::cast_slice(sat));
                 off += (sat.len() as u64) * 4;
             }
             *resident = Some((tile.clone(), std::sync::Arc::new(buf)));
@@ -857,7 +1131,9 @@ impl Gpu {
         self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("placeholder"),
             size: 16,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         })
     }
@@ -870,15 +1146,28 @@ impl Gpu {
     /// Largest buffer a render may use (bytes): the device limit, or a lower one set for the
     /// render on this thread ([`LimitOverride`]).
     pub fn limit(&self) -> u64 {
-        LIMIT.try_with(|l| l.get()).ok().flatten().map_or(self.max_buffer, |l| l.min(self.max_buffer))
+        LIMIT
+            .try_with(|l| l.get())
+            .ok()
+            .flatten()
+            .map_or(self.max_buffer, |l| l.min(self.max_buffer))
     }
 
     pub fn encoder(&self) -> wgpu::CommandEncoder {
-        self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None })
+        self.device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None })
     }
 
     /// Record kernel `name` with parameters `p` over buffers `bufs` (None = unused binding).
-    pub fn run(&self, enc: &mut wgpu::CommandEncoder, name: &str, p: &[u32], bufs: &[Option<&Buf>], groups: [u32; 3], completed: Option<&Buf>) {
+    pub fn run(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        name: &str,
+        p: &[u32],
+        bufs: &[Option<&Buf>],
+        groups: [u32; 3],
+        completed: Option<&Buf>,
+    ) {
         if failed() {
             return; // the render is redone on the CPU: don't spend the GPU on it
         }
@@ -890,10 +1179,16 @@ impl Gpu {
         if bufs.len() != k.nbuf {
             // a caller/kernel mismatch would bind the wrong buffers: fail this render over to the
             // CPU instead of crashing
-            fail(FailKind::Fatal, format!("{name}: binding count {} != {}", bufs.len(), k.nbuf));
+            fail(
+                FailKind::Fatal,
+                format!("{name}: binding count {} != {}", bufs.len(), k.nbuf),
+            );
             return;
         }
-        let params = self.init_buffer(bytemuck::cast_slice(if p.is_empty() { &[0u32] } else { p }), wgpu::BufferUsages::STORAGE);
+        let params = self.init_buffer(
+            bytemuck::cast_slice(if p.is_empty() { &[0u32] } else { p }),
+            wgpu::BufferUsages::STORAGE,
+        );
         // Finish checks the count on the device. No mid-render CPU readback or extra
         // storage binding (finish already uses all ten on some adapters).
         if let Some(count) = completed
@@ -901,13 +1196,26 @@ impl Gpu {
         {
             enc.copy_buffer_to_buffer(count.raw(), 0, &params, i as u64 * 4, 4);
         }
-        let mut entries = vec![wgpu::BindGroupEntry { binding: 0, resource: params.as_entire_binding() }];
+        let mut entries = vec![wgpu::BindGroupEntry {
+            binding: 0,
+            resource: params.as_entire_binding(),
+        }];
         for (i, b) in bufs.iter().enumerate() {
             let buf = b.map(|b| b.raw()).unwrap_or(&self.dummy);
-            entries.push(wgpu::BindGroupEntry { binding: i as u32 + 1, resource: buf.as_entire_binding() });
+            entries.push(wgpu::BindGroupEntry {
+                binding: i as u32 + 1,
+                resource: buf.as_entire_binding(),
+            });
         }
-        let bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &k.layout, entries: &entries });
-        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some(name), timestamp_writes: None });
+        let bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &k.layout,
+            entries: &entries,
+        });
+        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some(name),
+            timestamp_writes: None,
+        });
         pass.set_pipeline(&k.pipeline);
         pass.set_bind_group(0, &bg, &[]);
         pass.dispatch_workgroups(groups[0], groups[1], groups[2]);
@@ -919,7 +1227,12 @@ impl Gpu {
     /// the render ([`FailKind::Fatal`]) and returns zeros, which the caller discards; after an
     /// earlier failure in the same render nothing more is submitted. `T` is always a 32-bit type
     /// at the call sites (the copy and the readback tail are defined in 32-bit words).
-    pub fn finish_and_read<T: bytemuck::Pod>(&self, mut enc: wgpu::CommandEncoder, src: &Buf, len: usize) -> Vec<T> {
+    pub fn finish_and_read<T: bytemuck::Pod>(
+        &self,
+        mut enc: wgpu::CommandEncoder,
+        src: &Buf,
+        len: usize,
+    ) -> Vec<T> {
         let zeros = || vec![<T as bytemuck::Zeroable>::zeroed(); len];
         if failed() {
             return zeros();
@@ -933,7 +1246,10 @@ impl Gpu {
         }
         if len > src.len {
             // a caller bug would read past the buffer: fail this render over to the CPU
-            fail(FailKind::Fatal, format!("readback of {len} values from a buffer of {}", src.len));
+            fail(
+                FailKind::Fatal,
+                format!("readback of {len} values from a buffer of {}", src.len),
+            );
             return zeros();
         }
         let size = (len * 4) as u64;
@@ -965,7 +1281,10 @@ impl Gpu {
         // the map callback never run: checking both keeps this from blocking forever (or handing
         // back an unwritten buffer as the image). The wait is for this submission only: the queue
         // is ordered, so it also covers earlier ones, but not later ones from other threads.
-        if let Err(e) = self.poll(wgpu::PollType::Wait { submission_index: Some(index), timeout: Some(READBACK_TIMEOUT) }) {
+        if let Err(e) = self.poll(wgpu::PollType::Wait {
+            submission_index: Some(index),
+            timeout: Some(READBACK_TIMEOUT),
+        }) {
             return failed(e);
         }
         // another thread's poll may be the one that runs the callback: allow it a moment
@@ -983,13 +1302,18 @@ impl Gpu {
         // on the calling thread
         let src: &[u8] = &data;
         // (`len` counts 32-bit words: as many `T` as they fill)
-        let mut out = vec![<T as bytemuck::Zeroable>::zeroed(); src.len() / std::mem::size_of::<T>().max(1)];
+        let mut out =
+            vec![<T as bytemuck::Zeroable>::zeroed(); src.len() / std::mem::size_of::<T>().max(1)];
         let part_size = PART * copy_chunks_per_task(src.len());
-        lightcraft_raster::par_rows(bytemuck::cast_slice_mut::<T, u8>(&mut out), part_size, |k, part| {
-            if let Some(s) = src.get(k * part_size..k * part_size + part.len()) {
-                part.copy_from_slice(s);
-            }
-        });
+        lightcraft_raster::par_rows(
+            bytemuck::cast_slice_mut::<T, u8>(&mut out),
+            part_size,
+            |k, part| {
+                if let Some(s) = src.get(k * part_size..k * part_size + part.len()) {
+                    part.copy_from_slice(s);
+                }
+            },
+        );
         drop(data);
         staging.0.unmap();
         // only a buffer that mapped and read cleanly goes back: after any failure above its map
@@ -1035,7 +1359,12 @@ fn refuse_adapter(device_type: wgpu::DeviceType, allow_software: bool) -> bool {
 /// GPU (Mesa lavapipe on Linux, WARP on Windows), so the CPU ↔ GPU equivalence tests run there
 /// instead of skipping; the app never sets it (software rendering is slower than the CPU pipeline).
 fn software_allowed() -> bool {
-    std::env::var("LIGHTCRAFT_GPU_ALLOW_SOFTWARE").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+    std::env::var("LIGHTCRAFT_GPU_ALLOW_SOFTWARE").is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    })
 }
 
 /// `LIGHTCRAFT_GPU_LIMITS`: lower the device limits, e.g. to reproduce a smaller adapter.
@@ -1050,12 +1379,19 @@ const SHADER_BUFFER_CAP: u64 = (1 << 32) - wgpu::COPY_BUFFER_ALIGNMENT;
 
 /// `limits` lowered to [`SHADER_BUFFER_CAP`] (4 GiB, on every backend; a bigger buffer renders on the CPU) and to `cap` ([`limits_override`]: storage binding bytes, buffer bytes).
 fn capped(mut limits: wgpu::Limits, cap: Option<(u64, u64)>) -> wgpu::Limits {
-    limits.max_storage_buffer_binding_size = limits.max_storage_buffer_binding_size.min(SHADER_BUFFER_CAP);
+    limits.max_storage_buffer_binding_size = limits
+        .max_storage_buffer_binding_size
+        .min(SHADER_BUFFER_CAP);
     limits.max_buffer_size = limits.max_buffer_size.min(SHADER_BUFFER_CAP);
     if let Some((binding, buffer)) = cap {
-        limits.max_storage_buffer_binding_size = limits.max_storage_buffer_binding_size.min(binding);
+        limits.max_storage_buffer_binding_size =
+            limits.max_storage_buffer_binding_size.min(binding);
         limits.max_buffer_size = limits.max_buffer_size.min(buffer);
-        log::info!("gpu: LIGHTCRAFT_GPU_LIMITS: storage bindings ≤ {} MiB, buffers ≤ {} MiB", binding >> 20, buffer >> 20);
+        log::info!(
+            "gpu: LIGHTCRAFT_GPU_LIMITS: storage bindings ≤ {} MiB, buffers ≤ {} MiB",
+            binding >> 20,
+            buffer >> 20
+        );
     }
     limits
 }
@@ -1069,7 +1405,9 @@ fn poll_device(device: &wgpu::Device, t: wgpu::PollType) -> Result<wgpu::PollSta
     let polled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         #[cfg(test)]
         if SIMULATED_LOST_POLL.with(std::cell::Cell::get) {
-            panic!("Error in Device::poll: Validation Error\n\nCaused by:\n  Parent device is lost (simulated)");
+            panic!(
+                "Error in Device::poll: Validation Error\n\nCaused by:\n  Parent device is lost (simulated)"
+            );
         }
         device.poll(t)
     }));
@@ -1097,14 +1435,24 @@ pub(crate) fn read_texture(
     if width == 0 || height == 0 {
         return Err("an empty texture".into());
     }
-    let (Ok(w32), Ok(h32)) = (u32::try_from(width), u32::try_from(height)) else { return Err("texture too large".into()) };
-    if w32 > texture.width() || h32 > texture.height() || texture.format() != wgpu::TextureFormat::Rgba8Unorm {
+    let (Ok(w32), Ok(h32)) = (u32::try_from(width), u32::try_from(height)) else {
+        return Err("texture too large".into());
+    };
+    if w32 > texture.width()
+        || h32 > texture.height()
+        || texture.format() != wgpu::TextureFormat::Rgba8Unorm
+    {
         return Err("not an 8-bit view texture of that size".into());
     }
     // texture copies take rows of a multiple of 256 bytes
-    let stride = width.checked_mul(4).ok_or("texture too large")?.next_multiple_of(256);
+    let stride = width
+        .checked_mul(4)
+        .ok_or("texture too large")?
+        .next_multiple_of(256);
     let size = stride.checked_mul(height).ok_or("texture too large")?;
-    let (Ok(stride32), Ok(size64)) = (u32::try_from(stride), u64::try_from(size)) else { return Err("texture too large".into()) };
+    let (Ok(stride32), Ok(size64)) = (u32::try_from(stride), u64::try_from(size)) else {
+        return Err("texture too large".into());
+    };
     let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let staging = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("view readback"),
@@ -1112,14 +1460,29 @@ pub(crate) fn read_texture(
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("view readback") });
+    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("view readback"),
+    });
     enc.copy_texture_to_buffer(
-        wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
         wgpu::TexelCopyBufferInfo {
             buffer: &staging,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(stride32), rows_per_image: Some(h32) },
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(stride32),
+                rows_per_image: Some(h32),
+            },
         },
-        wgpu::Extent3d { width: w32, height: h32, depth_or_array_layers: 1 },
+        wgpu::Extent3d {
+            width: w32,
+            height: h32,
+            depth_or_array_layers: 1,
+        },
     );
     queue.submit([enc.finish()]);
     if let Some(e) = pollster::block_on(scope.pop()) {
@@ -1132,7 +1495,13 @@ pub(crate) fn read_texture(
     });
     // (the render path's wait: queued work ahead of the copy can take that long too)
     let wait = READBACK_TIMEOUT;
-    poll_device(device, wgpu::PollType::Wait { submission_index: None, timeout: Some(wait) })?;
+    poll_device(
+        device,
+        wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: Some(wait),
+        },
+    )?;
     match rx.recv_timeout(wait) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => return Err(format!("{e}")),
@@ -1149,7 +1518,11 @@ pub(crate) fn read_texture(
     if data.len() != width * height {
         return Err("incomplete readback".into());
     }
-    Ok(lightcraft_raster::Rgba8 { width, height, data })
+    Ok(lightcraft_raster::Rgba8 {
+        width,
+        height,
+        data,
+    })
 }
 
 fn parse_limits(v: &str) -> Option<(u64, u64)> {
@@ -1161,7 +1534,12 @@ fn parse_limits(v: &str) -> Option<(u64, u64)> {
             Some((d.max_storage_buffer_binding_size, d.max_buffer_size))
         }
         n => {
-            let mb: u64 = n.trim_end_matches("mib").trim_end_matches("mb").trim().parse().ok()?;
+            let mb: u64 = n
+                .trim_end_matches("mib")
+                .trim_end_matches("mb")
+                .trim()
+                .parse()
+                .ok()?;
             let b = mb.max(1).checked_mul(1 << 20)?;
             Some((b, b.checked_mul(2)?))
         }
@@ -1259,9 +1637,15 @@ impl ErrorScopes {
         let validation = pollster::block_on(validation.pop());
         let oom = pollster::block_on(oom.pop());
         if let Some(e) = oom {
-            return Some(Failure { kind: FailKind::OutOfMemory, reason: format!("out of device memory: {e}") });
+            return Some(Failure {
+                kind: FailKind::OutOfMemory,
+                reason: format!("out of device memory: {e}"),
+            });
         }
-        internal.or(validation).map(|e| Failure { kind: FailKind::Fatal, reason: format!("device error: {e}") })
+        internal.or(validation).map(|e| Failure {
+            kind: FailKind::Fatal,
+            reason: format!("device error: {e}"),
+        })
     }
 }
 
@@ -1269,14 +1653,22 @@ fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only }, has_dynamic_offset: false, min_binding_size: None },
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
         count: None,
     }
 }
 
 /// Workgroups covering a `w × h` grid with `wg`-sized groups.
 pub fn groups2(w: usize, h: usize, wg: [usize; 2]) -> [u32; 3] {
-    [w.div_ceil(wg[0]).max(1) as u32, h.div_ceil(wg[1]).max(1) as u32, 1]
+    [
+        w.div_ceil(wg[0]).max(1) as u32,
+        h.div_ceil(wg[1]).max(1) as u32,
+        1,
+    ]
 }
 
 /// Workgroups for a 1-D kernel of `n` threads (256 per group) on a 2-D grid (see `lin_index`).
@@ -1292,15 +1684,26 @@ mod tests {
     /// the GPU renderer; any other uncaptured error still stops it, and on a device of the renderer's own every one does.
     #[test]
     fn only_the_window_surface_failing_leaves_the_renderer_on_the_gpu() {
-        let surface =
-            "Validation Error\n\nCaused by:\n  In Surface::configure\n    Failed to wait for GPU to come idle before reconfiguring the Surface";
-        assert!(!super::stops_renderer(true, surface), "the window's surface on the window's device");
-        assert!(super::stops_renderer(false, surface), "on a device of the renderer's own every error counts");
+        let surface = "Validation Error\n\nCaused by:\n  In Surface::configure\n    Failed to wait for GPU to come idle before reconfiguring the Surface";
+        assert!(
+            !super::stops_renderer(true, surface),
+            "the window's surface on the window's device"
+        );
+        assert!(
+            super::stops_renderer(false, surface),
+            "on a device of the renderer's own every error counts"
+        );
         let other = "Validation Error\n\nCaused by:\n  In Queue::submit\n    Buffer is destroyed";
-        assert!(super::stops_renderer(true, other), "anything else on the window's device still stops it");
+        assert!(
+            super::stops_renderer(true, other),
+            "anything else on the window's device still stops it"
+        );
         // a configure error that retrying the same configuration can't mend still stops it (review of #4032)
         let format = "Validation Error\n\nCaused by:\n  In Surface::configure\n    Requested format Rgba16Float is not in list of supported formats: [Bgra8Unorm]";
-        assert!(super::stops_renderer(true, format), "an unsupported format is not passed over");
+        assert!(
+            super::stops_renderer(true, format),
+            "an unsupported format is not passed over"
+        );
     }
 
     /// Every kernel module, as it is handed to the device (the generated constants, the bindings, `common.wgsl`, the
@@ -1310,7 +1713,10 @@ mod tests {
         let consts = super::constants();
         for m in super::MODULES {
             let name = m.entries.first().copied().unwrap_or("?");
-            assert_eq!(crate::validate_wgsl(name, &super::module_source(m, &consts)), Ok(()));
+            assert_eq!(
+                crate::validate_wgsl(name, &super::module_source(m, &consts)),
+                Ok(())
+            );
         }
     }
 
@@ -1327,26 +1733,48 @@ mod tests {
                     Statement::Call { function, .. } if *function == hold => *out += 1,
                     Statement::If { accept, reject, .. } => {
                         for side in [accept, reject] {
-                            let calls: Vec<_> =
-                                side.iter().filter_map(|s| if let Statement::Call { function, .. } = s { Some(*function) } else { None }).collect();
+                            let calls: Vec<_> = side
+                                .iter()
+                                .filter_map(|s| {
+                                    if let Statement::Call { function, .. } = s {
+                                        Some(*function)
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect();
                             if calls != [hold] {
                                 unguarded(side, hold, out);
                             }
                         }
                     }
                     Statement::Block(inner) => unguarded(inner, hold, out),
-                    Statement::Loop { body, continuing, .. } => {
+                    Statement::Loop {
+                        body, continuing, ..
+                    } => {
                         unguarded(body, hold, out);
                         unguarded(continuing, hold, out);
                     }
-                    Statement::Switch { cases, .. } => cases.iter().for_each(|c| unguarded(&c.body, hold, out)),
+                    Statement::Switch { cases, .. } => {
+                        cases.iter().for_each(|c| unguarded(&c.body, hold, out))
+                    }
                     _ => {}
                 }
             }
         }
-        let finish = super::MODULES.iter().find(|m| m.src.contains("fn lut_hold(")).unwrap();
-        let module = wgpu::naga::front::wgsl::parse_str(&super::module_source(finish, &super::constants())).unwrap();
-        let hold = module.functions.iter().find(|(_, f)| f.name.as_deref() == Some("lut_hold")).unwrap().0;
+        let finish = super::MODULES
+            .iter()
+            .find(|m| m.src.contains("fn lut_hold("))
+            .unwrap();
+        let module =
+            wgpu::naga::front::wgsl::parse_str(&super::module_source(finish, &super::constants()))
+                .unwrap();
+        let hold = module
+            .functions
+            .iter()
+            .find(|(_, f)| f.name.as_deref() == Some("lut_hold"))
+            .unwrap()
+            .0;
         let mut out = 0;
         for (_, f) in module.functions.iter() {
             unguarded(&f.body, hold, &mut out);
@@ -1355,64 +1783,126 @@ mod tests {
             unguarded(&e.function.body, hold, &mut out);
         }
         assert_eq!(out, 0, "`lut_hold` runs outside a branch of its own");
-        assert!(super::MODULES.iter().all(|m| !m.src.contains("select(e, lut_hold(")));
+        assert!(
+            super::MODULES
+                .iter()
+                .all(|m| !m.src.contains("select(e, lut_hold("))
+        );
     }
 
     /// Whether expression `h` of function `f` (of `module`) is the clipping-HDR condition, read from the parsed
     /// function, not its text (a comment or another function can't stand in for it): `hdr && pu(F_LUT_CLIP) != 0u`,
     /// `hdr` being `peak > 1.0` and `peak` being `pf(F_PEAK)`, each a named `let` of `f`. The parser turns `&&` into a
     /// local variable that only an `if (hdr)` stores to: the flag's test when it holds, `false` when it doesn't.
-    fn is_clipping_hdr(module: &wgpu::naga::Module, f: &wgpu::naga::Function, h: wgpu::naga::Handle<wgpu::naga::Expression>) -> bool {
-        use wgpu::naga::{BinaryOperator as Op, Block, Expression as E, Expression, Handle, Literal, LocalVariable, Statement};
+    fn is_clipping_hdr(
+        module: &wgpu::naga::Module,
+        f: &wgpu::naga::Function,
+        h: wgpu::naga::Handle<wgpu::naga::Expression>,
+    ) -> bool {
+        use wgpu::naga::{
+            BinaryOperator as Op, Block, Expression as E, Expression, Handle, Literal,
+            LocalVariable, Statement,
+        };
         // every store to local `v` in `b`: (the condition of the `if` it is directly in, whether in its accept side,
         // the value), the condition `None` for a store outside any `if`
         type Stores = Vec<(Option<Handle<Expression>>, bool, Handle<Expression>)>;
-        fn stores(f: &wgpu::naga::Function, b: &Block, v: Handle<LocalVariable>, at: (Option<Handle<Expression>>, bool), out: &mut Stores) {
+        fn stores(
+            f: &wgpu::naga::Function,
+            b: &Block,
+            v: Handle<LocalVariable>,
+            at: (Option<Handle<Expression>>, bool),
+            out: &mut Stores,
+        ) {
             for st in b.iter() {
                 match st {
                     Statement::Store { pointer, value } if matches!(f.expressions[*pointer], E::LocalVariable(w) if w == v) => {
                         out.push((at.0, at.1, *value))
                     }
-                    Statement::If { condition, accept, reject } => {
+                    Statement::If {
+                        condition,
+                        accept,
+                        reject,
+                    } => {
                         stores(f, accept, v, (Some(*condition), true), out);
                         stores(f, reject, v, (Some(*condition), false), out);
                     }
                     Statement::Block(inner) => stores(f, inner, v, (None, false), out),
-                    Statement::Loop { body, continuing, .. } => {
+                    Statement::Loop {
+                        body, continuing, ..
+                    } => {
                         stores(f, body, v, (None, false), out);
                         stores(f, continuing, v, (None, false), out);
                     }
-                    Statement::Switch { cases, .. } => cases.iter().for_each(|c| stores(f, &c.body, v, (None, false), out)),
+                    Statement::Switch { cases, .. } => cases
+                        .iter()
+                        .for_each(|c| stores(f, &c.body, v, (None, false), out)),
                     _ => {}
                 }
             }
         }
-        fn call_args(b: &Block, result: Handle<Expression>) -> Option<(Handle<wgpu::naga::Function>, &[Handle<Expression>])> {
+        fn call_args(
+            b: &Block,
+            result: Handle<Expression>,
+        ) -> Option<(Handle<wgpu::naga::Function>, &[Handle<Expression>])> {
             b.iter().find_map(|st| match st {
-                Statement::Call { function, arguments, result: Some(r) } if *r == result => Some((*function, arguments.as_slice())),
-                Statement::If { accept, reject, .. } => call_args(accept, result).or_else(|| call_args(reject, result)),
+                Statement::Call {
+                    function,
+                    arguments,
+                    result: Some(r),
+                } if *r == result => Some((*function, arguments.as_slice())),
+                Statement::If { accept, reject, .. } => {
+                    call_args(accept, result).or_else(|| call_args(reject, result))
+                }
                 Statement::Block(inner) => call_args(inner, result),
-                Statement::Loop { body, continuing, .. } => call_args(body, result).or_else(|| call_args(continuing, result)),
-                Statement::Switch { cases, .. } => cases.iter().find_map(|c| call_args(&c.body, result)),
+                Statement::Loop {
+                    body, continuing, ..
+                } => call_args(body, result).or_else(|| call_args(continuing, result)),
+                Statement::Switch { cases, .. } => {
+                    cases.iter().find_map(|c| call_args(&c.body, result))
+                }
                 _ => None,
             })
         }
-        let named = |h: Handle<Expression>, name: &str| f.named_expressions.get(&h).is_some_and(|n| n == name);
+        let named = |h: Handle<Expression>, name: &str| {
+            f.named_expressions.get(&h).is_some_and(|n| n == name)
+        };
         // `h` is a call of the function named `func` with the module constant named `arg` as its one argument
         let call = |h: Handle<Expression>, func: &str, arg: &str| {
-            let E::CallResult(_) = f.expressions[h] else { return false };
+            let E::CallResult(_) = f.expressions[h] else {
+                return false;
+            };
             call_args(&f.body, h).is_some_and(|(fun, args)| {
                 module.functions[fun].name.as_deref() == Some(func)
                     && matches!(args, [a] if matches!(f.expressions[*a], E::Constant(c) if module.constants[c].name.as_deref() == Some(arg)))
             })
         };
-        let E::Load { pointer } = f.expressions[h] else { return false };
-        let E::LocalVariable(v) = f.expressions[pointer] else { return false };
+        let E::Load { pointer } = f.expressions[h] else {
+            return false;
+        };
+        let E::LocalVariable(v) = f.expressions[pointer] else {
+            return false;
+        };
         let mut all = Vec::new();
         stores(f, &f.body, v, (None, false), &mut all);
-        let [(Some(c0), true, test), (Some(c1), false, other)] = all[..] else { return false };
-        let E::Binary { op: Op::Greater, left: peak, right: one } = f.expressions[c0] else { return false };
-        let E::Binary { op: Op::NotEqual, left: flag, right: zero } = f.expressions[test] else { return false };
+        let [(Some(c0), true, test), (Some(c1), false, other)] = all[..] else {
+            return false;
+        };
+        let E::Binary {
+            op: Op::Greater,
+            left: peak,
+            right: one,
+        } = f.expressions[c0]
+        else {
+            return false;
+        };
+        let E::Binary {
+            op: Op::NotEqual,
+            left: flag,
+            right: zero,
+        } = f.expressions[test]
+        else {
+            return false;
+        };
         c0 == c1
             && named(c0, "hdr")
             && named(peak, "peak")
@@ -1430,7 +1920,13 @@ mod tests {
     /// guards a call, so those count as outside).
     fn holds_outside_clipping_hdr(src: &str) -> (usize, usize) {
         use wgpu::naga::{Block, Expression, Function, Handle, Statement};
-        fn walk(b: &Block, hold: Handle<Function>, clips: Option<Handle<Expression>>, guarded: bool, n: &mut (usize, usize)) {
+        fn walk(
+            b: &Block,
+            hold: Handle<Function>,
+            clips: Option<Handle<Expression>>,
+            guarded: bool,
+            n: &mut (usize, usize),
+        ) {
             for st in b.iter() {
                 match st {
                     Statement::Call { function, .. } if *function == hold => {
@@ -1439,22 +1935,35 @@ mod tests {
                             n.0 += 1;
                         }
                     }
-                    Statement::If { condition, accept, reject } => {
+                    Statement::If {
+                        condition,
+                        accept,
+                        reject,
+                    } => {
                         walk(accept, hold, clips, guarded || Some(*condition) == clips, n);
                         walk(reject, hold, clips, guarded, n);
                     }
                     Statement::Block(inner) => walk(inner, hold, clips, guarded, n),
-                    Statement::Loop { body, continuing, .. } => {
+                    Statement::Loop {
+                        body, continuing, ..
+                    } => {
                         walk(body, hold, clips, guarded, n);
                         walk(continuing, hold, clips, guarded, n);
                     }
-                    Statement::Switch { cases, .. } => cases.iter().for_each(|c| walk(&c.body, hold, clips, guarded, n)),
+                    Statement::Switch { cases, .. } => cases
+                        .iter()
+                        .for_each(|c| walk(&c.body, hold, clips, guarded, n)),
                     _ => {}
                 }
             }
         }
         let module = wgpu::naga::front::wgsl::parse_str(src).unwrap();
-        let hold = module.functions.iter().find(|(_, f)| f.name.as_deref() == Some("lut_hold")).unwrap().0;
+        let hold = module
+            .functions
+            .iter()
+            .find(|(_, f)| f.name.as_deref() == Some("lut_hold"))
+            .unwrap()
+            .0;
         let mut n = (0, 0);
         for (_, f) in module.functions.iter() {
             walk(&f.body, hold, None, false, &mut n);
@@ -1464,7 +1973,9 @@ mod tests {
                 .function
                 .named_expressions
                 .iter()
-                .find(|(h, name)| name.as_str() == "clips" && is_clipping_hdr(&module, &e.function, **h))
+                .find(|(h, name)| {
+                    name.as_str() == "clips" && is_clipping_hdr(&module, &e.function, **h)
+                })
                 .map(|(h, _)| *h);
             walk(&e.function.body, hold, clips, false, &mut n);
         }
@@ -1476,43 +1987,76 @@ mod tests {
     /// extends its space, or an SDR render, must keep. The check itself is shown to catch such a hold.
     #[test]
     fn the_finish_kernel_holds_to_a_tables_space_only_for_a_table_that_clips_in_hdr() {
-        let finish = super::MODULES.iter().find(|m| m.src.contains("fn lut_hold(")).unwrap();
+        let finish = super::MODULES
+            .iter()
+            .find(|m| m.src.contains("fn lut_hold("))
+            .unwrap();
         let src = super::module_source(finish, &super::constants());
         let (outside, calls) = holds_outside_clipping_hdr(&src);
         assert!(calls > 0, "the kernel holds a colour somewhere");
-        assert_eq!(outside, 0, "`lut_hold` runs outside the clipping-HDR condition");
+        assert_eq!(
+            outside, 0,
+            "`lut_hold` runs outside the clipping-HDR condition"
+        );
         let guarded = "if (clips) {\n            held = lut_hold(e);";
         assert!(src.contains(guarded), "the hold the check is shown against");
         for (name, moved) in [
-            ("under the table being on", "if (pu(F_LUT) != 0u) {\n            held = lut_hold(e);"),
-            ("under HDR alone", "if (hdr) {\n            held = lut_hold(e);"),
-            ("for every pixel", "held = lut_hold(e);\n        if (clips) {"),
+            (
+                "under the table being on",
+                "if (pu(F_LUT) != 0u) {\n            held = lut_hold(e);",
+            ),
+            (
+                "under HDR alone",
+                "if (hdr) {\n            held = lut_hold(e);",
+            ),
+            (
+                "for every pixel",
+                "held = lut_hold(e);\n        if (clips) {",
+            ),
         ] {
-            assert!(holds_outside_clipping_hdr(&src.replace(guarded, moved)).0 > 0, "a hold {name} is caught");
+            assert!(
+                holds_outside_clipping_hdr(&src.replace(guarded, moved)).0 > 0,
+                "a hold {name} is caught"
+            );
         }
         // `clips` must be the clipping-HDR condition in the parsed kernel: its definition surviving only in a comment,
         // or with `hdr` or the clip flag swapped out, is caught
         let clips = "let clips = hdr && pu(F_LUT_CLIP) != 0u;";
-        assert!(src.contains(clips), "the definition the check is shown against");
+        assert!(
+            src.contains(clips),
+            "the definition the check is shown against"
+        );
         for (name, changed) in [
-            ("only in a comment", "let clips = pu(F_LUT) != 0u; // let clips = hdr && pu(F_LUT_CLIP) != 0u;"),
+            (
+                "only in a comment",
+                "let clips = pu(F_LUT) != 0u; // let clips = hdr && pu(F_LUT_CLIP) != 0u;",
+            ),
             ("without HDR", "let clips = true && pu(F_LUT_CLIP) != 0u;"),
             ("on another flag", "let clips = hdr && pu(F_LUT) != 0u;"),
             ("on HDR alone", "let clips = hdr && 1u != 0u;"),
         ] {
             let mutated = src.replace(clips, changed);
-            assert!(holds_outside_clipping_hdr(&mutated).0 > 0, "`clips` defined {name} is caught");
+            assert!(
+                holds_outside_clipping_hdr(&mutated).0 > 0,
+                "`clips` defined {name} is caught"
+            );
         }
         let hdr = "let hdr = peak > 1.0;";
         assert!(src.contains(hdr), "the `hdr` the check is shown against");
         let mutated = src.replace(hdr, "let hdr = peak > 0.0; // let hdr = peak > 1.0;");
-        assert!(holds_outside_clipping_hdr(&mutated).0 > 0, "`hdr` true for SDR is caught");
+        assert!(
+            holds_outside_clipping_hdr(&mutated).0 > 0,
+            "`hdr` true for SDR is caught"
+        );
     }
 
     #[test]
     fn limits_override_parses() {
         assert_eq!(super::parse_limits("webgpu"), Some((128 << 20, 256 << 20)));
-        assert_eq!(super::parse_limits(" Downlevel "), Some((128 << 20, 256 << 20)));
+        assert_eq!(
+            super::parse_limits(" Downlevel "),
+            Some((128 << 20, 256 << 20))
+        );
         assert_eq!(super::parse_limits("64"), Some((64 << 20, 128 << 20)));
         assert_eq!(super::parse_limits("512MiB"), Some((512 << 20, 1024 << 20)));
         assert_eq!(super::parse_limits(""), None);
@@ -1526,39 +2070,69 @@ mod tests {
     /// was taken under an 8 MiB cap).
     #[test]
     fn the_limits_override_caps_an_adopted_device() {
-        let big = wgpu::Limits { max_storage_buffer_binding_size: 1 << 30, max_buffer_size: 1 << 31, ..wgpu::Limits::default() };
+        let big = wgpu::Limits {
+            max_storage_buffer_binding_size: 1 << 30,
+            max_buffer_size: 1 << 31,
+            ..wgpu::Limits::default()
+        };
         let c = super::capped(big.clone(), super::parse_limits("8"));
-        assert_eq!((c.max_storage_buffer_binding_size, c.max_buffer_size), (8 << 20, 16 << 20));
+        assert_eq!(
+            (c.max_storage_buffer_binding_size, c.max_buffer_size),
+            (8 << 20, 16 << 20)
+        );
         let c = super::capped(big.clone(), None);
-        assert_eq!((c.max_storage_buffer_binding_size, c.max_buffer_size), (1 << 30, 1 << 31));
+        assert_eq!(
+            (c.max_storage_buffer_binding_size, c.max_buffer_size),
+            (1 << 30, 1 << 31)
+        );
 
-        let _lock = crate::DEVICE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _lock = crate::DEVICE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some((device, queue, info)) = test_device() else {
             lightcraft_testkit::skip!(Gpu, "no GPU adapter");
             return;
         };
-        let full = device.limits().max_storage_buffer_binding_size.min(device.limits().max_buffer_size);
+        let full = device
+            .limits()
+            .max_storage_buffer_binding_size
+            .min(device.limits().max_buffer_size);
         if full <= 12 << 20 {
             lightcraft_testkit::skip!(Gpu, "the adapter's buffers are already ≤ 12 MiB");
             return;
         }
-        let g = super::Gpu::adopt_capped(device, queue, info, super::parse_limits("8")).expect("kernels build");
+        let g = super::Gpu::adopt_capped(device, queue, info, super::parse_limits("8"))
+            .expect("kernels build");
         assert!(g.window);
         assert_eq!(g.limit(), 8 << 20, "the cap applies to the adopted device");
-        assert!(1024 * 1024 * 3 * 4 > g.limit(), "a 12 MiB buffer is over it");
+        assert!(
+            1024 * 1024 * 3 * 4 > g.limit(),
+            "a 12 MiB buffer is over it"
+        );
     }
 
     /// #5086: on Metal a binding's size reaches the shaders as a u32, so no buffer past 4 GiB is allowed.
     #[test]
     fn no_buffer_is_allowed_past_what_the_shaders_can_index() {
-        let huge = wgpu::Limits { max_storage_buffer_binding_size: 16 << 30, max_buffer_size: 16 << 30, ..wgpu::Limits::default() };
+        let huge = wgpu::Limits {
+            max_storage_buffer_binding_size: 16 << 30,
+            max_buffer_size: 16 << 30,
+            ..wgpu::Limits::default()
+        };
         let c = super::capped(huge, None);
         assert!(c.max_storage_buffer_binding_size < 1 << 32 && c.max_buffer_size < 1 << 32);
         let rgb_f32_700mp = 80890u64 * 8618 * 3 * 4;
         assert!(rgb_f32_700mp > c.max_storage_buffer_binding_size.min(c.max_buffer_size));
-        let small = wgpu::Limits { max_storage_buffer_binding_size: 1 << 30, max_buffer_size: 1 << 31, ..wgpu::Limits::default() };
+        let small = wgpu::Limits {
+            max_storage_buffer_binding_size: 1 << 30,
+            max_buffer_size: 1 << 31,
+            ..wgpu::Limits::default()
+        };
         let c = super::capped(small, None);
-        assert_eq!((c.max_storage_buffer_binding_size, c.max_buffer_size), (1 << 30, 1 << 31));
+        assert_eq!(
+            (c.max_storage_buffer_binding_size, c.max_buffer_size),
+            (1 << 30, 1 << 31)
+        );
     }
 
     /// A device as eframe makes the window's (the adapter's own limits).
@@ -1568,7 +2142,9 @@ mod tests {
         desc.backends = backends;
         desc.backend_options = crate::backend::backend_options();
         let instance = wgpu::Instance::new(desc);
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).ok()?;
+        let adapter =
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+                .ok()?;
         let info = adapter.get_info();
         if info.device_type == wgpu::DeviceType::Cpu {
             return None;
@@ -1589,7 +2165,10 @@ mod tests {
             lightcraft_testkit::skip!(Gpu, "no GPU device");
             return;
         };
-        let entries: Vec<&str> = super::MODULES.iter().flat_map(|m| m.entries.iter().copied()).collect();
+        let entries: Vec<&str> = super::MODULES
+            .iter()
+            .flat_map(|m| m.entries.iter().copied())
+            .collect();
         assert_eq!(g.kernels.len(), entries.len());
         for e in entries {
             assert!(g.kernels.contains_key(e), "no kernel for {e}");
@@ -1601,10 +2180,18 @@ mod tests {
     fn run_child(child: &str) -> Option<String> {
         let exe = std::env::current_exe().unwrap();
         // output goes to files: a pipe nobody reads while we wait could fill and stall the child
-        let log = |stream: &str| std::env::temp_dir().join(format!("lc-gpu-{child}-{}.{stream}", std::process::id()));
+        let log = |stream: &str| {
+            std::env::temp_dir().join(format!("lc-gpu-{child}-{}.{stream}", std::process::id()))
+        };
         let (out_path, err_path) = (log("out"), log("err"));
         let mut proc = std::process::Command::new(exe)
-            .args(["--exact", &format!("ctx::tests::{child}"), "--ignored", "--nocapture", "--test-threads=1"])
+            .args([
+                "--exact",
+                &format!("ctx::tests::{child}"),
+                "--ignored",
+                "--nocapture",
+                "--test-threads=1",
+            ])
             .stdout(std::fs::File::create(&out_path).unwrap())
             .stderr(std::fs::File::create(&err_path).unwrap())
             .spawn()
@@ -1624,7 +2211,10 @@ mod tests {
         };
         let stdout = std::fs::read_to_string(&out_path).unwrap_or_default();
         let stderr = std::fs::read_to_string(&err_path).unwrap_or_default();
-        let _ = (std::fs::remove_file(&out_path), std::fs::remove_file(&err_path));
+        let _ = (
+            std::fs::remove_file(&out_path),
+            std::fs::remove_file(&err_path),
+        );
         if stdout.contains("CHILD: no GPU") {
             return None;
         }
@@ -1637,7 +2227,12 @@ mod tests {
     /// A small copy is one task and a large one a few, never more, and the task count never falls as the size grows.
     #[test]
     fn copies_split_over_few_tasks() {
-        let tasks = |bytes: usize| bytes.div_ceil(super::PART).max(1).div_ceil(super::copy_chunks_per_task(bytes));
+        let tasks = |bytes: usize| {
+            bytes
+                .div_ceil(super::PART)
+                .max(1)
+                .div_ceil(super::copy_chunks_per_task(bytes))
+        };
         for bytes in [0, 1, 11_500_000, super::COPY_TASK_MIN - 1] {
             assert!(tasks(bytes) == 1, "{bytes} bytes");
         }
@@ -1646,7 +2241,10 @@ mod tests {
         let mut prev = 0;
         for bytes in (0..600usize << 20).step_by(777_777) {
             let t = tasks(bytes);
-            assert!(t >= prev && t <= super::COPY_TASKS_MAX, "{bytes} bytes: {t} tasks after {prev}");
+            assert!(
+                t >= prev && t <= super::COPY_TASKS_MAX,
+                "{bytes} bytes: {t} tasks after {prev}"
+            );
             prev = t;
         }
     }
@@ -1659,8 +2257,15 @@ mod tests {
             lightcraft_testkit::skip!(Gpu, "no GPU device");
             return;
         };
-        for len in [1usize, 1000, (3 << 20) / 4 + 777, (super::COPY_TASK_MIN * 2 + 12345) / 4] {
-            let data: Vec<u32> = (0..len as u32).map(|i| i.wrapping_mul(2_654_435_761)).collect();
+        for len in [
+            1usize,
+            1000,
+            (3 << 20) / 4 + 777,
+            (super::COPY_TASK_MIN * 2 + 12345) / 4,
+        ] {
+            let data: Vec<u32> = (0..len as u32)
+                .map(|i| i.wrapping_mul(2_654_435_761))
+                .collect();
             let b = g.upload(&data);
             let back: Vec<u32> = g.finish_and_read(g.encoder(), &b, len);
             assert!(back == data, "{len} values");
@@ -1675,7 +2280,9 @@ mod tests {
     #[test]
     fn readback_staging_buffers_are_pooled_apart_from_storage() {
         // (serialised with the tests that change the pool limit, which would trim the pool under it)
-        let _serial = crate::DEVICE_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _serial = crate::DEVICE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(g) = crate::device() else {
             lightcraft_testkit::skip!(Gpu, "no GPU device");
             return;
@@ -1686,10 +2293,19 @@ mod tests {
         // only the staging buffers this readback could reuse (`take_pooled`'s size band), so another
         // test's readback of a different size on the shared device doesn't change the count
         let count = || {
-            let f = g.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            f.iter().filter(|b| b.0.usage() == mapped && b.0.size() >= want && b.0.size() <= want + want / 4).count()
+            let f = g
+                .free
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            f.iter()
+                .filter(|b| {
+                    b.0.usage() == mapped && b.0.size() >= want && b.0.size() <= want + want / 4
+                })
+                .count()
         };
-        let data: Vec<u32> = (0..len as u32).map(|i| i.wrapping_mul(2_654_435_761)).collect();
+        let data: Vec<u32> = (0..len as u32)
+            .map(|i| i.wrapping_mul(2_654_435_761))
+            .collect();
         let b = g.upload(&data);
         let back: Vec<u32> = g.finish_and_read(g.encoder(), &b, len);
         assert!(back == data);
@@ -1697,8 +2313,17 @@ mod tests {
         let before = count();
         let back: Vec<u32> = g.finish_and_read(g.encoder(), &b, len);
         assert!(back == data, "a reused staging buffer reads back exactly");
-        assert!(count() <= before, "the second readback reused a pooled buffer instead of adding one");
-        assert!(g.buffer(len).raw().usage().contains(wgpu::BufferUsages::STORAGE), "a storage request got a staging buffer");
+        assert!(
+            count() <= before,
+            "the second readback reused a pooled buffer instead of adding one"
+        );
+        assert!(
+            g.buffer(len)
+                .raw()
+                .usage()
+                .contains(wgpu::BufferUsages::STORAGE),
+            "a storage request got a staging buffer"
+        );
     }
 
     /// An upload after this render has failed keeps the failure contract (`Gpu::submit` skips the
@@ -1711,13 +2336,23 @@ mod tests {
             lightcraft_testkit::skip!(Gpu, "no GPU device");
             return;
         };
-        super::fail(super::FailKind::Fatal, "simulated failure before an upload".into());
+        super::fail(
+            super::FailKind::Fatal,
+            "simulated failure before an upload".into(),
+        );
         assert!(super::failed());
         let b = g.upload(&[7u32; 1024]);
-        assert_eq!(b.buf.as_ref().map(|t| t.0.size()), Some(16), "the placeholder, not a staged 4 KiB buffer");
+        assert_eq!(
+            b.buf.as_ref().map(|t| t.0.size()),
+            Some(16),
+            "the placeholder, not a staged 4 KiB buffer"
+        );
         assert_eq!(b.len, 1024, "the requested length is preserved");
         // leave this thread's failure for nobody: later tests on the thread start unfailed
-        assert_eq!(super::take_failure().map(|f| f.kind), Some(super::FailKind::Fatal));
+        assert_eq!(
+            super::take_failure().map(|f| f.kind),
+            Some(super::FailKind::Fatal)
+        );
     }
 
     /// Issue #1858: once a Vulkan or DX12 device is lost, wgpu 30 panics in `Device::poll` instead of
@@ -1748,7 +2383,11 @@ mod tests {
         };
         let texture = g.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("view"),
-            size: wgpu::Extent3d { width: 8, height: 8, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -1756,13 +2395,24 @@ mod tests {
             usage: wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
-        assert!(super::read_texture(&g.device, &g.queue, &texture, 8, 8).is_ok(), "a live device reads back");
+        assert!(
+            super::read_texture(&g.device, &g.queue, &texture, 8, 8).is_ok(),
+            "a live device reads back"
+        );
         super::SIMULATED_LOST_POLL.with(|c| c.set(true));
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::read_texture(&g.device, &g.queue, &texture, 8, 8)));
-        assert!(matches!(r, Ok(Err(_))), "the lost device fails the readback without a panic");
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            super::read_texture(&g.device, &g.queue, &texture, 8, 8)
+        }));
+        assert!(
+            matches!(r, Ok(Err(_))),
+            "the lost device fails the readback without a panic"
+        );
         assert!(!crate::available(), "the GPU is not used again");
         super::SIMULATED_LOST_POLL.with(|c| c.set(false));
-        assert!(super::read_texture(&g.device, &g.queue, &texture, 8, 8).is_err(), "a lost device is not polled again");
+        assert!(
+            super::read_texture(&g.device, &g.queue, &texture, 8, 8).is_err(),
+            "a lost device is not polled again"
+        );
         println!("CHILD: survived");
     }
 
@@ -1770,7 +2420,10 @@ mod tests {
     #[test]
     fn a_really_lost_device_is_not_polled_again() {
         if run_child("really_lost_child").is_none() {
-            lightcraft_testkit::skip!(Gpu, "no GPU device, or one that can't be lost on purpose here");
+            lightcraft_testkit::skip!(
+                Gpu,
+                "no GPU device, or one that can't be lost on purpose here"
+            );
         }
     }
 
@@ -1785,22 +2438,38 @@ mod tests {
             return;
         };
         let look = CrystalLook::new(25.0, 50.0);
-        let (Some(a), Some(b)) = (CrystalTile::new(look, 0x7ab1_0001), CrystalTile::new(look, 0x7ab1_0002)) else { panic!("tiles") };
+        let (Some(a), Some(b)) = (
+            CrystalTile::new(look, 0x7ab1_0001),
+            CrystalTile::new(look, 0x7ab1_0002),
+        ) else {
+            panic!("tiles")
+        };
         let (a, b) = (std::sync::Arc::new(a), std::sync::Arc::new(b));
         let len: usize = a.sats.iter().map(Vec::len).sum();
         let (dst_a, dst_b) = (g.buffer(len), g.buffer(len));
         let mut first = g.encoder();
-        let held = g.grain_tables(&mut first, &a, &dst_a, 0).expect("tables copied");
+        let held = g
+            .grain_tables(&mut first, &a, &dst_a, 0)
+            .expect("tables copied");
         // another render replaces the resident tables before `first` is submitted
         let mut second = g.encoder();
         assert!(g.grain_tables(&mut second, &b, &dst_b, 0).is_some());
         let next = g.buffer(len);
-        assert!(next.raw() != held.raw(), "the replaced tables went back to the pool before their copy was submitted");
+        assert!(
+            next.raw() != held.raw(),
+            "the replaced tables went back to the pool before their copy was submitted"
+        );
         g.submit([first.finish()]);
         // each render read its own tile's tables
         let tables = |t: &lightcraft_pipeline::crystal::CrystalTile| t.sats.concat();
-        assert!(g.finish_and_read::<f32>(second, &dst_a, len) == tables(&a), "the first render copied other tables");
-        assert!(g.finish_and_read::<f32>(g.encoder(), &dst_b, len) == tables(&b), "the second render copied other tables");
+        assert!(
+            g.finish_and_read::<f32>(second, &dst_a, len) == tables(&a),
+            "the first render copied other tables"
+        );
+        assert!(
+            g.finish_and_read::<f32>(g.encoder(), &dst_b, len) == tables(&b),
+            "the second render copied other tables"
+        );
     }
 
     /// A GPU retired by another failure (a validation error) keeps a live device: its buffers are
@@ -1846,7 +2515,10 @@ mod tests {
         // hold device memory until an allocation fails: 1 GiB at a time, then smaller, so little is
         // left; no larger than the device allows in one buffer, which would be a validation error
         let max = g.device.limits().max_buffer_size & !(wgpu::COPY_BUFFER_ALIGNMENT - 1);
-        let mut sizes: Vec<u64> = [1u64 << 30, 1 << 28, 1 << 26].into_iter().map(|s| s.min(max)).collect();
+        let mut sizes: Vec<u64> = [1u64 << 30, 1 << 28, 1 << 26]
+            .into_iter()
+            .map(|s| s.min(max))
+            .collect();
         sizes.dedup();
         let mut held = Vec::new();
         let mut full = false;
@@ -1855,7 +2527,12 @@ mod tests {
                 let validation = g.device.push_error_scope(wgpu::ErrorFilter::Validation);
                 let oom = g.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
                 let usage = wgpu::BufferUsages::STORAGE;
-                let buf = g.device.create_buffer(&wgpu::BufferDescriptor { label: None, size, usage, mapped_at_creation: false });
+                let buf = g.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: None,
+                    size,
+                    usage,
+                    mapped_at_creation: false,
+                });
                 let ran_out = pollster::block_on(oom.pop()).is_some();
                 if let Some(e) = pollster::block_on(validation.pop()) {
                     panic!("holding {size} bytes of device memory: {e}");
@@ -1875,11 +2552,23 @@ mod tests {
         let s = lightcraft_develop::DevelopSettings::default();
         let mut ran_out = false;
         for (w, h) in [(4000, 3000), (8000, 6000)] {
-            let src = std::sync::Arc::new(lightcraft_raster::Rgb32f { width: w, height: h, data: vec![[0.18, 0.18, 0.18]; w * h] });
+            let src = std::sync::Arc::new(lightcraft_raster::Rgb32f {
+                width: w,
+                height: h,
+                data: vec![[0.18, 0.18, 0.18]; w * h],
+            });
             let req = lightcraft_pipeline::RenderRequest::fit(w, h);
-            match crate::try_render(&src, &lightcraft_pipeline::SourceInfo::default(), &s, &req, None) {
+            match crate::try_render(
+                &src,
+                &lightcraft_pipeline::SourceInfo::default(),
+                &s,
+                &req,
+                None,
+            ) {
                 Ok(_) => continue,
-                Err(crate::Fallback::Failed(reason)) => assert!(reason.contains("out of device memory"), "{reason}"),
+                Err(crate::Fallback::Failed(reason)) => {
+                    assert!(reason.contains("out of device memory"), "{reason}")
+                }
                 Err(crate::Fallback::NotTried) => panic!("the GPU wasn't tried"),
             }
             ran_out = true;
@@ -1918,10 +2607,19 @@ mod tests {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _trim = TrimOnDrop(g);
             let v: Vec<u32> = g.finish_and_read(g.encoder(), &src, 1024);
-            assert!(v.iter().all(|x| *x == 0), "a failed readback hands back zeros");
+            assert!(
+                v.iter().all(|x| *x == 0),
+                "a failed readback hands back zeros"
+            );
         }));
-        assert!(r.is_ok(), "the lost device fails the render without a panic");
-        assert!(super::failed(), "the render failed, so it is redone on the CPU");
+        assert!(
+            r.is_ok(),
+            "the lost device fails the render without a panic"
+        );
+        assert!(
+            super::failed(),
+            "the render failed, so it is redone on the CPU"
+        );
         assert!(!crate::available(), "the GPU is not used again");
         // a render that panics for another reason still unwinds through a destructor that polls
         drop(g.upload(&[3u32; 1024]));
@@ -1949,7 +2647,11 @@ mod tests {
                 e.finish()
             })
             .collect();
-        assert!(crate::unavailable_reason().is_some_and(|r| r.contains("device lost")), "{:?}", crate::unavailable_reason());
+        assert!(
+            crate::unavailable_reason().is_some_and(|r| r.contains("device lost")),
+            "{:?}",
+            crate::unavailable_reason()
+        );
         let e = g.poll(wgpu::PollType::Poll).unwrap_err();
         assert!(e.contains("lost"), "{e}");
         drop(held);
@@ -1959,8 +2661,14 @@ mod tests {
     #[test]
     fn software_adapters_need_the_opt_in() {
         use wgpu::DeviceType::{Cpu, DiscreteGpu, IntegratedGpu, Other, VirtualGpu};
-        assert!(super::refuse_adapter(Cpu, false), "llvmpipe / WARP are refused by default");
-        assert!(!super::refuse_adapter(Cpu, true), "LIGHTCRAFT_GPU_ALLOW_SOFTWARE accepts them");
+        assert!(
+            super::refuse_adapter(Cpu, false),
+            "llvmpipe / WARP are refused by default"
+        );
+        assert!(
+            !super::refuse_adapter(Cpu, true),
+            "LIGHTCRAFT_GPU_ALLOW_SOFTWARE accepts them"
+        );
         for t in [DiscreteGpu, IntegratedGpu, VirtualGpu, Other] {
             assert!(!super::refuse_adapter(t, false), "{t:?}");
             assert!(!super::refuse_adapter(t, true), "{t:?}");
@@ -1971,6 +2679,10 @@ mod tests {
     fn dispatches_stay_within_the_workgroup_limit() {
         // 1-D kernels over a 100 MP image and 2-D ones over 16k × 16k stay under 65535 per axis
         assert!(super::groups1(100_000_000 * 3).iter().all(|g| *g <= 65535));
-        assert!(super::groups2(16384, 16384, [16, 16]).iter().all(|g| *g <= 65535));
+        assert!(
+            super::groups2(16384, 16384, [16, 16])
+                .iter()
+                .all(|g| *g <= 65535)
+        );
     }
 }

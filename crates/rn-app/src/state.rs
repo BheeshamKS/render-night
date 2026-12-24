@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::HashSet;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use rn_core::blender::discovery::BlenderInstallation;
@@ -12,12 +12,15 @@ use rn_core::preflight::checker::{PreflightChecker, PreflightJobInput, Preflight
 pub use rn_core::queue::QueueStatus;
 use rn_core::queue::{QueueEngineHandle, QueueEngineOptions, QueueEvent};
 use rn_core::ranges::{FrameRangeConfig, FrameRangeMode, SimpleRange};
+use rn_core::schemas::convert::{ConvertJobConfig, ConvertPreset};
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
 use rn_core::schemas::inspect::{InspectOutput, InspectScene};
 use rn_core::schemas::override_schema::OverrideMap;
 use rn_core::schemas::preflight::PreflightReport;
 use rn_core::schemas::preset::Preset;
-use rn_core::schemas::queue_state::{Job, JobStatus, PostAction, QueueSettings, QueueState};
+use rn_core::schemas::queue_state::{
+    Job, JobKind, JobStatus, PostAction, QueueSettings, QueueState,
+};
 use rn_core::sound::sound_player::SoundPlayer;
 
 use crate::file_dialog::{default_dialog_service, FileDialogService};
@@ -55,6 +58,7 @@ pub enum ModalState {
     ConfirmQuit,
     ShortcutsCheatSheet,
     PresetsManager,
+    Converter,
     SkipReport {
         skipped: Vec<SkippedOverride>,
     },
@@ -74,12 +78,117 @@ pub enum ModalState {
     },
 }
 
+/// How long a toast lives, and how it is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastSeverity {
+    Info,
+    Warning,
+    Error,
+}
+
+impl ToastSeverity {
+    /// Info toasts close after ~4 s, warnings after ~8 s, errors stay until the
+    /// user dismisses them.
+    pub fn auto_dismiss_after(self) -> Option<std::time::Duration> {
+        match self {
+            ToastSeverity::Info => Some(std::time::Duration::from_secs(4)),
+            ToastSeverity::Warning => Some(std::time::Duration::from_secs(8)),
+            ToastSeverity::Error => None,
+        }
+    }
+}
+
+/// Form state of the Format & Proxy Converter modal.
+#[derive(Debug, Clone)]
+pub struct ConvertForm {
+    pub input_dir: Option<PathBuf>,
+    pub input_pattern: Option<String>,
+    pub start_number: i32,
+    pub frame_count: u32,
+    pub output_dir: Option<PathBuf>,
+    pub fps: f64,
+    pub preset: ConvertPreset,
+    pub quality: u32,
+    pub error: Option<String>,
+}
+
+impl Default for ConvertForm {
+    fn default() -> Self {
+        Self {
+            input_dir: None,
+            input_pattern: None,
+            start_number: 1,
+            frame_count: 0,
+            output_dir: None,
+            fps: 24.0,
+            preset: ConvertPreset::Mp4H264,
+            quality: 18,
+            error: None,
+        }
+    }
+}
+
+/// What an action button on a toast does. Worker 3 adds Open folder, View
+/// frames, Convert to video and Grade; the handler lives in
+/// `AppState::dispatch_toast_action`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ToastActionKind {
+    UndoRemoval,
+    OpenFolder { path: String },
+    ViewFrames { frame: Option<i32> },
+    ConvertToVideo { job_id: String },
+    Grade { job_id: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToastAction {
+    /// Short id used in the button test id (`btn-toast-action-<toast>-<id>`).
+    pub id: String,
+    pub label: String,
+    pub kind: ToastActionKind,
+}
+
 #[derive(Debug, Clone)]
 pub struct ToastNotification {
     pub id: String,
     pub message: String,
+    pub severity: ToastSeverity,
     pub undo_jobs: Option<Vec<(usize, Job)>>,
-    pub expires_at: Instant,
+    pub actions: Vec<ToastAction>,
+    /// `None` for error toasts: they stay until dismissed.
+    pub expires_at: Option<Instant>,
+}
+
+/// Newest toasts shown expanded; older ones collapse into one row.
+pub const VISIBLE_TOASTS: usize = 3;
+/// Hard cap on stored toasts so a loop cannot grow the list forever.
+pub const MAX_STORED_TOASTS: usize = 20;
+
+/// Synthetic frame number used when the preview decodes a video thumbnail.
+pub const VIDEO_THUMB_FRAME: i32 = -1;
+
+/// What the Preview dock shows: the last finished frame, decoded off the UI
+/// thread, or the honest reason there is no frame yet.
+#[derive(Debug, Clone, Default)]
+pub struct PreviewDockState {
+    pub job_id: Option<String>,
+    pub job_name: Option<String>,
+    pub frame: Option<i32>,
+    pub total_frames: Option<usize>,
+    pub file_name: Option<String>,
+    pub file_path: Option<PathBuf>,
+    /// EXR frames are shown through a tone-mapped sRGB proxy.
+    pub tone_mapped: bool,
+    pub image: Option<Arc<blenderui::paint::Image>>,
+    pub error: Option<String>,
+    pub is_video: bool,
+    pub video_finished: bool,
+    pub decoding: bool,
+    pub decode_frame: Option<i32>,
+    pub sequence_dir: Option<PathBuf>,
+    pub sequence_pattern: Option<String>,
+    pub resolution: Option<(u32, u32)>,
+    pub engine: Option<String>,
 }
 
 /// A UI frame handle that keeps the app state's `Debug` derive usable.
@@ -97,6 +206,18 @@ pub struct ContextMenuState {
     pub job_id: String,
     pub x: f32,
     pub y: f32,
+}
+
+/// The icon a tooltip currently describes and when the pointer entered it.
+#[derive(Debug, Clone)]
+pub struct HoveredTooltip {
+    pub target_id: String,
+    pub text: String,
+    pub hover_started: Instant,
+    /// True once the target has had bounds in a rendered frame. Keeps the
+    /// tooltip alive on the first frame, and lets the view drop it after the
+    /// control is removed.
+    pub target_seen: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -146,6 +267,7 @@ pub struct AppState {
     pub active_modal: Option<ModalState>,
     pub toasts: Vec<ToastNotification>,
     pub context_menu: Option<ContextMenuState>,
+    pub hovered_tooltip: Option<HoveredTooltip>,
     pub copied_overrides: Option<OverrideMap>,
     pub history_entries: Vec<HistoryEntry>,
     pub history_search: String,
@@ -171,6 +293,24 @@ pub struct AppState {
 
     // Quick Grade Edit panel session (G2)
     pub grade: Option<crate::grade::GradeSession>,
+    // Phase F4 Preview dock
+    pub preview: PreviewDockState,
+    pub preview_decode_pool: Option<crate::player::DecodePool>,
+    /// Output folder of the last finished job; the Preview dock, the
+    /// completion toast and the Tools page route "View frames" here.
+    pub last_frames_dir: Option<PathBuf>,
+    /// First-run hint on the Queue view that points at the Tools page.
+    pub tools_hint_dismissed: bool,
+    /// Source folder picked for the Converter tool; every entry point calls
+    /// `open_converter_for_folder`.
+    pub converter_request: Option<PathBuf>,
+    /// Stop flag for the Sequence Player repaint thread (one tick per frame).
+    pub sequence_tick_stop: Option<Arc<AtomicBool>>,
+    // Phase F4 Format & Proxy Converter
+    pub converter: ConvertForm,
+    /// Presets the detected ffmpeg can actually encode.
+    pub converter_presets: Vec<ConvertPreset>,
+    pub converter_ffmpeg_ok: bool,
 
     // Services & Engine
     /// Where queue state, logs and history live. Injectable for tests.
@@ -205,6 +345,11 @@ pub enum PickerResultMsg {
     GradeFolder {
         path: Option<PathBuf>,
     },
+    FrameFolder(Option<PathBuf>),
+    ConvertInputFolder(Option<PathBuf>),
+    ConvertOutputFolder(Option<PathBuf>),
+    /// Converter entry point: pick a frames folder for the converter.
+    ConverterFolder(Option<PathBuf>),
 }
 
 pub type PickerReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<PickerResultMsg>>>;
@@ -213,6 +358,191 @@ impl Default for AppState {
     fn default() -> Self {
         Self::new()
     }
+}
+
+struct JobSceneInfo {
+    resolution: Option<(u32, u32)>,
+    engine: Option<String>,
+}
+
+fn job_inspect(job: &Job) -> Option<InspectOutput> {
+    job.inspect
+        .as_ref()
+        .and_then(|v| serde_json::from_value::<InspectOutput>(v.clone()).ok())
+}
+
+fn active_inspect_scene(job: &Job) -> Option<InspectScene> {
+    let out = job_inspect(job)?;
+    let name = out.active_scene.clone();
+    out.scenes.into_iter().find(|s| s.name == name).or_else(|| {
+        let out = job_inspect(job)?;
+        out.scenes.into_iter().next()
+    })
+}
+
+fn job_fps(job: &Job) -> f64 {
+    if let Some(scene) = active_inspect_scene(job) {
+        let base = if scene.fps_base > 0.0 {
+            scene.fps_base
+        } else {
+            1.0
+        };
+        return scene.fps / base;
+    }
+    24.0
+}
+
+fn job_scene_info(job: &Job) -> JobSceneInfo {
+    let scene = active_inspect_scene(job);
+    let pct = job
+        .overrides
+        .get("scene.render.resolution_percentage")
+        .and_then(|v| v.as_f64())
+        .unwrap_or_else(|| {
+            scene
+                .as_ref()
+                .map(|s| s.resolution_percentage)
+                .unwrap_or(100.0)
+        });
+    let resolution = scene.as_ref().and_then(|s| {
+        if s.resolution_x == 0 || s.resolution_y == 0 {
+            return None;
+        }
+        let factor = pct / 100.0;
+        Some((
+            ((s.resolution_x as f64 * factor).round() as u32).max(1),
+            ((s.resolution_y as f64 * factor).round() as u32).max(1),
+        ))
+    });
+    let engine = job
+        .overrides
+        .get("scene.render.engine")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .or_else(|| job.engine.clone())
+        .or_else(|| {
+            scene
+                .as_ref()
+                .and_then(|s| s.render.get("engine"))
+                .and_then(|p| p.value.as_str())
+                .map(str::to_string)
+        });
+    JobSceneInfo { resolution, engine }
+}
+
+/// True when the job's output is a video container (FFmpeg). The format comes
+/// from an override, the inspected file, or the output file extension.
+fn job_is_video_output(job: &Job) -> bool {
+    if let Some(fmt) = job
+        .overrides
+        .get("scene.render.image_settings.file_format")
+        .and_then(|v| v.as_str())
+    {
+        return rn_core::ranges::is_format_video(fmt);
+    }
+    if let Some(scene) = active_inspect_scene(job) {
+        if let Some(fmt) = scene
+            .image_settings
+            .get("file_format")
+            .and_then(|p| p.value.as_str())
+        {
+            return rn_core::ranges::is_format_video(fmt);
+        }
+    }
+    if let Some(pat) = job.output_pattern.as_deref() {
+        let ext = Path::new(pat)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        return matches!(
+            ext.as_str(),
+            "mp4" | "mkv" | "avi" | "mov" | "webm" | "ogv" | "mpeg" | "mpg"
+        );
+    }
+    false
+}
+
+/// Turn a saved frame file name into a sequence pattern by replacing the
+/// frame number with `####`: `shot_0042.png` -> `shot_####.png`.
+fn pattern_from_saved_path(name: &str, frame: i32) -> String {
+    let bytes = name.as_bytes();
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_digit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            runs.push((start, i));
+        } else {
+            i += 1;
+        }
+    }
+    let chosen = runs
+        .iter()
+        .rev()
+        .find(|(s, e)| name[*s..*e].parse::<i32>().ok() == Some(frame))
+        .or_else(|| runs.last());
+    match chosen {
+        Some((s, e)) => {
+            let hashes = if e - s == 4 {
+                "####".to_string()
+            } else {
+                "#".repeat(e - s)
+            };
+            format!("{}{}{}", &name[..*s], hashes, &name[*e..])
+        }
+        None => "frame_####.png".to_string(),
+    }
+}
+
+fn sequence_from_saved_path(path: &Path, frame: i32) -> Option<(PathBuf, String)> {
+    let name = path.file_name()?.to_str()?;
+    let dir = path.parent()?.to_path_buf();
+    Some((dir, pattern_from_saved_path(name, frame)))
+}
+
+/// Resolve where a video job's output file will be, the same way the runner
+/// expands `{scene}` / `{camera}` and `//`.
+fn resolve_video_output_path(job: &Job) -> Option<PathBuf> {
+    let scene = active_inspect_scene(job);
+    let scene_name = scene.as_ref().map(|s| s.name.clone());
+    let camera = scene.and_then(|s| s.active_camera);
+    let ctx = rn_core::ranges::context_for(
+        Path::new(&job.blend_path),
+        scene_name.as_deref(),
+        camera.as_deref(),
+    );
+    let pattern = job
+        .output_pattern
+        .clone()
+        .unwrap_or_else(|| "video.mp4".to_string());
+    let expanded = rn_core::ranges::expand_output_pattern(&pattern, &ctx)
+        .ok()
+        .unwrap_or(pattern);
+    let blend_dir = Path::new(&job.blend_path)
+        .parent()
+        .unwrap_or(Path::new("."))
+        .to_path_buf();
+    let file = PathBuf::from(&expanded);
+    if file.is_absolute() {
+        return Some(file);
+    }
+    if let Some(rest) = expanded.strip_prefix("//") {
+        return Some(blend_dir.join(rest));
+    }
+    let dir = job
+        .output_dir
+        .as_deref()
+        .filter(|d| !d.is_empty())
+        .map(|d| match d.strip_prefix("//") {
+            Some(rest) => blend_dir.join(rest),
+            None => PathBuf::from(d),
+        })
+        .unwrap_or(blend_dir);
+    Some(dir.join(file))
 }
 
 /// The one place that decides where queue state, logs and history live.
@@ -262,6 +592,7 @@ impl AppState {
             active_modal: None,
             toasts: Vec::new(),
             context_menu: None,
+            hovered_tooltip: None,
             copied_overrides: None,
             history_entries,
             history_search: String::new(),
@@ -287,6 +618,17 @@ impl AppState {
 
             // Quick Grade defaults
             grade: None,
+            // Phase F4 defaults
+            preview: PreviewDockState::default(),
+            preview_decode_pool: None,
+            last_frames_dir: None,
+            tools_hint_dismissed: false,
+            converter_request: None,
+            sequence_tick_stop: None,
+            // Phase F4 Converter defaults (lazy encoder probe in open_converter)
+            converter: ConvertForm::default(),
+            converter_presets: Vec::new(),
+            converter_ffmpeg_ok: rn_core::convert::ffmpeg_available(),
 
             // Services & Engine
             app_data_dir,
@@ -363,6 +705,7 @@ impl AppState {
 
         let job = Job {
             id: job_id.clone(),
+            kind: rn_core::schemas::queue_state::JobKind::Blender,
             blend_path: blend_path.to_string(),
             name: name.to_string(),
             status,
@@ -400,6 +743,8 @@ impl AppState {
             ignored_warning_codes: Some(Vec::new()),
             ignored_warning_ids: Some(Vec::new()),
             missing_path_remaps: None,
+            stitch_to_mp4: false,
+            convert: None,
         };
 
         self.queue_state.jobs.push(job);
@@ -500,6 +845,11 @@ impl AppState {
     pub fn init_engine(&mut self, ui_sender: Option<blenderui::window::UiSender>) -> bool {
         if ui_sender.is_some() {
             self.frame_sender = ui_sender.clone().map(FrameSender);
+            if let Some(pool) = &self.preview_decode_pool {
+                if let Some(wake) = Self::ui_wake(&self.frame_sender) {
+                    pool.set_wake(wake);
+                }
+            }
         }
         if self.engine_handle.is_some() {
             return true;
@@ -796,6 +1146,21 @@ impl AppState {
                             job.engine = Some(eng.to_string());
                         }
                     }
+                    // Show the GPU the inspected file will really use, not the
+                    // generic preference string every new job starts with. Keep
+                    // the badge short enough for a narrow window.
+                    if let Some(device) = inspect_output
+                        .cycles_devices
+                        .iter()
+                        .find(|d| !d.device_type.eq_ignore_ascii_case("CPU"))
+                    {
+                        let name = device.name.trim();
+                        let short = name.strip_prefix("NVIDIA ").unwrap_or(name);
+                        let short = short.strip_prefix("GeForce ").unwrap_or(short);
+                        job.device = Some(format!("GPU · {short}"));
+                    } else if !inspect_output.cycles_devices.is_empty() {
+                        job.device = Some("CPU".to_string());
+                    }
                     job.inspect = serde_json::to_value(&inspect_output).ok();
                 }
                 Err(err) => {
@@ -882,6 +1247,10 @@ impl AppState {
     pub fn run_preflight_check(&mut self) {
         let mut preflight_inputs = Vec::new();
         for job in &self.queue_state.jobs {
+            // Converter jobs are not Blender scenes and never run preflight.
+            if job.kind != JobKind::Blender {
+                continue;
+            }
             let inspect_out: Option<InspectOutput> = job
                 .inspect
                 .as_ref()
@@ -1028,6 +1397,110 @@ impl AppState {
         self.editing_job_id = None;
     }
 
+    /// Open the right-click context menu for a job at a clamped position.
+    pub fn open_context_menu(
+        &mut self,
+        job_id: &str,
+        x: f32,
+        y: f32,
+        viewport_w: f32,
+        viewport_h: f32,
+    ) {
+        let (x, y) = crate::ui::context_menu::clamp_menu_position(x, y, viewport_w, viewport_h);
+        self.hovered_tooltip = None;
+        self.context_menu = Some(ContextMenuState {
+            job_id: job_id.to_string(),
+            x,
+            y,
+        });
+    }
+
+    /// Dismiss the context menu if one is open.
+    pub fn close_context_menu(&mut self) {
+        self.context_menu = None;
+    }
+
+    /// Clear the hovered tooltip. Returns true when one was showing or pending.
+    pub fn dismiss_tooltip(&mut self) -> bool {
+        self.hovered_tooltip.take().is_some()
+    }
+
+    /// Duplicate one job (context menu action).
+    pub fn duplicate_job(&mut self, job_id: &str) {
+        let Some(mut dup) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .cloned()
+        else {
+            return;
+        };
+        let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
+        dup.id = format!("job_{}_{}", self.queue_state.jobs.len() + 1, seq);
+        dup.name = format!("{} (Copy)", dup.name);
+        dup.status = JobStatus::Pending;
+        dup.progress = 0.0;
+        dup.last_frame = None;
+        dup.started_at = None;
+        dup.completed_at = None;
+        self.queue_state.jobs.push(dup);
+        self.run_preflight_check();
+    }
+
+    /// Copy overrides from one job (context menu action).
+    pub fn copy_overrides_from_job(&mut self, job_id: &str) {
+        let Some(job) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .cloned()
+        else {
+            return;
+        };
+        self.copied_overrides = Some(job.overrides.clone());
+        self.add_toast(
+            &format!(
+                "Copied {} override(s) from {}",
+                job.overrides.len(),
+                job.name
+            ),
+            None,
+        );
+    }
+
+    /// Paste copied overrides onto one job (context menu action).
+    pub fn paste_overrides_to_job(&mut self, job_id: &str) {
+        let Some(overrides) = self.copied_overrides.clone() else {
+            self.add_toast("No overrides copied to clipboard", None);
+            return;
+        };
+        let Some(idx) = self.queue_state.jobs.iter().position(|j| j.id == job_id) else {
+            return;
+        };
+        let engine = self.queue_state.jobs[idx].engine.clone();
+        let res = validate_overrides_for_job(&overrides, engine.as_deref());
+        for (k, v) in res.applicable {
+            self.queue_state.jobs[idx].overrides.insert(k, v);
+        }
+        self.run_preflight_check();
+        if !res.skipped.is_empty() {
+            self.active_modal = Some(ModalState::SkipReport {
+                skipped: res.skipped,
+            });
+        } else {
+            self.add_toast("Pasted overrides to 1 job(s)", None);
+        }
+    }
+
+    /// Reveal a job's .blend file in the host OS file manager.
+    pub fn reveal_job_in_folder(&self, job_id: &str) {
+        if let Some(job) = self.queue_state.jobs.iter().find(|j| j.id == job_id) {
+            self.reveal_in_file_manager(&job.blend_path);
+        }
+    }
+
     /// Set an override on a specific job
     pub fn set_job_override(&mut self, job_id: &str, key: &str, val: serde_json::Value) {
         if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
@@ -1126,7 +1599,7 @@ impl AppState {
             self.queue_state.jobs.len()
         );
         if self.queue_status == QueueStatus::Stopping {
-            self.add_toast("The queue is stopping. Start it again in a moment.", None);
+            self.add_warning_toast("The queue is stopping. Start it again in a moment.");
             return;
         }
         let is_paused = self.queue_status == QueueStatus::Paused;
@@ -1184,13 +1657,18 @@ impl AppState {
         self.start_after_inspect = false;
 
         // Starting without a runnable Blender used to flip the queue to
-        // Running and mark the first job Active, leaving 0% forever.
-        if self.resolve_runnable_blender().is_none() {
+        // Running and mark the first job Active, leaving 0% forever. A queue
+        // with only converter jobs needs ffmpeg, not Blender.
+        let has_blender_job = self
+            .queue_state
+            .jobs
+            .iter()
+            .any(|j| j.kind == JobKind::Blender && j.status == JobStatus::Pending);
+        if has_blender_job && self.resolve_runnable_blender().is_none() {
             crate::trace_event!("CORE_EVENT", "start_queue: no runnable Blender");
             self.queue_status = QueueStatus::Idle;
-            self.add_toast(
+            self.add_error_toast(
                 "No Blender found. Install Blender or pick its executable in Settings, then start the queue.",
-                None,
             );
             return;
         }
@@ -1288,7 +1766,7 @@ impl AppState {
                     "stop_queue ignored: {}ms after start (double click)",
                     started.elapsed().as_millis()
                 );
-                self.add_toast("The queue just started. Click Stop again to cancel.", None);
+                self.add_warning_toast("The queue just started. Click Stop again to cancel.");
                 return;
             }
         }
@@ -1580,19 +2058,165 @@ impl AppState {
         }
     }
 
-    /// Add a toast notification with optional undo payload
+    /// Add an info toast (auto-dismiss after ~4 s) with optional undo payload.
     pub fn add_toast(&mut self, message: &str, undo_jobs: Option<Vec<(usize, Job)>>) {
+        let mut actions = Vec::new();
+        if undo_jobs.is_some() {
+            actions.push(ToastAction {
+                id: "undo".to_string(),
+                label: "Undo".to_string(),
+                kind: ToastActionKind::UndoRemoval,
+            });
+        }
+        self.push_toast(message, ToastSeverity::Info, undo_jobs, actions);
+    }
+
+    /// Add an info toast with action buttons (completion toast, worker 3).
+    pub fn add_toast_with_actions(&mut self, message: &str, actions: Vec<ToastAction>) {
+        self.push_toast(message, ToastSeverity::Info, None, actions);
+    }
+
+    pub fn add_warning_toast(&mut self, message: &str) {
+        self.push_toast(message, ToastSeverity::Warning, None, Vec::new());
+    }
+
+    /// Error toasts stay on screen until the user closes them.
+    pub fn add_error_toast(&mut self, message: &str) {
+        self.push_toast(message, ToastSeverity::Error, None, Vec::new());
+    }
+
+    fn push_toast(
+        &mut self,
+        message: &str,
+        severity: ToastSeverity,
+        undo_jobs: Option<Vec<(usize, Job)>>,
+        actions: Vec<ToastAction>,
+    ) {
         let seq = TOAST_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let ttl = severity.auto_dismiss_after();
         let toast = ToastNotification {
             id: format!("toast_{}", seq),
             message: message.to_string(),
+            severity,
             undo_jobs,
-            expires_at: Instant::now() + std::time::Duration::from_secs(5),
+            actions,
+            expires_at: ttl.map(|d| Instant::now() + d),
         };
         self.toasts.push(toast);
-        if self.toasts.len() > 5 {
+        if self.toasts.len() > MAX_STORED_TOASTS {
             self.toasts.remove(0);
         }
+        // The window has no input while idle, so a plain `render` would never
+        // run when the deadline passes. Wake the event loop at the deadline so
+        // `prune_toasts` removes the toast and the UI repaints.
+        if let Some(ttl) = ttl {
+            self.schedule_ui_wake(ttl + std::time::Duration::from_millis(25));
+        }
+    }
+
+    /// Ask the UI thread for one frame after `delay`, from a timer thread.
+    fn schedule_ui_wake(&self, delay: std::time::Duration) {
+        let Some(FrameSender(sender)) = self.frame_sender.clone() else {
+            return;
+        };
+        let _ = std::thread::Builder::new()
+            .name("rn-toast-timer".to_string())
+            .spawn(move || {
+                std::thread::sleep(delay);
+                let _ = sender.send(|app| app.notify_all());
+            });
+    }
+
+    /// Remove toasts whose deadline passed. Returns true when the list changed.
+    pub fn prune_toasts(&mut self) -> bool {
+        let before = self.toasts.len();
+        let now = Instant::now();
+        self.toasts
+            .retain(|t| t.expires_at.is_none_or(|expires| now < expires));
+        self.toasts.len() != before
+    }
+
+    /// Close one toast (close button or click-to-dismiss).
+    pub fn dismiss_toast(&mut self, toast_id: &str) -> bool {
+        let before = self.toasts.len();
+        self.toasts.retain(|t| t.id != toast_id);
+        self.toasts.len() != before
+    }
+
+    /// Esc closes the top (newest) toast. Returns true when one was removed.
+    pub fn dismiss_top_toast(&mut self) -> bool {
+        self.toasts.pop().is_some()
+    }
+
+    /// Collapse the older toasts: keep only the newest `keep` entries.
+    pub fn dismiss_older_toasts(&mut self, keep: usize) -> bool {
+        let before = self.toasts.len();
+        if before > keep {
+            let start = before - keep;
+            self.toasts.drain(0..start);
+        }
+        self.toasts.len() != before
+    }
+
+    /// Run a toast action button. The toast is closed unless the action keeps
+    /// it alive (nothing does today).
+    pub fn dispatch_toast_action(&mut self, toast_id: &str, action_index: usize) {
+        let action = self
+            .toasts
+            .iter()
+            .find(|t| t.id == toast_id)
+            .and_then(|t| t.actions.get(action_index))
+            .map(|a| a.kind.clone());
+        let Some(kind) = action else {
+            return;
+        };
+        match kind {
+            ToastActionKind::UndoRemoval => {
+                self.undo_removal(toast_id);
+                return;
+            }
+            ToastActionKind::OpenFolder { path } => self.reveal_in_file_manager(&path),
+            ToastActionKind::ViewFrames { frame } => {
+                if self.preview.file_path.is_some() {
+                    self.open_preview_in_sequence_player(frame.or(self.preview.frame));
+                } else if let Some(dir) = self.last_frames_dir.clone() {
+                    self.open_sequence_folder(&dir);
+                }
+            }
+            ToastActionKind::ConvertToVideo { job_id } => {
+                let dir = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .map(Self::frames_dir_for_job);
+                if let Some(dir) = dir {
+                    self.open_converter_for_folder(&dir);
+                } else {
+                    self.add_toast("Converter: no frames folder for this job.", None);
+                }
+            }
+            ToastActionKind::Grade { job_id } => {
+                let dir = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .map(Self::frames_dir_for_job)
+                    .or_else(|| self.last_frames_dir.clone());
+                if let Some(dir) = dir {
+                    if let Err(e) = self.open_grade_session(&dir) {
+                        self.add_toast(
+                            &format!("Quick Grade could not open the folder: {e}"),
+                            None,
+                        );
+                    }
+                } else {
+                    self.add_toast("Quick Grade: no frames folder for this job.", None);
+                }
+            }
+        }
+        self.dismiss_toast(toast_id);
     }
 
     /// Remove a job with undo toast
@@ -1700,6 +2324,12 @@ impl AppState {
     /// Re-add a job from history entry into active queue
     pub fn readd_history_entry(&mut self, entry_id: &str) {
         if let Some(entry) = self.history_entries.iter().find(|e| e.id == entry_id) {
+            if entry.engine.starts_with("convert:") {
+                // Converter entries have no .blend to inspect; open the
+                // converter modal instead of adding a broken Blender job.
+                self.open_converter();
+                return;
+            }
             let name = entry.file_name.clone();
             let path = entry.file_path.clone();
             let count = entry.frame_count as i32;
@@ -1817,6 +2447,25 @@ impl AppState {
         );
     }
 
+    /// Pick a frames folder with the native folder picker and load it into
+    /// the Sequence Player.
+    pub fn prompt_sequence_folder(&mut self) {
+        self.start_picker(
+            "rn-frame-folder-picker",
+            PickerResultMsg::FrameFolder(None),
+            |dialog| PickerResultMsg::FrameFolder(dialog.pick_frame_folder()),
+        );
+    }
+
+    /// Pick the Converter source frames folder with the native folder picker.
+    pub fn prompt_converter_folder(&mut self) {
+        self.start_picker(
+            "rn-convert-folder-picker",
+            PickerResultMsg::ConverterFolder(None),
+            |dialog| PickerResultMsg::ConverterFolder(dialog.pick_input_folder()),
+        );
+    }
+
     /// Pick the job's output folder with the native folder dialog.
     pub fn prompt_output_folder(&mut self, job_id: &str) {
         let id = job_id.to_string();
@@ -1897,17 +2546,18 @@ impl AppState {
         self.picker_in_flight = true;
         let dialog = self.file_dialog.clone();
         let tx = self.picker_tx.clone();
-        let wake = self.frame_sender.as_ref().map(|FrameSender(s)| s.clone());
+        let frame_sender = self.frame_sender.clone();
         let spawned = std::thread::Builder::new()
             .name(thread_name.to_string())
             .spawn(move || {
                 let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dialog)))
                     .unwrap_or(cancelled);
                 let _ = tx.send(msg);
-                // Wake the UI so poll_file_picker applies the result even when
-                // no mouse or keyboard event follows the dialog.
-                if let Some(sender) = wake {
-                    let _ = sender.send(|app| app.notify_all());
+                // The window has no input while the dialog is open, so ask for
+                // one frame to deliver the picked folder now, not on the next
+                // mouse move.
+                if let Some(FrameSender(s)) = frame_sender {
+                    let _ = s.send(|app| app.notify_all());
                 }
             });
         if spawned.is_err() {
@@ -1993,6 +2643,33 @@ impl AppState {
             }
             PickerResultMsg::GradeFolder { path: None } => {
                 self.add_toast("No frame sequence folder selected.", None);
+            }
+            PickerResultMsg::FrameFolder(Some(dir)) => {
+                self.open_sequence_folder(&dir);
+            }
+            PickerResultMsg::FrameFolder(None) => {
+                self.add_toast("No frames folder selected.", None);
+            }
+            PickerResultMsg::ConvertInputFolder(Some(dir)) => {
+                self.set_convert_input_dir(dir);
+            }
+            PickerResultMsg::ConvertOutputFolder(Some(dir)) => {
+                self.converter.output_dir = Some(dir);
+                self.converter.error = None;
+            }
+            PickerResultMsg::ConvertInputFolder(None)
+            | PickerResultMsg::ConvertOutputFolder(None) => {
+                let hint = Self::native_dialog_install_hint();
+                self.add_toast(
+                    &format!("No native folder dialog found. Install one: {hint}"),
+                    None,
+                );
+            }
+            PickerResultMsg::ConverterFolder(Some(dir)) => {
+                self.open_converter_for_folder(&dir);
+            }
+            PickerResultMsg::ConverterFolder(None) => {
+                self.add_toast("No frames folder selected.", None);
             }
         }
     }
@@ -2111,15 +2788,570 @@ impl AppState {
         self.active_modal = Some(ModalState::PresetsManager);
     }
 
+    /// Refresh ffmpeg availability and the presets its encoders support.
+    pub fn refresh_converter_capabilities(&mut self) {
+        let ffmpeg = rn_core::convert::ffmpeg_bin();
+        self.converter_ffmpeg_ok = rn_core::convert::ffmpeg_available();
+        self.converter_presets = if self.converter_ffmpeg_ok {
+            rn_core::convert::supported_presets(&ffmpeg).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        if !self.converter_presets.is_empty()
+            && !self.converter_presets.contains(&self.converter.preset)
+        {
+            self.converter.preset = self.converter_presets[0];
+        }
+    }
+
+    /// Open the Format & Proxy Converter modal from the Tools tab.
+    pub fn open_converter(&mut self) {
+        self.refresh_converter_capabilities();
+        self.converter.error = None;
+        self.active_modal = Some(ModalState::Converter);
+    }
+
+    /// Open the converter with a frames folder already selected (Tools entry
+    /// point, completion toast Convert button, history row).
+    pub fn open_converter_for_folder(&mut self, dir: &Path) {
+        self.refresh_converter_capabilities();
+        self.set_convert_input_dir(dir.to_path_buf());
+        self.active_modal = Some(ModalState::Converter);
+    }
+
+    /// Folder that holds the rendered frames of a job (used by the completion
+    /// toast Convert button). Usually the output folder itself; some writers
+    /// add a subfolder (the mock Blender writes `render/...` inside it), so
+    /// look one level down for a numbered sequence before giving up.
+    fn frames_dir_for_job(job: &Job) -> PathBuf {
+        let dir = Self::job_output_dir(job);
+        if rn_core::convert::detect_sequence(&dir).is_some() {
+            return dir;
+        }
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect()
+            })
+            .unwrap_or_default();
+        dirs.sort();
+        dirs.into_iter()
+            .find(|p| rn_core::convert::detect_sequence(p).is_some())
+            .unwrap_or(dir)
+    }
+
+    /// Folder holding a job's frames (used by the completion toast Convert
+    /// button). Converter jobs return their output folder.
+    fn job_output_dir(job: &Job) -> PathBuf {
+        if let Some(cfg) = &job.convert {
+            if let Some(parent) = Path::new(&cfg.output_path).parent() {
+                if !parent.as_os_str().is_empty() {
+                    return parent.to_path_buf();
+                }
+            }
+        }
+        let blend_dir = Path::new(&job.blend_path)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."));
+        if let Some(dir) = &job.output_dir {
+            let dir = dir.trim();
+            if !dir.is_empty() {
+                // Blend-relative output folders (`//render/`) resolve against
+                // the .blend file's folder, the same as the runner does.
+                if let Some(rest) = dir.strip_prefix("//") {
+                    return blend_dir.join(rest);
+                }
+                let p = PathBuf::from(dir);
+                return if p.is_absolute() {
+                    p
+                } else {
+                    blend_dir.join(p)
+                };
+            }
+        }
+        blend_dir
+    }
+
+    /// Exact distro command that installs ffmpeg.
+    pub fn converter_install_command() -> String {
+        rn_core::convert::ffmpeg_install_command()
+    }
+
+    /// Set the converter input folder and detect its image sequence.
+    pub fn set_convert_input_dir(&mut self, dir: PathBuf) {
+        let seq = rn_core::convert::detect_sequence(&dir);
+        self.converter.input_dir = Some(dir.clone());
+        match seq {
+            Some(s) => {
+                self.converter.input_pattern = Some(s.pattern);
+                self.converter.start_number = s.start_number;
+                self.converter.frame_count = s.frame_count;
+                self.converter.error = None;
+            }
+            None => {
+                self.converter.input_pattern = None;
+                self.converter.frame_count = 0;
+                self.converter.error = Some(format!(
+                    "No numbered image sequence found in {}",
+                    dir.display()
+                ));
+            }
+        }
+    }
+
+    pub fn set_convert_fps(&mut self, fps: f64) {
+        if fps.is_finite() && fps > 0.0 {
+            self.converter.fps = fps;
+        }
+    }
+
+    pub fn set_convert_quality(&mut self, quality: u32) {
+        self.converter.quality = quality.min(51);
+    }
+
+    pub fn set_convert_preset(&mut self, preset: ConvertPreset) {
+        if self.converter_presets.is_empty() || self.converter_presets.contains(&preset) {
+            self.converter.preset = preset;
+        }
+    }
+
+    /// Build the converter job config from the form, with a clear error when
+    /// something is missing or ffmpeg is not installed.
+    pub fn build_convert_config(&self) -> Result<ConvertJobConfig, String> {
+        if !self.converter_ffmpeg_ok {
+            return Err(format!(
+                "ffmpeg is not installed. Install it with: {}",
+                Self::converter_install_command()
+            ));
+        }
+        let input_dir = self
+            .converter
+            .input_dir
+            .clone()
+            .ok_or_else(|| "Choose an input sequence folder.".to_string())?;
+        let pattern =
+            self.converter.input_pattern.clone().ok_or_else(|| {
+                "No numbered image sequence found in the input folder.".to_string()
+            })?;
+        let output_dir = self
+            .converter
+            .output_dir
+            .clone()
+            .ok_or_else(|| "Choose an output folder.".to_string())?;
+        if self.converter.frame_count == 0 {
+            return Err("The input folder has no frames.".to_string());
+        }
+        if !(self.converter.fps.is_finite() && self.converter.fps > 0.0) {
+            return Err("FPS must be a positive number.".to_string());
+        }
+        let preset = self.converter.preset;
+        let stem = input_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("sequence")
+            .to_string();
+        let output_path = output_dir.join(format!("{stem}.{}", preset.extension()));
+        Ok(ConvertJobConfig {
+            input_dir: input_dir.to_string_lossy().to_string(),
+            input_pattern: pattern,
+            start_number: self.converter.start_number,
+            frame_count: self.converter.frame_count,
+            fps: self.converter.fps,
+            preset,
+            quality: self.converter.quality,
+            output_path: output_path.to_string_lossy().to_string(),
+        })
+    }
+
+    /// Add a converter job to the queue (real job kind `convert`).
+    pub fn add_convert_job(&mut self) -> Option<String> {
+        let cfg = match self.build_convert_config() {
+            Ok(cfg) => cfg,
+            Err(err) => {
+                self.converter.error = Some(err.clone());
+                self.add_toast(&err, None);
+                return None;
+            }
+        };
+        let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let job_id = format!("convert_{}_{}", self.queue_state.jobs.len() + 1, seq);
+        let name = std::path::Path::new(&cfg.output_path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("video")
+            .to_string();
+        let out_dir = std::path::Path::new(&cfg.output_path)
+            .parent()
+            .map(|p| p.to_string_lossy().to_string());
+        let range = SimpleRange {
+            start: 1,
+            end: cfg.frame_count.max(1) as i32,
+            step: 1,
+        };
+        let job = Job {
+            id: job_id.clone(),
+            kind: JobKind::Convert,
+            blend_path: cfg.input_dir.clone(),
+            name: name.clone(),
+            status: JobStatus::Pending,
+            range: range.clone(),
+            range_config: Some(FrameRangeConfig {
+                mode: FrameRangeMode::Simple,
+                simple: Some(range),
+                custom_expression: None,
+                single_still_frame: None,
+            }),
+            crash_policy: None,
+            render_missing_only: false,
+            failed_frames: Vec::new(),
+            overrides: OverrideMap::new(),
+            presets: Vec::new(),
+            output_dir: out_dir,
+            output_pattern: Some(
+                std::path::Path::new(&cfg.output_path)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+            ),
+            device: Some("FFmpeg".to_string()),
+            engine: Some(format!("convert:{}", cfg.preset.id())),
+            created_at: chrono::Utc::now().timestamp_millis() as u64,
+            started_at: None,
+            completed_at: None,
+            error: None,
+            progress: 0.0,
+            last_frame: None,
+            inspect: None,
+            pre_render_hook: None,
+            is_basic_mode: Some(false),
+            basic_mode_reason: None,
+            ignore_all_warnings: Some(true),
+            ignored_warning_codes: Some(Vec::new()),
+            ignored_warning_ids: Some(Vec::new()),
+            missing_path_remaps: None,
+            stitch_to_mp4: false,
+            convert: Some(cfg),
+        };
+        self.queue_state.jobs.push(job);
+        let _ = self.persist_queue();
+        self.add_toast(&format!("Added converter job \"{name}\" to queue"), None);
+        self.converter.error = None;
+        self.active_modal = None;
+        self.active_nav_item = NavItem::Queue;
+        self.run_preflight_check();
+        Some(job_id)
+    }
+
+    /// Add the converter job and start the queue right away.
+    pub fn start_convert_job(&mut self) -> Option<String> {
+        let id = self.add_convert_job()?;
+        self.start_queue();
+        Some(id)
+    }
+
+    /// Cancel the active converter job (the engine kills ffmpeg).
+    pub fn cancel_converter(&mut self) {
+        if let Some(id) = self.active_job_id.clone() {
+            let is_convert = self
+                .queue_state
+                .jobs
+                .iter()
+                .any(|j| j.id == id && j.kind == JobKind::Convert);
+            if is_convert {
+                self.queue_started_at = None;
+                self.stop_queue();
+                return;
+            }
+        }
+        self.converter.error = Some("No converter job is running.".to_string());
+    }
+
+    /// Native folder picker for the converter input sequence.
+    pub fn prompt_convert_input_folder(&mut self) {
+        self.start_picker(
+            "rn-conv-input-picker",
+            PickerResultMsg::ConvertInputFolder(None),
+            |dialog| PickerResultMsg::ConvertInputFolder(dialog.pick_input_folder()),
+        );
+    }
+
+    /// Native folder picker for the converter output folder.
+    pub fn prompt_convert_output_folder(&mut self) {
+        self.start_picker(
+            "rn-conv-output-picker",
+            PickerResultMsg::ConvertOutputFolder(None),
+            |dialog| PickerResultMsg::ConvertOutputFolder(dialog.pick_output_folder()),
+        );
+    }
+
+    /// Toggle the optional "stitch to MP4 when finished" post-step of a job.
+    pub fn set_job_stitch_to_mp4(&mut self, job_id: &str, enabled: bool) {
+        if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+            job.stitch_to_mp4 = enabled;
+        }
+        let _ = self.persist_queue();
+    }
+
     /// Open realtime sequence player
     pub fn open_sequence_player(&mut self, start: i32, end: i32, fps: f64) {
         let player = crate::player::SequencePlayer::new(start, end, fps);
         self.sequence_player = Some(player);
         self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
+    }
+
+    /// Repaint the window while the Sequence Player is open so playback and
+    /// decode-pool results advance without waiting for mouse movement.
+    fn start_sequence_tick_thread(&mut self) {
+        self.stop_sequence_tick_thread();
+        let Some(sender) = self.frame_sender.clone() else {
+            return;
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_c = Arc::clone(&stop);
+        self.sequence_tick_stop = Some(stop);
+        std::thread::Builder::new()
+            .name("rn-sequence-repaint".to_string())
+            .spawn(move || {
+                while !stop_c.load(Ordering::Relaxed) {
+                    let _ = sender.0.send(|app| app.notify_all());
+                    std::thread::sleep(std::time::Duration::from_millis(16));
+                }
+            })
+            .ok();
+    }
+
+    fn stop_sequence_tick_thread(&mut self) {
+        if let Some(stop) = self.sequence_tick_stop.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Click on the preview frame: open the Sequence Player at that frame.
+    /// Worker 3's player entry point is still `open_sequence_player` and
+    /// `SequencePlayer::load_sequence`; this calls both with the job's folder
+    /// and pattern.
+    pub fn open_preview_in_sequence_player(&mut self, frame_override: Option<i32>) {
+        if self.preview.file_path.is_none() {
+            return;
+        }
+        let frame = frame_override.or(self.preview.frame).unwrap_or(1);
+        let (dir, pattern) = match (
+            self.preview.sequence_dir.clone(),
+            self.preview.sequence_pattern.clone(),
+        ) {
+            (Some(dir), Some(pattern)) => (dir, pattern),
+            _ => {
+                let Some(path) = self.preview.file_path.clone() else {
+                    return;
+                };
+                let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
+                let pattern = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| pattern_from_saved_path(n, frame))
+                    .unwrap_or_else(|| "frame_####.png".to_string());
+                (dir, pattern)
+            }
+        };
+        let job = self
+            .preview
+            .job_id
+            .as_deref()
+            .and_then(|id| self.queue_state.jobs.iter().find(|j| j.id == id));
+        let (start, end, fps) = job
+            .map(|j| (j.range.start, j.range.end.max(j.range.start), job_fps(j)))
+            .unwrap_or((frame, frame, 24.0));
+        let mut player = crate::player::SequencePlayer::new(start, end, fps);
+        player.load_sequence(&dir, &pattern, start, end, fps);
+        player.seek_and_load(frame.clamp(start, end));
+        self.sequence_player = Some(player);
+        self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
+    }
+
+    /// Detect the image sequence in `dir` and load it into the Sequence Player
+    /// (decode pool, read-ahead ring buffer, LRU frame cache). Returns false
+    /// and shows a message when the folder has no image frames.
+    pub fn open_sequence_folder(&mut self, dir: &Path) -> bool {
+        let Some(seq) = crate::player::scan::detect_sequence(dir) else {
+            self.add_toast(&format!("No image frames found in {}", dir.display()), None);
+            return false;
+        };
+        let fps = 24.0;
+        let mut player = crate::player::SequencePlayer::new(seq.start, seq.end, fps);
+        player.load_sequence(dir, &seq.pattern, seq.start, seq.end, fps);
+        self.sequence_player = Some(player);
+        self.is_sequence_player_open = true;
+        self.start_sequence_tick_thread();
+        crate::trace_event!(
+            "UI_EVENT",
+            "Sequence Player loaded dir='{}' pattern='{}' frames {}..{} ({})",
+            dir.display(),
+            seq.pattern,
+            seq.start,
+            seq.end,
+            seq.frame_count
+        );
+        true
+    }
+
+    /// Open the Sequence Player on a finished job's output folder.
+    pub fn open_sequence_for_job(&mut self, job_id: &str) -> bool {
+        let Some(dir) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .map(Self::output_dir_for_job)
+        else {
+            self.add_toast("Job not found.", None);
+            return false;
+        };
+        self.open_sequence_folder(&dir)
+    }
+
+    /// Open the Sequence Player on a History entry's output folder.
+    pub fn open_sequence_for_history(&mut self, entry_id: &str) -> bool {
+        let Some(dir) = self
+            .history_entries
+            .iter()
+            .find(|e| e.id == entry_id)
+            .map(Self::output_dir_for_history)
+        else {
+            self.add_toast("History entry not found.", None);
+            return false;
+        };
+        self.open_sequence_folder(&dir)
+    }
+
+    /// Resolve `raw` (Blender `//` paths included) against the .blend folder.
+    fn resolve_blend_relative(blend_dir: &Path, raw: &str) -> PathBuf {
+        if let Some(rest) = raw.strip_prefix("//") {
+            blend_dir.join(rest)
+        } else {
+            let p = Path::new(raw);
+            if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                blend_dir.join(p)
+            }
+        }
+    }
+
+    /// Folder where a job's frames land, using the same rules as the runner.
+    pub fn output_dir_for_job(job: &Job) -> PathBuf {
+        let scene_owned = job
+            .overrides
+            .get("scene.name")
+            .and_then(|v| v.as_str())
+            .map(String::from)
+            .or_else(|| {
+                job.inspect.as_ref().and_then(|v| {
+                    let out: InspectOutput = serde_json::from_value(v.clone()).ok()?;
+                    out.scenes.into_iter().next().map(|s| s.name)
+                })
+            });
+        let camera_owned = job
+            .overrides
+            .get("camera")
+            .and_then(|v| v.as_str())
+            .map(String::from);
+        let raw_dir = job.output_dir.as_deref().unwrap_or("//render/");
+        let pattern = job
+            .output_pattern
+            .as_deref()
+            .unwrap_or("{scene}_{camera}_####.png");
+        Self::resolve_output_dir(
+            &job.blend_path,
+            raw_dir,
+            pattern,
+            scene_owned.as_deref(),
+            camera_owned.as_deref(),
+        )
+    }
+
+    /// Folder where a History entry's frames landed.
+    pub fn output_dir_for_history(entry: &HistoryEntry) -> PathBuf {
+        let raw = if entry.output_path.is_empty() {
+            "//render/"
+        } else {
+            entry.output_path.as_str()
+        };
+        Self::resolve_output_dir(
+            &entry.file_path,
+            raw,
+            "frame_####.png",
+            Some(entry.scene.as_str()),
+            Some(entry.camera.as_str()),
+        )
+    }
+
+    fn resolve_output_dir(
+        blend_path: &str,
+        raw_dir: &str,
+        pattern: &str,
+        scene: Option<&str>,
+        camera: Option<&str>,
+    ) -> PathBuf {
+        let blend = Path::new(blend_path);
+        let blend_dir = blend.parent().unwrap_or_else(|| Path::new("."));
+        let base = Self::resolve_blend_relative(blend_dir, raw_dir);
+        let ctx = rn_core::ranges::context_for(blend, scene, camera);
+        let expanded = rn_core::ranges::expand_output_pattern(pattern, &ctx)
+            .unwrap_or_else(|_| pattern.to_string());
+        // Same join as the supervisor: a relative pattern is joined to the
+        // raw output dir before the runner sees it.
+        let runner_pattern = if !expanded.is_empty()
+            && !expanded.starts_with("//")
+            && !Path::new(&expanded).is_absolute()
+        {
+            Path::new(raw_dir)
+                .join(&expanded)
+                .to_string_lossy()
+                .to_string()
+        } else {
+            expanded
+        };
+        let filename = runner_pattern
+            .strip_prefix("//")
+            .unwrap_or(runner_pattern.as_str())
+            .to_string();
+        let full = if Path::new(&filename).is_absolute() {
+            PathBuf::from(&filename)
+        } else {
+            base.join(&filename)
+        };
+        let parent = match full.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => base.clone(),
+        };
+        // The runner may resolve a `//` dir once or twice (Blender vs mock),
+        // so pick the folder that actually holds frames.
+        for candidate in [&parent, &base] {
+            if crate::player::scan::detect_sequence(candidate).is_some() {
+                return candidate.clone();
+            }
+        }
+        if parent.exists() {
+            parent
+        } else {
+            base
+        }
+    }
+
+    /// Dismiss the Queue first-run hint that points at the Tools page.
+    pub fn dismiss_tools_hint(&mut self) {
+        self.tools_hint_dismissed = true;
     }
 
     /// Close sequence player
     pub fn close_sequence_player(&mut self) {
+        self.stop_sequence_tick_thread();
         self.is_sequence_player_open = false;
         self.sequence_player = None;
     }
@@ -2158,10 +3390,15 @@ impl AppState {
             return;
         }
 
-        // Global Esc closes active modal or slide-over editor
+        // Esc closes the context menu first, then the active modal, then the
+        // top toast, then the slide-over editor, then the selection.
         if key == "Escape" {
-            if self.active_modal.is_some() {
+            if self.context_menu.is_some() {
+                self.context_menu = None;
+            } else if self.active_modal.is_some() {
                 self.active_modal = None;
+            } else if self.dismiss_top_toast() {
+                // one toast closed
             } else if self.editing_job_id.is_some() {
                 self.editing_job_id = None;
             } else {
@@ -2230,6 +3467,176 @@ impl AppState {
         }
     }
 
+    fn ui_wake(frame_sender: &Option<FrameSender>) -> Option<crate::player::DecodeWake> {
+        let FrameSender(sender) = frame_sender.clone()?;
+        Some(Arc::new(move || {
+            let _ = sender.send(|app| app.notify_all());
+        }))
+    }
+
+    fn ensure_preview_pool(&mut self) -> crate::player::DecodePool {
+        if self.preview_decode_pool.is_none() {
+            let pool = crate::player::DecodePool::new(1);
+            if let Some(wake) = Self::ui_wake(&self.frame_sender) {
+                pool.set_wake(wake);
+            }
+            self.preview_decode_pool = Some(pool);
+        }
+        self.preview_decode_pool.clone().expect("preview pool")
+    }
+
+    /// Decode one finished frame off the UI thread into the preview dock.
+    pub fn dispatch_preview_frame(&mut self, job_id: &str, frame: i32, path: PathBuf) {
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let supported = matches!(
+            ext.as_str(),
+            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tga" | "tif" | "tiff" | "exr"
+        );
+        if !supported {
+            self.preview.job_id = Some(job_id.to_string());
+            self.preview.frame = Some(frame);
+            self.preview.file_path = Some(path.clone());
+            self.preview.file_name = path.file_name().map(|n| n.to_string_lossy().to_string());
+            self.preview.decoding = false;
+            self.preview.error = Some(format!("Unsupported preview format: .{ext}"));
+            return;
+        }
+        self.preview.job_id = Some(job_id.to_string());
+        self.preview.frame = Some(frame);
+        self.preview.file_path = Some(path.clone());
+        self.preview.file_name = path.file_name().map(|n| n.to_string_lossy().to_string());
+        self.preview.tone_mapped = ext == "exr";
+        self.preview.error = None;
+        self.preview.decoding = true;
+        self.preview.decode_frame = Some(frame);
+        self.preview.image = None;
+        let pool = self.ensure_preview_pool();
+        pool.cancel_stale();
+        // Decode at preview size so a 4K frame does not allocate 32 MB for a
+        // 960-wide dock.
+        pool.dispatch(frame, path, Some((960, 540)));
+    }
+
+    /// Drain finished preview decodes and build the BUI image once.
+    pub fn poll_preview_decode(&mut self) {
+        let Some(pool) = self.preview_decode_pool.clone() else {
+            return;
+        };
+        let cur_epoch = pool.epoch.load(Ordering::Relaxed);
+        let updates: Vec<Result<crate::player::lru_cache::DecodedFrame, String>> = pool
+            .try_drain_results()
+            .into_iter()
+            .filter(|(epoch, _)| *epoch == cur_epoch)
+            .map(|(_, res)| res)
+            .collect();
+        for res in updates {
+            match res {
+                Ok(decoded) => {
+                    if self.preview.decode_frame != Some(decoded.frame) {
+                        continue;
+                    }
+                    match blenderui::paint::Image::from_rgba(
+                        decoded.width,
+                        decoded.height,
+                        decoded.rgba.as_slice(),
+                    ) {
+                        Some(image) => {
+                            self.preview.image = Some(Arc::new(image));
+                            self.preview.error = None;
+                        }
+                        None => {
+                            self.preview.error =
+                                Some("Could not build the preview image".to_string());
+                        }
+                    }
+                    self.preview.decoding = false;
+                    self.preview.decode_frame = None;
+                }
+                Err(err) => {
+                    self.preview.error = Some(err);
+                    self.preview.decoding = false;
+                    self.preview.decode_frame = None;
+                }
+            }
+        }
+    }
+
+    /// Fill the dock metadata from a job (resolution, engine, video flag).
+    fn prime_preview_for_job(&mut self, job: &Job, total_frames: Option<usize>) {
+        let info = job_scene_info(job);
+        self.preview = PreviewDockState::default();
+        self.preview.job_id = Some(job.id.clone());
+        self.preview.job_name = Some(job.name.clone());
+        self.preview.total_frames = total_frames;
+        self.preview.resolution = info.resolution;
+        self.preview.engine = info.engine;
+        self.preview.is_video = job_is_video_output(job);
+    }
+
+    /// A video job finished: extract the first frame with ffmpeg off the UI
+    /// thread and decode it through the preview pool.
+    fn start_video_preview(&mut self, job: &Job) {
+        let Some(video_path) = resolve_video_output_path(job) else {
+            self.preview.error = Some("Could not resolve the video output path".to_string());
+            return;
+        };
+        let preview_dir = self.app_data_dir.join("preview");
+        let _ = std::fs::create_dir_all(&preview_dir);
+        let safe_id: String = job
+            .id
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        let thumb_path = preview_dir.join(format!("video_preview_{safe_id}.png"));
+        self.preview.file_name = video_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string());
+        self.preview.file_path = Some(video_path.clone());
+        self.preview.frame = None;
+        self.preview.tone_mapped = false;
+        self.preview.image = None;
+        self.preview.error = None;
+        self.preview.decoding = true;
+        self.preview.decode_frame = Some(VIDEO_THUMB_FRAME);
+        let pool = self.ensure_preview_pool();
+        let frame_sender = self.frame_sender.clone();
+        std::thread::Builder::new()
+            .name("rn-video-preview".to_string())
+            .spawn(move || {
+                let _ = std::fs::remove_file(&thumb_path);
+                let status = std::process::Command::new("ffmpeg")
+                    .args([
+                        "-y",
+                        "-v",
+                        "error",
+                        "-i",
+                        &video_path.to_string_lossy(),
+                        "-frames:v",
+                        "1",
+                        &thumb_path.to_string_lossy(),
+                    ])
+                    .status();
+                let ok = matches!(status, Ok(s) if s.success()) && thumb_path.exists();
+                pool.cancel_stale();
+                if ok {
+                    pool.dispatch(VIDEO_THUMB_FRAME, thumb_path, Some((960, 540)));
+                } else {
+                    // Dispatch the missing path so the pool reports a real
+                    // decode error instead of leaving the dock stuck decoding.
+                    let _ = std::fs::remove_file(&thumb_path);
+                    pool.dispatch(VIDEO_THUMB_FRAME, thumb_path, Some((960, 540)));
+                }
+                if let Some(FrameSender(sender)) = frame_sender {
+                    let _ = sender.send(|app| app.notify_all());
+                }
+            })
+            .ok();
+    }
+
     /// Handle incoming Core QueueEvent with 5 Hz throttling awareness
     pub fn handle_queue_event(&mut self, event: QueueEvent) {
         match event {
@@ -2259,8 +3666,58 @@ impl AppState {
                     job.status = JobStatus::Active;
                     job.progress = 0.0;
                 }
-                self.active_job_id = Some(job_id);
+                self.active_job_id = Some(job_id.clone());
                 self.current_frame = Some((1, total_frames));
+                self.current_sample = None;
+                if let Some(job) = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .cloned()
+                {
+                    self.prime_preview_for_job(&job, Some(total_frames));
+                }
+            }
+            QueueEvent::FrameDone {
+                job_id,
+                frame,
+                saved_path,
+                ..
+            } => {
+                if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
+                    job.last_frame = Some(frame);
+                    let total = (job.range.end - job.range.start + 1).max(1) as usize;
+                    self.current_frame = Some((frame, total));
+                }
+                if self.preview.job_id.as_deref() != Some(job_id.as_str()) {
+                    if let Some(job) = self
+                        .queue_state
+                        .jobs
+                        .iter()
+                        .find(|j| j.id == job_id)
+                        .cloned()
+                    {
+                        let total = self.current_frame.map(|(_, t)| t);
+                        self.prime_preview_for_job(&job, total);
+                    }
+                }
+                if self.preview.job_id.as_deref() == Some(job_id.as_str()) {
+                    self.preview.frame = Some(frame);
+                }
+                // FFmpeg video jobs write one file at the end; per-frame
+                // progress is not a preview image.
+                if self.preview.is_video {
+                    return;
+                }
+                if let Some(saved) = saved_path {
+                    let path = PathBuf::from(&saved);
+                    if let Some((dir, pattern)) = sequence_from_saved_path(&path, frame) {
+                        self.preview.sequence_dir = Some(dir);
+                        self.preview.sequence_pattern = Some(pattern);
+                    }
+                    self.dispatch_preview_frame(&job_id, frame, path);
+                }
             }
             QueueEvent::JobProgress {
                 job_id,
@@ -2289,6 +3746,7 @@ impl AppState {
                 failed_frames,
                 ..
             } => {
+                let mut done_info: Option<(String, PathBuf)> = None;
                 if let Some(job) = self.queue_state.jobs.iter_mut().find(|j| j.id == job_id) {
                     job.status = if failed_frames == 0 || completed_frames > 0 {
                         JobStatus::Done
@@ -2298,8 +3756,95 @@ impl AppState {
                     // Progress is frames produced, so a job that produced
                     // nothing shows "Failed (no frames produced)".
                     job.progress = if completed_frames == 0 { 0.0 } else { 1.0 };
+                    if job.status == JobStatus::Done {
+                        done_info = Some((job.name.clone(), Self::output_dir_for_job(job)));
+                    }
                 }
                 self.current_sample = None;
+                if let Some((name, dir)) = done_info {
+                    self.last_frames_dir = Some(dir.clone());
+                    let dir_str = dir.to_string_lossy().to_string();
+                    self.add_toast_with_actions(
+                        &format!("Finished: {name}"),
+                        vec![
+                            ToastAction {
+                                id: "open-folder".to_string(),
+                                label: "Open Folder".to_string(),
+                                kind: ToastActionKind::OpenFolder { path: dir_str },
+                            },
+                            ToastAction {
+                                id: "view-frames".to_string(),
+                                label: "View Frames".to_string(),
+                                kind: ToastActionKind::ViewFrames { frame: None },
+                            },
+                            ToastAction {
+                                id: "convert".to_string(),
+                                label: "Convert to video".to_string(),
+                                kind: ToastActionKind::ConvertToVideo {
+                                    job_id: job_id.clone(),
+                                },
+                            },
+                            ToastAction {
+                                id: "grade".to_string(),
+                                label: "Grade".to_string(),
+                                kind: ToastActionKind::Grade {
+                                    job_id: job_id.clone(),
+                                },
+                            },
+                        ],
+                    );
+                }
+                let job = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .cloned();
+                if let Some(job) = job {
+                    if self.preview.job_id.as_deref() == Some(job.id.as_str())
+                        && completed_frames > 0
+                        && (self.preview.is_video || job_is_video_output(&job))
+                    {
+                        self.preview.is_video = true;
+                        self.preview.video_finished = true;
+                        self.start_video_preview(&job);
+                    }
+                    // Completion toast: finished image-sequence jobs offer a
+                    // one-click Convert button (opens the converter on the
+                    // job's frames folder).
+                    let can_convert = job.kind == JobKind::Blender
+                        && job.status == JobStatus::Done
+                        && completed_frames > 0;
+                    if can_convert {
+                        let dir = Self::job_output_dir(&job).to_string_lossy().to_string();
+                        let name = job.name.clone();
+                        let job_id_for_action = job.id.clone();
+                        self.add_toast_with_actions(
+                            &format!("Finished: {name}"),
+                            vec![
+                                ToastAction {
+                                    id: "open-folder".to_string(),
+                                    label: "Open Folder".to_string(),
+                                    kind: ToastActionKind::OpenFolder { path: dir },
+                                },
+                                ToastAction {
+                                    id: "convert".to_string(),
+                                    label: "Convert to video".to_string(),
+                                    kind: ToastActionKind::ConvertToVideo {
+                                        job_id: job_id_for_action.clone(),
+                                    },
+                                },
+                                ToastAction {
+                                    id: "grade".to_string(),
+                                    label: "Grade".to_string(),
+                                    kind: ToastActionKind::Grade {
+                                        job_id: job_id_for_action.clone(),
+                                    },
+                                },
+                            ],
+                        );
+                    }
+                }
             }
             QueueEvent::LogLine {
                 stream,
@@ -2323,6 +3868,20 @@ impl AppState {
 
     /// Helper to get effective settings string for a job
     pub fn effective_settings_summary(&self, job: &Job) -> String {
+        if job.kind == JobKind::Convert {
+            if let Some(cfg) = &job.convert {
+                return format!(
+                    "{} frames @ {:.2} fps · {} · CRF {}{} · Output: {}",
+                    cfg.frame_count,
+                    cfg.fps,
+                    cfg.preset.label(),
+                    cfg.quality,
+                    if job.stitch_to_mp4 { " · stitch" } else { "" },
+                    cfg.output_path
+                );
+            }
+            return "Format & Proxy Converter".to_string();
+        }
         if job.status == JobStatus::Inspecting {
             return "Analyzing scenes, frame ranges, and asset dependencies...".to_string();
         }
@@ -2805,7 +4364,8 @@ mod double_click_stop_tests {
     fn stop_right_after_start_is_ignored() {
         let mut state = AppState::new();
         state.queue_status = QueueStatus::Running;
-        state.queue_started_at = Some(Instant::now() - Duration::from_millis(50));
+        // Use now() so a busy test scheduler cannot push the test past the guard.
+        state.queue_started_at = Some(Instant::now());
 
         state.stop_queue();
 
@@ -2821,7 +4381,8 @@ mod double_click_stop_tests {
     fn pause_right_after_start_is_ignored() {
         let mut state = AppState::new();
         state.queue_status = QueueStatus::Running;
-        state.queue_started_at = Some(Instant::now() - Duration::from_millis(80));
+        // Use now() so a busy test scheduler cannot push the test past the guard.
+        state.queue_started_at = Some(Instant::now());
 
         state.pause_queue();
 
@@ -2913,5 +4474,67 @@ mod deferred_start_tests {
         state.stop_queue();
 
         assert!(!state.start_after_inspect);
+    }
+}
+
+#[cfg(test)]
+mod device_badge_tests {
+    use super::*;
+
+    #[test]
+    fn inspect_result_sets_the_real_gpu_name_on_the_badge() {
+        let mut state = AppState::new();
+        let id = state.add_job(
+            "gpu.blend",
+            "/tmp/gpu.blend",
+            1,
+            10,
+            "GPU · OptiX",
+            "CYCLES",
+            Some(serde_json::json!({})),
+        );
+        let out: InspectOutput = serde_json::from_value(
+            rn_mock_blender::fixtures::create_default_inspect_output("/tmp/gpu.blend"),
+        )
+        .expect("mock inspect output");
+
+        state.apply_inspect_result(&id, Ok(out));
+
+        let job = state
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == id)
+            .expect("job");
+        assert_eq!(job.device.as_deref(), Some("GPU · RTX 4090"));
+    }
+
+    #[test]
+    fn inspect_result_with_only_cpu_shows_cpu() {
+        let mut state = AppState::new();
+        let id = state.add_job(
+            "cpu.blend",
+            "/tmp/cpu.blend",
+            1,
+            10,
+            "GPU · OptiX",
+            "CYCLES",
+            Some(serde_json::json!({})),
+        );
+        let mut value = rn_mock_blender::fixtures::create_default_inspect_output("/tmp/cpu.blend");
+        value["cyclesDevices"] = serde_json::json!([
+            { "name": "CPU", "type": "CPU", "use": true }
+        ]);
+        let out: InspectOutput = serde_json::from_value(value).expect("inspect output");
+
+        state.apply_inspect_result(&id, Ok(out));
+
+        let job = state
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == id)
+            .expect("job");
+        assert_eq!(job.device.as_deref(), Some("CPU"));
     }
 }

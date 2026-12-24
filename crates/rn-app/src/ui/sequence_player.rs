@@ -4,18 +4,32 @@
 use blenderui::components::*;
 use blenderui::geometry::px;
 use blenderui::html::*;
+use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
-use crate::player::{PerformanceHudStats, SequencePlayer};
+use super::AppView;
+use crate::player::PerformanceHudStats;
+use crate::state::AppState;
 
-pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::element::Div {
+pub fn render_sequence_player_view(
+    state: &AppState,
+    cx: &Context<AppView>,
+) -> blenderui::element::Div {
+    let Some(player) = state.sequence_player.as_ref() else {
+        return div();
+    };
     let stats = player.get_hud_stats();
     let current_f = player.clock.current_frame;
     let start_f = player.clock.start_frame;
     let end_f = player.clock.end_frame;
     let total_f = (end_f - start_f + 1).max(1);
     let progress_pct = ((current_f - start_f) as f32 / total_f as f32) * 100.0;
+    let dir_label = player
+        .sequence_dir
+        .as_ref()
+        .map(|d| d.display().to_string())
+        .unwrap_or_else(|| "(no folder)".to_string());
 
     div()
         .styled()
@@ -45,6 +59,7 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
                         .flex_row()
                         .items_center()
                         .gap(px(10.0))
+                        .flex_shrink_0()
                         .child(
                             div()
                                 .text_xs()
@@ -54,6 +69,7 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
                         )
                         .child(
                             div()
+                                .id("seq-frame-counter")
                                 .px(px(6.0))
                                 .py(px(2.0))
                                 .bg(theme::BG_PANEL)
@@ -73,13 +89,45 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
                         .flex_row()
                         .items_center()
                         .gap(px(6.0))
-                        .child(Button().child("|◀"))
-                        .child(Button().child(if player.clock.is_playing {
-                            "|| Pause"
-                        } else {
-                            "▶ Play"
-                        }))
-                        .child(Button().child("▶|"))
+                        .child(
+                            Button()
+                                .id("btn-seq-prev")
+                                .child("|◀")
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    if let Some(p) = this.state.sequence_player.as_mut() {
+                                        let target = p.clock.current_frame - 1;
+                                        p.seek_and_load(target);
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button()
+                                .id("btn-seq-play")
+                                .child(if player.clock.is_playing {
+                                    "|| Pause"
+                                } else {
+                                    "▶ Play"
+                                })
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    if let Some(p) = this.state.sequence_player.as_mut() {
+                                        p.clock.toggle_play();
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button()
+                                .id("btn-seq-next")
+                                .child("▶|")
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    if let Some(p) = this.state.sequence_player.as_mut() {
+                                        let target = p.clock.current_frame + 1;
+                                        p.seek_and_load(target);
+                                    }
+                                    cx.notify();
+                                })),
+                        )
                         .child(
                             div()
                                 .h(px(16.0))
@@ -105,17 +153,91 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
                         .flex_row()
                         .items_center()
                         .gap(px(8.0))
-                        .child(Button().child(if player.zoom_level == 0.0 {
-                            "Scale: Fit (F)"
+                        .flex_shrink_0()
+                        .child(
+                            Button()
+                                .id("btn-seq-fit")
+                                .child(if player.zoom_level == 0.0 {
+                                    "Scale: Fit (F)"
+                                } else {
+                                    "Scale: 100% (1)"
+                                })
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    if let Some(p) = this.state.sequence_player.as_mut() {
+                                        p.handle_key("f", false, false);
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button()
+                                .id("btn-seq-hud")
+                                .child(if player.show_hud {
+                                    "HUD: ON (S)"
+                                } else {
+                                    "HUD: OFF (S)"
+                                })
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    if let Some(p) = this.state.sequence_player.as_mut() {
+                                        p.show_hud = !p.show_hud;
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button()
+                                .id("btn-seq-choose-folder")
+                                .child("Choose Folder…")
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    this.state.prompt_sequence_folder();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button()
+                                .id("btn-seq-close")
+                                .child("Back to Queue")
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    this.state.close_sequence_player();
+                                    cx.notify();
+                                })),
+                        ),
+                ),
+        )
+        // Folder + status line
+        .child(
+            div()
+                .w_full()
+                .px(px(14.0))
+                .py(px(4.0))
+                .bg(theme::BG_PANEL)
+                .border_b_1()
+                .border_color(theme::BORDER)
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .child(
+                    span()
+                        .id("seq-folder-label")
+                        .text_xs()
+                        .text_color(theme::TEXT_SECONDARY)
+                        .truncate()
+                        .child(format!(
+                            "Folder: {} · Pattern: {} · {:.0} fps",
+                            dir_label, player.file_pattern, player.clock.fps
+                        )),
+                )
+                .child(
+                    span()
+                        .id("seq-missing-label")
+                        .text_xs()
+                        .text_color(if player.missing_frames.is_empty() {
+                            theme::TEXT_MUTED
                         } else {
-                            "Scale: 100% (1)"
-                        }))
-                        .child(Button().child(if player.show_hud {
-                            "HUD: ON (S)"
-                        } else {
-                            "HUD: OFF (S)"
-                        }))
-                        .child(Button().child("Back to Queue")),
+                            theme::ACCENT_ORANGE
+                        })
+                        .child(format!("Missing frames: {}", player.missing_frames.len())),
                 ),
         )
         // Center: Main Image Viewport with Checkerboard & HUD
@@ -129,32 +251,46 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
                 .flex()
                 .items_center()
                 .justify_center()
-                // Checkerboard pattern representation
                 .child(
                     div()
-                        .w(px(800.0))
-                        .h(px(450.0))
-                        .bg(theme::BG_AREA)
-                        .border_1()
-                        .border_color(theme::BORDER)
-                        .rounded_sm()
                         .flex()
+                        .flex_col()
                         .items_center()
                         .justify_center()
+                        .gap(px(8.0))
+                        .child(if let Some(ref frame) = player.current_frame_data {
+                            img()
+                                .id("seq-image")
+                                .image_rgba(frame.width, frame.height, frame.rgba.as_slice())
+                                .style("max-width: 860px; max-height: 400px; object-fit: contain;")
+                        } else {
+                            div()
+                                .w(px(400.0))
+                                .h(px(220.0))
+                                .bg(theme::BG_AREA)
+                                .border_1()
+                                .border_color(theme::BORDER)
+                                .rounded_sm()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child("Waiting for decoded frame…")
+                        })
                         .child(if let Some(ref frame) = player.current_frame_data {
                             div()
-                                .text_sm()
+                                .id("seq-frame-info")
+                                .text_xs()
                                 .font_bold()
                                 .text_color(theme::TEXT_PRIMARY)
                                 .child(format!(
-                                    "Decoded Frame {} ({}×{} RGBA)",
+                                    "Frame {} · {}×{} RGBA",
                                     frame.frame, frame.width, frame.height
                                 ))
                         } else {
                             div()
                                 .text_xs()
                                 .text_color(theme::TEXT_MUTED)
-                                .child("Waiting for decoded frame raster...")
+                                .child("No frame decoded yet")
                         }),
                 )
                 // Performance HUD overlay (Top-Left inside viewport)
@@ -187,7 +323,15 @@ pub fn render_sequence_player_view(player: &SequencePlayer) -> blenderui::elemen
                         .relative()
                         .overflow_hidden()
                         // Cache bar (green)
-                        .child(div().h_full().w(px(700.0)).bg(theme::hex_rgb(0x1a452a)))
+                        .child(
+                            div()
+                                .h_full()
+                                .style(format!(
+                                    "width: {:.1}%;",
+                                    stats.cached_count as f32 / total_f as f32 * 100.0
+                                ))
+                                .bg(theme::hex_rgb(0x1a452a)),
+                        )
                         // Playhead indicator (vertical line)
                         .child(
                             div()

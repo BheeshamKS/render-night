@@ -39,7 +39,10 @@ pub(crate) fn decode(bytes: &[u8], mode: Mode) -> Result<RawImage> {
 }
 
 pub(crate) fn decode_reduced(bytes: &[u8], min_long: usize) -> Result<Option<RawImage>> {
-    let Some(raw) = craft_raw::decode_reduced(bytes, min_long, &craft_raw::Limits::default())? else { return Ok(None) };
+    let Some(raw) = craft_raw::decode_reduced(bytes, min_long, &craft_raw::Limits::default())?
+    else {
+        return Ok(None);
+    };
     // the developed size of the whole picture, which the metadata reports whatever copy the samples come from
     let full = craft_raw::probe_info(bytes)?;
     let metadata = metadata(bytes, full.format, &full.camera, full.developed_size());
@@ -60,13 +63,22 @@ fn finish(img: &mut RawImage) {
         img.metadata.orientation = Some(img.orientation);
     }
     if matches!(img.format, RawFormat::Nef | RawFormat::Nrw) && img.color.kelvin_presets.is_none() {
-        img.color.kelvin_presets = img.metadata.model.as_deref().and_then(|model| crate::kelvin_builtin::find(img.metadata.make.as_deref(), model));
+        img.color.kelvin_presets = img
+            .metadata
+            .model
+            .as_deref()
+            .and_then(|model| crate::kelvin_builtin::find(img.metadata.make.as_deref(), model));
     }
 }
 
 /// The file's Exif as [`Metadata`], with `size` (the developed size) as its width and height. A CRW has no Exif:
 /// its make, model and capture time come from its own records.
-fn metadata(bytes: &[u8], format: RawFormat, camera: &craft_raw::Camera, size: (usize, usize)) -> Metadata {
+fn metadata(
+    bytes: &[u8],
+    format: RawFormat,
+    camera: &craft_raw::Camera,
+    size: (usize, usize),
+) -> Metadata {
     let mut m = if format == RawFormat::Crw {
         Metadata {
             make: camera.make.clone(),
@@ -87,7 +99,14 @@ fn metadata(bytes: &[u8], format: RawFormat, camera: &craft_raw::Camera, size: (
                 .unwrap_or_default(),
             // the full Exif reader, not `from_tiff` alone: it also takes what the TIFF's IFDs leave out from the
             // file's own records (a RW2's JpgFromRaw Exif and the ISO in its IFD0, a maker-note lens name)
-            _ => lightcraft_meta::try_read_exif_with(bytes, &craft_tiff::ParseOptions { max_ifds: 256, ..Default::default() }).unwrap_or_default(),
+            _ => lightcraft_meta::try_read_exif_with(
+                bytes,
+                &craft_tiff::ParseOptions {
+                    max_ifds: 256,
+                    ..Default::default()
+                },
+            )
+            .unwrap_or_default(),
         }
     };
     m.width = Some(size.0 as u32);
@@ -140,10 +159,14 @@ pub(crate) fn color(c: craft_raw::ColorData) -> ColorData {
 /// `craft-raw`'s presets as LightCraft's Kelvin scale. A file that records only its neutral multipliers for two
 /// lights comes with no points: the points between them are worked out here. The lights are Illuminant A and D65
 /// (Fujifilm RAF) unless the file names others (Panasonic and Leica RW2/RWL: 3200 K studio tungsten and D55).
-fn kelvin_presets(k: &craft_raw::kelvin::KelvinPresets) -> Option<crate::kelvin_presets::KelvinPresets> {
+fn kelvin_presets(
+    k: &craft_raw::kelvin::KelvinPresets,
+) -> Option<crate::kelvin_presets::KelvinPresets> {
     use crate::kelvin_presets::KelvinPresets;
     match (k.neutral_pair(), k.neutral_lights()) {
-        (Some([warm, cool]), Some(lights)) => KelvinPresets::from_neutral_lights(lights.map(|[x, y]| Xy::new(x, y)), [warm, cool]),
+        (Some([warm, cool]), Some(lights)) => {
+            KelvinPresets::from_neutral_lights(lights.map(|[x, y]| Xy::new(x, y)), [warm, cool])
+        }
         (Some([a, d65]), None) => KelvinPresets::from_neutral_pair(a, d65),
         (None, _) => KelvinPresets::new(k.points().iter().copied()),
     }
@@ -201,12 +224,29 @@ fn header_image(i: craft_raw::RawInfo, metadata: Metadata) -> RawImage {
 /// The as-shot white balance of an ERF or MEF, from its preview's neutral pixels (an MEF's uncompressed RGB
 /// preview, an ERF's JPEG), else grey world.
 fn estimated_wb(bytes: &[u8], img: &RawImage) -> Option<[f32; 3]> {
-    let craft_raw::RawData::U16(data) = &img.data else { return None };
+    let craft_raw::RawData::U16(data) = &img.data else {
+        return None;
+    };
     let (a, c) = (img.active_area, img.crop);
-    let crop = Rect::new(a.x.checked_add(c.x)?, a.y.checked_add(c.y)?, c.width, c.height);
+    let crop = Rect::new(
+        a.x.checked_add(c.x)?,
+        a.y.checked_add(c.y)?,
+        c.width,
+        c.height,
+    );
     let cfa = img.cfa.as_ref()?;
-    let frame = crate::wb_estimate::Frame { data, width: img.width, crop, cfa, black: &img.black, white: img.white_at(0) };
-    match (img.format == RawFormat::Mef).then(|| rgb_preview(bytes)).flatten() {
+    let frame = crate::wb_estimate::Frame {
+        data,
+        width: img.width,
+        crop,
+        cfa,
+        black: &img.black,
+        white: img.white_at(0),
+    };
+    match (img.format == RawFormat::Mef)
+        .then(|| rgb_preview(bytes))
+        .flatten()
+    {
         Some((px, pw, ph)) => crate::wb_estimate::as_shot_rgb(px, pw, ph, &frame),
         None => crate::wb_estimate::as_shot(bytes, &frame),
     }
@@ -222,7 +262,8 @@ fn rgb_preview(bytes: &[u8]) -> Option<(&[u8], usize, usize)> {
             let ok = i.u16(t::PHOTOMETRIC) == Some(2)
                 && i.u16(t::COMPRESSION).unwrap_or(1) == 1
                 && i.u16(t::SAMPLES_PER_PIXEL) == Some(3)
-                && i.u64s(t::BITS_PER_SAMPLE).is_some_and(|b| b.iter().all(|&v| v == 8));
+                && i.u64s(t::BITS_PER_SAMPLE)
+                    .is_some_and(|b| b.iter().all(|&v| v == 8));
             let (w, h) = (info.width as usize, info.height as usize);
             let chunks = info.chunks(bytes.len() as u64);
             let [c] = chunks.as_slice() else { return None };
@@ -243,9 +284,18 @@ mod tests {
     #[test]
     fn a_neutral_pair_keeps_its_kelvin_scale() {
         let pair = craft_raw::kelvin::KelvinPresets::from_neutral_pair(A, D65);
-        assert!(pair.as_ref().is_some_and(|k| k.points().is_empty()), "craft-raw keeps a pair without points");
-        let c = color(craft_raw::ColorData { kelvin_presets: pair, ..Default::default() });
-        assert_eq!(c.kelvin_presets, crate::kelvin_presets::KelvinPresets::from_neutral_pair(A, D65));
+        assert!(
+            pair.as_ref().is_some_and(|k| k.points().is_empty()),
+            "craft-raw keeps a pair without points"
+        );
+        let c = color(craft_raw::ColorData {
+            kelvin_presets: pair,
+            ..Default::default()
+        });
+        assert_eq!(
+            c.kelvin_presets,
+            crate::kelvin_presets::KelvinPresets::from_neutral_pair(A, D65)
+        );
         assert!(c.kelvin_presets.is_some());
     }
 
@@ -256,25 +306,57 @@ mod tests {
         const TUNGSTEN_3200: [f64; 2] = [0.423_181_806_762_695_35, 0.399_077_685_165_656_9];
         const D55: [f64; 2] = [0.33242, 0.34743];
         let (warm, cool) = ([1.30, 1.0, 2.60], [2.05, 1.0, 1.55]);
-        let presets = craft_raw::kelvin::KelvinPresets::from_neutral_lights([TUNGSTEN_3200, D55], warm, cool);
-        assert_eq!(presets.as_ref().and_then(|k| k.neutral_lights()), Some([TUNGSTEN_3200, D55]));
-        let c = color(craft_raw::ColorData { kelvin_presets: presets, ..Default::default() });
-        let lights = [Xy::new(TUNGSTEN_3200[0], TUNGSTEN_3200[1]), Xy::new(D55[0], D55[1])];
-        let k = c.kelvin_presets.expect("a two-light pair gives a Kelvin scale");
-        assert_eq!(Some(&k), crate::kelvin_presets::KelvinPresets::from_neutral_lights(lights, [warm, cool]).as_ref());
-        assert_ne!(Some(&k), crate::kelvin_presets::KelvinPresets::from_neutral_pair(warm, cool).as_ref());
+        let presets =
+            craft_raw::kelvin::KelvinPresets::from_neutral_lights([TUNGSTEN_3200, D55], warm, cool);
+        assert_eq!(
+            presets.as_ref().and_then(|k| k.neutral_lights()),
+            Some([TUNGSTEN_3200, D55])
+        );
+        let c = color(craft_raw::ColorData {
+            kelvin_presets: presets,
+            ..Default::default()
+        });
+        let lights = [
+            Xy::new(TUNGSTEN_3200[0], TUNGSTEN_3200[1]),
+            Xy::new(D55[0], D55[1]),
+        ];
+        let k = c
+            .kelvin_presets
+            .expect("a two-light pair gives a Kelvin scale");
+        assert_eq!(
+            Some(&k),
+            crate::kelvin_presets::KelvinPresets::from_neutral_lights(lights, [warm, cool])
+                .as_ref()
+        );
+        assert_ne!(
+            Some(&k),
+            crate::kelvin_presets::KelvinPresets::from_neutral_pair(warm, cool).as_ref()
+        );
         for (m, light) in [(warm, lights[0]), (cool, lights[1])] {
             let want = lightcraft_color::cct::xy_to_temp_tint(light).0;
             let (got, _) = k.temp_tint(m).expect("a recorded white reads back");
-            assert!((got - want).abs() < 1.0, "{m:?} reads {got} K, its light is {want} K");
+            assert!(
+                (got - want).abs() < 1.0,
+                "{m:?} reads {got} K, its light is {want} K"
+            );
         }
     }
 
     #[test]
     fn listed_presets_keep_their_points() {
-        let points = [(2500.0, [1.0, 1.0, 3.0]), (5000.0, [1.6, 1.0, 2.0]), (7500.0, [2.0, 1.0, 1.5])];
-        let c = color(craft_raw::ColorData { kelvin_presets: craft_raw::kelvin::KelvinPresets::new(points), ..Default::default() });
-        assert_eq!(c.kelvin_presets, crate::kelvin_presets::KelvinPresets::new(points));
+        let points = [
+            (2500.0, [1.0, 1.0, 3.0]),
+            (5000.0, [1.6, 1.0, 2.0]),
+            (7500.0, [2.0, 1.0, 1.5]),
+        ];
+        let c = color(craft_raw::ColorData {
+            kelvin_presets: craft_raw::kelvin::KelvinPresets::new(points),
+            ..Default::default()
+        });
+        assert_eq!(
+            c.kelvin_presets,
+            crate::kelvin_presets::KelvinPresets::new(points)
+        );
         assert!(c.kelvin_presets.is_some());
     }
 
@@ -298,7 +380,11 @@ mod tests {
             let mut inner = IfdBuilder::new();
             inner.set_child(t::EXIF_IFD, inner_exif);
             let mut app1 = b"Exif\0\0".to_vec();
-            app1.extend(TiffWriter::new(ByteOrder::Little, false).write(&[inner]).unwrap());
+            app1.extend(
+                TiffWriter::new(ByteOrder::Little, false)
+                    .write(&[inner])
+                    .unwrap(),
+            );
             let mut jpg = vec![0xff, 0xd8, 0xff, 0xe1];
             jpg.extend(((app1.len() + 2) as u16).to_be_bytes());
             jpg.extend(app1);
@@ -306,7 +392,9 @@ mod tests {
             ifd0.set(0x002e, Value::Undefined(jpg));
         }
         ifd0.set_child(t::EXIF_IFD, exif);
-        let mut bytes = TiffWriter::new(ByteOrder::Little, false).write(&[ifd0]).unwrap();
+        let mut bytes = TiffWriter::new(ByteOrder::Little, false)
+            .write(&[ifd0])
+            .unwrap();
         bytes[2] = b'U'; // IIU\0, the RW2 signature
         bytes
     }

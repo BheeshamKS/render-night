@@ -70,7 +70,11 @@ impl LogSpace {
     /// [`LogSpace::Signed`] at the image's noise at black `sigma` (linear), never finer than
     /// [`LOG_FLOOR`].
     pub fn signed(sigma: f32) -> LogSpace {
-        LogSpace::Signed(if sigma.is_finite() { sigma.max(LOG_FLOOR) } else { LOG_FLOOR })
+        LogSpace::Signed(if sigma.is_finite() {
+            sigma.max(LOG_FLOOR)
+        } else {
+            LOG_FLOOR
+        })
     }
 
     /// A linear value into this log space.
@@ -80,7 +84,11 @@ impl LogSpace {
             LogSpace::Signed(c) => {
                 let s = v.hypot(c);
                 // (below zero the same value without the cancellation of v + s)
-                if v >= 0.0 { ((v + s) * 0.5).ln() } else { (c * c / (2.0 * (s - v))).ln() }
+                if v >= 0.0 {
+                    ((v + s) * 0.5).ln()
+                } else {
+                    (c * c / (2.0 * (s - v))).ln()
+                }
             }
         }
     }
@@ -121,7 +129,9 @@ pub(super) fn heal(p: &Patch<'_>) -> Option<Vec<[f32; 3]>> {
         return Some(p.tgt.to_vec());
     }
     let cover: Vec<bool> = p.dist.iter().map(|d| *d < p.r).collect();
-    let Some(sub) = SubBox::around(&cover, p.w, p.h) else { return Some(p.tgt.to_vec()) };
+    let Some(sub) = SubBox::around(&cover, p.w, p.h) else {
+        return Some(p.tgt.to_vec());
+    };
     let source = source_log(p, detail_gain(p, &cover));
     // (the edge ratio is freed before the output is allocated)
     let fill = solve(p, &cover, &edge_ratio(p, &cover, &source), &sub);
@@ -135,7 +145,9 @@ pub(super) fn heal(p: &Patch<'_>) -> Option<Vec<[f32; 3]>> {
             }
             let j = (yy * sub.w + xx) * 3;
             let v: [f32; 3] = std::array::from_fn(|c| {
-                let v = p.log.dec(source[c][i] + fill.get(j + c).copied().unwrap_or(0.0));
+                let v = p
+                    .log
+                    .dec(source[c][i] + fill.get(j + c).copied().unwrap_or(0.0));
                 lo.map_or(v, |lo| v.max(lo[c]))
             });
             if v.iter().all(|c| c.is_finite()) {
@@ -150,8 +162,17 @@ pub(super) fn heal(p: &Patch<'_>) -> Option<Vec<[f32; 3]>> {
 /// (what a healed value is bounded below by); `None` under `Floor`, whose decode is already never
 /// below black, so older process versions stay as they were.
 fn darkest(p: &Patch<'_>) -> Option<[f32; 3]> {
-    let LogSpace::Signed(_) = p.log else { return None };
-    Some(std::array::from_fn(|c| p.src.iter().chain(p.tgt).map(|v| v[c]).filter(|v| v.is_finite()).fold(f32::INFINITY, f32::min)))
+    let LogSpace::Signed(_) = p.log else {
+        return None;
+    };
+    Some(std::array::from_fn(|c| {
+        p.src
+            .iter()
+            .chain(p.tgt)
+            .map(|v| v[c])
+            .filter(|v| v.is_finite())
+            .fold(f32::INFINITY, f32::min)
+    }))
 }
 
 /// How much the source's fine detail is scaled so that it matches the photo's around the spot: the
@@ -159,14 +180,33 @@ fn darkest(p: &Patch<'_>) -> Option<[f32; 3]> {
 /// [`GAIN_RANGE`]; 1 when either has too few pixels or no detail at all.
 fn detail_gain(p: &Patch<'_>, cover: &[bool]) -> f32 {
     let fine = |px: &[[f32; 3]]| {
-        let l = Plane { width: p.w, height: p.h, data: px.iter().map(|c| p.log.enc(luminance_2020(*c))).collect() };
+        let l = Plane {
+            width: p.w,
+            height: p.h,
+            data: px.iter().map(|c| p.log.enc(luminance_2020(*c))).collect(),
+        };
         let base = gaussian(&l, DETAIL_SIGMA);
-        l.data.iter().zip(&base.data).map(|(v, b)| (v - b).abs()).collect::<Vec<f32>>()
+        l.data
+            .iter()
+            .zip(&base.data)
+            .map(|(v, b)| (v - b).abs())
+            .collect::<Vec<f32>>()
     };
     let (ft, fs) = (fine(p.tgt), fine(p.src));
     let (lo, hi) = (AROUND.0 * p.r, AROUND.1 * p.r);
-    let around: Vec<f32> = ft.iter().zip(p.dist).zip(cover).filter(|((_, d), c)| !**c && **d >= lo && **d < hi).map(|((v, _), _)| *v).collect();
-    let within: Vec<f32> = fs.iter().zip(p.dist).filter(|(_, d)| **d < WITHIN * p.r).map(|(v, _)| *v).collect();
+    let around: Vec<f32> = ft
+        .iter()
+        .zip(p.dist)
+        .zip(cover)
+        .filter(|((_, d), c)| !**c && **d >= lo && **d < hi)
+        .map(|((v, _), _)| *v)
+        .collect();
+    let within: Vec<f32> = fs
+        .iter()
+        .zip(p.dist)
+        .filter(|(_, d)| **d < WITHIN * p.r)
+        .map(|(v, _)| *v)
+        .collect();
     match (median(around), median(within)) {
         (Some(t), Some(s)) if t > 0.0 && s > 0.0 => (t / s).clamp(GAIN_RANGE.0, GAIN_RANGE.1),
         _ => 1.0,
@@ -186,28 +226,51 @@ fn median(mut v: Vec<f32>) -> Option<f32> {
 /// The source in log space, per channel, its fine detail scaled by `gain`.
 fn source_log(p: &Patch<'_>, gain: f32) -> [Vec<f32>; 3] {
     std::array::from_fn(|c| {
-        let l = Plane { width: p.w, height: p.h, data: p.src.iter().map(|v| p.log.enc(v[c])).collect() };
+        let l = Plane {
+            width: p.w,
+            height: p.h,
+            data: p.src.iter().map(|v| p.log.enc(v[c])).collect(),
+        };
         if (gain - 1.0).abs() < 1e-3 {
             return l.data;
         }
         let base = gaussian(&l, DETAIL_SIGMA);
-        l.data.iter().zip(&base.data).map(|(v, b)| b + gain * (v - b)).collect()
+        l.data
+            .iter()
+            .zip(&base.data)
+            .map(|(v, b)| b + gain * (v - b))
+            .collect()
     })
 }
 
 /// The log ratio of photo to source outside the spot, per channel, blurred over the outside only
 /// (normalized convolution), so that the ring the fill is pinned to carries no single pixel's noise.
 fn edge_ratio(p: &Patch<'_>, cover: &[bool], source: &[Vec<f32>; 3]) -> [Vec<f32>; 3] {
-    let outside = Plane { width: p.w, height: p.h, data: cover.iter().map(|c| if *c { 0.0 } else { 1.0 }).collect() };
+    let outside = Plane {
+        width: p.w,
+        height: p.h,
+        data: cover.iter().map(|c| if *c { 0.0 } else { 1.0 }).collect(),
+    };
     let weight = gaussian(&outside, DETAIL_SIGMA);
     std::array::from_fn(|c| {
         let ratio = Plane {
             width: p.w,
             height: p.h,
-            data: p.tgt.iter().zip(&source[c]).zip(cover).map(|((t, s), inside)| if *inside { 0.0 } else { p.log.enc(t[c]) - s }).collect(),
+            data: p
+                .tgt
+                .iter()
+                .zip(&source[c])
+                .zip(cover)
+                .map(|((t, s), inside)| if *inside { 0.0 } else { p.log.enc(t[c]) - s })
+                .collect(),
         };
         let blurred = gaussian(&ratio, DETAIL_SIGMA);
-        blurred.data.iter().zip(&weight.data).map(|(v, m)| v / m.max(1e-4)).collect()
+        blurred
+            .data
+            .iter()
+            .zip(&weight.data)
+            .map(|(v, m)| v / m.max(1e-4))
+            .collect()
     })
 }
 
@@ -236,7 +299,10 @@ fn solve(p: &Patch<'_>, cover: &[bool], edge: &[Vec<f32>; 3], sub: &SubBox) -> V
 /// Whether pixel (x, y) has a 4-neighbour inside the spot.
 fn touches(cover: &[bool], w: usize, h: usize, x: usize, y: usize) -> bool {
     let i = y * w + x;
-    (x > 0 && cover[i - 1]) || (x + 1 < w && cover[i + 1]) || (y > 0 && cover[i - w]) || (y + 1 < h && cover[i + w])
+    (x > 0 && cover[i - 1])
+        || (x + 1 < w && cover[i + 1])
+        || (y > 0 && cover[i - w])
+        || (y + 1 < h && cover[i + w])
 }
 
 /// The part of the box the fill works in: the spot's bounding box and the ring around it.
@@ -260,7 +326,12 @@ impl SubBox {
             return None;
         }
         let (x, y) = (x0.saturating_sub(1), y0.saturating_sub(1));
-        Some(SubBox { x, y, w: (x1 + 2).min(w) - x, h: (y1 + 2).min(h) - y })
+        Some(SubBox {
+            x,
+            y,
+            w: (x1 + 2).min(w) - x,
+            h: (y1 + 2).min(h) - y,
+        })
     }
 }
 
@@ -282,7 +353,9 @@ mod tests {
 
     /// Uniform noise in -1..1 from a pixel position (no RNG state: the same image every run).
     fn noise(x: usize, y: usize, seed: u32) -> f32 {
-        let mut h = (x as u32).wrapping_mul(374_761_393) ^ (y as u32).wrapping_mul(668_265_263) ^ seed.wrapping_mul(2_246_822_519);
+        let mut h = (x as u32).wrapping_mul(374_761_393)
+            ^ (y as u32).wrapping_mul(668_265_263)
+            ^ seed.wrapping_mul(2_246_822_519);
         h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
         h ^= h >> 16;
         (f64::from(h) / f64::from(u32::MAX)) as f32 * 2.0 - 1.0
@@ -310,7 +383,13 @@ mod tests {
     fn healed(img: &Rgb32f, spot: Spot, method: HealMethod) -> Rgb32f {
         let mut out = img.clone();
         let frame = Frame::new(img.width, img.height, &DevelopSettings::default(), true);
-        apply(&mut out, &[spot], &frame, frame.px_per_long(img.width), method);
+        apply(
+            &mut out,
+            &[spot],
+            &frame,
+            frame.px_per_long(img.width),
+            method,
+        );
         out
     }
 
@@ -326,12 +405,19 @@ mod tests {
     /// Mean and standard deviation of `v`.
     fn mean_std(v: &[f32]) -> (f32, f32) {
         let m = v.iter().sum::<f32>() / v.len() as f32;
-        (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f32>() / v.len() as f32).sqrt())
+        (
+            m,
+            (v.iter().map(|x| (x - m).powi(2)).sum::<f32>() / v.len() as f32).sqrt(),
+        )
     }
 
     /// The largest difference between `a` and `b` at distances `lo..hi` from `c`.
     fn max_err(a: &Rgb32f, b: &Rgb32f, c: (f32, f32), lo: f32, hi: f32) -> f32 {
-        ring(a, c, lo, hi).iter().zip(ring(b, c, lo, hi)).map(|(p, q)| (p - q).abs()).fold(0.0, f32::max)
+        ring(a, c, lo, hi)
+            .iter()
+            .zip(ring(b, c, lo, hi))
+            .map(|(p, q)| (p - q).abs())
+            .fold(0.0, f32::max)
     }
 
     /// `img` with a disc of `v` (radius `r` px) at `c`.
@@ -350,7 +436,10 @@ mod tests {
     /// photos get the pinned one.
     #[test]
     fn the_process_picks_the_heal() {
-        let on = |p: Process| DevelopSettings { process: p.version(), ..Default::default() };
+        let on = |p: Process| DevelopSettings {
+            process: p.version(),
+            ..Default::default()
+        };
         for p in [Process::V8, Process::V10, Process::V13] {
             assert_eq!(HealMethod::of(&on(p)), HealMethod::Averaged, "{p:?}");
         }
@@ -358,22 +447,38 @@ mod tests {
         for p in Process::ALL.into_iter().filter(|p| *p >= Process::V14) {
             assert_eq!(HealMethod::of(&on(p)), HealMethod::Pinned, "{p:?}");
         }
-        assert_eq!(HealMethod::of(&DevelopSettings::default()), HealMethod::Pinned, "new photos get the latest process");
+        assert_eq!(
+            HealMethod::of(&DevelopSettings::default()),
+            HealMethod::Pinned,
+            "new photos get the latest process"
+        );
     }
 
     /// Given a spot on a brightness ramp and a source on a flat area, the healed patch meets the
     /// ramp at the spot's edge (the averaged correction left a step of about 10 % there)
     #[test]
     fn a_heal_on_a_gradient_meets_it_at_the_edge() {
-        let truth = Rgb32f::from_fn(W, W, |x, y| grey(if y < 100 { 0.3 } else { 0.3 + 0.004 * (x as f32 - 128.0) }));
+        let truth = Rgb32f::from_fn(W, W, |x, y| {
+            grey(if y < 100 {
+                0.3
+            } else {
+                0.3 + 0.004 * (x as f32 - 128.0)
+            })
+        });
         let (c, r) = ((128.0, 180.0), 20.0);
         let img = blot(truth.clone(), c, 0.7 * r, 0.02);
         let spot = heal_spot(c, r, (0.0, -130.0));
         let pinned = healed(&img, spot.clone(), HealMethod::Pinned);
         let averaged = healed(&img, spot, HealMethod::Averaged);
-        let (edge_p, edge_a) = (max_err(&pinned, &truth, c, 0.8 * r, r), max_err(&averaged, &truth, c, 0.8 * r, r));
+        let (edge_p, edge_a) = (
+            max_err(&pinned, &truth, c, 0.8 * r, r),
+            max_err(&averaged, &truth, c, 0.8 * r, r),
+        );
         assert!(edge_p < 0.006, "pinned edge error {edge_p}");
-        assert!(edge_a > 0.02, "the averaged correction misses the edge ({edge_a}): the test would not catch a revert");
+        assert!(
+            edge_a > 0.02,
+            "the averaged correction misses the edge ({edge_a}): the test would not catch a revert"
+        );
         assert!(max_err(&pinned, &truth, c, 0.0, r) < 0.01, "inside");
     }
 
@@ -381,7 +486,9 @@ mod tests {
     /// contrast relative to its new light (added in linear light, it was 7x too strong, a third clipped)
     #[test]
     fn a_heal_into_a_shadow_keeps_the_texture_contrast() {
-        let truth = Rgb32f::from_fn(W, W, |x, y| grey(if x < 128 { 0.8 } else { 0.05 } * (1.0 + 0.25 * noise(x, y, 7))));
+        let truth = Rgb32f::from_fn(W, W, |x, y| {
+            grey(if x < 128 { 0.8 } else { 0.05 } * (1.0 + 0.25 * noise(x, y, 7)))
+        });
         let (c, r) = ((192.0, 128.0), 20.0);
         let img = blot(truth.clone(), c, 0.7 * r, 0.3);
         let spot = heal_spot(c, r, (-128.0, 0.0));
@@ -390,9 +497,18 @@ mod tests {
             s / m
         };
         let want = relative(&truth);
-        let (p, a) = (relative(&healed(&img, spot.clone(), HealMethod::Pinned)), relative(&healed(&img, spot, HealMethod::Averaged)));
-        assert!((p / want - 1.0).abs() < 0.25, "pinned texture contrast {p}, the photo's {want}");
-        assert!(a > 3.0 * want, "the averaged heal's contrast {a}: the test would not catch a revert");
+        let (p, a) = (
+            relative(&healed(&img, spot.clone(), HealMethod::Pinned)),
+            relative(&healed(&img, spot, HealMethod::Averaged)),
+        );
+        assert!(
+            (p / want - 1.0).abs() < 0.25,
+            "pinned texture contrast {p}, the photo's {want}"
+        );
+        assert!(
+            a > 3.0 * want,
+            "the averaged heal's contrast {a}: the test would not catch a revert"
+        );
     }
 
     /// Given a dark line just outside the spot that its edge doesn't touch, the patch stays as light
@@ -407,9 +523,15 @@ mod tests {
         });
         let spot = heal_spot(c, r, (0.0, -100.0));
         let darkest = |img: &Rgb32f| ring(img, c, 0.0, r).into_iter().fold(f32::MAX, f32::min);
-        let (p, a) = (darkest(&healed(&img, spot.clone(), HealMethod::Pinned)), darkest(&healed(&img, spot, HealMethod::Averaged)));
+        let (p, a) = (
+            darkest(&healed(&img, spot.clone(), HealMethod::Pinned)),
+            darkest(&healed(&img, spot, HealMethod::Averaged)),
+        );
         assert!(p > 0.297, "pinned: darkest {p}, the surroundings 0.3");
-        assert!(a < 0.28, "the averaged heal's darkest {a}: the test would not catch a revert");
+        assert!(
+            a < 0.28,
+            "the averaged heal's darkest {a}: the test would not catch a revert"
+        );
     }
 
     /// Given a source half a pixel off the grid, Heal and Clone keep the grain (bilinear reads
@@ -420,11 +542,22 @@ mod tests {
         let (c, r) = ((128.0, 128.0), 20.0);
         let (_, grain) = mean_std(&ring(&img, c, 0.0, 0.8 * r));
         for mode in [SpotMode::Heal, SpotMode::Clone] {
-            let spot = Spot { mode, ..heal_spot(c, r, (40.5, 0.5)) };
-            let kept = |method| mean_std(&ring(&healed(&img, spot.clone(), method), c, 0.0, 0.8 * r)).1 / grain;
+            let spot = Spot {
+                mode,
+                ..heal_spot(c, r, (40.5, 0.5))
+            };
+            let kept = |method| {
+                mean_std(&ring(&healed(&img, spot.clone(), method), c, 0.0, 0.8 * r)).1 / grain
+            };
             let (p, a) = (kept(HealMethod::Pinned), kept(HealMethod::Averaged));
-            assert!(p > 0.9, "{mode:?}: whole-pixel source keeps {p} of the grain");
-            assert!(a < 0.6, "{mode:?}: between pixels {a}: the test would not catch a revert");
+            assert!(
+                p > 0.9,
+                "{mode:?}: whole-pixel source keeps {p} of the grain"
+            );
+            assert!(
+                a < 0.6,
+                "{mode:?}: between pixels {a}: the test would not catch a revert"
+            );
         }
     }
 
@@ -432,14 +565,24 @@ mod tests {
     /// surroundings, not the source's
     #[test]
     fn a_heal_matches_the_grain_around_the_spot() {
-        let img = Rgb32f::from_fn(W, W, |x, y| grey(0.3 * (1.0 + if x < 128 { 0.06 } else { 0.11 } * noise(x, y, 5))));
+        let img = Rgb32f::from_fn(W, W, |x, y| {
+            grey(0.3 * (1.0 + if x < 128 { 0.06 } else { 0.11 } * noise(x, y, 5)))
+        });
         let (c, r) = ((192.0, 128.0), 20.0);
         let spot = heal_spot(c, r, (-128.0, 0.0));
         let (_, around) = mean_std(&ring(&img, c, 1.2 * r, 2.0 * r));
-        let grain = |method| mean_std(&ring(&healed(&img, spot.clone(), method), c, 0.0, 0.8 * r)).1 / around;
+        let grain = |method| {
+            mean_std(&ring(&healed(&img, spot.clone(), method), c, 0.0, 0.8 * r)).1 / around
+        };
         let (p, a) = (grain(HealMethod::Pinned), grain(HealMethod::Averaged));
-        assert!((0.85..1.2).contains(&p), "pinned: {p} of the surroundings' grain");
-        assert!(a < 0.65, "the averaged heal keeps the source's grain ({a}): the test would not catch a revert");
+        assert!(
+            (0.85..1.2).contains(&p),
+            "pinned: {p} of the surroundings' grain"
+        );
+        assert!(
+            a < 0.65,
+            "the averaged heal keeps the source's grain ({a}): the test would not catch a revert"
+        );
     }
 
     /// Given the same scene rendered at two sizes, the half-size heal matches the full-size one,
@@ -448,19 +591,37 @@ mod tests {
     fn a_heal_matches_between_preview_and_export_size() {
         let scene = |n: usize| {
             let k = n as f32 / W as f32;
-            let img = Rgb32f::from_fn(n, n, |x, y| grey(0.2 + 0.0015 * x as f32 / k + 0.001 * y as f32 / k));
+            let img = Rgb32f::from_fn(n, n, |x, y| {
+                grey(0.2 + 0.0015 * x as f32 / k + 0.001 * y as f32 / k)
+            });
             blot(img, (128.0 * k, 150.0 * k), 12.0 * k, 0.05)
         };
         let spot = heal_spot((128.0, 150.0), 18.0, (-60.0, -40.0));
         let frame = |n: usize| Frame::new(n, n, &DevelopSettings::default(), true);
         let (mut big, mut small) = (scene(2 * W), scene(W));
         let (fb, fs) = (frame(2 * W), frame(W));
-        apply(&mut big, std::slice::from_ref(&spot), &fb, fb.px_per_long(2 * W), HealMethod::Pinned);
-        apply(&mut small, &[spot], &fs, fs.px_per_long(W), HealMethod::Pinned);
+        apply(
+            &mut big,
+            std::slice::from_ref(&spot),
+            &fb,
+            fb.px_per_long(2 * W),
+            HealMethod::Pinned,
+        );
+        apply(
+            &mut small,
+            &[spot],
+            &fs,
+            fs.px_per_long(W),
+            HealMethod::Pinned,
+        );
         let mut worst = 0.0f32;
         for y in 130..170 {
             for x in 108..148 {
-                let b = [(0, 0), (1, 0), (0, 1), (1, 1)].iter().map(|(dx, dy)| big.get(2 * x + dx, 2 * y + dy)[1]).sum::<f32>() / 4.0;
+                let b = [(0, 0), (1, 0), (0, 1), (1, 1)]
+                    .iter()
+                    .map(|(dx, dy)| big.get(2 * x + dx, 2 * y + dy)[1])
+                    .sum::<f32>()
+                    / 4.0;
                 worst = worst.max((b - small.get(x, y)[1]).abs());
             }
         }
@@ -471,14 +632,27 @@ mod tests {
     #[test]
     fn a_heal_is_deterministic() {
         let img = Rgb32f::from_fn(W, W, |x, y| grey(0.3 * (1.0 + 0.2 * noise(x, y, 9))));
-        let spot = Spot { mode: SpotMode::Remove, source_offset: None, ..heal_spot((100.0, 120.0), 15.0, (0.0, 0.0)) };
-        assert_eq!(healed(&img, spot.clone(), HealMethod::Pinned).data, healed(&img, spot, HealMethod::Pinned).data);
+        let spot = Spot {
+            mode: SpotMode::Remove,
+            source_offset: None,
+            ..heal_spot((100.0, 120.0), 15.0, (0.0, 0.0))
+        };
+        assert_eq!(
+            healed(&img, spot.clone(), HealMethod::Pinned).data,
+            healed(&img, spot, HealMethod::Pinned).data
+        );
     }
 
     /// Spots with NaN, infinite or far-off positions, sizes and sources render finite, non-negative pixels.
     #[test]
     fn hostile_heal_spots_render_finite_pixels() {
-        let img = Rgb32f::from_fn(40, 30, |x, y| if x < 5 { [0.0; 3] } else { [x as f32 / 40.0, y as f32 / 30.0, 0.0] });
+        let img = Rgb32f::from_fn(40, 30, |x, y| {
+            if x < 5 {
+                [0.0; 3]
+            } else {
+                [x as f32 / 40.0, y as f32 / 30.0, 0.0]
+            }
+        });
         let frame = Frame::new(40, 30, &DevelopSettings::default(), true);
         let hostile = [
             ((0.0, 0.0), 2.0, Some((0.1, 0.0))),
@@ -488,12 +662,32 @@ mod tests {
             ((0.5, 0.5), f64::INFINITY, Some((1e30, -1e30))),
             ((0.05, 0.5), 0.2, Some((0.5, 0.0))),
         ];
-        for ((p, size, off), mode) in hostile.into_iter().flat_map(|h| [SpotMode::Heal, SpotMode::Remove, SpotMode::Clone].map(|m| (h, m))) {
+        for ((p, size, off), mode) in hostile
+            .into_iter()
+            .flat_map(|h| [SpotMode::Heal, SpotMode::Remove, SpotMode::Clone].map(|m| (h, m)))
+        {
             let mut out = img.clone();
-            let spot =
-                Spot { mode, points: vec![Point::new(p.0, p.1)], size, source_offset: off.map(|o| Point::new(o.0, o.1)), ..Default::default() };
-            apply(&mut out, &[spot], &frame, frame.px_per_long(40), HealMethod::Pinned);
-            assert!(out.data.iter().flatten().all(|v| v.is_finite() && *v >= 0.0), "{mode:?} at {p:?} size {size}");
+            let spot = Spot {
+                mode,
+                points: vec![Point::new(p.0, p.1)],
+                size,
+                source_offset: off.map(|o| Point::new(o.0, o.1)),
+                ..Default::default()
+            };
+            apply(
+                &mut out,
+                &[spot],
+                &frame,
+                frame.px_per_long(40),
+                HealMethod::Pinned,
+            );
+            assert!(
+                out.data
+                    .iter()
+                    .flatten()
+                    .all(|v| v.is_finite() && *v >= 0.0),
+                "{mode:?} at {p:?} size {size}"
+            );
         }
     }
 
@@ -501,7 +695,15 @@ mod tests {
     /// before anything is allocated; one at the limit is not.
     #[test]
     fn a_box_too_big_for_the_working_memory_is_left_to_the_averaged_heal() {
-        let patch = |w, h| Patch { w, h, src: &[], tgt: &[], dist: &[], r: 1.0, log: super::LogSpace::Floor };
+        let patch = |w, h| Patch {
+            w,
+            h,
+            src: &[],
+            tgt: &[],
+            dist: &[],
+            r: 1.0,
+            log: super::LogSpace::Floor,
+        };
         assert!(heal(&patch(MAX_PIXELS + 1, 1)).is_none());
         assert!(heal(&patch(MAX_SPOT_SPAN, MAX_SPOT_SPAN)).is_none());
         assert!(heal(&patch(usize::MAX, 2)).is_none());
@@ -521,17 +723,39 @@ mod tests {
             state ^= state << 5;
             (state as f32 / u32::MAX as f32 * 2.0 - 1.0) * amp
         };
-        let tgt: Vec<[f32; 3]> = (0..w * h).map(|_| [uniform(2.0 * c), uniform(2.0 * c), uniform(2.0 * c)]).collect();
-        let mut src: Vec<[f32; 3]> = (0..w * h).map(|_| [uniform(0.5 * c), uniform(0.5 * c), uniform(0.5 * c)]).collect();
+        let tgt: Vec<[f32; 3]> = (0..w * h)
+            .map(|_| [uniform(2.0 * c), uniform(2.0 * c), uniform(2.0 * c)])
+            .collect();
+        let mut src: Vec<[f32; 3]> = (0..w * h)
+            .map(|_| [uniform(0.5 * c), uniform(0.5 * c), uniform(0.5 * c)])
+            .collect();
         let mid = (w / 2, h / 2);
         src[mid.1 * w + mid.0] = [-3.0 * c; 3];
-        let dist: Vec<f32> = (0..w * h).map(|i| ((i % w) as f32 - mid.0 as f32).hypot((i / w) as f32 - mid.1 as f32)).collect();
-        let patch = Patch { w, h, src: &src, tgt: &tgt, dist: &dist, r, log: super::LogSpace::signed(c) };
+        let dist: Vec<f32> = (0..w * h)
+            .map(|i| ((i % w) as f32 - mid.0 as f32).hypot((i / w) as f32 - mid.1 as f32))
+            .collect();
+        let patch = Patch {
+            w,
+            h,
+            src: &src,
+            tgt: &tgt,
+            dist: &dist,
+            r,
+            log: super::LogSpace::signed(c),
+        };
         let out = heal(&patch).expect("the box fits");
         for ch in 0..3 {
-            let lo = src.iter().chain(&tgt).map(|v| v[ch]).fold(f32::INFINITY, f32::min);
+            let lo = src
+                .iter()
+                .chain(&tgt)
+                .map(|v| v[ch])
+                .fold(f32::INFINITY, f32::min);
             for (i, v) in out.iter().enumerate().filter(|(i, _)| dist[*i] < r) {
-                assert!(v[ch].is_finite() && v[ch] >= lo - 1e-6, "pixel {i} channel {ch}: {} below {lo}", v[ch]);
+                assert!(
+                    v[ch].is_finite() && v[ch] >= lo - 1e-6,
+                    "pixel {i} channel {ch}: {} below {lo}",
+                    v[ch]
+                );
             }
         }
     }

@@ -20,7 +20,14 @@
 //!
 //! Before the process ends: [`begin_shutdown`], then [`wait_idle`] (issue #620, see `exit.rs`).
 #![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unimplemented,
+    clippy::todo,
+    clippy::unreachable
+)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -80,7 +87,10 @@ pub fn incomplete_image_reason() -> Option<String> {
     if !INCOMPLETE.load(Ordering::Acquire) {
         return None;
     }
-    INCOMPLETE_REASON.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    INCOMPLETE_REASON
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -121,7 +131,11 @@ pub fn unavailable_reason() -> Option<String> {
         return Some("LightCraft is closing".into());
     }
     if BROKEN.load(Ordering::Relaxed) {
-        let r = BROKEN_REASON.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| "device error".into());
+        let r = BROKEN_REASON
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .unwrap_or_else(|| "device error".into());
         return Some(format!("stopped after a GPU failure: {r}"));
     }
     if let Some(r) = broken_here() {
@@ -145,7 +159,10 @@ pub fn unavailable_reason() -> Option<String> {
 /// displays (`ui.inspect` → `perf.gpuFallback`): renders on other threads overwrite it, so a caller
 /// that wants the reason for *its own* render uses [`try_render`], which returns it.
 pub fn last_fallback() -> Option<String> {
-    LAST_FALLBACK.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    LAST_FALLBACK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 /// Why [`try_render`] made no GPU image: the caller renders on the CPU.
@@ -239,7 +256,10 @@ pub fn set_enabled(on: bool) {
 /// Whether GPU rendering is allowed (environment, preference, no earlier failure — real, or
 /// simulated on this thread).
 pub fn enabled() -> bool {
-    ENABLED.load(Ordering::Relaxed) && !BROKEN.load(Ordering::Relaxed) && !gated_off() && broken_here().is_none()
+    ENABLED.load(Ordering::Relaxed)
+        && !BROKEN.load(Ordering::Relaxed)
+        && !gated_off()
+        && broken_here().is_none()
 }
 
 /// The process is about to end: no GPU work starts from now on, on any thread. [`render`] returns
@@ -285,7 +305,8 @@ pub fn switched_off() -> Option<String> {
     if let Some(why) = env_off_reason() {
         return Some(why.into());
     }
-    (!ENABLED.load(Ordering::Relaxed)).then(|| "disabled by the GPU rendering preference (app.gpu)".into())
+    (!ENABLED.load(Ordering::Relaxed))
+        .then(|| "disabled by the GPU rendering preference (app.gpu)".into())
 }
 
 /// Why the environment (or an older AMD card on macOS, see [`allow_older_amd`]) switches the GPU off
@@ -308,8 +329,7 @@ const OLDER_AMD_OFF: &str = "off for older AMD graphics on macOS, where GPU rend
 
 /// The same in the desktop app, whose preference is off: ticking it is enough.
 #[cfg(not(target_arch = "wasm32"))]
-const OLDER_AMD_UNCHECKED: &str =
-    "off for older AMD graphics on macOS while \"Use the GPU for rendering\" is unchecked (GPU rendering can freeze the Mac)";
+const OLDER_AMD_UNCHECKED: &str = "off for older AMD graphics on macOS while \"Use the GPU for rendering\" is unchecked (GPU rendering can freeze the Mac)";
 
 /// The desktop app's preference governs older AMD cards ([`allow_older_amd`]).
 static OLDER_AMD_ALLOWED: AtomicBool = AtomicBool::new(false);
@@ -331,7 +351,10 @@ fn older_amd_blocked(card: Option<&str>, env_on: bool, allowed: bool, enabled: b
 /// `LIGHTCRAFT_GPU=1` (1, on, true, yes): the user asks for the GPU whatever the card.
 pub fn env_forced_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LIGHTCRAFT_GPU").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true" | "yes")))
+    *ON.get_or_init(|| {
+        std::env::var("LIGHTCRAFT_GPU")
+            .is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true" | "yes"))
+    })
 }
 
 /// Why an older AMD card on macOS keeps the GPU off now, or `None`. Not cached: turning the
@@ -346,7 +369,11 @@ fn older_amd_block() -> Option<&'static str> {
         if env_on || (allowed && enabled) {
             return None;
         }
-        let why = if allowed { OLDER_AMD_UNCHECKED } else { OLDER_AMD_OFF };
+        let why = if allowed {
+            OLDER_AMD_UNCHECKED
+        } else {
+            OLDER_AMD_OFF
+        };
         older_amd_blocked(backend::older_amd_card(), env_on, allowed, enabled).then_some(why)
     }
     #[cfg(target_arch = "wasm32")]
@@ -364,7 +391,8 @@ fn gated_off() -> bool {
 fn env_disabled() -> bool {
     static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *OFF.get_or_init(|| {
-        let off = std::env::var("LIGHTCRAFT_GPU").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false" | "no"));
+        let off = std::env::var("LIGHTCRAFT_GPU")
+            .is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false" | "no"));
         #[cfg(not(target_arch = "wasm32"))]
         let off = off || backend::env_off();
         off
@@ -418,9 +446,12 @@ fn create_device() -> Option<&'static ctx::Gpu> {
     // creating the device is a long call into the driver: not once the process is ending
     let _work = exit::enter()?;
     GPU.get_or_init(|| {
-        let Some(backends) = backend::compute_backends() else { return Err("disabled by LIGHTCRAFT_GPU_BACKEND=off".into()) };
+        let Some(backends) = backend::compute_backends() else {
+            return Err("disabled by LIGHTCRAFT_GPU_BACKEND=off".into());
+        };
         let r = backend::with_init_marker(backends, || {
-            std::panic::catch_unwind(|| ctx::Gpu::new(backends)).unwrap_or_else(|_| Err("device creation panicked".into()))
+            std::panic::catch_unwind(|| ctx::Gpu::new(backends))
+                .unwrap_or_else(|_| Err("device creation panicked".into()))
         });
         if let Err(why) = &r {
             log::warn!("gpu: rendering on the CPU: {why}");
@@ -463,7 +494,10 @@ pub(crate) fn existing_device() -> Option<&'static ctx::Gpu> {
 /// with the `test-support` feature, which only dev-dependencies turn on.
 #[doc(hidden)]
 #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
-#[allow(clippy::panic, reason = "a window device that stays pending fails the test that waits for it")]
+#[allow(
+    clippy::panic,
+    reason = "a window device that stays pending fails the test that waits for it"
+)]
 pub fn shared_device() -> Option<(wgpu::Device, wgpu::Queue)> {
     if env_disabled() {
         return None;
@@ -493,39 +527,47 @@ pub fn shared_device() -> Option<(wgpu::Device, wgpu::Queue)> {
 /// while GPU rendering is turned off. Repeated calls start one thread at most.
 pub fn warm_up() {
     #[cfg(not(target_arch = "wasm32"))]
-    if ENABLED.load(Ordering::SeqCst) && !gated_off() && GPU.get().is_none() && !WINDOW_PENDING.load(Ordering::Acquire) {
+    if ENABLED.load(Ordering::SeqCst)
+        && !gated_off()
+        && GPU.get().is_none()
+        && !WINDOW_PENDING.load(Ordering::Acquire)
+    {
         static STARTED: AtomicBool = AtomicBool::new(false);
         // In flight from here, before `STARTED` is set and before the thread exists: a host that ends
         // the process right after any `warm_up` returns (this one, or a concurrent call that finds
         // the thread starting) must find it with `wait_warm_up`. A closed gate starts nothing; a call
         // that starts nothing drops its token again, and a failed spawn drops it with the closure.
-        let Some(in_flight) = WARM_UP.enter() else { return };
+        let Some(in_flight) = WARM_UP.enter() else {
+            return;
+        };
         if STARTED.swap(true, Ordering::SeqCst) {
             return;
         }
-        let spawned = std::thread::Builder::new().name("lc-gpu-init".into()).spawn(move || {
-            let _in_flight = in_flight;
-            loop {
-                let _ = device();
-                if GPU.get().is_some() || shutting_down() || env_disabled() {
-                    break;
+        let spawned = std::thread::Builder::new()
+            .name("lc-gpu-init".into())
+            .spawn(move || {
+                let _in_flight = in_flight;
+                loop {
+                    let _ = device();
+                    if GPU.get().is_some() || shutting_down() || env_disabled() {
+                        break;
+                    }
+                    // turned off before the thread ran (nothing created): a later call may start
+                    // again. Released first, then the preference read again: a call made while this
+                    // thread still held the flag (turned back on meanwhile) returned without starting
+                    // one, so this thread tries again itself rather than leave "starting" for good.
+                    // The window's device being adopted meanwhile: that creates the device, not this.
+                    STARTED.store(false, Ordering::SeqCst);
+                    // (blocked by an older AMD card: nothing to create until the preference allows it)
+                    if WINDOW_PENDING.load(Ordering::Acquire)
+                        || !ENABLED.load(Ordering::SeqCst)
+                        || older_amd_block().is_some()
+                        || STARTED.swap(true, Ordering::SeqCst)
+                    {
+                        break;
+                    }
                 }
-                // turned off before the thread ran (nothing created): a later call may start
-                // again. Released first, then the preference read again: a call made while this
-                // thread still held the flag (turned back on meanwhile) returned without starting
-                // one, so this thread tries again itself rather than leave "starting" for good.
-                // The window's device being adopted meanwhile: that creates the device, not this.
-                STARTED.store(false, Ordering::SeqCst);
-                // (blocked by an older AMD card: nothing to create until the preference allows it)
-                if WINDOW_PENDING.load(Ordering::Acquire)
-                    || !ENABLED.load(Ordering::SeqCst)
-                    || older_amd_block().is_some()
-                    || STARTED.swap(true, Ordering::SeqCst)
-                {
-                    break;
-                }
-            }
-        });
+            });
         if spawned.is_err() {
             STARTED.store(false, Ordering::SeqCst);
         }
@@ -689,7 +731,10 @@ pub fn source_uploads() -> u64 {
 pub fn stage_bytes(stages: &StageCache) -> usize {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        stages.peek_extension::<GpuStages>().map(|g| g.bytes()).unwrap_or(0)
+        stages
+            .peek_extension::<GpuStages>()
+            .map(|g| g.bytes())
+            .unwrap_or(0)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -700,7 +745,13 @@ pub fn stage_bytes(stages: &StageCache) -> usize {
 
 /// Render `src` with `s` on the GPU, reusing the device-resident stages kept with `stages` (the
 /// view's CPU stage cache). `None`: render on the CPU instead. [`try_render`] also says why.
-pub fn render(src: &Arc<Rgb32f>, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest, stages: Option<&StageCache>) -> Option<Rendered> {
+pub fn render(
+    src: &Arc<Rgb32f>,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+    stages: Option<&StageCache>,
+) -> Option<Rendered> {
     try_render(src, info, s, req, stages).ok()
 }
 
@@ -711,9 +762,15 @@ pub fn render(src: &Arc<Rgb32f>, info: &SourceInfo, s: &DevelopSettings, req: &R
 /// is CPU-side) and Visualize HDR, which draws the float render over the 8-bit one. [`try_render`]
 /// follows it, and the loupe sizes its slider-drag drafts by it (issue #330), so the two can't drift
 /// apart.
-pub fn handles(depth: lightcraft_pipeline::OutputDepth, device_proof: bool, overlay: lightcraft_pipeline::Overlay) -> bool {
-    matches!(depth, lightcraft_pipeline::OutputDepth::U8 | lightcraft_pipeline::OutputDepth::F32Hdr)
-        && !device_proof
+pub fn handles(
+    depth: lightcraft_pipeline::OutputDepth,
+    device_proof: bool,
+    overlay: lightcraft_pipeline::Overlay,
+) -> bool {
+    matches!(
+        depth,
+        lightcraft_pipeline::OutputDepth::U8 | lightcraft_pipeline::OutputDepth::F32Hdr
+    ) && !device_proof
         && overlay != lightcraft_pipeline::Overlay::HdrRange
 }
 
@@ -747,7 +804,13 @@ pub fn try_render(
 /// render allows it, the result stays on the device as a texture to draw ([`Output::Display`]);
 /// otherwise pixels as from [`render`]. `None`: render on the CPU instead.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn render_display(src: &Arc<Rgb32f>, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest, stages: Option<&StageCache>) -> Option<Output> {
+pub fn render_display(
+    src: &Arc<Rgb32f>,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+    stages: Option<&StageCache>,
+) -> Option<Output> {
     run(src, info, s, req, stages, true).ok()
 }
 
@@ -783,7 +846,11 @@ pub fn window_device_lost() -> bool {
 /// doesn't suit (a software adapter, too few storage buffers), a device of its own is created as
 /// before; `Err` says why the window's wasn't used. Does nothing once a device exists.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn adopt_window_device(device: wgpu::Device, queue: wgpu::Queue, info: wgpu::AdapterInfo) -> Result<(), String> {
+pub fn adopt_window_device(
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    info: wgpu::AdapterInfo,
+) -> Result<(), String> {
     /// Whatever the outcome, renders may create or use a device again afterwards.
     struct Done;
     impl Drop for Done {
@@ -799,23 +866,34 @@ pub fn adopt_window_device(device: wgpu::Device, queue: wgpu::Queue, info: wgpu:
     let mut declined = None;
     let g = GPU.get_or_init(|| {
         let adopted = if info.device_type == wgpu::DeviceType::Cpu {
-            Err(format!("software adapter ({}) skipped: the CPU pipeline is faster", info.name))
+            Err(format!(
+                "software adapter ({}) skipped: the CPU pipeline is faster",
+                info.name
+            ))
         } else if !backend::may_adopt_window_device(&info.name) {
             // (the photos render on the card LIGHTCRAFT_GPU_ADAPTER names, on a device of its own)
-            Err(format!("LIGHTCRAFT_GPU_ADAPTER names another card than the window's ({})", info.name))
+            Err(format!(
+                "LIGHTCRAFT_GPU_ADAPTER names another card than the window's ({})",
+                info.name
+            ))
         } else {
             // (building the kernels is a long call into the driver: the crash sentinel covers it)
             backend::with_init_marker(wgpu::Backends::from(info.backend), || {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctx::Gpu::adopt(device, queue, info)))
-                    .unwrap_or_else(|_| Err("kernel setup panicked".into()))
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    ctx::Gpu::adopt(device, queue, info)
+                }))
+                .unwrap_or_else(|_| Err("kernel setup panicked".into()))
             })
         };
         adopted.or_else(|e| {
             log::warn!("gpu: not rendering on the window's device ({e}); creating one");
             declined = Some(e);
-            let Some(backends) = backend::compute_backends() else { return Err("disabled by LIGHTCRAFT_GPU_BACKEND=off".into()) };
+            let Some(backends) = backend::compute_backends() else {
+                return Err("disabled by LIGHTCRAFT_GPU_BACKEND=off".into());
+            };
             backend::with_init_marker(backends, || {
-                std::panic::catch_unwind(|| ctx::Gpu::new(backends)).unwrap_or_else(|_| Err("device creation panicked".into()))
+                std::panic::catch_unwind(|| ctx::Gpu::new(backends))
+                    .unwrap_or_else(|_| Err("device creation panicked".into()))
             })
         })
     });
@@ -855,13 +933,18 @@ fn run(
         // sections switched off with their eye render as if at their defaults (issue #316)
         let effective = s.effective();
         let s: &DevelopSettings = &effective;
-        let device_proof = req.proof.is_some_and(|p| lightcraft_pipeline::proof_profile(p.profile).is_some());
+        let device_proof = req
+            .proof
+            .is_some_and(|p| lightcraft_pipeline::proof_profile(p.profile).is_some());
         if !enabled() || !handles(req.depth, device_proof, req.overlay) {
             return Err(Fallback::NotTried);
         }
         let s = &*lightcraft_pipeline::settings_for(s, req);
         // content-aware Fill spots (`spots::fill_box`) have no GPU kernel: the CPU renders the photo
-        if s.spots.iter().any(|sp| sp.mode == lightcraft_develop::SpotMode::Fill) {
+        if s.spots
+            .iter()
+            .any(|sp| sp.mode == lightcraft_develop::SpotMode::Fill)
+        {
             return Err(Fallback::NotTried);
         }
         // in flight until this returns; not tried once the process is ending (issue #620)
@@ -872,12 +955,20 @@ fn run(
         let ext = stages.map(|c| c.extension::<GpuStages>());
         let fault = take_fault();
         // A simulated failure stops GPU use on this thread only (see `BROKEN_HERE`).
-        let stop = |reason: &str| if fault.is_some() { mark_broken_here(reason) } else { mark_broken(reason) };
+        let stop = |reason: &str| {
+            if fault.is_some() {
+                mark_broken_here(reason)
+            } else {
+                mark_broken(reason)
+            }
+        };
         let _ = ctx::take_failure(); // nothing left over from an earlier render on this thread
         let (r, scoped) = {
             let _scope = ctx::RenderScope::new(gpu);
             let errors = ctx::ErrorScopes::push(gpu);
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| render::render(gpu, src, info, s, req, ext.as_deref(), fault, display)));
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                render::render(gpu, src, info, s, req, ext.as_deref(), fault, display)
+            }));
             (r, errors.pop())
         };
         // An error the device raised explains the readback failures that follow it; a buffer
@@ -899,7 +990,9 @@ fn run(
                 }
                 let what = match &r {
                     Some(Output::Image(r)) => format!("{}×{}", r.image.width, r.image.height),
-                    Some(Output::Display { frame, .. }) => format!("{}×{}", frame.width, frame.height),
+                    Some(Output::Display { frame, .. }) => {
+                        format!("{}×{}", frame.width, frame.height)
+                    }
                     None => "GPU render".into(),
                 };
                 let reason = match f.kind {
@@ -927,7 +1020,10 @@ fn run(
             }
             // a device error on another thread or a lost device during the render
             (Ok(Some(_)), None) if BROKEN.load(Ordering::Relaxed) => {
-                format!("device failure during the render: {}", unavailable_reason().unwrap_or_default())
+                format!(
+                    "device failure during the render: {}",
+                    unavailable_reason().unwrap_or_default()
+                )
             }
             (Ok(Some(r)), None) => {
                 marked.succeeded();
@@ -948,11 +1044,15 @@ fn run(
 #[cfg(test)]
 pub(crate) fn validate_wgsl(name: &str, src: &str) -> Result<(), String> {
     use wgpu::naga;
-    let module = naga::front::wgsl::parse_str(src).map_err(|e| format!("{name}: {}", e.emit_to_string(src)))?;
-    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-        .validate(&module)
-        .map(|_| ())
-        .map_err(|e| format!("{name}: {}", e.emit_to_string(src)))
+    let module = naga::front::wgsl::parse_str(src)
+        .map_err(|e| format!("{name}: {}", e.emit_to_string(src)))?;
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .map(|_| ())
+    .map_err(|e| format!("{name}: {}", e.emit_to_string(src)))
 }
 
 #[cfg(test)]
@@ -963,7 +1063,8 @@ mod tests {
     /// touching the same kernel can leave).
     #[test]
     fn wgsl_validation_catches_a_duplicate_definition() {
-        let ok = "fn f() -> f32 { return 1.0; }\n@compute @workgroup_size(1) fn main() { _ = f(); }\n";
+        let ok =
+            "fn f() -> f32 { return 1.0; }\n@compute @workgroup_size(1) fn main() { _ = f(); }\n";
         assert_eq!(super::validate_wgsl("ok", ok), Ok(()));
         let twice = format!("fn f() -> f32 {{ return 2.0; }}\n{ok}");
         assert!(super::validate_wgsl("twice", &twice).is_err());
@@ -977,7 +1078,11 @@ mod tests {
         assert!(super::handles(OutputDepth::U8, false, Overlay::Spots(50)));
         assert!(super::handles(OutputDepth::F32Hdr, false, Overlay::None));
         assert!(!super::handles(OutputDepth::U16, false, Overlay::None));
-        assert!(!super::handles(OutputDepth::F32Linear, false, Overlay::None));
+        assert!(!super::handles(
+            OutputDepth::F32Linear,
+            false,
+            Overlay::None
+        ));
         assert!(!super::handles(OutputDepth::U8, true, Overlay::None));
         assert!(!super::handles(OutputDepth::U8, false, Overlay::HdrRange));
     }
@@ -988,10 +1093,25 @@ mod tests {
     #[test]
     fn an_older_amd_card_is_blocked_unless_the_environment_or_the_preference_allows_it() {
         let card = Some("AMD Radeon Pro 560");
-        assert!(super::older_amd_blocked(card, false, false, true), "the CLI: blocked");
-        assert!(super::older_amd_blocked(card, false, true, false), "the app with the preference off: blocked");
-        assert!(!super::older_amd_blocked(card, false, true, true), "the app with the preference on");
-        assert!(!super::older_amd_blocked(card, true, false, false), "LIGHTCRAFT_GPU=1");
-        assert!(!super::older_amd_blocked(None, false, false, true), "any other card");
+        assert!(
+            super::older_amd_blocked(card, false, false, true),
+            "the CLI: blocked"
+        );
+        assert!(
+            super::older_amd_blocked(card, false, true, false),
+            "the app with the preference off: blocked"
+        );
+        assert!(
+            !super::older_amd_blocked(card, false, true, true),
+            "the app with the preference on"
+        );
+        assert!(
+            !super::older_amd_blocked(card, true, false, false),
+            "LIGHTCRAFT_GPU=1"
+        );
+        assert!(
+            !super::older_amd_blocked(None, false, false, true),
+            "any other card"
+        );
     }
 }

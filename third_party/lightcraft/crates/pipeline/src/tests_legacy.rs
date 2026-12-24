@@ -37,19 +37,49 @@ fn camera_look() -> SourceInfo {
         let x = 0.004 * 1.18f32.powi(i as i32);
         [x, 1.0 - (-2.0 * x).exp()]
     });
-    let curve = crate::tone::CameraTone::new(knots).unwrap().with_chroma([1.3, 1.2, 1.1, 1.0, 0.9, 0.7, 0.5, 0.4]).unwrap();
-    SourceInfo { raw: true, as_shot_temp: 5200.0, as_shot_tint: 4.0, camera_tone: Some(curve), ..Default::default() }
+    let curve = crate::tone::CameraTone::new(knots)
+        .unwrap()
+        .with_chroma([1.3, 1.2, 1.1, 1.0, 0.9, 0.7, 0.5, 0.4])
+        .unwrap();
+    SourceInfo {
+        raw: true,
+        as_shot_temp: 5200.0,
+        as_shot_tint: 4.0,
+        camera_tone: Some(curve),
+        ..Default::default()
+    }
 }
 
 /// Where the samples are taken (output pixels of the 480 × 320 render).
-const AT: [(usize, usize); 12] =
-    [(20, 20), (120, 30), (232, 40), (300, 27), (400, 60), (470, 1), (60, 100), (200, 125), (350, 140), (90, 200), (263, 210), (420, 290)];
+const AT: [(usize, usize); 12] = [
+    (20, 20),
+    (120, 30),
+    (232, 40),
+    (300, 27),
+    (400, 60),
+    (470, 1),
+    (60, 100),
+    (200, 125),
+    (350, 140),
+    (90, 200),
+    (263, 210),
+    (420, 290),
+];
 
 /// 16-bit samples of V1 and V2 renders (the same order as `LEGACY`): three sources (rendered,
 /// raw, raw with a camera look) × two edits (plain, a typical edit with Contrast, Highlights,
 /// Shadows, Whites, Blacks and Clarity) × two processes.
 fn legacy_samples() -> Vec<[u16; 3]> {
-    let infos = [SourceInfo::default(), SourceInfo { raw: true, as_shot_temp: 5200.0, as_shot_tint: 4.0, ..Default::default() }, camera_look()];
+    let infos = [
+        SourceInfo::default(),
+        SourceInfo {
+            raw: true,
+            as_shot_temp: 5200.0,
+            as_shot_tint: 4.0,
+            ..Default::default()
+        },
+        camera_look(),
+    ];
     let mut edited = DevelopSettings::for_raw(5200.0, 4.0);
     for (id, v) in [
         ("light.exposure", 0.4),
@@ -62,15 +92,23 @@ fn legacy_samples() -> Vec<[u16; 3]> {
     ] {
         controls::set(&mut edited, id, v);
     }
-    let req = RenderRequest { depth: OutputDepth::U16, ..RenderRequest::fit(480, 480) };
+    let req = RenderRequest {
+        depth: OutputDepth::U16,
+        ..RenderRequest::fit(480, 480)
+    };
     let src = scene();
     let mut out = Vec::new();
     for info in &infos {
         for s in [DevelopSettings::for_raw(5200.0, 4.0), edited.clone()] {
             for process in [ProcessVersion(1), ProcessVersion(2)] {
-                let s = DevelopSettings { process, ..s.clone() };
+                let s = DevelopSettings {
+                    process,
+                    ..s.clone()
+                };
                 let deep = render(&src, info, &s, &req).deep.unwrap();
-                let DeepSamples::U16(v) = deep.samples else { panic!("16-bit samples") };
+                let DeepSamples::U16(v) = deep.samples else {
+                    panic!("16-bit samples")
+                };
                 for (x, y) in AT {
                     let i = (y * deep.width + x) * 3;
                     out.push([v[i], v[i + 1], v[i + 2]]);
@@ -91,9 +129,17 @@ const LSB: u16 = 2;
 fn v1_and_v2_samples_are_as_before_v3_on_every_platform() {
     let got = legacy_samples();
     assert_eq!(got.len(), LEGACY.len());
-    let worst = got.iter().zip(&LEGACY).flat_map(|(g, w)| (0..3).map(move |k| g[k].abs_diff(w[k]))).max().unwrap_or(0);
+    let worst = got
+        .iter()
+        .zip(&LEGACY)
+        .flat_map(|(g, w)| (0..3).map(move |k| g[k].abs_diff(w[k])))
+        .max()
+        .unwrap_or(0);
     for (i, (g, w)) in got.iter().zip(&LEGACY).enumerate() {
-        assert!((0..3).all(|k| g[k].abs_diff(w[k]) <= LSB), "sample {i}: {g:?}, captured {w:?} (worst {worst})");
+        assert!(
+            (0..3).all(|k| g[k].abs_diff(w[k]) <= LSB),
+            "sample {i}: {g:?}, captured {w:?} (worst {worst})"
+        );
     }
 }
 

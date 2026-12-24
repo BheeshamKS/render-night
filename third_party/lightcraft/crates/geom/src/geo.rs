@@ -15,7 +15,10 @@ impl LatLon {
     /// longitude in `[-180, 180]`. Never clamped: a latitude of 95° is a broken record, not the
     /// North Pole. A longitude of exactly 180 is kept as given (it is the same meridian as -180).
     pub fn new(lat: f64, lon: f64) -> Option<Self> {
-        let ok = lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon);
+        let ok = lat.is_finite()
+            && lon.is_finite()
+            && (-90.0..=90.0).contains(&lat)
+            && (-180.0..=180.0).contains(&lon);
         ok.then_some(Self { lat, lon })
     }
 
@@ -57,11 +60,35 @@ mod tests {
         assert_eq!(LatLon::new(10.0, -180.1), None);
         assert!(LatLon::new(f64::NAN, 0.0).is_none());
         assert!(LatLon::new(0.0, f64::INFINITY).is_none());
-        assert_eq!(LatLon::new(90.0, 180.0), Some(LatLon { lat: 90.0, lon: 180.0 }));
-        assert_eq!(LatLon::new(-90.0, -180.0), Some(LatLon { lat: -90.0, lon: -180.0 }));
+        assert_eq!(
+            LatLon::new(90.0, 180.0),
+            Some(LatLon {
+                lat: 90.0,
+                lon: 180.0
+            })
+        );
+        assert_eq!(
+            LatLon::new(-90.0, -180.0),
+            Some(LatLon {
+                lat: -90.0,
+                lon: -180.0
+            })
+        );
         // wrapped: any finite longitude, latitude still checked
-        assert_eq!(LatLon::wrapped(10.0, 190.0), Some(LatLon { lat: 10.0, lon: -170.0 }));
-        assert_eq!(LatLon::wrapped(10.0, -540.0), Some(LatLon { lat: 10.0, lon: -180.0 }));
+        assert_eq!(
+            LatLon::wrapped(10.0, 190.0),
+            Some(LatLon {
+                lat: 10.0,
+                lon: -170.0
+            })
+        );
+        assert_eq!(
+            LatLon::wrapped(10.0, -540.0),
+            Some(LatLon {
+                lat: 10.0,
+                lon: -180.0
+            })
+        );
         assert_eq!(LatLon::wrapped(91.0, 0.0), None);
         assert_eq!(LatLon::wrapped(0.0, f64::NAN), None);
     }

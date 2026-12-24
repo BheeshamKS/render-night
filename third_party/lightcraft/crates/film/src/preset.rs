@@ -274,7 +274,9 @@ pub struct Sliders {
 
 /// A preset name reduced to what [`Preset::parse`] compares: its letters and digits, lower-case.
 fn name_key(s: &str) -> impl Iterator<Item = char> + '_ {
-    s.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_lowercase())
+    s.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
 }
 
 impl Preset {
@@ -290,7 +292,11 @@ impl Preset {
 
     /// The fallback film base in linear light.
     pub fn base_linear(&self) -> [f32; 3] {
-        [color::srgb_decode(self.base[0]), color::srgb_decode(self.base[1]), color::srgb_decode(self.base[2])]
+        [
+            color::srgb_decode(self.base[0]),
+            color::srgb_decode(self.base[1]),
+            color::srgb_decode(self.base[2]),
+        ]
     }
 
     /// Density per log-exposure of each channel as a scan sees it: [`Preset::gamma`] spread by
@@ -299,7 +305,11 @@ impl Preset {
         if self.monochrome {
             return self.gamma;
         }
-        [self.gamma[0] * SCAN_SPREAD[0], self.gamma[1] * SCAN_SPREAD[1], self.gamma[2] * SCAN_SPREAD[2]]
+        [
+            self.gamma[0] * SCAN_SPREAD[0],
+            self.gamma[1] * SCAN_SPREAD[1],
+            self.gamma[2] * SCAN_SPREAD[2],
+        ]
     }
 
     /// The conversion parameters for this preset with `s` on top.
@@ -338,8 +348,16 @@ mod tests {
         assert_eq!(Preset::default_preset().name, "Standard");
         for p in &PRESETS {
             assert_eq!(Preset::parse(p.name).map(|q| q.name), Some(p.name));
-            assert!(p.gamma.iter().all(|g| (0.4..=0.8).contains(g)), "{}", p.name);
-            assert!(p.base.iter().all(|b| (0.3..=0.95).contains(b)), "{}", p.name);
+            assert!(
+                p.gamma.iter().all(|g| (0.4..=0.8).contains(g)),
+                "{}",
+                p.name
+            );
+            assert!(
+                p.base.iter().all(|b| (0.3..=0.95).contains(b)),
+                "{}",
+                p.name
+            );
         }
         assert!(Preset::parse("portra").is_none());
     }
@@ -353,15 +371,37 @@ mod tests {
             ("pro 400h", "Pro 400H"),
             ("CineStill-800", "CineStill 800"),
         ] {
-            assert_eq!(Preset::parse(spelling).map(|p| p.name), Some(name), "{spelling}");
+            assert_eq!(
+                Preset::parse(spelling).map(|p| p.name),
+                Some(name),
+                "{spelling}"
+            );
         }
         assert!(Preset::parse("kodachrome").is_none() && Preset::parse("").is_none());
         // A host shows a choice with a space exactly as written (PhotoCraft does), so the names
         // are the menu's text: capitalised words and numbers, distinct however they are spelled.
         for p in &PRESETS {
-            assert!(p.name.starts_with(|c: char| c.is_ascii_uppercase()), "{}", p.name);
-            assert!(p.name.chars().all(|c| c.is_ascii_alphanumeric() || c == ' '), "{}", p.name);
-            assert_eq!(PRESETS.iter().filter(|q| name_key(q.name).eq(name_key(p.name))).count(), 1, "{}", p.name);
+            assert!(
+                p.name.starts_with(|c: char| c.is_ascii_uppercase()),
+                "{}",
+                p.name
+            );
+            assert!(
+                p.name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == ' '),
+                "{}",
+                p.name
+            );
+            assert_eq!(
+                PRESETS
+                    .iter()
+                    .filter(|q| name_key(q.name).eq(name_key(p.name)))
+                    .count(),
+                1,
+                "{}",
+                p.name
+            );
         }
     }
 
@@ -371,7 +411,12 @@ mod tests {
         for preset in &PRESETS {
             let base = preset.base_linear();
             let p = preset.params(&Sliders::default());
-            let c = Converter::new(&Analysis::from_base(base, p.film_gamma), &p, Encoding::Srgb, None);
+            let c = Converter::new(
+                &Analysis::from_base(base, p.film_gamma),
+                &p,
+                Encoding::Srgb,
+                None,
+            );
             let mut last = [-1.0f32; 3];
             for i in 0..=40 {
                 let s = i as f32 / 40.0;
@@ -382,22 +427,43 @@ mod tests {
                     color::srgb_encode(film::transmittance(e, base[2])),
                 ];
                 let out = c.convert(scan);
-                assert!(out.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)), "{}: {out:?}", preset.name);
+                assert!(
+                    out.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)),
+                    "{}: {out:?}",
+                    preset.name
+                );
                 let y = color::luminance(out);
-                assert!(y >= color::luminance(last) - 1e-3, "{} not monotonic at {s}: {out:?} after {last:?}", preset.name);
+                assert!(
+                    y >= color::luminance(last) - 1e-3,
+                    "{} not monotonic at {s}: {out:?} after {last:?}",
+                    preset.name
+                );
                 if preset.monochrome {
-                    assert!((out[0] - out[1]).abs() < 1e-5 && (out[1] - out[2]).abs() < 1e-5, "{}: {out:?}", preset.name);
+                    assert!(
+                        (out[0] - out[1]).abs() < 1e-5 && (out[1] - out[2]).abs() < 1e-5,
+                        "{}: {out:?}",
+                        preset.name
+                    );
                 }
                 last = out;
             }
-            assert!(color::luminance(last) > 0.9, "{} reaches white: {last:?}", preset.name);
+            assert!(
+                color::luminance(last) > 0.9,
+                "{} reaches white: {last:?}",
+                preset.name
+            );
         }
     }
 
     #[test]
     fn sliders_add_to_the_preset() {
         let golden = Preset::parse("gold 200").unwrap();
-        let p = golden.params(&Sliders { temp: 10.0, contrast: -8.0, exposure: f32::NAN, ..Sliders::default() });
+        let p = golden.params(&Sliders {
+            temp: 10.0,
+            contrast: -8.0,
+            exposure: f32::NAN,
+            ..Sliders::default()
+        });
         assert_eq!(p.temp, golden.temp + 10.0);
         assert_eq!(p.contrast, golden.contrast - 8.0);
         assert_eq!(p.exposure, 0.0);
@@ -409,7 +475,10 @@ mod tests {
     fn a_scan_spreads_colour_layers_but_not_black_and_white() {
         let portra = Preset::parse("portra 400").unwrap();
         let g = portra.scan_gamma();
-        assert!(g[0] < portra.gamma[0] && g[1] == portra.gamma[1] && g[2] > portra.gamma[2], "{g:?}");
+        assert!(
+            g[0] < portra.gamma[0] && g[1] == portra.gamma[1] && g[2] > portra.gamma[2],
+            "{g:?}"
+        );
         let mono = Preset::parse("monochrome").unwrap();
         assert_eq!(mono.scan_gamma(), mono.gamma);
     }

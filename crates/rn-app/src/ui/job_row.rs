@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use blenderui::components::*;
+use blenderui::events::MouseButton;
 use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::window::WeakEntity;
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::tooltip::attach_tooltip;
 use super::AppView;
 use crate::state::AppState;
 use rn_core::schemas::queue_state::{Job, JobStatus};
@@ -32,7 +34,11 @@ pub fn render_job_row(
             theme::STATUS_QUEUED_TEXT,
         ),
         JobStatus::Active => (
-            "Rendering".to_string(),
+            if job.kind == rn_core::schemas::queue_state::JobKind::Convert {
+                "Converting".to_string()
+            } else {
+                "Rendering".to_string()
+            },
             theme::STATUS_ACTIVE_BG,
             theme::STATUS_ACTIVE_TEXT,
         ),
@@ -68,7 +74,8 @@ pub fn render_job_row(
     };
 
     let device_text = job.device.as_deref().unwrap_or("GPU").to_string();
-    let is_gpu = device_text.to_uppercase().contains("GPU");
+    let is_gpu = device_text.to_uppercase().contains("GPU")
+        || job.kind == rn_core::schemas::queue_state::JobKind::Convert;
     let (device_bg, device_color) = if is_gpu {
         (theme::BADGE_GPU_BG, theme::BADGE_GPU_TEXT)
     } else {
@@ -100,6 +107,7 @@ pub fn render_job_row(
 
     div()
         .styled()
+        .id(format!("job-row-{}", job.id))
         .w_full()
         .min_h(px(60.0))
         .bg(row_bg)
@@ -110,6 +118,30 @@ pub fn render_job_row(
         .flex_col()
         .justify_between()
         .overflow_hidden()
+        // Right-click opens the job context menu. BUI delivers right presses
+        // as on_mouse_down(MouseButton::Right, ..); on_click is left-only.
+        .on_mouse_down(MouseButton::Right, {
+            let jid = job.id.clone();
+            move |e, window, app| {
+                // Right-click does not move logical focus; aim key events at the
+                // root so Escape closes the menu.
+                window.focus_id("app-root");
+                let vp = window.viewport_size();
+                let (x, y) = super::context_menu::clamp_menu_position(
+                    e.position.x.0,
+                    e.position.y.0,
+                    vp.width.0,
+                    vp.height.0,
+                );
+                let jid_c = jid.clone();
+                weak.update(app, |this, cx| {
+                    this.state
+                        .open_context_menu(&jid_c, x, y, vp.width.0, vp.height.0);
+                    cx.notify();
+                });
+                app.notify_all();
+            }
+        })
         // Content area (Top line + Bottom line)
         .child(
             div()
@@ -142,12 +174,15 @@ pub fn render_job_row(
                                     // press, and a plain div inside uniform_list never
                                     // receives one. A Button with a text tick is the
                                     // only control the list reliably hit-tests.
-                                    Button()
+                                    // A painted div (not a kit <button>): kit widgets
+                                    // swallow hover and right-click before BUI sees
+                                    // them, which broke tooltips and the row menu.
+                                    let select_btn = div()
                                         .id(format!("btn-select-{}", job.id))
                                         .cursor_pointer()
                                         .text_xs()
-                                        .px(px(4.0))
-                                        .py(px(1.0))
+                                        .px(px(6.0))
+                                        .py(px(2.0))
                                         .rounded_sm()
                                         .border_1()
                                         .bg(if is_selected {
@@ -173,14 +208,22 @@ pub fn render_job_row(
                                             });
                                             app.notify_all();
                                         })
-                                        .child(if is_selected { "\u{2713}" } else { " " })
+                                        .child(if is_selected { "\u{2713}" } else { " " });
+                                    attach_tooltip(
+                                        select_btn,
+                                        weak,
+                                        format!("btn-select-{}", job.id),
+                                        "Select job",
+                                    )
                                 })
                                 .child({
-                                    // Block-level + min_w(0) is what makes `.truncate()`
-                                    // actually ellipsize inside the flex row instead of
-                                    // the row clipping the text at its edge.
+                                    // A column flex container stretches the text run to
+                                    // the span's width; with `.truncate()` that makes BUI
+                                    // ellipsize it instead of clipping the row edge.
                                     let mut s = span()
-                                        .block()
+                                        .flex()
+                                        .flex_col()
+                                        .justify_center()
                                         .flex_1()
                                         .min_w(px(0.0))
                                         .text_sm()
@@ -231,7 +274,7 @@ pub fn render_job_row(
                                 // Basic mode chip
                                 .child(if job.is_basic_mode == Some(true) {
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-basic-mode-{}", job.id))
                                         .cursor_pointer()
                                         .text_xs()
@@ -258,7 +301,7 @@ pub fn render_job_row(
                                 // Warnings chip
                                 .child(if warning_count > 0 {
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-job-warnings-{}", job.id))
                                         .cursor_pointer()
                                         .text_xs()
@@ -307,8 +350,17 @@ pub fn render_job_row(
                                     let next_frame =
                                         job.last_frame.map(|f| f + 1).unwrap_or(job.range.start);
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-resume-job-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(8.0))
+                                        .py(px(2.0))
+                                        .rounded_sm()
+                                        .bg(theme::BG_PANEL_ALT)
+                                        .border_1()
+                                        .border_color(theme::BORDER_LIGHT)
+                                        .text_color(theme::TEXT_PRIMARY)
                                         .child(format!("Resume from frame {}", next_frame))
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
@@ -324,8 +376,17 @@ pub fn render_job_row(
                                 })
                                 .child({
                                     let jid = job.id.clone();
-                                    Button()
+                                    div()
                                         .id(format!("btn-edit-job-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(9.0))
+                                        .py(px(2.0))
+                                        .rounded_sm()
+                                        .bg(theme::BG_PANEL_ALT)
+                                        .border_1()
+                                        .border_color(theme::BORDER_LIGHT)
+                                        .text_color(theme::TEXT_PRIMARY)
                                         .child("Edit")
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
@@ -338,8 +399,17 @@ pub fn render_job_row(
                                 })
                                 .child({
                                     let jid = job.id.clone();
-                                    Button()
+                                    let remove_btn = div()
                                         .id(format!("btn-remove-job-{}", job.id))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .px(px(7.0))
+                                        .py(px(2.0))
+                                        .rounded_sm()
+                                        .bg(theme::BG_PANEL_ALT)
+                                        .border_1()
+                                        .border_color(theme::BORDER_LIGHT)
+                                        .text_color(theme::TEXT_PRIMARY)
                                         .child("×")
                                         .on_click(move |_e, _window, app| {
                                             let jid_c = jid.clone();
@@ -348,11 +418,17 @@ pub fn render_job_row(
                                                 cx.notify();
                                             });
                                             app.notify_all();
-                                        })
+                                        });
+                                    attach_tooltip(
+                                        remove_btn,
+                                        weak,
+                                        format!("btn-remove-job-{}", job.id),
+                                        "Remove job",
+                                    )
                                 }),
                         ),
                 )
-                // Line 2: Effective-settings summary
+                // Line 2: Effective-settings summary, plus finished-job actions
                 .child(
                     div()
                         .flex()
@@ -360,17 +436,74 @@ pub fn render_job_row(
                         .items_center()
                         .flex_1()
                         .min_w(px(0.0))
+                        .gap(px(6.0))
                         .pl(px(26.0))
                         .child(
                             span()
-                                .block()
+                                .flex()
+                                .flex_col()
+                                .justify_center()
                                 .flex_1()
                                 .min_w(px(0.0))
                                 .text_xs()
                                 .text_color(theme::TEXT_MUTED)
                                 .truncate()
                                 .child(summary),
-                        ),
+                        )
+                        .child(if job.status == JobStatus::Done {
+                            let jid = job.id.clone();
+                            let out_dir = AppState::output_dir_for_job(job);
+                            let mut actions = div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(px(4.0))
+                                .flex_none();
+                            let open_dir = out_dir.clone();
+                            actions = actions.child(
+                                Button()
+                                    .id(format!("btn-job-open-folder-{}", job.id))
+                                    .child("Folder")
+                                    .on_click(move |_e, _window, app| {
+                                        let dir = open_dir.to_string_lossy().to_string();
+                                        weak.update(app, |this, _cx| {
+                                            this.state.reveal_in_file_manager(&dir);
+                                        });
+                                        app.notify_all();
+                                    }),
+                            );
+                            let view_dir = out_dir.clone();
+                            actions = actions.child(
+                                Button()
+                                    .id(format!("btn-job-view-frames-{}", job.id))
+                                    .child("Frames")
+                                    .on_click(move |_e, _window, app| {
+                                        let dir = view_dir.clone();
+                                        weak.update(app, |this, cx| {
+                                            this.state.open_sequence_folder(&dir);
+                                            cx.notify();
+                                        });
+                                        app.notify_all();
+                                    }),
+                            );
+                            let convert_dir = out_dir;
+                            actions = actions.child(
+                                Button()
+                                    .id(format!("btn-job-convert-{}", job.id))
+                                    .child("Convert")
+                                    .on_click(move |_e, _window, app| {
+                                        let dir = convert_dir.clone();
+                                        weak.update(app, |this, _cx| {
+                                            this.state.open_converter_for_folder(&dir);
+                                        });
+                                        app.notify_all();
+                                    }),
+                            );
+                            let _ = jid;
+                            actions
+                        } else {
+                            div()
+                        }),
                 ),
         )
         // Bottom edge progress bar: only shown once the job has actually

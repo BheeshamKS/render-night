@@ -53,7 +53,12 @@ pub struct PrintColor {
 
 impl Default for PrintColor {
     fn default() -> Self {
-        PrintColor { intent: ProofIntent::Perceptual, black_point_compensation: true, brightness: 0.0, contrast: 0.0 }
+        PrintColor {
+            intent: ProofIntent::Perceptual,
+            black_point_compensation: true,
+            brightness: 0.0,
+            contrast: 0.0,
+        }
     }
 }
 
@@ -95,16 +100,28 @@ fn rendering_intent(intent: ProofIntent) -> Intent {
 
 /// A slider value as a finite fraction in −1..1 (NaN and infinities count as 0).
 fn amount(v: f32) -> f32 {
-    if v.is_finite() { (v / 100.0).clamp(-1.0, 1.0) } else { 0.0 }
+    if v.is_finite() {
+        (v / 100.0).clamp(-1.0, 1.0)
+    } else {
+        0.0
+    }
 }
 
 /// The print adjustment on one sRGB-encoded value (0..1): brightness bends the mid-tones with a
 /// power curve, contrast steepens (or flattens) them with `e − k·sin(2πe)/2π`, which keeps black,
 /// mid grey and white where they are and stays monotonic for |k| < 1.
 pub fn print_adjust(e: f32, brightness: f32, contrast: f32) -> f32 {
-    let e = if e.is_finite() { e.clamp(0.0, 1.0) } else { 0.0 };
+    let e = if e.is_finite() {
+        e.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let (b, c) = (amount(brightness), amount(contrast));
-    let e = if b != 0.0 { e.powf(2f32.powf(-0.5 * b)) } else { e };
+    let e = if b != 0.0 {
+        e.powf(2f32.powf(-0.5 * b))
+    } else {
+        e
+    };
     let k = 0.6 * c;
     let tau = std::f32::consts::TAU;
     (e - k * (tau * e).sin() / tau).clamp(0.0, 1.0)
@@ -129,11 +146,17 @@ impl PrintTransform {
             _ => return Err("only RGB, CMYK and grey printer profiles can be printed to".into()),
         };
         let lin = crate::icc::linear_rec2020_profile();
-        let opts = |intent| TransformOptions { intent, bpc: false, precise_float: true };
-        let forward = Transform::with_options(&lin, &dev, opts(rendering_intent(color.intent))).map_err(|_| "can't convert to this profile")?;
+        let opts = |intent| TransformOptions {
+            intent,
+            bpc: false,
+            precise_float: true,
+        };
+        let forward = Transform::with_options(&lin, &dev, opts(rendering_intent(color.intent)))
+            .map_err(|_| "can't convert to this profile")?;
 
         let black = if color.black_point_compensation && color.intent == ProofIntent::Relative {
-            let back = Transform::with_options(&dev, &lin, opts(Intent::RelativeColorimetric)).map_err(|_| "can't convert from this profile")?;
+            let back = Transform::with_options(&dev, &lin, opts(Intent::RelativeColorimetric))
+                .map_err(|_| "can't convert from this profile")?;
             device_black(&forward, &back, channels)
         } else {
             0.0
@@ -155,7 +178,15 @@ impl PrintTransform {
             })
             .collect();
         let description = crate::icc::parse(&icc).and_then(|i| i.description);
-        Ok(PrintTransform { forward, is_cmyk, channels, icc, pre, black, description })
+        Ok(PrintTransform {
+            forward,
+            is_cmyk,
+            channels,
+            icc,
+            pre,
+            black,
+            description,
+        })
     }
 
     /// Samples per pixel of the converted page: 3 (RGB), 4 (CMYK) or 1 (grey).
@@ -195,11 +226,20 @@ impl PrintTransform {
         let out_len = pixels.checked_mul(ch).ok_or("the page is too large")?;
         let mut out = vec![0u16; out_len];
         let run = |src: &[u16], dst: &mut [u16]| -> Option<()> {
-            let lin: Vec<f32> = src.iter().map(|&v| self.pre.get(usize::from(v)).copied().unwrap_or(0.0)).collect();
+            let lin: Vec<f32> = src
+                .iter()
+                .map(|&v| self.pre.get(usize::from(v)).copied().unwrap_or(0.0))
+                .collect();
             let mut dev = vec![0f32; dst.len()];
-            self.forward.convert_f32(&lin, 3, &mut dev, ch, false).ok()?;
+            self.forward
+                .convert_f32(&lin, 3, &mut dev, ch, false)
+                .ok()?;
             for (d, v) in dst.iter_mut().zip(dev) {
-                let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+                let v = if v.is_finite() {
+                    v.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
                 *d = (v * 65535.0 + 0.5) as u16;
             }
             Some(())
@@ -214,7 +254,11 @@ impl PrintTransform {
         };
         #[cfg(not(feature = "parallel"))]
         let ok = src.zip(dst).all(|(s, d)| run(s, d).is_some());
-        if ok { Ok(out) } else { Err("the profile's tables can't be applied".into()) }
+        if ok {
+            Ok(out)
+        } else {
+            Err("the profile's tables can't be applied".into())
+        }
     }
 }
 
@@ -223,12 +267,22 @@ impl PrintTransform {
 fn device_black(forward: &Transform, back: &Transform, channels: usize) -> f32 {
     let mut device = vec![0f32; channels];
     let mut lin = [0f32; 3];
-    if forward.convert_f32(&[0.0; 3], 3, &mut device, channels, false).is_err() || back.convert_f32(&device, channels, &mut lin, 3, false).is_err() {
+    if forward
+        .convert_f32(&[0.0; 3], 3, &mut device, channels, false)
+        .is_err()
+        || back
+            .convert_f32(&device, channels, &mut lin, 3, false)
+            .is_err()
+    {
         return 0.0;
     }
     // BT.2020 luminance weights
     let y = 0.2627 * lin[0] + 0.6780 * lin[1] + 0.0593 * lin[2];
-    if y.is_finite() { y.clamp(0.0, MAX_BLACK) } else { 0.0 }
+    if y.is_finite() {
+        y.clamp(0.0, MAX_BLACK)
+    } else {
+        0.0
+    }
 }
 
 #[cfg(test)]
@@ -237,11 +291,17 @@ mod tests {
 
     /// A page of one 16-bit pixel per linear grey level.
     fn greys(levels: &[f32]) -> Vec<u16> {
-        levels.iter().flat_map(|&l| [(Trc::Rec709.from_linear(l) * 65535.0).round() as u16; 3]).collect()
+        levels
+            .iter()
+            .flat_map(|&l| [(Trc::Rec709.from_linear(l) * 65535.0).round() as u16; 3])
+            .collect()
     }
 
     fn convert(target: &PrintTarget, color: PrintColor, levels: &[f32]) -> Vec<u16> {
-        PrintTransform::new(target, &color).unwrap().apply(&greys(levels)).unwrap()
+        PrintTransform::new(target, &color)
+            .unwrap()
+            .apply(&greys(levels))
+            .unwrap()
     }
 
     /// An RGB print profile whose ink can't get darker than linear 0.03: device 0 is 3 % grey.
@@ -251,27 +311,47 @@ mod tests {
         let (g, e) = (2.2f64, 0.03f64);
         let a = (1.0 - e).powf(1.0 / g);
         // ICC parametric type 4: Y = (aX + b)^g + e for X >= d, Y = cX + f below
-        let trc = Curve::Parametric { kind: 4, p: [g, a, 0.0, 0.0, 0.0, e, e] };
+        let trc = Curve::Parametric {
+            kind: 4,
+            p: [g, a, 0.0, 0.0, 0.0, e, e],
+        };
         p.trc = Some([trc.clone(), trc.clone(), trc]);
         Arc::new(p.with_encoded_bytes().to_bytes().to_vec())
     }
 
     #[test]
     fn managed_srgb_keeps_black_grey_and_white() {
-        let t = PrintTransform::new(&PrintTarget::Managed(NamedSpace::Srgb), &PrintColor::default()).unwrap();
+        let t = PrintTransform::new(
+            &PrintTarget::Managed(NamedSpace::Srgb),
+            &PrintColor::default(),
+        )
+        .unwrap();
         assert_eq!(t.channels(), 3);
-        assert_eq!(crate::icc::parse(t.icc()).and_then(|i| i.named), Some(NamedSpace::Srgb));
+        assert_eq!(
+            crate::icc::parse(t.icc()).and_then(|i| i.named),
+            Some(NamedSpace::Srgb)
+        );
         let out = t.apply(&greys(&[0.0, 0.18, 1.0])).unwrap();
         let mid = (lightcraft_color::transfer::linear_to_srgb(0.18) * 65535.0) as i32;
         assert!(out[..3].iter().all(|&v| v < 64), "{out:?}");
-        assert!(out[3..6].iter().all(|&v| (i32::from(v) - mid).abs() < 300), "{out:?} vs {mid}");
+        assert!(
+            out[3..6].iter().all(|&v| (i32::from(v) - mid).abs() < 300),
+            "{out:?} vs {mid}"
+        );
         assert!(out[6..].iter().all(|&v| v > 65400), "{out:?}");
     }
 
     #[test]
     fn adobe_rgb_target_embeds_its_profile() {
-        let t = PrintTransform::new(&PrintTarget::Managed(NamedSpace::AdobeRgb), &PrintColor::default()).unwrap();
-        assert_eq!(crate::icc::parse(t.icc()).and_then(|i| i.named), Some(NamedSpace::AdobeRgb));
+        let t = PrintTransform::new(
+            &PrintTarget::Managed(NamedSpace::AdobeRgb),
+            &PrintColor::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            crate::icc::parse(t.icc()).and_then(|i| i.named),
+            Some(NamedSpace::AdobeRgb)
+        );
         // a saturated Rec.2020 green is outside Adobe RGB: it comes out at the space's edge, not wrapped
         let px = [0u16, 65535, 0];
         let out = t.apply(&px).unwrap();
@@ -283,9 +363,26 @@ mod tests {
         let target = PrintTarget::Managed(NamedSpace::Srgb);
         let levels = [0.0, 0.18, 1.0];
         let plain = convert(&target, PrintColor::default(), &levels);
-        let bright = convert(&target, PrintColor { brightness: 50.0, ..PrintColor::default() }, &levels);
-        let dark = convert(&target, PrintColor { brightness: -50.0, ..PrintColor::default() }, &levels);
-        assert!(bright[3] > plain[3] + 2000 && dark[3] + 2000 < plain[3], "{dark:?} {plain:?} {bright:?}");
+        let bright = convert(
+            &target,
+            PrintColor {
+                brightness: 50.0,
+                ..PrintColor::default()
+            },
+            &levels,
+        );
+        let dark = convert(
+            &target,
+            PrintColor {
+                brightness: -50.0,
+                ..PrintColor::default()
+            },
+            &levels,
+        );
+        assert!(
+            bright[3] > plain[3] + 2000 && dark[3] + 2000 < plain[3],
+            "{dark:?} {plain:?} {bright:?}"
+        );
         for v in [&plain, &bright, &dark] {
             assert!(v[0] < 64 && v[6] > 65400, "{v:?}");
         }
@@ -296,12 +393,28 @@ mod tests {
         let target = PrintTarget::Managed(NamedSpace::Srgb);
         let levels = [0.03, 0.6];
         let plain = convert(&target, PrintColor::default(), &levels);
-        let more = convert(&target, PrintColor { contrast: 60.0, ..PrintColor::default() }, &levels);
-        assert!(more[0] < plain[0] && more[3] > plain[3], "{plain:?} {more:?}");
+        let more = convert(
+            &target,
+            PrintColor {
+                contrast: 60.0,
+                ..PrintColor::default()
+            },
+            &levels,
+        );
+        assert!(
+            more[0] < plain[0] && more[3] > plain[3],
+            "{plain:?} {more:?}"
+        );
         for c in [-100.0, 100.0] {
             for b in [-100.0, 100.0] {
-                let ramp: Vec<f32> = (0..=64).map(|i| i as f32 / 64.0).map(|e| print_adjust(e, b, c)).collect();
-                assert!(ramp.windows(2).all(|w| w[1] >= w[0]), "b {b} c {c}: {ramp:?}");
+                let ramp: Vec<f32> = (0..=64)
+                    .map(|i| i as f32 / 64.0)
+                    .map(|e| print_adjust(e, b, c))
+                    .collect();
+                assert!(
+                    ramp.windows(2).all(|w| w[1] >= w[0]),
+                    "b {b} c {c}: {ramp:?}"
+                );
                 assert!(ramp[0] == 0.0 && (ramp[64] - 1.0).abs() < 1e-6);
             }
         }
@@ -311,18 +424,45 @@ mod tests {
     fn black_point_compensation_keeps_shadow_detail_above_the_inks_black() {
         let target = PrintTarget::Profile(raised_black_profile());
         let shadows = [0.0, 0.006, 0.012, 0.018, 0.024, 0.5, 1.0];
-        let relative = PrintColor { intent: ProofIntent::Relative, black_point_compensation: false, ..PrintColor::default() };
+        let relative = PrintColor {
+            intent: ProofIntent::Relative,
+            black_point_compensation: false,
+            ..PrintColor::default()
+        };
         let clipped = convert(&target, relative, &shadows);
-        let kept = convert(&target, PrintColor { black_point_compensation: true, ..relative }, &shadows);
+        let kept = convert(
+            &target,
+            PrintColor {
+                black_point_compensation: true,
+                ..relative
+            },
+            &shadows,
+        );
         let reds = |v: &[u16]| v.chunks(3).map(|p| p[0]).collect::<Vec<_>>();
         let (clipped, kept) = (reds(&clipped), reds(&kept));
         // everything below the ink's black prints as (within rounding) the same device value without
         // compensation …
-        assert!(clipped[..5].iter().all(|&v| v <= clipped[0] + 16), "{clipped:?}");
+        assert!(
+            clipped[..5].iter().all(|&v| v <= clipped[0] + 16),
+            "{clipped:?}"
+        );
         // … and as distinct, rising values with it; white still prints as white
-        assert!(kept[..5].windows(2).all(|w| w[1] > w[0]) && kept[4] > kept[0] + 1000, "{kept:?}");
-        assert!(kept[6] > 65400 && clipped[6] > 65400, "{kept:?} {clipped:?}");
-        let t = PrintTransform::new(&target, &PrintColor { black_point_compensation: true, ..relative }).unwrap();
+        assert!(
+            kept[..5].windows(2).all(|w| w[1] > w[0]) && kept[4] > kept[0] + 1000,
+            "{kept:?}"
+        );
+        assert!(
+            kept[6] > 65400 && clipped[6] > 65400,
+            "{kept:?} {clipped:?}"
+        );
+        let t = PrintTransform::new(
+            &target,
+            &PrintColor {
+                black_point_compensation: true,
+                ..relative
+            },
+        )
+        .unwrap();
         assert!((t.black() - 0.03).abs() < 0.01, "{}", t.black());
     }
 
@@ -330,11 +470,33 @@ mod tests {
     fn black_point_compensation_is_relative_colorimetric_only() {
         let target = PrintTarget::Profile(raised_black_profile());
         let levels = [0.0, 0.01, 0.2];
-        let with = convert(&target, PrintColor { intent: ProofIntent::Perceptual, black_point_compensation: true, ..PrintColor::default() }, &levels);
-        let without =
-            convert(&target, PrintColor { intent: ProofIntent::Perceptual, black_point_compensation: false, ..PrintColor::default() }, &levels);
+        let with = convert(
+            &target,
+            PrintColor {
+                intent: ProofIntent::Perceptual,
+                black_point_compensation: true,
+                ..PrintColor::default()
+            },
+            &levels,
+        );
+        let without = convert(
+            &target,
+            PrintColor {
+                intent: ProofIntent::Perceptual,
+                black_point_compensation: false,
+                ..PrintColor::default()
+            },
+            &levels,
+        );
         assert_eq!(with, without);
-        let t = PrintTransform::new(&target, &PrintColor { intent: ProofIntent::Perceptual, ..PrintColor::default() }).unwrap();
+        let t = PrintTransform::new(
+            &target,
+            &PrintColor {
+                intent: ProofIntent::Perceptual,
+                ..PrintColor::default()
+            },
+        )
+        .unwrap();
         assert_eq!(t.black(), 0.0);
     }
 
@@ -342,20 +504,44 @@ mod tests {
     fn hostile_input_is_an_error_not_a_panic() {
         let color = PrintColor::default();
         assert!(PrintTransform::new(&PrintTarget::Profile(Arc::new(vec![])), &color).is_err());
-        assert!(PrintTransform::new(&PrintTarget::Profile(Arc::new(vec![0u8; 400])), &color).is_err());
-        assert!(PrintTransform::new(&PrintTarget::Profile(Arc::new(vec![0u8; MAX_PROFILE_BYTES + 1])), &color).is_err());
+        assert!(
+            PrintTransform::new(&PrintTarget::Profile(Arc::new(vec![0u8; 400])), &color).is_err()
+        );
+        assert!(
+            PrintTransform::new(
+                &PrintTarget::Profile(Arc::new(vec![0u8; MAX_PROFILE_BYTES + 1])),
+                &color
+            )
+            .is_err()
+        );
         let good = crate::icc::write_named(NamedSpace::DisplayP3);
         for i in (0..good.len()).step_by(7) {
             let mut b = good.clone();
             b[i] ^= 0x5a;
-            if let Ok(t) = PrintTransform::new(&PrintTarget::Profile(Arc::new(b)), &PrintColor { intent: ProofIntent::Relative, ..color }) {
+            if let Ok(t) = PrintTransform::new(
+                &PrintTarget::Profile(Arc::new(b)),
+                &PrintColor {
+                    intent: ProofIntent::Relative,
+                    ..color
+                },
+            ) {
                 let _ = t.apply(&greys(&[0.0, 0.5, 1.0]));
             }
         }
-        let t = PrintTransform::new(&PrintTarget::Managed(NamedSpace::Srgb), &PrintColor { brightness: f32::NAN, contrast: f32::INFINITY, ..color })
-            .unwrap();
+        let t = PrintTransform::new(
+            &PrintTarget::Managed(NamedSpace::Srgb),
+            &PrintColor {
+                brightness: f32::NAN,
+                contrast: f32::INFINITY,
+                ..color
+            },
+        )
+        .unwrap();
         assert!(t.apply(&[1, 2]).is_err(), "half a pixel");
-        assert_eq!(t.apply(&greys(&[0.18])).unwrap(), convert(&PrintTarget::Managed(NamedSpace::Srgb), color, &[0.18]));
+        assert_eq!(
+            t.apply(&greys(&[0.18])).unwrap(),
+            convert(&PrintTarget::Managed(NamedSpace::Srgb), color, &[0.18])
+        );
         assert!(print_adjust(f32::NAN, 50.0, 50.0).is_finite());
     }
 }

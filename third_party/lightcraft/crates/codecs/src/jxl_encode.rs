@@ -57,27 +57,47 @@ pub struct JxlOptions {
 
 impl Default for JxlOptions {
     fn default() -> Self {
-        Self { quality: 90, lossless: false, effort: JxlEffort::Normal, progressive: false, colour: JxlColour::Srgb }
+        Self {
+            quality: 90,
+            lossless: false,
+            effort: JxlEffort::Normal,
+            progressive: false,
+            colour: JxlColour::Srgb,
+        }
     }
 }
 
 /// Encode JPEG XL while preserving LightCraft's public option and metadata types.
 #[cfg(feature = "jxl")]
-pub fn encode_jxl(image: &EncodeImage, options: &JxlOptions, metadata: &EncodeMeta) -> Result<Vec<u8>> {
+pub fn encode_jxl(
+    image: &EncodeImage,
+    options: &JxlOptions,
+    metadata: &EncodeMeta,
+) -> Result<Vec<u8>> {
     image.validate()?;
     let layout = match image.channels {
         1 => craft_jxl::Layout::Gray,
         2 => craft_jxl::Layout::GrayAlpha,
         3 => craft_jxl::Layout::Rgb,
         4 => craft_jxl::Layout::Rgba,
-        _ => return Err(Error::Encode(format!("unsupported channel count {}", image.channels))),
+        _ => {
+            return Err(Error::Encode(format!(
+                "unsupported channel count {}",
+                image.channels
+            )));
+        }
     };
     let samples = match image.samples {
         Samples::U8(samples) => craft_jxl::Samples::U8(samples),
         Samples::U16(samples) => craft_jxl::Samples::U16(samples),
         Samples::F32(samples) => craft_jxl::Samples::F32(samples),
     };
-    let image = craft_jxl::ImageRef { width: image.width, height: image.height, layout, samples };
+    let image = craft_jxl::ImageRef {
+        width: image.width,
+        height: image.height,
+        layout,
+        samples,
+    };
     let options = craft_jxl::EncodeOptions {
         quality: options.quality,
         lossless: options.lossless,
@@ -103,6 +123,12 @@ pub fn encode_jxl(image: &EncodeImage, options: &JxlOptions, metadata: &EncodeMe
 
 /// Return an encoding error when the JPEG XL codec was disabled at build time.
 #[cfg(not(feature = "jxl"))]
-pub fn encode_jxl(_image: &EncodeImage, _options: &JxlOptions, _metadata: &EncodeMeta) -> Result<Vec<u8>> {
-    Err(Error::Encode("JPEG XL encoding is not included in this build".into()))
+pub fn encode_jxl(
+    _image: &EncodeImage,
+    _options: &JxlOptions,
+    _metadata: &EncodeMeta,
+) -> Result<Vec<u8>> {
+    Err(Error::Encode(
+        "JPEG XL encoding is not included in this build".into(),
+    ))
 }

@@ -5,10 +5,13 @@
 pub mod automation;
 pub mod file_dialog;
 pub mod grade;
+pub mod guards;
+pub mod layout_lint;
 pub mod panic_hook;
 pub mod player;
 pub mod screenshots;
 pub mod state;
+pub mod tool_kinds;
 pub mod tracer;
 pub mod ui;
 pub mod watchdog;
@@ -18,6 +21,7 @@ pub use automation::{start_automation_server, stop_automation_server};
 pub use file_dialog::{
     default_dialog_service, FileDialogService, MockFileDialog, NativeFileDialog,
 };
+pub use guards::enforce_test_display_guard;
 pub use panic_hook::install_panic_hook;
 pub use player::SequencePlayer;
 pub use screenshots::{capture_view, run_full_audit_suite};
@@ -56,13 +60,20 @@ pub fn init_fonts() {
         &[
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
             r"C:\Windows\Fonts\seguisym.ttf",
         ],
     );
+    // Mixed filenames need one face with both Arabic/Urdu and Latin glyphs:
+    // Noto Sans Arabic alone has no Latin letters (e.g. ".blend" becomes tofu).
     register_font(
         "arabic",
         &[
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+            "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
             r"C:\Windows\Fonts\segoeui.ttf",
             r"C:\Windows\Fonts\tahoma.ttf",
             r"C:\Windows\Fonts\arial.ttf",

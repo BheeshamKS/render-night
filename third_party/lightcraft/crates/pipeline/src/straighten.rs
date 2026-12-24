@@ -18,7 +18,9 @@
 
 use lightcraft_raster::Plane;
 
-use crate::upright::{Analysis, Segment, detect_segments, level_angle_within, vanishing_point, vp_error};
+use crate::upright::{
+    Analysis, Segment, detect_segments, level_angle_within, vanishing_point, vp_error,
+};
 
 /// The most Auto straighten turns a photo (degrees). None of the 113 photos straightened by hand
 /// needed more than 6.1°, and larger "levels" came from texture (planks, a branch, a bird's wing).
@@ -83,12 +85,19 @@ fn fold(a: f64) -> f64 {
 
 /// The roll named by the vanishing point of the near-vertical segments.
 fn plumb_roll(vertical: &[Segment]) -> Option<f64> {
-    let lines: Vec<Segment> = vertical.iter().copied().filter(|s| s.tilt_from_vertical() < PLUMB_MAX_LEAN).collect();
+    let lines: Vec<Segment> = vertical
+        .iter()
+        .copied()
+        .filter(|s| s.tilt_from_vertical() < PLUMB_MAX_LEAN)
+        .collect();
     let (v, _) = vanishing_point(&lines)?;
     let thr = 2f64.to_radians();
     let inliers: Vec<&Segment> = lines.iter().filter(|s| vp_error(s, v) < thr).collect();
     let length: f64 = inliers.iter().map(|s| s.len()).sum();
-    let (lo, hi) = inliers.iter().map(|s| s.mid().x).fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
+    let (lo, hi) = inliers
+        .iter()
+        .map(|s| s.mid().x)
+        .fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
     if inliers.len() < PLUMB_MIN_LINES || length < PLUMB_MIN_LENGTH || hi - lo < PLUMB_MIN_SPREAD {
         return None;
     }
@@ -97,7 +106,11 @@ fn plumb_roll(vertical: &[Segment]) -> Option<f64> {
     if finite && (v[0] / v[2]).hypot(v[1] / v[2]) < 2.0 {
         return None;
     }
-    let (vx, vy) = if finite { (v[0] / v[2], v[1] / v[2]) } else { (v[0], v[1]) };
+    let (vx, vy) = if finite {
+        (v[0] / v[2], v[1] / v[2])
+    } else {
+        (v[0], v[1])
+    };
     let roll = fold(vx.atan2(vy).to_degrees());
     (roll.is_finite() && roll.abs() <= MAX_DEGREES).then_some(roll)
 }
@@ -133,7 +146,8 @@ fn horizon(lum: &Plane) -> Option<f64> {
     strengths.select_nth_unstable_by(p99, f32::total_cmp);
     let norm = f64::from(strengths[p99]).max(1e-4);
     let cx = w as f64 / 2.0;
-    let rows = ((h as f64 * HORIZON_MARGIN) as isize).max(k as isize)..((h as f64 * (1.0 - HORIZON_MARGIN)) as isize).min((h - k) as isize);
+    let rows = ((h as f64 * HORIZON_MARGIN) as isize).max(k as isize)
+        ..((h as f64 * (1.0 - HORIZON_MARGIN)) as isize).min((h - k) as isize);
     let mut column = Vec::with_capacity(cols.len());
     // the score of the line through (cx, b) with slope t: the contrast most of its columns reach
     let mut score = |t: f64, b: f64, sign: f32| -> f64 {

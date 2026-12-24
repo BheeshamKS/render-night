@@ -5,7 +5,11 @@ pub use craft_heif::items::is_heif;
 /// EXIF and XMP of the primary image, or empty metadata when no readable items exist.
 pub fn metadata(bytes: &[u8]) -> Embedded {
     let (exif, xmp) = craft_heif::items::read(bytes).unwrap_or_default();
-    Embedded { exif, xmp, ..Default::default() }
+    Embedded {
+        exif,
+        xmp,
+        ..Default::default()
+    }
 }
 
 /// Whether any HEIF metadata item contains location; uncertain items count as location.
@@ -41,7 +45,9 @@ pub(crate) fn embeds_location(bytes: &[u8]) -> Option<bool> {
 /// couldn't read in full: an entry past its entry limit can be the GPS pointer.
 fn exif_has_location(tiff: &[u8]) -> bool {
     use craft_tiff::{ParseOptions, Tiff, tags as t};
-    let Ok((parsed, complete)) = Tiff::parse_with_status(tiff, &ParseOptions::default()) else { return true };
+    let Ok((parsed, complete)) = Tiff::parse_with_status(tiff, &ParseOptions::default()) else {
+        return true;
+    };
     if !complete {
         return true;
     }
@@ -56,8 +62,12 @@ fn exif_has_location(tiff: &[u8]) -> bool {
 /// properties), not only the fields projected into [`crate::Metadata`]. A packet whose property
 /// list was cut short can't prove it has none.
 fn xmp_has_location(packet: &str) -> bool {
-    let Ok(xmp) = crate::xmp::parse_xmp_with(packet, &[]) else { return true };
-    xmp.properties_truncated || xmp.has_location_metadata() || crate::parse_xmp(packet).map_or(true, |x| crate::has_location(&x.metadata))
+    let Ok(xmp) = crate::xmp::parse_xmp_with(packet, &[]) else {
+        return true;
+    };
+    xmp.properties_truncated
+        || xmp.has_location_metadata()
+        || crate::parse_xmp(packet).map_or(true, |x| crate::has_location(&x.metadata))
 }
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
@@ -104,7 +114,11 @@ mod upstream_tests {
         }
         let iinf = full_box(b"iinf", 0, &iinf);
         let payload: Vec<u8> = items.iter().flat_map(|i| i.data.iter().copied()).collect();
-        let idat = if in_idat { bx(b"idat", &payload) } else { Vec::new() };
+        let idat = if in_idat {
+            bx(b"idat", &payload)
+        } else {
+            Vec::new()
+        };
         let iloc = |base: u32| {
             // four-byte offsets and lengths, no base offset and no extent index
             let mut l = vec![0x44, 0x00];
@@ -130,7 +144,13 @@ mod upstream_tests {
             full_box(b"iloc", iloc_version, &l)
         };
         let ftyp = bx(b"ftyp", b"heic\0\0\0\0mif1heic");
-        let meta = |base| full_box(b"meta", 0, &[iloc(base), iinf.clone(), idat.clone()].concat());
+        let meta = |base| {
+            full_box(
+                b"meta",
+                0,
+                &[iloc(base), iinf.clone(), idat.clone()].concat(),
+            )
+        };
         if in_idat {
             // the offsets are into `idat`, so they don't depend on where the box lands
             return [ftyp, meta(0)].concat();
@@ -149,7 +169,9 @@ mod upstream_tests {
         ifd0.set(t::MAKE, Value::Ascii("Apple".into()));
         ifd0.set(t::MODEL, Value::Ascii("iPhone 15 Pro".into()));
         ifd0.set_child(t::EXIF_IFD, exif);
-        TiffWriter::new(ByteOrder::Little, false).write(&[ifd0]).unwrap_or_default()
+        TiffWriter::new(ByteOrder::Little, false)
+            .write(&[ifd0])
+            .unwrap_or_default()
     }
 
     /// An `Exif` item's payload: the offset from the end of this field to the TIFF header, then
@@ -160,7 +182,11 @@ mod upstream_tests {
 
     /// One `Exif` item holding `tiff`, the only item in the file.
     fn exif_only(tiff: &[u8]) -> Vec<Item<'static>> {
-        vec![Item { kind: b"Exif", content_type: "", data: exif_item(tiff, 0) }]
+        vec![Item {
+            kind: b"Exif",
+            content_type: "",
+            data: exif_item(tiff, 0),
+        }]
     }
 
     /// Issue #2284: a photo taken at 13:00 in UTC-5 must stay 13:00, not become 18:00. Before the
@@ -168,7 +194,11 @@ mod upstream_tests {
     /// file's modification time, which LightCraft writes as UTC.
     #[test]
     fn an_iphone_heic_keeps_the_time_the_camera_wrote() {
-        let file = heic(&exif_only(&iphone_exif("2026:10:18 13:00:00", "-05:00")), 1, false);
+        let file = heic(
+            &exif_only(&iphone_exif("2026:10:18 13:00:00", "-05:00")),
+            1,
+            false,
+        );
         let m = crate::extract(&file);
         let captured = m.capture_time.expect("a capture time");
         assert_eq!(captured.hour, 13);
@@ -181,16 +211,37 @@ mod upstream_tests {
     /// The XMP packet is the `mime` item that declares `application/rdf+xml`, not any other one.
     #[test]
     fn the_xmp_packet_is_the_rdf_mime_item() {
-        let xmp = crate::write_xmp(&crate::Metadata { title: Some("Cusco".into()), ..Default::default() }, None);
+        let xmp = crate::write_xmp(
+            &crate::Metadata {
+                title: Some("Cusco".into()),
+                ..Default::default()
+            },
+            None,
+        );
         let items = vec![
-            Item { kind: b"mime", content_type: "text/plain", data: b"not the packet".to_vec() },
-            Item { kind: b"mime", content_type: "application/rdf+xml", data: xmp.clone().into_bytes() },
-            Item { kind: b"Exif", content_type: "", data: exif_item(&iphone_exif("2026:10:18 13:00:00", "-05:00"), 0) },
+            Item {
+                kind: b"mime",
+                content_type: "text/plain",
+                data: b"not the packet".to_vec(),
+            },
+            Item {
+                kind: b"mime",
+                content_type: "application/rdf+xml",
+                data: xmp.clone().into_bytes(),
+            },
+            Item {
+                kind: b"Exif",
+                content_type: "",
+                data: exif_item(&iphone_exif("2026:10:18 13:00:00", "-05:00"), 0),
+            },
         ];
         let e = embedded(&heic(&items, 1, false));
         assert_eq!(e.xmp.as_deref(), Some(xmp.as_str()));
         assert!(e.exif.is_some());
-        assert_eq!(crate::extract(&heic(&items, 1, false)).title.as_deref(), Some("Cusco"));
+        assert_eq!(
+            crate::extract(&heic(&items, 1, false)).title.as_deref(),
+            Some("Cusco")
+        );
     }
 
     /// Every item location box the format allows: counts and ids are 16-bit before version 2 and
@@ -201,7 +252,11 @@ mod upstream_tests {
         for (version, in_idat) in [(0, false), (1, false), (1, true), (2, false), (2, true)] {
             let file = heic(&exif_only(&tiff), version, in_idat);
             let found = embedded(&file).exif;
-            assert_eq!(found.as_deref(), Some(tiff.as_slice()), "iloc v{version}, idat {in_idat}");
+            assert_eq!(
+                found.as_deref(),
+                Some(tiff.as_slice()),
+                "iloc v{version}, idat {in_idat}"
+            );
         }
     }
 
@@ -210,8 +265,15 @@ mod upstream_tests {
     #[test]
     fn the_exif_items_tiff_header_offset_is_honoured() {
         let tiff = iphone_exif("2026:10:18 13:00:00", "-05:00");
-        let items = vec![Item { kind: b"Exif", content_type: "", data: exif_item(&tiff, 6) }];
-        assert_eq!(embedded(&heic(&items, 1, false)).exif.as_deref(), Some(tiff.as_slice()));
+        let items = vec![Item {
+            kind: b"Exif",
+            content_type: "",
+            data: exif_item(&tiff, 6),
+        }];
+        assert_eq!(
+            embedded(&heic(&items, 1, false)).exif.as_deref(),
+            Some(tiff.as_slice())
+        );
     }
 
     /// Which `ftyp` brands count as a still image in this container, major or compatible.
@@ -234,8 +296,16 @@ mod upstream_tests {
     fn broken_files_yield_nothing_without_panicking() {
         let good = heic(
             &[
-                Item { kind: b"Exif", content_type: "", data: exif_item(&iphone_exif("2026:10:18 13:00:00", "-05:00"), 0) },
-                Item { kind: b"mime", content_type: "application/rdf+xml", data: b"<x:xmpmeta/>".to_vec() },
+                Item {
+                    kind: b"Exif",
+                    content_type: "",
+                    data: exif_item(&iphone_exif("2026:10:18 13:00:00", "-05:00"), 0),
+                },
+                Item {
+                    kind: b"mime",
+                    content_type: "application/rdf+xml",
+                    data: b"<x:xmpmeta/>".to_vec(),
+                },
             ],
             1,
             false,
@@ -267,7 +337,13 @@ mod upstream_tests {
         let file = craft_heif::testdata::build(&spec);
         assert!(is_heif(&file));
         assert_eq!(embedded(&file).exif.as_deref(), Some(tiff.as_slice()));
-        assert_eq!(crate::extract(&file).capture_time.map(|d| d.to_iso()).as_deref(), Some("2026-10-18T13:00:00-05:00"));
+        assert_eq!(
+            crate::extract(&file)
+                .capture_time
+                .map(|d| d.to_iso())
+                .as_deref(),
+            Some("2026-10-18T13:00:00-05:00")
+        );
     }
 }
 
@@ -302,7 +378,10 @@ mod location_tests {
     }
 
     fn tiff_with(model: &str) -> Vec<u8> {
-        crate::write_exif(&crate::Metadata { model: Some(model.into()), ..Default::default() })
+        crate::write_exif(&crate::Metadata {
+            model: Some(model.into()),
+            ..Default::default()
+        })
     }
 
     #[derive(Clone, Copy, PartialEq)]
@@ -339,17 +418,52 @@ mod location_tests {
     impl Heif {
         /// A primary HEVC picture, item 1 (its bytes don't matter here).
         fn new() -> Heif {
-            let picture = Item { id: 1, kind: b"hvc1", mime: ("", ""), data: b"coded picture".to_vec(), store: Store::File, extents: 1 };
-            Heif { ftyp: b"heic\0\0\0\0mif1heic".to_vec(), primary: 1, items: vec![picture], refs: Vec::new(), iloc: (1, [4, 4, 0, 0]), wide: false }
+            let picture = Item {
+                id: 1,
+                kind: b"hvc1",
+                mime: ("", ""),
+                data: b"coded picture".to_vec(),
+                store: Store::File,
+                extents: 1,
+            };
+            Heif {
+                ftyp: b"heic\0\0\0\0mif1heic".to_vec(),
+                primary: 1,
+                items: vec![picture],
+                refs: Vec::new(),
+                iloc: (1, [4, 4, 0, 0]),
+                wide: false,
+            }
         }
 
-        fn item(mut self, id: u32, kind: &'static [u8; 4], data: Vec<u8>, store: Store, extents: usize) -> Heif {
-            self.items.push(Item { id, kind, mime: ("", ""), data, store, extents });
+        fn item(
+            mut self,
+            id: u32,
+            kind: &'static [u8; 4],
+            data: Vec<u8>,
+            store: Store,
+            extents: usize,
+        ) -> Heif {
+            self.items.push(Item {
+                id,
+                kind,
+                mime: ("", ""),
+                data,
+                store,
+                extents,
+            });
             self
         }
 
         fn xmp(mut self, id: u32, mime: (&'static str, &'static str), data: Vec<u8>) -> Heif {
-            self.items.push(Item { id, kind: b"mime", mime, data, store: Store::File, extents: 1 });
+            self.items.push(Item {
+                id,
+                kind: b"mime",
+                mime,
+                data,
+                store: Store::File,
+                extents: 1,
+            });
             self
         }
 
@@ -363,14 +477,19 @@ mod location_tests {
         }
 
         fn meta(&self, mdat_at: usize) -> Vec<u8> {
-            let id = |v: &mut Vec<u8>, id: u32| put(v, u64::from(id), if self.wide { 4 } else { 2 });
+            let id =
+                |v: &mut Vec<u8>, id: u32| put(v, u64::from(id), if self.wide { 4 } else { 2 });
             let mut hdlr = vec![0u8; 4];
             hdlr.extend_from_slice(b"pict");
             hdlr.extend_from_slice(&[0; 13]);
             let mut pitm = Vec::new();
             id(&mut pitm, self.primary);
             let mut iinf = Vec::new();
-            put(&mut iinf, self.items.len() as u64, if self.wide { 4 } else { 2 });
+            put(
+                &mut iinf,
+                self.items.len() as u64,
+                if self.wide { 4 } else { 2 },
+            );
             for it in &self.items {
                 let mut e = Vec::new();
                 id(&mut e, it.id);
@@ -395,11 +514,19 @@ mod location_tests {
             }
             let (version, [o, l, b, i]) = self.iloc;
             let mut iloc = vec![o << 4 | l, b << 4 | i];
-            put(&mut iloc, self.items.len() as u64, if version == 2 { 4 } else { 2 });
+            put(
+                &mut iloc,
+                self.items.len() as u64,
+                if version == 2 { 4 } else { 2 },
+            );
             let (mut in_file, mut in_idat) = (mdat_at as u64, 0u64);
             let mut idat = Vec::new();
             for it in &self.items {
-                put(&mut iloc, u64::from(it.id), if version == 2 { 4 } else { 2 });
+                put(
+                    &mut iloc,
+                    u64::from(it.id),
+                    if version == 2 { 4 } else { 2 },
+                );
                 let at = match it.store {
                     Store::File => &mut in_file,
                     Store::Idat => &mut in_idat,
@@ -440,12 +567,24 @@ mod location_tests {
         fn build(&self) -> Vec<u8> {
             let ftyp = bx(b"ftyp", &self.ftyp);
             let mdat_at = ftyp.len() + self.meta(0).len() + 8;
-            let mdat: Vec<u8> = self.items.iter().filter(|i| i.store == Store::File).flat_map(|i| i.data.iter().copied()).collect();
+            let mdat: Vec<u8> = self
+                .items
+                .iter()
+                .filter(|i| i.store == Store::File)
+                .flat_map(|i| i.data.iter().copied())
+                .collect();
             [ftyp, self.meta(mdat_at), bx(b"mdat", &mdat)].concat()
         }
     }
     fn tiff_at(latitude: f64) -> Vec<u8> {
-        crate::write_exif(&crate::Metadata { gps: Some(crate::Gps { latitude, longitude: 2.0, altitude: None }), ..Default::default() })
+        crate::write_exif(&crate::Metadata {
+            gps: Some(crate::Gps {
+                latitude,
+                longitude: 2.0,
+                altitude: None,
+            }),
+            ..Default::default()
+        })
     }
 
     /// Export's "remove location" check sees GPS anywhere in a HEIF's metadata, not only in the
@@ -463,7 +602,11 @@ mod location_tests {
             .cdsc(10, &[1])
             .cdsc(11, &[2])
             .build();
-        assert_eq!(crate::extract(&f).gps, None, "the photo's own EXIF has none");
+        assert_eq!(
+            crate::extract(&f).gps,
+            None,
+            "the photo's own EXIF has none"
+        );
         assert!(crate::embeds_location(&f), "thumbnail");
         // the primary image's second EXIF item has it
         let f = Heif::new()
@@ -477,7 +620,14 @@ mod location_tests {
         // a thumbnail's XMP has it
         let rdf = ("application/rdf+xml", "");
         let xmp = crate::write_xmp(
-            &crate::Metadata { gps: Some(crate::Gps { latitude: 1.0, longitude: 2.0, altitude: None }), ..Default::default() },
+            &crate::Metadata {
+                gps: Some(crate::Gps {
+                    latitude: 1.0,
+                    longitude: 2.0,
+                    altitude: None,
+                }),
+                ..Default::default()
+            },
             None,
         );
         let f = thumb(Heif::new())
@@ -490,19 +640,41 @@ mod location_tests {
         // no location anywhere
         let f = thumb(Heif::new())
             .item(10, b"Exif", exif_item(&[], &plain), Store::File, 1)
-            .item(11, b"Exif", exif_item(&[], &tiff_with("Thumbnail")), Store::File, 1)
+            .item(
+                11,
+                b"Exif",
+                exif_item(&[], &tiff_with("Thumbnail")),
+                Store::File,
+                1,
+            )
             .cdsc(10, &[1])
             .cdsc(11, &[2])
             .build();
         assert!(!crate::embeds_location(&f));
         // unsure counts as yes: a compressed XMP item, an EXIF item cut off by the end of the file,
         // one larger than the reader takes, more items than it looks at
-        let f = Heif::new().xmp(20, ("application/rdf+xml", "deflate"), b"compressed".to_vec()).build();
+        let f = Heif::new()
+            .xmp(
+                20,
+                ("application/rdf+xml", "deflate"),
+                b"compressed".to_vec(),
+            )
+            .build();
         assert!(crate::embeds_location(&f), "compressed XMP");
-        let mut f = Heif::new().item(10, b"Exif", exif_item(&[], &plain), Store::File, 1).build();
+        let mut f = Heif::new()
+            .item(10, b"Exif", exif_item(&[], &plain), Store::File, 1)
+            .build();
         f.truncate(f.len() - 1);
         assert!(crate::embeds_location(&f), "cut off");
-        let f = Heif::new().item(10, b"Exif", exif_item(&[], &vec![0; MAX_ITEM]), Store::File, 1).build();
+        let f = Heif::new()
+            .item(
+                10,
+                b"Exif",
+                exif_item(&[], &vec![0; MAX_ITEM]),
+                Store::File,
+                1,
+            )
+            .build();
         assert!(crate::embeds_location(&f), "too large");
         let mut h = Heif::new();
         for id in 0..2000 {
@@ -524,15 +696,24 @@ mod location_tests {
             if let Some(gps) = gps {
                 ifd0.set_child(t::GPS_IFD, gps);
             }
-            TiffWriter::new(ByteOrder::Little, false).write(&[ifd0]).unwrap_or_default()
+            TiffWriter::new(ByteOrder::Little, false)
+                .write(&[ifd0])
+                .unwrap_or_default()
         };
         let mut latitude = IfdBuilder::new();
         latitude.set(t::GPS_VERSION_ID, Value::Byte(vec![2, 3, 0, 0]));
         latitude.set(t::GPS_LATITUDE_REF, Value::Ascii("N".into()));
-        latitude.set(t::GPS_LATITUDE, Value::Rational(vec![(48, 1), (51, 1), (0, 1)]));
+        latitude.set(
+            t::GPS_LATITUDE,
+            Value::Rational(vec![(48, 1), (51, 1), (0, 1)]),
+        );
         let mut version_only = IfdBuilder::new();
         version_only.set(t::GPS_VERSION_ID, Value::Byte(vec![2, 3, 0, 0]));
-        for (gps, located) in [(Some(latitude), true), (Some(version_only), false), (None, false)] {
+        for (gps, located) in [
+            (Some(latitude), true),
+            (Some(version_only), false),
+            (None, false),
+        ] {
             let tiff = tiff(gps);
             assert_eq!(crate::read_exif(&tiff).gps, None, "no coordinate pair");
             let f = Heif::new()
@@ -554,9 +735,18 @@ mod location_tests {
         tiff.extend_from_slice(&(entries as u16).to_le_bytes());
         for tag in 1..entries as u16 {
             // SHORT, count 1, value 0
-            tiff.extend_from_slice(&[&tag.to_le_bytes()[..], &[3, 0, 1, 0, 0, 0, 0, 0, 0, 0]].concat());
+            tiff.extend_from_slice(
+                &[&tag.to_le_bytes()[..], &[3, 0, 1, 0, 0, 0, 0, 0, 0, 0]].concat(),
+            );
         }
-        tiff.extend_from_slice(&[&34853u16.to_le_bytes()[..], &[4, 0, 1, 0, 0, 0], &gps_at.to_le_bytes()].concat());
+        tiff.extend_from_slice(
+            &[
+                &34853u16.to_le_bytes()[..],
+                &[4, 0, 1, 0, 0, 0],
+                &gps_at.to_le_bytes(),
+            ]
+            .concat(),
+        );
         tiff.extend_from_slice(&0u32.to_le_bytes());
         // GPS IFD: GPSLatitudeRef "N", then no next IFD
         tiff.extend_from_slice(&[1, 0, 1, 0, 2, 0, 2, 0, 0, 0, b'N', 0, 0, 0, 0, 0, 0, 0]);
@@ -582,7 +772,10 @@ mod location_tests {
         );
         let plain = packet(r#"<dc:format>image/heic</dc:format>"#);
         for (xmp, located) in [(shown, true), (plain, false)] {
-            assert!(crate::parse_xmp(&xmp).is_ok_and(|x| !crate::has_location(&x.metadata)), "not projected into Metadata");
+            assert!(
+                crate::parse_xmp(&xmp).is_ok_and(|x| !crate::has_location(&x.metadata)),
+                "not projected into Metadata"
+            );
             let f = Heif::new()
                 .item(2, b"hvc1", b"thumbnail".to_vec(), Store::File, 1)
                 .xmp(3, ("application/rdf+xml", ""), xmp.into_bytes())
@@ -596,11 +789,41 @@ mod location_tests {
     #[test]
     fn place_names_in_a_thumbnail_are_seen_for_original_export() {
         for (metadata, located) in [
-            (crate::Metadata { sublocation: Some("Test place".into()), ..Default::default() }, true),
-            (crate::Metadata { city: Some("Test city".into()), ..Default::default() }, true),
-            (crate::Metadata { state: Some("Test state".into()), ..Default::default() }, true),
-            (crate::Metadata { country: Some("Test country".into()), ..Default::default() }, true),
-            (crate::Metadata { title: Some("A title without location".into()), ..Default::default() }, false),
+            (
+                crate::Metadata {
+                    sublocation: Some("Test place".into()),
+                    ..Default::default()
+                },
+                true,
+            ),
+            (
+                crate::Metadata {
+                    city: Some("Test city".into()),
+                    ..Default::default()
+                },
+                true,
+            ),
+            (
+                crate::Metadata {
+                    state: Some("Test state".into()),
+                    ..Default::default()
+                },
+                true,
+            ),
+            (
+                crate::Metadata {
+                    country: Some("Test country".into()),
+                    ..Default::default()
+                },
+                true,
+            ),
+            (
+                crate::Metadata {
+                    title: Some("A title without location".into()),
+                    ..Default::default()
+                },
+                false,
+            ),
         ] {
             let xmp = crate::write_xmp(&metadata, None);
             assert!(crate::parse_xmp(&xmp).is_ok());
@@ -609,7 +832,10 @@ mod location_tests {
                 .xmp(3, ("application/rdf+xml", ""), xmp.into_bytes())
                 .cdsc(3, &[2])
                 .build();
-            assert!(crate::embedded(&f).xmp.is_none(), "the thumbnail's packet is not the primary image's");
+            assert!(
+                crate::embedded(&f).xmp.is_none(),
+                "the thumbnail's packet is not the primary image's"
+            );
             assert_eq!(crate::embeds_location(&f), located, "{metadata:?}");
         }
     }

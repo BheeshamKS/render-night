@@ -72,7 +72,10 @@ pub enum Track {
     /// Green → magenta (tint).
     Tint,
     /// A two-colour gradient (sRGB hex strings).
-    Gradient { from: &'static str, to: &'static str },
+    Gradient {
+        from: &'static str,
+        to: &'static str,
+    },
     /// Hue shift for a mixer band: gradient from the neighbouring hues through the band colour.
     Hue { band: u8 },
     /// Saturation for a band: grey → band colour.
@@ -99,7 +102,11 @@ pub struct ControlSpec {
 
 impl ControlSpec {
     pub fn clamp(&self, v: f64) -> f64 {
-        if v.is_finite() { v.clamp(self.min, self.max) } else { self.default }
+        if v.is_finite() {
+            v.clamp(self.min, self.max)
+        } else {
+            self.default
+        }
     }
     pub fn format(&self, v: f64) -> String {
         let s = format!("{:.*}", self.decimals as usize, v);
@@ -107,7 +114,11 @@ impl ControlSpec {
             // Rounds to zero: no sign.
             return s.trim_start_matches('-').to_string();
         }
-        if v > 0.0 && self.min < 0.0 { format!("+{s}") } else { s }
+        if v > 0.0 && self.min < 0.0 {
+            format!("+{s}")
+        } else {
+            s
+        }
     }
     /// Where `v` sits on the slider track, from 0 (left end) to 1 (right end), with the Kelvin temperature on
     /// Lightroom's scale ([`KelvinScale::Lightroom`]). See [`ControlSpec::position_on`].
@@ -120,13 +131,23 @@ impl ControlSpec {
     pub fn position_on(&self, v: f64, scale: KelvinScale) -> f64 {
         let v = self.clamp(v);
         let p = match self.kelvin_track(scale) {
-            Some(KelvinTrack::Lightroom { centre, right }) if v > centre => 0.5 + 0.5 * (1.0 + (v - centre) / KELVIN_KNEE).ln() / right,
-            Some(KelvinTrack::Lightroom { centre, .. }) => 0.5 * (v - self.min) / (centre - self.min),
+            Some(KelvinTrack::Lightroom { centre, right }) if v > centre => {
+                0.5 + 0.5 * (1.0 + (v - centre) / KELVIN_KNEE).ln() / right
+            }
+            Some(KelvinTrack::Lightroom { centre, .. }) => {
+                0.5 * (v - self.min) / (centre - self.min)
+            }
             Some(KelvinTrack::Logarithmic) => (v / self.min).ln() / (self.max / self.min).ln(),
-            Some(KelvinTrack::Mired) => (1.0 / self.min - 1.0 / v) / (1.0 / self.min - 1.0 / self.max),
+            Some(KelvinTrack::Mired) => {
+                (1.0 / self.min - 1.0 / v) / (1.0 / self.min - 1.0 / self.max)
+            }
             None => (v - self.min) / (self.max - self.min).max(1e-9),
         };
-        if p.is_finite() { p.clamp(0.0, 1.0) } else { 0.0 }
+        if p.is_finite() {
+            p.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     }
     /// The value at track position `p` (0…1) on Lightroom's Kelvin scale. See [`ControlSpec::value_at_on`].
     pub fn value_at(&self, p: f64) -> f64 {
@@ -134,13 +155,21 @@ impl ControlSpec {
     }
     /// The value at track position `p` (0…1): the inverse of [`ControlSpec::position_on`], not yet on the steps.
     pub fn value_at_on(&self, p: f64, scale: KelvinScale) -> f64 {
-        let p = if p.is_finite() { p.clamp(0.0, 1.0) } else { 0.0 };
+        let p = if p.is_finite() {
+            p.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let v = match self.kelvin_track(scale) {
             Some(_) if p >= 1.0 => self.max,
-            Some(KelvinTrack::Lightroom { centre, right }) if p > 0.5 => centre + KELVIN_KNEE * (((2.0 * p - 1.0) * right).exp() - 1.0),
+            Some(KelvinTrack::Lightroom { centre, right }) if p > 0.5 => {
+                centre + KELVIN_KNEE * (((2.0 * p - 1.0) * right).exp() - 1.0)
+            }
             Some(KelvinTrack::Lightroom { centre, .. }) => self.min + 2.0 * p * (centre - self.min),
             Some(KelvinTrack::Logarithmic) => self.min * (self.max / self.min).powf(p),
-            Some(KelvinTrack::Mired) => 1.0 / (1.0 / self.min - p * (1.0 / self.min - 1.0 / self.max)),
+            Some(KelvinTrack::Mired) => {
+                1.0 / (1.0 / self.min - p * (1.0 / self.min - 1.0 / self.max))
+            }
             None => self.min + p * (self.max - self.min),
         };
         self.clamp(v)
@@ -148,14 +177,17 @@ impl ControlSpec {
     /// The Kelvin temperature's track on `scale`; `None` for every other control, or a range the scale can't
     /// span (Lightroom's needs its centre inside the range, the others a positive minimum).
     fn kelvin_track(&self, scale: KelvinScale) -> Option<KelvinTrack> {
-        if self.id != "wb.temp" || self.min.partial_cmp(&self.max) != Some(std::cmp::Ordering::Less) {
+        if self.id != "wb.temp" || self.min.partial_cmp(&self.max) != Some(std::cmp::Ordering::Less)
+        {
             return None;
         }
         match scale {
             KelvinScale::Lightroom => {
                 let centre = KELVIN_CENTRE;
-                (self.min < centre && centre < self.max)
-                    .then(|| KelvinTrack::Lightroom { centre, right: (1.0 + (self.max - centre) / KELVIN_KNEE).ln() })
+                (self.min < centre && centre < self.max).then(|| KelvinTrack::Lightroom {
+                    centre,
+                    right: (1.0 + (self.max - centre) / KELVIN_KNEE).ln(),
+                })
             }
             KelvinScale::Logarithmic => (self.min > 0.0).then_some(KelvinTrack::Logarithmic),
             KelvinScale::Mired => (self.min > 0.0).then_some(KelvinTrack::Mired),
@@ -422,7 +454,10 @@ pub static INDEXED: &[ControlSpec] = &[
         default: 0.0,
         step: 1.0,
         decimals: 0,
-        track: Gradient { from: "#7a7a7a", to: "#e04a3a" },
+        track: Gradient {
+            from: "#7a7a7a",
+            to: "#e04a3a",
+        },
     },
     ControlSpec {
         id: "pointColor.lumShift",
@@ -433,7 +468,10 @@ pub static INDEXED: &[ControlSpec] = &[
         default: 0.0,
         step: 1.0,
         decimals: 0,
-        track: Gradient { from: "#202020", to: "#f0f0f0" },
+        track: Gradient {
+            from: "#202020",
+            to: "#f0f0f0",
+        },
     },
     ControlSpec {
         id: "pointColor.variance",
@@ -477,7 +515,10 @@ pub static INDEXED: &[ControlSpec] = &[
         default: 50.0,
         step: 1.0,
         decimals: 0,
-        track: Gradient { from: "#7a7a7a", to: "#e04a3a" },
+        track: Gradient {
+            from: "#7a7a7a",
+            to: "#e04a3a",
+        },
     },
     ControlSpec {
         id: "pointColor.lumRange",
@@ -488,7 +529,10 @@ pub static INDEXED: &[ControlSpec] = &[
         default: 50.0,
         step: 1.0,
         decimals: 0,
-        track: Gradient { from: "#202020", to: "#f0f0f0" },
+        track: Gradient {
+            from: "#202020",
+            to: "#f0f0f0",
+        },
     },
     ControlSpec {
         id: "redEye.pupilSize",
@@ -510,7 +554,10 @@ pub static INDEXED: &[ControlSpec] = &[
         default: 50.0,
         step: 1.0,
         decimals: 0,
-        track: Gradient { from: "#d0d0d0", to: "#101010" },
+        track: Gradient {
+            from: "#d0d0d0",
+            to: "#101010",
+        },
     },
 ];
 
@@ -583,14 +630,18 @@ pub fn find(id: &str) -> Option<&'static ControlSpec> {
         return Some(c);
     }
     let (fam, _, field) = split_indexed(id)?;
-    INDEXED.iter().find(|c| c.id.strip_prefix(fam).and_then(|r| r.strip_prefix('.')) == Some(field))
+    INDEXED
+        .iter()
+        .find(|c| c.id.strip_prefix(fam).and_then(|r| r.strip_prefix('.')) == Some(field))
 }
 
 /// Every indexed control that exists in `s` (id, template spec), e.g. `pointColor.0.hueShift`.
 pub fn indexed_instances(s: &DevelopSettings) -> Vec<(String, &'static ControlSpec)> {
     let mut out = Vec::new();
     for spec in INDEXED {
-        let Some((fam, field)) = spec.id.split_once('.') else { continue };
+        let Some((fam, field)) = spec.id.split_once('.') else {
+            continue;
+        };
         let n = match fam {
             "pointColor" => s.point_colors.len(),
             "redEye" => s.red_eye.len(),
@@ -640,8 +691,15 @@ mod tests {
             assert!(seen.insert(c.id), "duplicate {}", c.id);
             assert!(set(&mut s, c.id, c.max + 1000.0));
             // a tint hue is circular, so past its end it goes round instead of stopping there
-            let circular = matches!(c.id, "negative.highlightHue" | "negative.shadowHue" | "negative.midHue");
-            let top = if circular { (c.max + 1000.0).rem_euclid(360.0) } else { c.max };
+            let circular = matches!(
+                c.id,
+                "negative.highlightHue" | "negative.shadowHue" | "negative.midHue"
+            );
+            let top = if circular {
+                (c.max + 1000.0).rem_euclid(360.0)
+            } else {
+                c.max
+            };
             assert_eq!(get(&s, c.id), Some(top), "{}", c.id);
             assert!(set(&mut s, c.id, f64::NAN));
             assert_eq!(get(&s, c.id), Some(c.default));
@@ -658,12 +716,27 @@ mod tests {
         s.point_colors.push(Default::default());
         s.point_colors.push(Default::default());
         assert!(set(&mut s, "pointColor.1.hueShift", 250.0));
-        assert_eq!(s.point_colors[1].hue_shift, 100.0, "clamped by the template spec");
+        assert_eq!(
+            s.point_colors[1].hue_shift, 100.0,
+            "clamped by the template spec"
+        );
         assert_eq!(get(&s, "pointColor.1.range"), Some(50.0));
-        assert_eq!(find("pointColor.7.lumRange").map(|c| c.id), Some("pointColor.lumRange"));
+        assert_eq!(
+            find("pointColor.7.lumRange").map(|c| c.id),
+            Some("pointColor.lumRange")
+        );
         assert!(find("pointColor.x.lumRange").is_none() && find("pointColor.0.nope").is_none());
-        let ids: Vec<String> = indexed_instances(&s).into_iter().map(|(id, _)| id).collect();
-        assert_eq!(ids.len(), 2 * INDEXED.iter().filter(|c| c.id.starts_with("pointColor.")).count());
+        let ids: Vec<String> = indexed_instances(&s)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(
+            ids.len(),
+            2 * INDEXED
+                .iter()
+                .filter(|c| c.id.starts_with("pointColor."))
+                .count()
+        );
         for (id, spec) in indexed_instances(&s) {
             assert!(get(&s, &id).is_some(), "{id}");
             assert!(spec.min <= spec.default && spec.default <= spec.max);
@@ -706,8 +779,14 @@ mod tests {
             (50000.0, 1.0, 1.0),
         ] {
             let p = temp.position(k);
-            assert!((p - model).abs() < 0.001, "{k} K at {p}, the model says {model}");
-            assert!((p - lightroom).abs() <= 0.021, "{k} K at {p}, Lightroom at {lightroom}");
+            assert!(
+                (p - model).abs() < 0.001,
+                "{k} K at {p}, the model says {model}"
+            );
+            assert!(
+                (p - lightroom).abs() <= 0.021,
+                "{k} K at {p}, Lightroom at {lightroom}"
+            );
         }
         // every 50 K step survives value → position → value, and the track never runs backwards
         let mut last = -1.0;
@@ -718,18 +797,59 @@ mod tests {
             let back = (temp.value_at(p) / temp.step).round() * temp.step;
             assert_eq!(back, k, "{k} K → {p} → {back}");
         }
-        assert_eq!((temp.value_at(-1.0), temp.value_at(2.0), temp.value_at(f64::NAN)), (2000.0, 50000.0, 2000.0));
-        assert_eq!((temp.position(1.0), temp.position(1e9), temp.position(f64::NAN)), (0.0, 1.0, temp.position(temp.default)));
+        assert_eq!(
+            (
+                temp.value_at(-1.0),
+                temp.value_at(2.0),
+                temp.value_at(f64::NAN)
+            ),
+            (2000.0, 50000.0, 2000.0)
+        );
+        assert_eq!(
+            (
+                temp.position(1.0),
+                temp.position(1e9),
+                temp.position(f64::NAN)
+            ),
+            (0.0, 1.0, temp.position(temp.default))
+        );
         let exposure = find("light.exposure").unwrap();
-        for (v, p) in [(-5.0, 0.0), (-2.5, 0.25), (0.0, 0.5), (1.0, 0.6), (5.0, 1.0)] {
-            assert!((exposure.position(v) - p).abs() < 1e-12 && (exposure.value_at(p) - v).abs() < 1e-12, "{v}");
+        for (v, p) in [
+            (-5.0, 0.0),
+            (-2.5, 0.25),
+            (0.0, 0.5),
+            (1.0, 0.6),
+            (5.0, 1.0),
+        ] {
+            assert!(
+                (exposure.position(v) - p).abs() < 1e-12
+                    && (exposure.value_at(p) - v).abs() < 1e-12,
+                "{v}"
+            );
         }
         // the relative temperature of rendered files (its own spec, centred on 0) isn't a Kelvin scale
-        let relative = ControlSpec { id: "wb.tempRel", min: -100.0, max: 100.0, default: 0.0, step: 1.0, ..*temp };
-        assert_eq!((relative.position(-50.0), relative.value_at(0.75)), (0.25, 50.0));
+        let relative = ControlSpec {
+            id: "wb.tempRel",
+            min: -100.0,
+            max: 100.0,
+            default: 0.0,
+            step: 1.0,
+            ..*temp
+        };
+        assert_eq!(
+            (relative.position(-50.0), relative.value_at(0.75)),
+            (0.25, 50.0)
+        );
         // a Kelvin range that doesn't contain the centre falls back to linear rather than dividing by zero
-        let narrow = ControlSpec { min: 7000.0, max: 9000.0, ..*temp };
-        assert_eq!((narrow.position(8000.0), narrow.value_at(0.5)), (0.5, 8000.0));
+        let narrow = ControlSpec {
+            min: 7000.0,
+            max: 9000.0,
+            ..*temp
+        };
+        assert_eq!(
+            (narrow.position(8000.0), narrow.value_at(0.5)),
+            (0.5, 8000.0)
+        );
     }
 
     /// The logarithmic and mired Kelvin scales: their ends, middles and a few landmarks, an exact round trip
@@ -738,14 +858,37 @@ mod tests {
     fn the_logarithmic_and_mired_kelvin_tracks() {
         let temp = find("wb.temp").unwrap();
         // 2000 · 25^p: the middle is √(2000 · 50000) = 10000 K
-        for (k, p) in [(2000.0, 0.0), (4000.0, 2f64.ln() / 25f64.ln()), (10000.0, 0.5), (20000.0, 10f64.ln() / 25f64.ln()), (50000.0, 1.0)] {
-            assert!((temp.position_on(k, KelvinScale::Logarithmic) - p).abs() < 1e-12, "log {k} K");
-            assert!((temp.value_at_on(p, KelvinScale::Logarithmic) - k).abs() < 1e-6, "log {p}");
+        for (k, p) in [
+            (2000.0, 0.0),
+            (4000.0, 2f64.ln() / 25f64.ln()),
+            (10000.0, 0.5),
+            (20000.0, 10f64.ln() / 25f64.ln()),
+            (50000.0, 1.0),
+        ] {
+            assert!(
+                (temp.position_on(k, KelvinScale::Logarithmic) - p).abs() < 1e-12,
+                "log {k} K"
+            );
+            assert!(
+                (temp.value_at_on(p, KelvinScale::Logarithmic) - k).abs() < 1e-6,
+                "log {p}"
+            );
         }
         // 500 mired at the left, 20 at the right: the middle is 260 mired ≈ 3846 K, 6500 K (153.8 mired) is 72 %
-        for (k, p) in [(2000.0, 0.0), (1e6 / 260.0, 0.5), (6500.0, (500.0 - 1e6 / 6500.0) / 480.0), (50000.0, 1.0)] {
-            assert!((temp.position_on(k, KelvinScale::Mired) - p).abs() < 1e-12, "mired {k} K");
-            assert!((temp.value_at_on(p, KelvinScale::Mired) - k).abs() < 1e-6, "mired {p}");
+        for (k, p) in [
+            (2000.0, 0.0),
+            (1e6 / 260.0, 0.5),
+            (6500.0, (500.0 - 1e6 / 6500.0) / 480.0),
+            (50000.0, 1.0),
+        ] {
+            assert!(
+                (temp.position_on(k, KelvinScale::Mired) - p).abs() < 1e-12,
+                "mired {k} K"
+            );
+            assert!(
+                (temp.value_at_on(p, KelvinScale::Mired) - k).abs() < 1e-6,
+                "mired {p}"
+            );
         }
         for scale in [KelvinScale::Logarithmic, KelvinScale::Mired] {
             let mut last = -1.0;
@@ -756,12 +899,35 @@ mod tests {
                 let back = (temp.value_at_on(p, scale) / temp.step).round() * temp.step;
                 assert_eq!(back, k, "{scale:?} {k} K → {p} → {back}");
             }
-            assert_eq!((temp.value_at_on(-1.0, scale), temp.value_at_on(2.0, scale), temp.value_at_on(f64::NAN, scale)), (2000.0, 50000.0, 2000.0));
+            assert_eq!(
+                (
+                    temp.value_at_on(-1.0, scale),
+                    temp.value_at_on(2.0, scale),
+                    temp.value_at_on(f64::NAN, scale)
+                ),
+                (2000.0, 50000.0, 2000.0)
+            );
             let exposure = find("light.exposure").unwrap();
-            assert_eq!((exposure.position_on(1.0, scale), exposure.value_at_on(0.25, scale)), (0.6, -2.5));
+            assert_eq!(
+                (
+                    exposure.position_on(1.0, scale),
+                    exposure.value_at_on(0.25, scale)
+                ),
+                (0.6, -2.5)
+            );
             // a range starting at 0 K can't be logarithmic or mired: linear instead of dividing by zero
-            let from_zero = ControlSpec { min: 0.0, max: 10000.0, ..*temp };
-            assert_eq!((from_zero.position_on(2500.0, scale), from_zero.value_at_on(0.5, scale)), (0.25, 5000.0));
+            let from_zero = ControlSpec {
+                min: 0.0,
+                max: 10000.0,
+                ..*temp
+            };
+            assert_eq!(
+                (
+                    from_zero.position_on(2500.0, scale),
+                    from_zero.value_at_on(0.5, scale)
+                ),
+                (0.25, 5000.0)
+            );
         }
         assert_eq!(KelvinScale::default(), KelvinScale::Lightroom);
     }

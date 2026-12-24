@@ -1,0 +1,16 @@
+1797991767.847 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797991767.850 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797991770.434 shot 00-queued: captured on attempt 1
+1797991771.797 shot 01-selected-toast: captured on attempt 1
+1797991773.351 shot 02-editor-open: captured on attempt 1
+1797991775.237 shot 03-editor-and-dock: captured on attempt 1
+1797991777.133 shot 04-settings: captured on attempt 1
+1797991778.797 shot 05-shortcuts-sheet: captured on attempt 1
+1797991985.540 window 4194305 appeared after 0.01s (candidates=['4194305'])
+1797991985.543 window 4194305 mapped (Map State: IsViewable) after 0.00s
+1797991988.133 shot 00-queued: captured on attempt 1
+1797991989.443 shot 01-selected-toast: captured on attempt 1
+1797991990.956 shot 02-editor-open: captured on attempt 1
+1797991992.803 shot 03-editor-and-dock: captured on attempt 1
+1797991995.330 shot 04-settings: captured on attempt 1
+1797991997.615 shot 05-shortcuts-sheet: captured on attempt 1

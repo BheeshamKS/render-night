@@ -66,7 +66,11 @@ pub const PRORAW_TONE_KNOTS: usize = 128;
 /// Whether `s` renders `info` in Lightroom's tone chain, and the source's curve if so: Apple ProRAW
 /// ([`SourceInfo::proraw`]), a raw, from process V17.
 pub fn active<'a>(s: &DevelopSettings, info: &'a SourceInfo) -> Option<&'a ProRawTone> {
-    if s.process.process() >= Process::V17 && info.raw { info.proraw.as_deref() } else { None }
+    if s.process.process() >= Process::V17 && info.raw {
+        info.proraw.as_deref()
+    } else {
+        None
+    }
 }
 
 // The existing camera HDR shoulder, applied only to the ProRAW chain's output. The shared
@@ -112,7 +116,11 @@ pub fn lr_base(x: f32, ev: f32) -> f32 {
     if x.is_nan() || x <= 0.0 || !x.is_finite() {
         return 0.0;
     }
-    let e = if ev.is_finite() { ev.clamp(LR_EV_RANGE.0, LR_EV_RANGE.1) } else { 0.0 };
+    let e = if ev.is_finite() {
+        ev.clamp(LR_EV_RANGE.0, LR_EV_RANGE.1)
+    } else {
+        0.0
+    };
     let toe = T[0] + e * (T[1] + e * T[2]);
     let g = G[0] - G[1] * 0.25 * softplus((e - G[2]) / 0.25);
     let on = ((e - A[3]) / 0.5).clamp(0.0, 1.0);
@@ -164,8 +172,12 @@ pub fn lr_whites(amount: f32, v: f32) -> f32 {
 /// 14 coefficients; residual 0.009 log2 RMS within ±50, 0.012 within ±100 (most of it just above
 /// the crushed blacks; 0.025 mean ΔL* on the ramp). ΔE +0.023 / +0.004 at +50 / −50.
 pub fn lr_blacks(amount: f32, v: f32) -> f32 {
-    const NEG: [f32; 6] = [1.0192, -0.334792, 0.0982776, 0.0216434, -0.0207681, 0.0293091];
-    const POS: [f32; 8] = [1.00124, -0.660126, 0.210879, 0.0144894, 0.0099107, -0.19123, 1.25087, -0.704197];
+    const NEG: [f32; 6] = [
+        1.0192, -0.334792, 0.0982776, 0.0216434, -0.0207681, 0.0293091,
+    ];
+    const POS: [f32; 8] = [
+        1.00124, -0.660126, 0.210879, 0.0144894, 0.0099107, -0.19123, 1.25087, -0.704197,
+    ];
     if amount == 0.0 || v.is_nan() || v <= 0.0 {
         return v.max(0.0);
     }
@@ -175,17 +187,25 @@ pub fn lr_blacks(amount: f32, v: f32) -> f32 {
         let [i0, i1, i2, b1, b2, b3] = NEG;
         let gamma = i0 + x * (i1 + x * i2);
         let tb = (x * (b1 + x * (b2 + x * b3))).powf(gamma);
-        ((v.powf(gamma) - tb) / (1.0 - tb)).max(0.0).powf(gamma.recip())
+        ((v.powf(gamma) - tb) / (1.0 - tb))
+            .max(0.0)
+            .powf(gamma.recip())
     } else {
         let [i0, i1, i2, a1, a3, b1, b2, b3] = POS;
         let gamma = i0 + x * (i1 + x * i2);
         let lift = |v: f32| {
             let t = v.powf(gamma);
             let fade = (1.0 - t) * (1.0 - t) * (1.0 - t);
-            (t + fade * (x * (a1 + x * x * a3) + x * (b1 + x * (b2 + x * b3)) * t)).max(0.0).powf(gamma.recip())
+            (t + fade * (x * (a1 + x * x * a3) + x * (b1 + x * (b2 + x * b3)) * t))
+                .max(0.0)
+                .powf(gamma.recip())
         };
         const LOW: f32 = 0.00121;
-        if v < LOW { v * lift(LOW) / LOW } else { lift(v) }
+        if v < LOW {
+            v * lift(LOW) / LOW
+        } else {
+            lift(v)
+        }
     };
     y.min(1.0)
 }
@@ -213,7 +233,10 @@ pub fn lr_contrast(amount: f32, key: Option<f32>, v: f32) -> f32 {
         return v.max(0.0);
     }
     let x = (amount.abs() / 100.0).min(1.0);
-    let key = key.filter(|k| k.is_finite()).unwrap_or(KEY_REF).clamp(LR_KEY_RANGE.0, LR_KEY_RANGE.1);
+    let key = key
+        .filter(|k| k.is_finite())
+        .unwrap_or(KEY_REF)
+        .clamp(LR_KEY_RANGE.0, LR_KEY_RANGE.1);
     let lp = PIVOT[0] + PIVOT[1] * key;
     let mut gamma = -lp.recip();
     let k = if amount < 0.0 {
@@ -225,7 +248,11 @@ pub fn lr_contrast(amount: f32, key: Option<f32>, v: f32) -> f32 {
     let tp = (lp * gamma).exp2();
     let t = v.min(1.0).powf(gamma);
     let mobius = |u: f32, k: f32| u * k / (1.0 - u + u * k);
-    let out = if t < tp { tp * mobius(t / tp, k) } else { tp + (1.0 - tp) * mobius(((t - tp) / (1.0 - tp)).clamp(0.0, 1.0), k.recip()) };
+    let out = if t < tp {
+        tp * mobius(t / tp, k)
+    } else {
+        tp + (1.0 - tp) * mobius(((t - tp) / (1.0 - tp)).clamp(0.0, 1.0), k.recip())
+    };
     out.max(0.0).powf(gamma.recip()).min(1.0)
 }
 
@@ -289,8 +316,12 @@ pub fn lr_highlights(positive: bool, m: f32) -> f32 {
 /// 7 coefficients per sign; the photo's per-pixel R² 0.96 / 0.93 (+60 / −60), as the measured
 /// curve itself (0.96 / 0.93). ΔE −0.011 / +0.054 at +60 / −60.
 pub fn lr_shadows(positive: bool, m: f32) -> f32 {
-    const POS: [f32; 7] = [0.140006, -4.31535, 0.142819, 0.562307, -4.79569, -8.52322, 0.715742];
-    const NEG: [f32; 7] = [-0.812942, -5.7573, 0.719523, -0.286009, -4.27656, -13.3291, 0.1];
+    const POS: [f32; 7] = [
+        0.140006, -4.31535, 0.142819, 0.562307, -4.79569, -8.52322, 0.715742,
+    ];
+    const NEG: [f32; 7] = [
+        -0.812942, -5.7573, 0.719523, -0.286009, -4.27656, -13.3291, 0.1,
+    ];
     let [tau, c2, s2, k, c1, c0, w] = if positive { POS } else { NEG };
     tau * sigmoid((c2 - m) / s2) + k * w * (softplus((c1 - m) / w) - softplus((c0 - m) / w))
 }
@@ -305,7 +336,10 @@ pub struct LrLocal {
 
 impl LrLocal {
     fn sample(alpha: f32, curve: impl Fn(f32) -> f32) -> LrLocal {
-        LrLocal { alpha, tab: std::array::from_fn(|i| curve(LR_KNOT0 + LR_KNOT_STEP * i as f32)) }
+        LrLocal {
+            alpha,
+            tab: std::array::from_fn(|i| curve(LR_KNOT0 + LR_KNOT_STEP * i as f32)),
+        }
     }
 }
 
@@ -316,7 +350,10 @@ pub fn lr_knot(tab: &[f32; LR_KNOTS], l: f32) -> f32 {
     let f = ((l - LR_KNOT0) / LR_KNOT_STEP).clamp(0.0, (LR_KNOTS - 1) as f32);
     let i = (f as usize).min(LR_KNOTS - 2);
     let t = f - i as f32;
-    let (a, b) = (tab.get(i).copied().unwrap_or(0.0), tab.get(i + 1).copied().unwrap_or(0.0));
+    let (a, b) = (
+        tab.get(i).copied().unwrap_or(0.0),
+        tab.get(i + 1).copied().unwrap_or(0.0),
+    );
     a + (b - a) * t
 }
 
@@ -336,8 +373,13 @@ impl LrHs {
         }
         let (h, s) = (highlights as f32, shadows as f32);
         let hl = LrLocal::sample(0.45, |m| lr_highlights(h >= 0.0, m));
-        let sh = LrLocal::sample(if s >= 0.0 { 0.3 } else { 0.5 }, |m| lr_shadows(s >= 0.0, m));
-        Some(LrHs { hl: (hl, h.abs() / LR_REF_LOCAL), sh: (sh, s.abs() / LR_REF_LOCAL) })
+        let sh = LrLocal::sample(if s >= 0.0 { 0.3 } else { 0.5 }, |m| {
+            lr_shadows(s >= 0.0, m)
+        });
+        Some(LrHs {
+            hl: (hl, h.abs() / LR_REF_LOCAL),
+            sh: (sh, s.abs() / LR_REF_LOCAL),
+        })
     }
 
     /// log2 gain for a pixel at display log2 luminance `l` (after the tone map) in a
@@ -395,14 +437,26 @@ impl ProRawTone {
         }
         let mut previous = [0.0, 0.0];
         for p in &knots {
-            if !p.iter().all(|v| v.is_finite()) || p[0] <= previous[0] || p[1] < previous[1] || p[1] >= 1.0 {
+            if !p.iter().all(|v| v.is_finite())
+                || p[0] <= previous[0]
+                || p[1] < previous[1]
+                || p[1] >= 1.0
+            {
                 return None;
             }
             previous = *p;
         }
-        let baseline_ev = if baseline_ev.is_finite() { baseline_ev.clamp(-10.0, 10.0) } else { 0.0 };
+        let baseline_ev = if baseline_ev.is_finite() {
+            baseline_ev.clamp(-10.0, 10.0)
+        } else {
+            0.0
+        };
         let key = key.filter(|k| k.is_finite()).map(|k| k.clamp(-30.0, 10.0));
-        Some(Self { knots, baseline_ev, key })
+        Some(Self {
+            knots,
+            baseline_ev,
+            key,
+        })
     }
 
     /// The file's BaselineExposure (EV) this curve was built with.
@@ -417,7 +471,10 @@ impl ProRawTone {
 
     /// The same curve with Contrast's image statistic `key` ([`lr_key`]).
     pub fn with_key(self, key: Option<f32>) -> Self {
-        Self { key: key.filter(|k| k.is_finite()).map(|k| k.clamp(-30.0, 10.0)), ..self }
+        Self {
+            key: key.filter(|k| k.is_finite()).map(|k| k.clamp(-30.0, 10.0)),
+            ..self
+        }
     }
 
     /// Display-linear output of the curve at scene-linear `y`.
@@ -433,7 +490,13 @@ impl ProRawTone {
             }
             previous = *p;
         }
-        let (Some(a), Some(b)) = (self.knots.len().checked_sub(2).and_then(|i| self.knots.get(i)), self.knots.last()) else {
+        let (Some(a), Some(b)) = (
+            self.knots
+                .len()
+                .checked_sub(2)
+                .and_then(|i| self.knots.get(i)),
+            self.knots.last(),
+        ) else {
             return 0.0;
         };
         // beyond the last knot: a continuous, bounded shoulder
@@ -527,12 +590,20 @@ pub fn tone_eval(lut: &[f32], y: f32) -> f32 {
         return 0.0;
     }
     let ev = (y / GREY).log2();
-    let f = ((ev - LUT_MIN_EV) / (LUT_MAX_EV - LUT_MIN_EV)).clamp(0.0, 1.0) * (lut.len() - 1) as f32;
+    let f =
+        ((ev - LUT_MIN_EV) / (LUT_MAX_EV - LUT_MIN_EV)).clamp(0.0, 1.0) * (lut.len() - 1) as f32;
     let i = (f as usize).min(lut.len() - 2);
     let t = f - i as f32;
-    let (a, b) = (lut.get(i).copied().unwrap_or(0.0), lut.get(i + 1).copied().unwrap_or(0.0));
+    let (a, b) = (
+        lut.get(i).copied().unwrap_or(0.0),
+        lut.get(i + 1).copied().unwrap_or(0.0),
+    );
     let v = a + (b - a) * t;
-    if ev < LUT_MIN_EV { v * (y / (GREY * LUT_MIN_EV.exp2())) } else { v }
+    if ev < LUT_MIN_EV {
+        v * (y / (GREY * LUT_MIN_EV.exp2()))
+    } else {
+        v
+    }
 }
 
 /// Table `lut` on linear ProPhoto `p`, hue-preserving: the largest and smallest channel go through
@@ -541,7 +612,11 @@ pub fn tone_eval(lut: &[f32], y: f32) -> f32 {
 fn tone_rgb(lut: &[f32], p: [f32; 3]) -> [f32; 3] {
     let (hi, lo) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
     let (th, tl) = (tone_eval(lut, hi), tone_eval(lut, lo));
-    if hi - lo > 1e-9 { p.map(|v| tl + (th - tl) * (v - lo) / (hi - lo)) } else { [th; 3] }
+    if hi - lo > 1e-9 {
+        p.map(|v| tl + (th - tl) * (v - lo) / (hi - lo))
+    } else {
+        [th; 3]
+    }
 }
 
 /// Whites / Blacks on linear ProPhoto `p`: hue-preserving, moved towards a luminance gain (channel
@@ -568,7 +643,15 @@ impl ProRawMap {
     /// the other order misses by up to 0.23). So Contrast becomes a separate last stage
     /// ([`ProRawMap::apply_contrast_rgb`]) and, with Whites / Blacks, Highlights / Shadows run
     /// inside the map ([`ProRawMap::apply_rgb_hs`]).
-    pub fn new(curve: &ProRawTone, exposure: f64, contrast: f64, whites: f64, blacks: f64, hs: bool, peak: f32) -> ProRawMap {
+    pub fn new(
+        curve: &ProRawTone,
+        exposure: f64,
+        contrast: f64,
+        whites: f64,
+        blacks: f64,
+        hs: bool,
+        peak: f32,
+    ) -> ProRawMap {
         let ev = curve.baseline_ev + exposure as f32;
         let (c, w, b) = (contrast as f32, whites as f32, blacks as f32);
         let split = hs && c != 0.0;
@@ -576,7 +659,13 @@ impl ProRawMap {
         let bk = |v: f32| lr_blacks(b, v);
         let wh = |v: f32| lr_whites(w, v);
         let con = |v: f32| lr_contrast(c, curve.key, v);
-        let post = |v: f32| if split { curve.apply(v) } else { con(curve.apply(v)) };
+        let post = |v: f32| {
+            if split {
+                curve.apply(v)
+            } else {
+                con(curve.apply(v))
+            }
+        };
         let lut = tone_table(|x| post(bk(wh(base(x)))));
         let stages = (b != 0.0 || w != 0.0).then(|| {
             // Highlights / Shadows' tables only when they run (between the base operator and
@@ -588,13 +677,33 @@ impl ProRawMap {
                 whites: (w != 0.0).then(|| (tone_table(wh), lr_wb_ratio(true, w))),
                 post: tone_table(post),
                 profile: if hs { tone_table(profile) } else { Vec::new() },
-                profile_inv: if hs { inverse_table(profile) } else { Vec::new() },
-                context: if hs { tone_table(|x| curve.apply(base(x))) } else { Vec::new() },
+                profile_inv: if hs {
+                    inverse_table(profile)
+                } else {
+                    Vec::new()
+                },
+                context: if hs {
+                    tone_table(|x| curve.apply(base(x)))
+                } else {
+                    Vec::new()
+                },
             })
         });
         let (to, from) = prophoto_matrices();
-        let hdr = (peak.is_finite() && peak > 1.0).then(|| (peak, tone_table(|x| camera_hdr_lift(whites, peak, (x / GREY).log2()))));
-        ProRawMap { lut, stages, contrast: split.then(|| tone_table(con)), to, from, hdr }
+        let hdr = (peak.is_finite() && peak > 1.0).then(|| {
+            (
+                peak,
+                tone_table(|x| camera_hdr_lift(whites, peak, (x / GREY).log2())),
+            )
+        });
+        ProRawMap {
+            lut,
+            stages,
+            contrast: split.then(|| tone_table(con)),
+            to,
+            from,
+            hdr,
+        }
     }
 
     /// An HDR render's peak and highlight lift table ([`ProRawMap::apply_hdr`]), if any.
@@ -616,7 +725,11 @@ impl ProRawMap {
         }
         let o = lightcraft_color::luminance_2020(d);
         let lifted = (o + up).min(*peak);
-        let mut d = if o > 1e-9 { d.map(|v| v * lifted / o) } else { [lifted; 3] };
+        let mut d = if o > 1e-9 {
+            d.map(|v| v * lifted / o)
+        } else {
+            [lifted; 3]
+        };
         let mx = d[0].max(d[1]).max(d[2]);
         if mx > *peak {
             let t = ((mx - peak) / (mx - lifted).max(1e-6)).clamp(0.0, 1.0);
@@ -745,14 +858,21 @@ mod tests {
         let t = ProRawMap::new(&s_curve, 0.0, 0.0, 0.0, 0.0, false, 1.0);
         for g in [0.01f32, 0.18, 0.5, 0.9] {
             let out = t.apply_rgb([g; 3]);
-            assert!(out.iter().all(|v| (v - t.apply(g)).abs() < 1e-4), "{g}: {out:?}");
+            assert!(
+                out.iter().all(|v| (v - t.apply(g)).abs() < 1e-4),
+                "{g}: {out:?}"
+            );
         }
         let (to, _) = prophoto_matrices();
         let hue = |c: [f32; 3]| {
             let p = mul3(&to, c);
             let (hi, lo) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
             let mid = p[0] + p[1] + p[2] - hi - lo;
-            ((mid - lo) / (hi - lo), p.iter().position(|v| *v == hi), p.iter().position(|v| *v == lo))
+            (
+                (mid - lo) / (hi - lo),
+                p.iter().position(|v| *v == hi),
+                p.iter().position(|v| *v == lo),
+            )
         };
         let sat = |c: [f32; 3]| {
             let p = mul3(&to, c);
@@ -762,11 +882,19 @@ mod tests {
         for c in [[0.4f32, 0.2, 0.1], [0.05, 0.3, 0.12], [0.2, 0.25, 0.6]] {
             let out = t.apply_rgb(c);
             let (h0, h1) = (hue(c), hue(out));
-            assert!((h0.0 - h1.0).abs() < 1e-3 && h0.1 == h1.1 && h0.2 == h1.2, "{c:?} → {out:?}");
+            assert!(
+                (h0.0 - h1.0).abs() < 1e-3 && h0.1 == h1.1 && h0.2 == h1.2,
+                "{c:?} → {out:?}"
+            );
             // an S-curve saturates where the same map on luminance keeps the ratios
             let y = lightcraft_color::luminance_2020(c);
             let by_luma = c.map(|v| v * t.apply(y) / y);
-            assert!(sat(out) > sat(by_luma) + 0.01, "{c:?}: {} vs {}", sat(out), sat(by_luma));
+            assert!(
+                sat(out) > sat(by_luma) + 0.01,
+                "{c:?}: {} vs {}",
+                sat(out),
+                sat(by_luma)
+            );
         }
     }
 
@@ -775,15 +903,36 @@ mod tests {
     #[test]
     fn the_curve_round_trips_and_refuses_bad_knots() {
         let t = curve(PRORAW_TONE_KNOTS, |x| x.powf(0.45)).with_key(Some(-4.08));
-        let t = ProRawTone { baseline_ev: -0.302, ..t };
+        let t = ProRawTone {
+            baseline_ev: -0.302,
+            ..t
+        };
         let json = serde_json::to_value(&t).unwrap();
         assert_eq!(serde_json::from_value::<ProRawTone>(json).unwrap(), t);
-        assert!(ProRawTone::new(vec![[0.5, 0.5]], 0.0, None).is_none(), "one knot");
-        assert!(ProRawTone::new(vec![[0.1, 0.1]; PRORAW_TONE_KNOTS + 1], 0.0, None).is_none(), "too many knots");
-        assert!(ProRawTone::new(vec![[0.2, 0.2], [0.1, 0.3]], 0.0, None).is_none(), "decreasing input");
-        assert!(ProRawTone::new(vec![[0.1, 0.2], [0.2, 1.0]], 0.0, None).is_none(), "white reached");
-        assert!(serde_json::from_value::<ProRawTone>(serde_json::json!({"knots": [[0.2, 0.2], [0.1, 0.3]]})).is_err());
-        let odd = ProRawTone::new(vec![[0.1, 0.1], [0.2, 0.3]], f32::NAN, Some(f32::INFINITY)).unwrap();
+        assert!(
+            ProRawTone::new(vec![[0.5, 0.5]], 0.0, None).is_none(),
+            "one knot"
+        );
+        assert!(
+            ProRawTone::new(vec![[0.1, 0.1]; PRORAW_TONE_KNOTS + 1], 0.0, None).is_none(),
+            "too many knots"
+        );
+        assert!(
+            ProRawTone::new(vec![[0.2, 0.2], [0.1, 0.3]], 0.0, None).is_none(),
+            "decreasing input"
+        );
+        assert!(
+            ProRawTone::new(vec![[0.1, 0.2], [0.2, 1.0]], 0.0, None).is_none(),
+            "white reached"
+        );
+        assert!(
+            serde_json::from_value::<ProRawTone>(
+                serde_json::json!({"knots": [[0.2, 0.2], [0.1, 0.3]]})
+            )
+            .is_err()
+        );
+        let odd =
+            ProRawTone::new(vec![[0.1, 0.1], [0.2, 0.3]], f32::NAN, Some(f32::INFINITY)).unwrap();
         assert_eq!((odd.baseline_exposure(), odd.key()), (0.0, None));
     }
 
@@ -793,23 +942,36 @@ mod tests {
     /// Exposure moves the base operator (not only a gain); Contrast adapts to the image's key.
     #[test]
     fn lightroom_chain_on_a_profile_curve() {
-        let tone = ProRawTone { baseline_ev: -0.3, ..curve(64, |x| x.powf(0.8) * 0.98) };
-        for (e, c, w, b) in
-            [(0.0, 0.0, 0.0, 0.0), (0.0, 43.0, -56.0, 50.0), (-0.05, -35.0, -28.0, 22.0), (2.5, 100.0, 100.0, -100.0), (-3.0, -100.0, -100.0, 100.0)]
-        {
+        let tone = ProRawTone {
+            baseline_ev: -0.3,
+            ..curve(64, |x| x.powf(0.8) * 0.98)
+        };
+        for (e, c, w, b) in [
+            (0.0, 0.0, 0.0, 0.0),
+            (0.0, 43.0, -56.0, 50.0),
+            (-0.05, -35.0, -28.0, 22.0),
+            (2.5, 100.0, 100.0, -100.0),
+            (-3.0, -100.0, -100.0, 100.0),
+        ] {
             let t = ProRawMap::new(&tone, e, c, w, b, false, 1.0);
             assert_eq!(t.stages().is_some(), w != 0.0 || b != 0.0);
             let mut prev = -1.0;
             for i in 0..1500 {
                 let y = 1e-6 * 1.012f32.powi(i);
                 let o = t.apply(y);
-                assert!((0.0..=1.0).contains(&o) && o >= prev - 1e-6, "{e} {c} {w} {b} at {y}: {o} after {prev}");
+                assert!(
+                    (0.0..=1.0).contains(&o) && o >= prev - 1e-6,
+                    "{e} {c} {w} {b} at {y}: {o} after {prev}"
+                );
                 prev = o;
                 // (each stage's table interpolates on its own: up to ~1.5 % apart where Blacks −100
                 // crushes the toe)
                 let tol = if b.abs() >= 100.0 { 2e-2 } else { 2e-3 };
                 let g = t.apply_rgb([y; 3]);
-                assert!(g.iter().all(|v| (v - o).abs() < tol * o + 1e-5), "{e} {c} {w} {b} grey {y}: {g:?} vs {o}");
+                assert!(
+                    g.iter().all(|v| (v - o).abs() < tol * o + 1e-5),
+                    "{e} {c} {w} {b} grey {y}: {g:?} vs {o}"
+                );
             }
         }
         let (to, _) = prophoto_matrices();
@@ -822,18 +984,39 @@ mod tests {
         let lower = ProRawMap::new(&tone, 0.0, 0.0, -60.0, 0.0, false, 1.0).apply_rgb(colour);
         let higher = ProRawMap::new(&tone, 0.0, 0.0, 60.0, 0.0, false, 1.0).apply_rgb(colour);
         let moved = |c: [f32; 3]| (ratio(c) / ratio(base) - 1.0).abs();
-        assert!(moved(higher) > 0.02 && moved(lower) < moved(higher) / 2.0, "{base:?} → lower {lower:?}, higher {higher:?}");
+        assert!(
+            moved(higher) > 0.02 && moved(lower) < moved(higher) / 2.0,
+            "{base:?} → lower {lower:?}, higher {higher:?}"
+        );
         // the same scene value comes out darker at +1 EV: the base operator's shoulder grows with
         // the exposure (Exposure is not a plain gain)
-        let (e0, e1) = (ProRawMap::new(&tone, 0.0, 0.0, 0.0, 0.0, false, 1.0), ProRawMap::new(&tone, 1.0, 0.0, 0.0, 0.0, false, 1.0));
-        assert!(e1.apply(0.8) < e0.apply(0.8) - 0.005, "{} vs {}", e1.apply(0.8), e0.apply(0.8));
+        let (e0, e1) = (
+            ProRawMap::new(&tone, 0.0, 0.0, 0.0, 0.0, false, 1.0),
+            ProRawMap::new(&tone, 1.0, 0.0, 0.0, 0.0, false, 1.0),
+        );
+        assert!(
+            e1.apply(0.8) < e0.apply(0.8) - 0.005,
+            "{} vs {}",
+            e1.apply(0.8),
+            e0.apply(0.8)
+        );
         // Contrast adapts to the image: its pivot sits lower on a dark image, so +50 lowers a
         // shadow value less there than on a bright one; the image's key comes from its pixels
         let (dark, bright) = (vec![[0.01f32; 3]; 64], vec![[0.5f32; 3]; 64]);
         let (kd, kb) = (lr_key(&dark, -0.3), lr_key(&bright, -0.3));
-        assert!(kd.zip(kb).is_some_and(|(d, b)| d < b - 2.0), "{kd:?} {kb:?}");
-        let shadow = |key| ProRawMap::new(&tone.clone().with_key(key), 0.0, 50.0, 0.0, 0.0, false, 1.0).apply(0.02);
-        assert!(shadow(kd) > shadow(kb) * 1.05, "{} vs {}", shadow(kd), shadow(kb));
+        assert!(
+            kd.zip(kb).is_some_and(|(d, b)| d < b - 2.0),
+            "{kd:?} {kb:?}"
+        );
+        let shadow = |key| {
+            ProRawMap::new(&tone.clone().with_key(key), 0.0, 50.0, 0.0, 0.0, false, 1.0).apply(0.02)
+        };
+        assert!(
+            shadow(kd) > shadow(kb) * 1.05,
+            "{} vs {}",
+            shadow(kd),
+            shadow(kb)
+        );
         assert_eq!(lr_key(&[], -0.3), None);
     }
 
@@ -842,21 +1025,50 @@ mod tests {
     /// monotone and within 0..=1 for every amount, exposure and key.
     #[test]
     fn lightroom_operators_keep_their_fit() {
-        let close = |got: f32, want: f32, what: &str| assert!((got - want).abs() <= 2e-3 * want.abs().max(0.05), "{what}: {got} vs {want}");
-        for (x, ev, want) in
-            [(0.05, -0.302, 0.046958), (0.5, -0.302, 0.481253), (0.9, 1.0, 0.662047), (0.02, -1.302, 0.0182911), (2.0, 1.698, 0.916261)]
-        {
+        let close = |got: f32, want: f32, what: &str| {
+            assert!(
+                (got - want).abs() <= 2e-3 * want.abs().max(0.05),
+                "{what}: {got} vs {want}"
+            )
+        };
+        for (x, ev, want) in [
+            (0.05, -0.302, 0.046958),
+            (0.5, -0.302, 0.481253),
+            (0.9, 1.0, 0.662047),
+            (0.02, -1.302, 0.0182911),
+            (2.0, 1.698, 0.916261),
+        ] {
             close(lr_base(x, ev), want, &format!("base {x} at {ev} EV"));
         }
-        assert_eq!(lr_base(0.001, -0.302), 0.0, "the toe crushes the deepest values");
-        for (a, v, want) in [(-56.0, 0.3, 0.240347), (50.0, 0.2, 0.281909), (-28.0, 0.6, 0.515553)] {
+        assert_eq!(
+            lr_base(0.001, -0.302),
+            0.0,
+            "the toe crushes the deepest values"
+        );
+        for (a, v, want) in [
+            (-56.0, 0.3, 0.240347),
+            (50.0, 0.2, 0.281909),
+            (-28.0, 0.6, 0.515553),
+        ] {
             close(lr_whites(a, v), want, &format!("whites {a} at {v}"));
         }
-        for (a, v, want) in [(50.0, 0.01, 0.0148142), (-50.0, 0.05, 0.0378851), (22.0, 0.2, 0.202382)] {
+        for (a, v, want) in [
+            (50.0, 0.01, 0.0148142),
+            (-50.0, 0.05, 0.0378851),
+            (22.0, 0.2, 0.202382),
+        ] {
             close(lr_blacks(a, v), want, &format!("blacks {a} at {v}"));
         }
-        for (a, v, key, want) in [(43.0, 0.1, -4.0, 0.077615), (-35.0, 0.05, -4.0, 0.0642664), (70.0, 0.6, -2.0, 0.669651)] {
-            close(lr_contrast(a, Some(key), v), want, &format!("contrast {a} at {v}, key {key}"));
+        for (a, v, key, want) in [
+            (43.0, 0.1, -4.0, 0.077615),
+            (-35.0, 0.05, -4.0, 0.0642664),
+            (70.0, 0.6, -2.0, 0.669651),
+        ] {
+            close(
+                lr_contrast(a, Some(key), v),
+                want,
+                &format!("contrast {a} at {v}, key {key}"),
+            );
         }
         close(lr_highlights(true, -3.0), 0.406483, "highlights +");
         close(lr_highlights(false, -6.0), -0.06895, "highlights −");
@@ -864,10 +1076,22 @@ mod tests {
         close(lr_shadows(false, -5.0), -0.417276, "shadows −");
         let ramp = |i: i32| 1e-5 * 1.013f32.powi(i);
         for v in (0..900).map(ramp).filter(|v| *v <= 1.0) {
-            assert_eq!((lr_whites(0.0, v), lr_blacks(0.0, v), lr_contrast(0.0, None, v)), (v, v, v));
+            assert_eq!(
+                (
+                    lr_whites(0.0, v),
+                    lr_blacks(0.0, v),
+                    lr_contrast(0.0, None, v)
+                ),
+                (v, v, v)
+            );
             for small in [-0.05f32, 0.05] {
                 // (Blacks −0.05 moves the black point to ~1e-5)
-                let near = |f: f32, what: &str| assert!((f - v).abs() <= 0.01 * v + 2e-5, "{what} {small} at {v}: {f}");
+                let near = |f: f32, what: &str| {
+                    assert!(
+                        (f - v).abs() <= 0.01 * v + 2e-5,
+                        "{what} {small} at {v}: {f}"
+                    )
+                };
                 near(lr_whites(small, v), "whites");
                 near(lr_blacks(small, v), "blacks");
                 near(lr_contrast(small, None, v), "contrast");
@@ -877,22 +1101,46 @@ mod tests {
             let mut prev = 0.0f32;
             for v in (0..1200).map(ramp) {
                 let o = f(v);
-                assert!((0.0..=1.0).contains(&o) && o >= prev - 1e-6, "{what} at {v}: {o} after {prev}");
+                assert!(
+                    (0.0..=1.0).contains(&o) && o >= prev - 1e-6,
+                    "{what} at {v}: {o} after {prev}"
+                );
                 prev = o;
             }
         };
-        for ev in [-4.0f32, -2.302, -1.0, -0.302, 0.4, 1.0, 1.698, 3.0, f32::NAN] {
+        for ev in [
+            -4.0f32,
+            -2.302,
+            -1.0,
+            -0.302,
+            0.4,
+            1.0,
+            1.698,
+            3.0,
+            f32::NAN,
+        ] {
             monotone(&|x| lr_base(x, ev), &format!("base at {ev} EV"));
         }
         for a in [-100.0f32, -75.0, -50.0, -10.0, 10.0, 25.0, 60.0, 100.0] {
             monotone(&|v| lr_whites(a, v), &format!("whites {a}"));
             monotone(&|v| lr_blacks(a, v), &format!("blacks {a}"));
             for key in [None, Some(-12.0), Some(-4.0), Some(-0.2), Some(f32::NAN)] {
-                monotone(&|v| lr_contrast(a, key, v), &format!("contrast {a}, key {key:?}"));
+                monotone(
+                    &|v| lr_contrast(a, key, v),
+                    &format!("contrast {a}, key {key:?}"),
+                );
             }
         }
-        assert!([f32::NAN, f32::INFINITY, -1.0, 0.0].iter().all(|x| lr_base(*x, 0.0) == 0.0));
-        assert!(lr_whites(30.0, f32::NAN) == 0.0 && lr_blacks(-30.0, f32::NAN) == 0.0 && lr_contrast(30.0, None, f32::NAN) == 0.0);
+        assert!(
+            [f32::NAN, f32::INFINITY, -1.0, 0.0]
+                .iter()
+                .all(|x| lr_base(*x, 0.0) == 0.0)
+        );
+        assert!(
+            lr_whites(30.0, f32::NAN) == 0.0
+                && lr_blacks(-30.0, f32::NAN) == 0.0
+                && lr_contrast(30.0, None, f32::NAN) == 0.0
+        );
     }
 
     /// A pixel at the top of a profile curve that ends at 1 (a clipped sky) read as a hair above 1
@@ -906,7 +1154,10 @@ mod tests {
         for y in [1.0f32 + 1e-6, 1.0001, 1.5] {
             let got = tone_eval(&inv, y);
             // (within the grid's step around white, ~0.4 %)
-            assert!((got - at_top).abs() <= 1e-2 * at_top, "inverse at {y}: {got} vs {at_top} at 1");
+            assert!(
+                (got - at_top).abs() <= 1e-2 * at_top,
+                "inverse at {y}: {got} vs {at_top} at 1"
+            );
         }
         // and a gain read just below it stays near 1
         let g = tone_eval(&inv, (1.0 + 1e-6) * (-0.05f32).exp2()) / tone_eval(&inv, 1.0 + 1e-6);
@@ -917,19 +1168,50 @@ mod tests {
     #[test]
     fn only_v17_proraw_takes_the_chain() {
         let tone = std::sync::Arc::new(curve(PRORAW_TONE_KNOTS, |x| x.powf(0.6)));
-        let info = SourceInfo { raw: true, proraw: Some(tone), ..Default::default() };
+        let info = SourceInfo {
+            raw: true,
+            proraw: Some(tone),
+            ..Default::default()
+        };
         let mut s = DevelopSettings::default();
         assert!(s.process.process() >= Process::V17);
-        assert!(active(&s, &info).is_some(), "the latest process activates ProRAW");
+        assert!(
+            active(&s, &info).is_some(),
+            "the latest process activates ProRAW"
+        );
         s.process = Process::V17.version();
         assert!(active(&s, &info).is_some(), "V17 activates ProRAW");
         s.process = Process::V16.version();
-        assert!(active(&s, &info).is_none(), "V16 keeps the camera-curve path");
+        assert!(
+            active(&s, &info).is_none(),
+            "V16 keeps the camera-curve path"
+        );
         s.process = lightcraft_develop::ProcessVersion(9);
         assert_eq!(s.process.process(), Process::V8);
-        assert!(active(&s, &info).is_none(), "numeric 9 keeps the V8 fallback");
+        assert!(
+            active(&s, &info).is_none(),
+            "numeric 9 keeps the V8 fallback"
+        );
         s.process = Process::V17.version();
-        assert!(active(&s, &SourceInfo { raw: false, ..info.clone() }).is_none());
-        assert!(active(&s, &SourceInfo { proraw: None, ..info }).is_none());
+        assert!(
+            active(
+                &s,
+                &SourceInfo {
+                    raw: false,
+                    ..info.clone()
+                }
+            )
+            .is_none()
+        );
+        assert!(
+            active(
+                &s,
+                &SourceInfo {
+                    proraw: None,
+                    ..info
+                }
+            )
+            .is_none()
+        );
     }
 }

@@ -4,8 +4,9 @@ use craft_color_transform::{Mat3 as CraftMat3, Xy as CraftXy};
 use craft_develop::local::{Quality as CraftQuality, WbSource};
 use craft_develop::raster::{Plane as CraftPlane, Rgb32f as CraftRgb32f};
 use craft_develop_model::{
-    BwMix, Calibration, ColorAdj, ColorGrading, Detail, DevelopSettings, Effects, Grain, Hsl, Light, LocalAdjustments, Mask, MaskComponent, MaskOp,
-    MaskShape, Mixer, PointColor, ProcessVersion, Profile, ToneCurve, Treatment, WbMode, WbScale, Wheel, WhiteBalance,
+    BwMix, Calibration, ColorAdj, ColorGrading, Detail, DevelopSettings, Effects, Grain, Hsl,
+    Light, LocalAdjustments, Mask, MaskComponent, MaskOp, MaskShape, Mixer, PointColor,
+    ProcessVersion, Profile, ToneCurve, Treatment, WbMode, WbScale, Wheel, WhiteBalance,
 };
 use craft_geom::Point as CraftPoint;
 use lightcraft_color::{Mat3, Xy};
@@ -44,11 +45,19 @@ pub fn to_craft_wb_source(info: &SourceInfo) -> WbSource {
 }
 
 pub fn to_craft_rgb32f(img: &Rgb32f) -> CraftRgb32f {
-    CraftRgb32f { width: img.width, height: img.height, data: img.data.clone() }
+    CraftRgb32f {
+        width: img.width,
+        height: img.height,
+        data: img.data.clone(),
+    }
 }
 
 pub fn take_craft_rgb32f(img: &mut Rgb32f) -> CraftRgb32f {
-    CraftRgb32f { width: img.width, height: img.height, data: std::mem::take(&mut img.data) }
+    CraftRgb32f {
+        width: img.width,
+        height: img.height,
+        data: std::mem::take(&mut img.data),
+    }
 }
 
 pub fn put_craft_rgb32f(img: &mut Rgb32f, craft: CraftRgb32f) {
@@ -58,11 +67,19 @@ pub fn put_craft_rgb32f(img: &mut Rgb32f, craft: CraftRgb32f) {
 }
 
 pub fn to_craft_plane(p: &Plane) -> CraftPlane {
-    CraftPlane { width: p.width, height: p.height, data: p.data.clone() }
+    CraftPlane {
+        width: p.width,
+        height: p.height,
+        data: p.data.clone(),
+    }
 }
 
 pub fn from_craft_plane(p: CraftPlane) -> Plane {
-    Plane { width: p.width, height: p.height, data: p.data }
+    Plane {
+        width: p.width,
+        height: p.height,
+        data: p.data,
+    }
 }
 
 pub fn to_craft_treatment(t: lc::Treatment) -> Treatment {
@@ -126,7 +143,9 @@ fn to_craft_points(pts: &[lightcraft_geom::Point]) -> Vec<CraftPoint> {
 }
 
 fn from_craft_points(pts: &[CraftPoint]) -> Vec<lightcraft_geom::Point> {
-    pts.iter().map(|p| lightcraft_geom::Point::new(p.x, p.y)).collect()
+    pts.iter()
+        .map(|p| lightcraft_geom::Point::new(p.x, p.y))
+        .collect()
 }
 
 pub fn to_craft_tone_curve(c: &lc::ToneCurve) -> ToneCurve {
@@ -164,23 +183,44 @@ pub fn from_craft_tone_curve(c: &ToneCurve) -> lc::ToneCurve {
 }
 
 fn to_craft_hsl(h: lc::Hsl) -> Hsl {
-    Hsl { hue: h.hue, sat: h.sat, lum: h.lum }
+    Hsl {
+        hue: h.hue,
+        sat: h.sat,
+        lum: h.lum,
+    }
 }
 
 fn from_craft_hsl(h: Hsl) -> lc::Hsl {
-    lc::Hsl { hue: h.hue, sat: h.sat, lum: h.lum }
+    lc::Hsl {
+        hue: h.hue,
+        sat: h.sat,
+        lum: h.lum,
+    }
 }
 
 fn to_craft_wheel(w: lc::Wheel) -> Wheel {
-    Wheel { hue: w.hue, sat: w.sat, lum: w.lum }
+    Wheel {
+        hue: w.hue,
+        sat: w.sat,
+        lum: w.lum,
+    }
 }
 
 fn from_craft_wheel(w: Wheel) -> lc::Wheel {
-    lc::Wheel { hue: w.hue, sat: w.sat, lum: w.lum }
+    lc::Wheel {
+        hue: w.hue,
+        sat: w.sat,
+        lum: w.lum,
+    }
 }
 
 pub fn to_craft_grain(g: &lc::Grain) -> Grain {
-    Grain { amount: g.amount, size: g.size, roughness: g.roughness, seed: g.seed }
+    Grain {
+        amount: g.amount,
+        size: g.size,
+        roughness: g.roughness,
+        seed: g.seed,
+    }
 }
 
 pub fn to_craft_calibration(c: &lc::Calibration) -> Calibration {
@@ -227,9 +267,18 @@ pub fn to_craft_settings(s: &lc::DevelopSettings) -> DevelopSettings {
     DevelopSettings {
         version: s.version,
         process: ProcessVersion(s.process.0),
-        profile: Profile { id: s.profile.id.clone(), amount: s.profile.amount, camera_local_tone: s.profile.camera_local_tone },
+        profile: Profile {
+            id: s.profile.id.clone(),
+            amount: s.profile.amount,
+            camera_local_tone: s.profile.camera_local_tone,
+        },
         treatment: to_craft_treatment(s.treatment),
-        wb: WhiteBalance { mode: to_craft_wb_mode(s.wb.mode), temp: s.wb.temp, tint: s.wb.tint, scale: to_craft_wb_scale(s.wb.scale) },
+        wb: WhiteBalance {
+            mode: to_craft_wb_mode(s.wb.mode),
+            temp: s.wb.temp,
+            tint: s.wb.tint,
+            scale: to_craft_wb_scale(s.wb.scale),
+        },
         light: Light {
             exposure: s.light.exposure,
             contrast: s.light.contrast,
@@ -239,7 +288,10 @@ pub fn to_craft_settings(s: &lc::DevelopSettings) -> DevelopSettings {
             blacks: s.light.blacks,
         },
         curve: to_craft_tone_curve(&s.curve),
-        color: ColorAdj { vibrance: s.color.vibrance, saturation: s.color.saturation },
+        color: ColorAdj {
+            vibrance: s.color.vibrance,
+            saturation: s.color.saturation,
+        },
         mixer: Mixer {
             red: to_craft_hsl(s.mixer.red),
             orange: to_craft_hsl(s.mixer.orange),
@@ -269,7 +321,11 @@ pub fn to_craft_settings(s: &lc::DevelopSettings) -> DevelopSettings {
             blending: s.grading.blending,
             balance: s.grading.balance,
         },
-        effects: Effects { texture: s.effects.texture, clarity: s.effects.clarity, dehaze: s.effects.dehaze },
+        effects: Effects {
+            texture: s.effects.texture,
+            clarity: s.effects.clarity,
+            dehaze: s.effects.dehaze,
+        },
         grain: to_craft_grain(&s.grain),
         detail: Detail {
             sharpen_amount: s.detail.sharpen_amount,
@@ -299,7 +355,10 @@ pub fn to_craft_settings(s: &lc::DevelopSettings) -> DevelopSettings {
                         name: None,
                         op: MaskOp::Add,
                         invert: false,
-                        shape: MaskShape::Linear { start: CraftPoint::new(0.0, 0.0), end: CraftPoint::new(1.0, 1.0) },
+                        shape: MaskShape::Linear {
+                            start: CraftPoint::new(0.0, 0.0),
+                            end: CraftPoint::new(1.0, 1.0),
+                        },
                     }]
                 },
                 adjust: LocalAdjustments {
@@ -348,7 +407,10 @@ pub fn apply_craft_profile_fields(dst: &mut lc::DevelopSettings, src: &DevelopSe
         blacks: src.light.blacks,
     };
     dst.curve = from_craft_tone_curve(&src.curve);
-    dst.color = lc::ColorAdj { vibrance: src.color.vibrance, saturation: src.color.saturation };
+    dst.color = lc::ColorAdj {
+        vibrance: src.color.vibrance,
+        saturation: src.color.saturation,
+    };
     dst.mixer = lc::Mixer {
         red: from_craft_hsl(src.mixer.red),
         orange: from_craft_hsl(src.mixer.orange),
@@ -377,7 +439,11 @@ pub fn apply_craft_profile_fields(dst: &mut lc::DevelopSettings, src: &DevelopSe
         blending: src.grading.blending,
         balance: src.grading.balance,
     };
-    dst.effects = lc::Effects { texture: src.effects.texture, clarity: src.effects.clarity, dehaze: src.effects.dehaze };
+    dst.effects = lc::Effects {
+        texture: src.effects.texture,
+        clarity: src.effects.clarity,
+        dehaze: src.effects.dehaze,
+    };
     dst.detail = lc::Detail {
         sharpen_amount: src.detail.sharpen_amount,
         sharpen_radius: src.detail.sharpen_radius,

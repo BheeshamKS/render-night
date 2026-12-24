@@ -7,7 +7,11 @@ use crate::Embedded;
 pub(crate) fn parse(bytes: &[u8]) -> Option<Embedded> {
     let head = craft_psd::Head::from_bytes(bytes).ok()?;
     let (exif, xmp) = craft_psd::resources::unique_exif_xmp(&head.resources)?;
-    Some(Embedded { exif: exif.map(crate::strip_exif_header).map(<[u8]>::to_vec), xmp: xmp.map(str::to_owned), ..Default::default() })
+    Some(Embedded {
+        exif: exif.map(crate::strip_exif_header).map(<[u8]>::to_vec),
+        xmp: xmp.map(str::to_owned),
+        ..Default::default()
+    })
 }
 
 #[cfg(test)]
@@ -51,7 +55,11 @@ mod tests {
     fn dated_metadata() -> Metadata {
         Metadata {
             capture_time: DateTime::parse_exif("2023:05:14 14:40:39"),
-            gps: Some(Gps { latitude: 45.0, longitude: 7.0, altitude: None }),
+            gps: Some(Gps {
+                latitude: 45.0,
+                longitude: 7.0,
+                altitude: None,
+            }),
             ..Default::default()
         }
     }
@@ -81,7 +89,11 @@ mod tests {
     fn psd_extracts_xmp_without_exif() {
         let metadata = Metadata {
             capture_time: DateTime::parse_iso("2024-02-03T04:05:06Z"),
-            gps: Some(Gps { latitude: -33.9, longitude: 151.2, altitude: Some(25.0) }),
+            gps: Some(Gps {
+                latitude: -33.9,
+                longitude: 151.2,
+                altitude: Some(25.0),
+            }),
             title: Some("Embedded XMP".into()),
             ..Default::default()
         };
@@ -98,14 +110,20 @@ mod tests {
         let mut exif = b"Exif\0\0".to_vec();
         exif.extend(crate::write_exif(&dated_metadata()));
         let file = image(1, &[], &resource(1058, b"", &exif));
-        assert_eq!(crate::extract(&file).capture_time, dated_metadata().capture_time);
+        assert_eq!(
+            crate::extract(&file).capture_time,
+            dated_metadata().capture_time
+        );
     }
 
     #[test]
     fn try_extract_rejects_structurally_malformed_psd_exif() {
         for version in [1, 2] {
             let file = image(version, &[], &resource(1058, b"", b"not a TIFF stream"));
-            assert!(matches!(crate::try_extract(&file), Err(crate::ExtractError::MalformedPsd)));
+            assert!(matches!(
+                crate::try_extract(&file),
+                Err(crate::ExtractError::MalformedPsd)
+            ));
         }
     }
 
@@ -123,7 +141,10 @@ mod tests {
         let file = image(1, &[], &resource(1060, b"", b"<x:xmpmeta><broken"));
 
         assert_eq!(crate::extract(&file), Metadata::default());
-        assert!(matches!(crate::try_extract(&file), Err(crate::ExtractError::MalformedPsd)));
+        assert!(matches!(
+            crate::try_extract(&file),
+            Err(crate::ExtractError::MalformedPsd)
+        ));
     }
 
     #[test]
@@ -132,11 +153,17 @@ mod tests {
         let latitude = xmp.windows(2).position(|bytes| bytes == b"45").unwrap();
         xmp[latitude] = 0xff;
         let lossy = crate::parse_xmp(&String::from_utf8_lossy(&xmp)).unwrap();
-        assert!(lossy.metadata.gps.is_none(), "lossy decoding hides the corrupted GPS value without an XML error");
+        assert!(
+            lossy.metadata.gps.is_none(),
+            "lossy decoding hides the corrupted GPS value without an XML error"
+        );
 
         for version in [1, 2] {
             let file = image(version, &[], &resource(1060, b"", &xmp));
-            assert!(matches!(crate::try_extract(&file), Err(crate::ExtractError::MalformedPsd)));
+            assert!(matches!(
+                crate::try_extract(&file),
+                Err(crate::ExtractError::MalformedPsd)
+            ));
             assert_eq!(embedded(&file), Embedded::default());
             assert_eq!(crate::extract(&file), Metadata::default());
         }
@@ -144,7 +171,10 @@ mod tests {
 
     #[test]
     fn psd_xmp_preserves_valid_utf8_and_trailing_nul_trimming() {
-        let metadata = Metadata { title: Some("Café 山".into()), ..dated_metadata() };
+        let metadata = Metadata {
+            title: Some("Café 山".into()),
+            ..dated_metadata()
+        };
         let xmp = crate::write_xmp(&metadata, None);
         let mut padded = xmp.as_bytes().to_vec();
         padded.extend_from_slice(b"\0\0");
@@ -167,12 +197,26 @@ mod tests {
         let gps_xmp = crate::write_xmp(&gps, None);
         let no_gps_xmp = crate::write_xmp(&no_gps, None);
 
-        let duplicate_exif = [resource(1058, b"", &gps_exif), resource(1058, b"", &no_gps_exif)].concat();
-        let duplicate_xmp = [resource(1060, b"", gps_xmp.as_bytes()), resource(1060, b"", no_gps_xmp.as_bytes())].concat();
+        let duplicate_exif = [
+            resource(1058, b"", &gps_exif),
+            resource(1058, b"", &no_gps_exif),
+        ]
+        .concat();
+        let duplicate_xmp = [
+            resource(1060, b"", gps_xmp.as_bytes()),
+            resource(1060, b"", no_gps_xmp.as_bytes()),
+        ]
+        .concat();
 
         for (id, resources) in [(1058, duplicate_exif), (1060, duplicate_xmp)] {
             let file = image(1, &[], &resources);
-            assert!(matches!(crate::try_extract(&file), Err(crate::ExtractError::MalformedPsd)), "duplicate resource {id} must be rejected");
+            assert!(
+                matches!(
+                    crate::try_extract(&file),
+                    Err(crate::ExtractError::MalformedPsd)
+                ),
+                "duplicate resource {id} must be rejected"
+            );
         }
     }
 
@@ -182,14 +226,21 @@ mod tests {
         let mut resources = resource(4000, b"xy", &[1, 2, 3]);
         resources.extend(resource(1058, b"", &exif));
         let file = image(1, &[8, 7, 6], &resources);
-        assert_eq!(crate::extract(&file).capture_time, dated_metadata().capture_time);
+        assert_eq!(
+            crate::extract(&file).capture_time,
+            dated_metadata().capture_time
+        );
     }
 
     #[test]
     fn psd_truncation_and_hostile_lengths_return_no_embedded_metadata() {
         let file = dated_image(1);
         for end in 0..file.len() {
-            assert_eq!(embedded(&file[..end]), Embedded::default(), "truncated at {end}");
+            assert_eq!(
+                embedded(&file[..end]),
+                Embedded::default(),
+                "truncated at {end}"
+            );
         }
 
         let mut hostile_colour_length = file.clone();

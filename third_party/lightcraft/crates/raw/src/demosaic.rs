@@ -13,5 +13,9 @@ pub fn mosaic_from_rgb(img: &Rgb32f, cfa: &Cfa) -> Normalized {
 }
 
 pub fn psnr(a: &Rgb32f, b: &Rgb32f, border: usize) -> f64 {
-    craft_develop::sensor::demosaic::psnr(&crate::bridge::to_craft_rgb32f(a), &crate::bridge::to_craft_rgb32f(b), border)
+    craft_develop::sensor::demosaic::psnr(
+        &crate::bridge::to_craft_rgb32f(a),
+        &crate::bridge::to_craft_rgb32f(b),
+        border,
+    )
 }

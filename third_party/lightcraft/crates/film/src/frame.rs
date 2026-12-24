@@ -76,11 +76,17 @@ impl Format {
     ];
 
     pub fn name(self) -> &'static str {
-        Format::ALL.iter().find(|(f, _)| *f == self).map_or("", |(_, n)| n)
+        Format::ALL
+            .iter()
+            .find(|(f, _)| *f == self)
+            .map_or("", |(_, n)| n)
     }
 
     pub fn from_name(name: &str) -> Option<Format> {
-        Format::ALL.iter().find(|(_, n)| *n == name).map(|(f, _)| *f)
+        Format::ALL
+            .iter()
+            .find(|(_, n)| *n == name)
+            .map(|(f, _)| *f)
     }
 }
 
@@ -105,7 +111,9 @@ impl Method {
     }
 
     pub fn from_name(name: &str) -> Option<Method> {
-        [Method::Auto, Method::Holder, Method::Picture].into_iter().find(|m| m.name() == name)
+        [Method::Auto, Method::Holder, Method::Picture]
+            .into_iter()
+            .find(|m| m.name() == name)
     }
 }
 
@@ -199,13 +207,21 @@ pub(crate) fn reduce(pixels: &[[f32; 3]], w: usize, h: usize, grid: f32) -> Cell
         }
     }
     let luma = rgb.iter().map(|c| (c[0] + c[1] + c[2]) / 3.0).collect();
-    Cells { w: gw, h: gh, rgb, luma }
+    Cells {
+        w: gw,
+        h: gh,
+        rgb,
+        luma,
+    }
 }
 
 /// Standard deviation of the luma over each cell's 3 x 3 neighborhood.
 pub(crate) fn texture(c: &Cells) -> Vec<f32> {
     let at = |x: isize, y: isize| {
-        let (x, y) = (x.clamp(0, c.w as isize - 1) as usize, y.clamp(0, c.h as isize - 1) as usize);
+        let (x, y) = (
+            x.clamp(0, c.w as isize - 1) as usize,
+            y.clamp(0, c.h as isize - 1) as usize,
+        );
         c.luma.get(y * c.w + x).copied().unwrap_or(0.0)
     };
     let mut out = Vec::with_capacity(c.w * c.h);
@@ -243,17 +259,27 @@ fn quantile(v: &[f32], q: f32) -> f32 {
 pub(crate) fn estimate_base(c: &Cells, tex: &[f32]) -> [f32; 3] {
     let reference = quantile(&c.luma, 0.99);
     let flat: Vec<usize> = (0..c.luma.len())
-        .filter(|&i| tex.get(i).is_some_and(|&t| t < 0.03 * reference) && c.luma.get(i).is_some_and(|&l| l > 0.1 * reference))
+        .filter(|&i| {
+            tex.get(i).is_some_and(|&t| t < 0.03 * reference)
+                && c.luma.get(i).is_some_and(|&l| l > 0.1 * reference)
+        })
         .collect();
-    let top = flat.iter().filter_map(|&i| c.luma.get(i)).fold(0.0f32, |a, &b| a.max(b));
+    let top = flat
+        .iter()
+        .filter_map(|&i| c.luma.get(i))
+        .fold(0.0f32, |a, &b| a.max(b));
     if flat.is_empty() || top <= 0.0 {
-        return [0, 1, 2].map(|ch| quantile(&c.rgb.iter().map(|p| p[ch]).collect::<Vec<_>>(), 0.98));
+        return [0, 1, 2]
+            .map(|ch| quantile(&c.rgb.iter().map(|p| p[ch]).collect::<Vec<_>>(), 0.98));
     }
     // log-spaced bins from a tenth of the reference to the top, about 2.4 % wide: a smooth picture
     // that stays within a few percent of the base falls in the bins next to it, not in its bin
     const BINS: usize = 96;
     let floor = 0.1 * reference.min(top);
-    let bin = |l: f32| (((l / floor).max(1.0).ln() / (top / floor).max(1.0 + 1e-6).ln()) * BINS as f32).clamp(0.0, BINS as f32 - 1.0) as usize;
+    let bin = |l: f32| {
+        (((l / floor).max(1.0).ln() / (top / floor).max(1.0 + 1e-6).ln()) * BINS as f32)
+            .clamp(0.0, BINS as f32 - 1.0) as usize
+    };
     let mut count = [0usize; BINS];
     for &i in &flat {
         if let Some(l) = c.luma.get(i)
@@ -263,7 +289,10 @@ pub(crate) fn estimate_base(c: &Cells, tex: &[f32]) -> [f32; 3] {
         }
     }
     let fullest = count.iter().copied().max().unwrap_or(0);
-    let chosen = (0..BINS).rev().find(|&b| count.get(b).is_some_and(|&n| n * 4 >= fullest && n > 0)).unwrap_or(0);
+    let chosen = (0..BINS)
+        .rev()
+        .find(|&b| count.get(b).is_some_and(|&n| n * 4 >= fullest && n > 0))
+        .unwrap_or(0);
     let mut acc = [0.0f32; 3];
     let mut n = 0.0f32;
     for &i in &flat {
@@ -282,7 +311,10 @@ pub(crate) fn estimate_base(c: &Cells, tex: &[f32]) -> [f32; 3] {
 /// 3 x 3 erosion (`erode`) or dilation of a mask; cells past the edge read as their nearest cell.
 fn morph(m: &[bool], w: usize, h: usize, erode: bool) -> Vec<bool> {
     let at = |x: isize, y: isize| {
-        let (x, y) = (x.clamp(0, w as isize - 1) as usize, y.clamp(0, h as isize - 1) as usize);
+        let (x, y) = (
+            x.clamp(0, w as isize - 1) as usize,
+            y.clamp(0, h as isize - 1) as usize,
+        );
         m.get(y * w + x).copied().unwrap_or(false)
     };
     let mut out = Vec::with_capacity(w * h);
@@ -352,7 +384,11 @@ fn largest_group(m: &[bool], w: usize, h: usize) -> Vec<bool> {
 
 /// Cell centers (grid units) of the true cells of `m`.
 fn centers(m: &[bool], w: usize) -> Vec<(f32, f32)> {
-    m.iter().enumerate().filter(|(_, v)| **v).map(|(i, _)| ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5)).collect()
+    m.iter()
+        .enumerate()
+        .filter(|(_, v)| **v)
+        .map(|(i, _)| ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5))
+        .collect()
 }
 
 /// A cell center turned `angle` radians (sin, cos given) about the grid center.
@@ -363,7 +399,12 @@ fn turn(p: (f32, f32), (sin, cos): (f32, f32), (cx, cy): (f32, f32)) -> (f32, f3
 
 /// Row and column profiles of `pts` turned by `angle` degrees, over a canvas padded by half the
 /// grid on each side. `keep` selects the points.
-fn profiles(pts: &[(f32, f32)], angle: f32, (gw, gh): (usize, usize), keep: impl Fn(f32, f32) -> bool) -> (Vec<f32>, Vec<f32>) {
+fn profiles(
+    pts: &[(f32, f32)],
+    angle: f32,
+    (gw, gh): (usize, usize),
+    keep: impl Fn(f32, f32) -> bool,
+) -> (Vec<f32>, Vec<f32>) {
     let (sin, cos) = angle.to_radians().sin_cos();
     let c = (gw as f32 / 2.0, gh as f32 / 2.0);
     let (pw, ph) = (gw / 2, gh / 2);
@@ -374,7 +415,10 @@ fn profiles(pts: &[(f32, f32)], angle: f32, (gw, gh): (usize, usize), keep: impl
         if !keep(x, y) {
             continue;
         }
-        let (ix, iy) = ((x.floor() as isize + pw as isize).max(0) as usize, (y.floor() as isize + ph as isize).max(0) as usize);
+        let (ix, iy) = (
+            (x.floor() as isize + pw as isize).max(0) as usize,
+            (y.floor() as isize + ph as isize).max(0) as usize,
+        );
         if let Some(v) = cols.get_mut(ix) {
             *v += 1.0;
         }
@@ -461,10 +505,16 @@ struct Pass {
 }
 
 /// The first look: contrast typical of a negative.
-const STRICT: Pass = Pass { ratio: 0.8, flat: 0.03 };
+const STRICT: Pass = Pass {
+    ratio: 0.8,
+    flat: 0.03,
+};
 
 /// The second look, for thin or fogged film whose picture stays close to the base.
-const LOOSE: Pass = Pass { ratio: 0.94, flat: 0.012 };
+const LOOSE: Pass = Pass {
+    ratio: 0.94,
+    flat: 0.012,
+};
 
 /// A side of the frame has a border when the frame is at least this share of the scan's side away
 /// from the scan's edge. A frame with a border on fewer than [`MIN_SIDES`] sides is a flat area of
@@ -490,10 +540,21 @@ fn classify(cells: &Cells, tex: &[f32], base: [f32; 3], base_luma: f32, pass: Pa
     let flat_below = pass.flat * base_luma;
     (0..cells.luma.len())
         .map(|i| {
-            let (Some(c), Some(&l), Some(&t)) = (cells.rgb.get(i), cells.luma.get(i), tex.get(i)) else { return false };
+            let (Some(c), Some(&l), Some(&t)) = (cells.rgb.get(i), cells.luma.get(i), tex.get(i))
+            else {
+                return false;
+            };
             let flat = t < flat_below;
             let holder = l < 0.1 * base_luma && flat;
-            let ratio = (0..3).map(|ch| if base[ch] > 0.0 { c[ch] / base[ch] } else { f32::INFINITY }).fold(f32::INFINITY, f32::min);
+            let ratio = (0..3)
+                .map(|ch| {
+                    if base[ch] > 0.0 {
+                        c[ch] / base[ch]
+                    } else {
+                        f32::INFINITY
+                    }
+                })
+                .fold(f32::INFINITY, f32::min);
             !holder && (ratio < pass.ratio || !flat)
         })
         .collect()
@@ -505,7 +566,10 @@ fn classify(cells: &Cells, tex: &[f32], base: [f32; 3], base_luma: f32, pass: Pa
 fn film_area(cells: &Cells, tex: &[f32]) -> (Vec<bool>, f32) {
     let reference = quantile(&cells.luma, 0.99);
     let holder: Vec<bool> = (0..cells.luma.len())
-        .map(|i| cells.luma.get(i).is_some_and(|&l| l < 0.05 * reference) && tex.get(i).is_some_and(|&t| t < 0.01 * reference))
+        .map(|i| {
+            cells.luma.get(i).is_some_and(|&l| l < 0.05 * reference)
+                && tex.get(i).is_some_and(|&t| t < 0.01 * reference)
+        })
         .collect();
     let share = holder.iter().filter(|&&h| h).count() as f32 / holder.len().max(1) as f32;
     (holder.iter().map(|&h| !h).collect(), share)
@@ -519,9 +583,19 @@ fn has_picture(cells: &Cells, tex: &[f32], mask: &[bool], base: [f32; 3], base_l
     let (mut total, mut exposed) = (0usize, 0usize);
     let inside = morph(&morph(mask, cells.w, cells.h, true), cells.w, cells.h, true);
     for i in (0..inside.len()).filter(|&i| inside.get(i).copied().unwrap_or(false)) {
-        let (Some(c), Some(&t)) = (cells.rgb.get(i), tex.get(i)) else { continue };
+        let (Some(c), Some(&t)) = (cells.rgb.get(i), tex.get(i)) else {
+            continue;
+        };
         total += 1;
-        let ratio = (0..3).map(|k| if base[k] > 0.0 { c[k] / base[k] } else { f32::INFINITY }).fold(f32::INFINITY, f32::min);
+        let ratio = (0..3)
+            .map(|k| {
+                if base[k] > 0.0 {
+                    c[k] / base[k]
+                } else {
+                    f32::INFINITY
+                }
+            })
+            .fold(f32::INFINITY, f32::min);
         if ratio < LOOSE.ratio || t >= LOOSE.flat * base_luma {
             exposed += 1;
         }
@@ -550,21 +624,33 @@ fn fit(cells: &Cells, picture: Vec<bool>) -> Result<Located, NoFrame> {
     let (pw, ph) = ((gw / 2) as f32, (gh / 2) as f32);
     let (rows, _) = profiles(&pts, angle, (gw, gh), |_, _| true);
     let (r0, r1) = longest_run(&rows).ok_or(NoFrame::NoImage)?;
-    let (_, cols) = profiles(&pts, angle, (gw, gh), |_, y| (y + ph) >= r0 as f32 && (y + ph) < r1 as f32);
+    let (_, cols) = profiles(&pts, angle, (gw, gh), |_, y| {
+        (y + ph) >= r0 as f32 && (y + ph) < r1 as f32
+    });
     let (c0, c1) = longest_run(&cols).ok_or(NoFrame::NoImage)?;
-    let (rows, _) = profiles(&pts, angle, (gw, gh), |x, _| (x + pw) >= c0 as f32 && (x + pw) < c1 as f32);
+    let (rows, _) = profiles(&pts, angle, (gw, gh), |x, _| {
+        (x + pw) >= c0 as f32 && (x + pw) < c1 as f32
+    });
     let (r0, r1) = longest_run(&rows).ok_or(NoFrame::NoImage)?;
 
     // normalized in the straightened frame
     let (gwf, ghf) = (gw as f32, gh as f32);
-    let rect = [(c0 as f32 - pw) / gwf, (r0 as f32 - ph) / ghf, (c1 as f32 - pw) / gwf, (r1 as f32 - ph) / ghf];
+    let rect = [
+        (c0 as f32 - pw) / gwf,
+        (r0 as f32 - ph) / ghf,
+        (c1 as f32 - pw) / gwf,
+        (r1 as f32 - ph) / ghf,
+    ];
     if rect[2] - rect[0] >= FILLS && rect[3] - rect[1] >= FILLS {
         return Err(NoFrame::FillsScan);
     }
     if (rect[2] - rect[0]) * (rect[3] - rect[1]) < MIN_AREA {
         return Err(NoFrame::Unclear);
     }
-    let sides = [rect[0], rect[1], 1.0 - rect[2], 1.0 - rect[3]].iter().filter(|&&m| m >= BORDER).count();
+    let sides = [rect[0], rect[1], 1.0 - rect[2], 1.0 - rect[3]]
+        .iter()
+        .filter(|&&m| m >= BORDER)
+        .count();
     if sides < MIN_SIDES {
         return Err(NoFrame::NoBorder);
     }
@@ -593,9 +679,23 @@ fn rebate_base(pixels: &[[f32; 3]], w: usize, h: usize, found: &Located) -> Opti
             // straightened position in pixels (the straightened frame is the scan turned by the angle)
             let (u, v) = (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
             let (along, across, lo, hi, a0, a1) = if wide {
-                (u, v, ny0 * h as f32, ny1 * h as f32, nx0 * w as f32, nx1 * w as f32)
+                (
+                    u,
+                    v,
+                    ny0 * h as f32,
+                    ny1 * h as f32,
+                    nx0 * w as f32,
+                    nx1 * w as f32,
+                )
             } else {
-                (v, u, nx0 * w as f32, nx1 * w as f32, ny0 * h as f32, ny1 * h as f32)
+                (
+                    v,
+                    u,
+                    nx0 * w as f32,
+                    nx1 * w as f32,
+                    ny0 * h as f32,
+                    ny1 * h as f32,
+                )
             };
             let beyond = if across < lo {
                 lo - across
@@ -607,7 +707,9 @@ fn rebate_base(pixels: &[[f32; 3]], w: usize, h: usize, found: &Located) -> Opti
             if along < a0 || along > a1 || beyond < skip || beyond > depth {
                 continue;
             }
-            let Some(p) = pixels.get(y * w + x) else { continue };
+            let Some(p) = pixels.get(y * w + x) else {
+                continue;
+            };
             if p.iter().all(|c| c.is_finite() && *c >= 0.0) {
                 samples.push((*p, (p[0] + p[1] + p[2]) / 3.0));
             }
@@ -623,7 +725,10 @@ fn rebate_base(pixels: &[[f32; 3]], w: usize, h: usize, found: &Located) -> Opti
     // 64 bins on the log scale of the band's own range, the holder dropped below a tenth of the top
     const BINS: usize = 64;
     let floor = 0.1 * top;
-    let bin = |l: f32| (((l / floor).ln() / (top / floor).ln()) * BINS as f32).clamp(0.0, BINS as f32 - 1.0) as usize;
+    let bin = |l: f32| {
+        (((l / floor).ln() / (top / floor).ln()) * BINS as f32).clamp(0.0, BINS as f32 - 1.0)
+            as usize
+    };
     let mut count = [0usize; BINS];
     for s in samples.iter().filter(|s| s.1 > floor) {
         if let Some(n) = count.get_mut(bin(s.1)) {
@@ -632,10 +737,15 @@ fn rebate_base(pixels: &[[f32; 3]], w: usize, h: usize, found: &Located) -> Opti
     }
     // the rebate fills more of the band than the hole light, which is brighter
     let fullest = count.iter().copied().max().unwrap_or(0);
-    let chosen = (0..BINS).rev().find(|&b| count.get(b).is_some_and(|&n| n == fullest && n > 0))?;
+    let chosen = (0..BINS)
+        .rev()
+        .find(|&b| count.get(b).is_some_and(|&n| n == fullest && n > 0))?;
     let mut acc = [0.0f32; 3];
     let mut n = 0.0f32;
-    for s in samples.iter().filter(|s| s.1 > floor && bin(s.1).abs_diff(chosen) <= 1) {
+    for s in samples
+        .iter()
+        .filter(|s| s.1 > floor && bin(s.1).abs_diff(chosen) <= 1)
+    {
         for (a, v) in acc.iter_mut().zip(&s.0) {
             *a += v;
         }
@@ -648,7 +758,13 @@ fn rebate_base(pixels: &[[f32; 3]], w: usize, h: usize, found: &Located) -> Opti
 /// scale). `base` is the film base colour in the same values when known (a picked or measured one),
 /// else it is estimated from the brightest large flat area. `margin` is the inset from the frame's
 /// edges as a share of the scan's short side (0.01 = 1 %), clamped to `0..=0.1`.
-fn by_picture(pixels: &[[f32; 3]], w: usize, h: usize, base: Option<[f32; 3]>, margin: f32) -> Result<FilmFrame, NoFrame> {
+fn by_picture(
+    pixels: &[[f32; 3]],
+    w: usize,
+    h: usize,
+    base: Option<[f32; 3]>,
+    margin: f32,
+) -> Result<FilmFrame, NoFrame> {
     let cells = reduce(pixels, w, h, GRID);
     let (gw, gh) = (cells.w, cells.h);
     let tex = texture(&cells);
@@ -658,10 +774,16 @@ fn by_picture(pixels: &[[f32; 3]], w: usize, h: usize, base: Option<[f32; 3]>, m
     if !(base_luma.is_finite() && base_luma > 0.0) {
         return Err(NoFrame::NoImage);
     }
-    let locate = |base: [f32; 3], luma: f32, pass: Pass| fit(&cells, classify(&cells, &tex, base, luma, pass));
+    let locate = |base: [f32; 3], luma: f32, pass: Pass| {
+        fit(&cells, classify(&cells, &tex, base, luma, pass))
+    };
     let look = |base: [f32; 3], luma: f32| match locate(base, luma, STRICT) {
         // a picture that never leaves the base far behind: look again closer to the base
-        Err(first @ (NoFrame::NoImage | NoFrame::Unclear | NoFrame::NoBorder)) => locate(base, luma, LOOSE).map(|f| (f, LOOSE)).map_err(|_| first),
+        Err(first @ (NoFrame::NoImage | NoFrame::Unclear | NoFrame::NoBorder)) => {
+            locate(base, luma, LOOSE)
+                .map(|f| (f, LOOSE))
+                .map_err(|_| first)
+        }
         other => other.map(|f| (f, STRICT)),
     };
     let found = match look(base, base_luma) {
@@ -693,20 +815,41 @@ fn by_picture(pixels: &[[f32; 3]], w: usize, h: usize, base: Option<[f32; 3]>, m
         Err(e) => return Err(e),
     };
     let rect = inset(found.angle, found.rect, margin, (gw, gh), MIN_AREA)?;
-    Ok(FilmFrame { angle: found.angle, rect, method: Method::Picture, format: None, confidence: None })
+    Ok(FilmFrame {
+        angle: found.angle,
+        rect,
+        method: Method::Picture,
+        format: None,
+        confidence: None,
+    })
 }
 
 /// The holder detector: the film's geometry (see the `strip` module).
-fn by_holder(pixels: &[[f32; 3]], w: usize, h: usize, base: Option<[f32; 3]>, margin: f32, format: Option<Format>) -> Result<FilmFrame, NoFrame> {
+fn by_holder(
+    pixels: &[[f32; 3]],
+    w: usize,
+    h: usize,
+    base: Option<[f32; 3]>,
+    margin: f32,
+    format: Option<Format>,
+) -> Result<FilmFrame, NoFrame> {
     let cells = reduce(pixels, w, h, strip::GRID);
-    let base = base.filter(|b| b.iter().all(|v| v.is_finite() && *v > 0.0)).unwrap_or_else(|| estimate_base(&cells, &texture(&cells)));
+    let base = base
+        .filter(|b| b.iter().all(|v| v.is_finite() && *v > 0.0))
+        .unwrap_or_else(|| estimate_base(&cells, &texture(&cells)));
     if !(base.iter().sum::<f32>() > 0.0 && base.iter().all(|v| v.is_finite())) {
         return Err(NoFrame::NoImage);
     }
     match strip::locate(&cells, base, format) {
         strip::Outcome::Found(f) => {
             let rect = inset(f.angle, f.rect, margin, (cells.w, cells.h), 0.04)?;
-            Ok(FilmFrame { angle: f.angle, rect, method: Method::Holder, format: Some(f.format), confidence: Some(f.confidence) })
+            Ok(FilmFrame {
+                angle: f.angle,
+                rect,
+                method: Method::Holder,
+                format: Some(f.format),
+                confidence: Some(f.confidence),
+            })
         }
         strip::Outcome::NotFilm => Err(NoFrame::NoStructure),
         strip::Outcome::Declined(e) => Err(e),
@@ -751,7 +894,13 @@ pub fn find_frame(
 /// Insets the frame `rect` (normalized in the frame straightened by `angle`) by the margin, a share
 /// of the scan's short side, then shrinks it toward its center until its turned corners are on a
 /// scan of `gw x gh` cells.
-fn inset(angle: f32, [nx0, ny0, nx1, ny1]: [f32; 4], margin: f32, (gw, gh): (usize, usize), min_area: f32) -> Result<[f32; 4], NoFrame> {
+fn inset(
+    angle: f32,
+    [nx0, ny0, nx1, ny1]: [f32; 4],
+    margin: f32,
+    (gw, gh): (usize, usize),
+    min_area: f32,
+) -> Result<[f32; 4], NoFrame> {
     // grid units of the straightened frame
     let (x0, x1) = (nx0 * gw as f32, nx1 * gw as f32);
     let (y0, y1) = (ny0 * gh as f32, ny1 * gh as f32);
@@ -764,7 +913,10 @@ fn inset(angle: f32, [nx0, ny0, nx1, ny1]: [f32; 4], margin: f32, (gw, gh): (usi
     }
     let (sin, cos) = angle.to_radians().sin_cos();
     // (relative to the grid center from here on)
-    let (cx, cy) = ((rx0 + rx1) / 2.0 - gw as f32 / 2.0, (ry0 + ry1) / 2.0 - gh as f32 / 2.0);
+    let (cx, cy) = (
+        (rx0 + rx1) / 2.0 - gw as f32 / 2.0,
+        (ry0 + ry1) / 2.0 - gh as f32 / 2.0,
+    );
     let (hw, hh) = ((rx1 - rx0) / 2.0, (ry1 - ry0) / 2.0);
     // the rect's corners in the straightened frame (origin: grid center) turned back by `angle`
     let mut k = 1.0f32;
@@ -784,7 +936,12 @@ fn inset(angle: f32, [nx0, ny0, nx1, ny1]: [f32; 4], margin: f32, (gw, gh): (usi
     }
     let (hw, hh) = (hw * k, hh * k);
     let (gwf, ghf) = (gw as f32, gh as f32);
-    let rect = [(cx - hw + gwf / 2.0) / gwf, (cy - hh + ghf / 2.0) / ghf, (cx + hw + gwf / 2.0) / gwf, (cy + hh + ghf / 2.0) / ghf];
+    let rect = [
+        (cx - hw + gwf / 2.0) / gwf,
+        (cy - hh + ghf / 2.0) / ghf,
+        (cx + hw + gwf / 2.0) / gwf,
+        (cy + hh + ghf / 2.0) / ghf,
+    ];
     if (rect[2] - rect[0]) * (rect[3] - rect[1]) < min_area {
         return Err(NoFrame::Inset);
     }
@@ -798,7 +955,13 @@ mod tests {
     const BASE: [f32; 3] = [0.8, 0.45, 0.2];
 
     /// The picture detector (these scenes have a holder and holes that are not to scale).
-    fn find_frame(pixels: &[[f32; 3]], w: usize, h: usize, base: Option<[f32; 3]>, margin: f32) -> Result<FilmFrame, NoFrame> {
+    fn find_frame(
+        pixels: &[[f32; 3]],
+        w: usize,
+        h: usize,
+        base: Option<[f32; 3]>,
+        margin: f32,
+    ) -> Result<FilmFrame, NoFrame> {
         super::find_frame(pixels, w, h, base, margin, None, Method::Picture)
     }
 
@@ -829,7 +992,13 @@ mod tests {
 
     impl Scene {
         fn new(frame: [f32; 4]) -> Self {
-            Self { frame, strip: [0.04, 0.08, 0.96, 0.92], base: BASE, contrast: 1.0, hole_rows: [[0.11, 0.16], [0.84, 0.89]] }
+            Self {
+                frame,
+                strip: [0.04, 0.08, 0.96, 0.92],
+                base: BASE,
+                contrast: 1.0,
+                hole_rows: [[0.11, 0.16], [0.84, 0.89]],
+            }
         }
 
         /// A scene with its film base and contrast set.
@@ -850,11 +1019,16 @@ mod tests {
                 // texture: smooth variation plus per-pixel noise, always darker than the base
                 let t = 0.5 + 0.25 * ((u * 23.0).sin() + (v * 31.0 + u * 7.0).cos());
                 let k = |tint: f32| 1.0 - self.contrast * (1.0 - (0.25 + 0.4 * t) * tint);
-                return [self.base[0] * k(1.0) + n, self.base[1] * k(0.9) + n, self.base[2] * k(0.8) + n];
+                return [
+                    self.base[0] * k(1.0) + n,
+                    self.base[1] * k(0.9) + n,
+                    self.base[2] * k(0.8) + n,
+                ];
             }
             // sprocket holes along the long edges of the strip
             let (pu, pv) = ((u * w / 22.0).fract(), v);
-            let hole = pu > 0.25 && pu < 0.75 && self.hole_rows.iter().any(|r| pv > r[0] && pv < r[1]);
+            let hole =
+                pu > 0.25 && pu < 0.75 && self.hole_rows.iter().any(|r| pv > r[0] && pv < r[1]);
             if hole {
                 return [0.95 + n, 0.95 + n, 0.95 + n];
             }
@@ -870,7 +1044,10 @@ mod tests {
         for y in 0..h {
             for x in 0..w {
                 let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
-                let (u, v) = ((cx + dx * cos - dy * sin) / w as f32, (cy + dx * sin + dy * cos) / h as f32);
+                let (u, v) = (
+                    (cx + dx * cos - dy * sin) / w as f32,
+                    (cy + dx * sin + dy * cos) / h as f32,
+                );
                 out.push(scene.sample(u, v, (w as f32, h as f32), seed));
             }
         }
@@ -879,7 +1056,14 @@ mod tests {
 
     /// Whether the detected frame lies inside the true one (within `slack` of the short side) and
     /// covers at least `cover` of its area.
-    fn check(found: &FilmFrame, truth: &Scene, true_angle: f32, (w, h): (usize, usize), cover: f32, label: &str) {
+    fn check(
+        found: &FilmFrame,
+        truth: &Scene,
+        true_angle: f32,
+        (w, h): (usize, usize),
+        cover: f32,
+        label: &str,
+    ) {
         let (wf, hf) = (w as f32, h as f32);
         let slack = 0.004 * wf.min(hf);
         let (sin_t, cos_t) = true_angle.to_radians().sin_cos();
@@ -902,29 +1086,60 @@ mod tests {
                     found.rect[1] + (found.rect[3] - found.rect[1]) * j as f32 / n as f32,
                 );
                 let (x, y) = to_truth(u, v);
-                if x < t[0] * wf - slack || x > t[2] * wf + slack || y < t[1] * hf - slack || y > t[3] * hf + slack {
+                if x < t[0] * wf - slack
+                    || x > t[2] * wf + slack
+                    || y < t[1] * hf - slack
+                    || y > t[3] * hf + slack
+                {
                     outside += 1;
                 }
             }
         }
-        assert_eq!(outside, 0, "{label}: {outside} sample points of the detected frame lie outside the true frame: {found:?}");
+        assert_eq!(
+            outside, 0,
+            "{label}: {outside} sample points of the detected frame lie outside the true frame: {found:?}"
+        );
         let area = (found.rect[2] - found.rect[0]) * (found.rect[3] - found.rect[1]);
         let truth_area = (t[2] - t[0]) * (t[3] - t[1]);
-        assert!(area >= cover * truth_area, "{label}: covers {:.3} of the frame: {found:?}", area / truth_area);
-        assert!((found.angle - true_angle).abs() <= 0.3, "{label}: angle {} for {true_angle}", found.angle);
-        eprintln!("{label}: coverage {:.3}, angle error {:.2}", area / truth_area, found.angle - true_angle);
+        assert!(
+            area >= cover * truth_area,
+            "{label}: covers {:.3} of the frame: {found:?}",
+            area / truth_area
+        );
+        assert!(
+            (found.angle - true_angle).abs() <= 0.3,
+            "{label}: angle {} for {true_angle}",
+            found.angle
+        );
+        eprintln!(
+            "{label}: coverage {:.3}, angle error {:.2}",
+            area / truth_area,
+            found.angle - true_angle
+        );
     }
 
     #[test]
     fn finds_the_frame_at_several_angles_and_positions() {
-        let frames = [[0.15, 0.22, 0.85, 0.78], [0.08, 0.18, 0.65, 0.82], [0.3, 0.2, 0.92, 0.8]];
+        let frames = [
+            [0.15, 0.22, 0.85, 0.78],
+            [0.08, 0.18, 0.65, 0.82],
+            [0.3, 0.2, 0.92, 0.8],
+        ];
         for (k, frame) in frames.iter().enumerate() {
             for angle in [0.0f32, 3.0, -3.0, 8.0, -8.0] {
                 let scene = Scene::new(*frame);
                 let (w, h) = (900, 600);
                 let scan = render(&scene, angle, w, h, k as u64);
-                let found = find_frame(&scan, w, h, None, 0.01).unwrap_or_else(|e| panic!("frame {k} at {angle}: {e}"));
-                check(&found, &scene, angle, (w, h), 0.9, &format!("frame {k} at {angle}"));
+                let found = find_frame(&scan, w, h, None, 0.01)
+                    .unwrap_or_else(|e| panic!("frame {k} at {angle}: {e}"));
+                check(
+                    &found,
+                    &scene,
+                    angle,
+                    (w, h),
+                    0.9,
+                    &format!("frame {k} at {angle}"),
+                );
             }
         }
     }
@@ -940,7 +1155,8 @@ mod tests {
                 let (w, h) = (900, 600);
                 let scan = render(&scene, angle, w, h, 5);
                 let label = format!("thin base {base} contrast {contrast} at {angle}");
-                let found = find_frame(&scan, w, h, None, 0.01).unwrap_or_else(|e| panic!("{label}: {e}"));
+                let found =
+                    find_frame(&scan, w, h, None, 0.01).unwrap_or_else(|e| panic!("{label}: {e}"));
                 check(&found, &scene, angle, (w, h), 0.9, &label);
             }
         }
@@ -958,9 +1174,14 @@ mod tests {
             let (w, h) = (900, 600);
             let scan = render(&scene, angle, w, h, 9);
             let label = format!("tight holder at {angle}");
-            let found = find_frame(&scan, w, h, None, 0.01).unwrap_or_else(|e| panic!("{label}: {e}"));
+            let found =
+                find_frame(&scan, w, h, None, 0.01).unwrap_or_else(|e| panic!("{label}: {e}"));
             check(&found, &scene, angle, (w, h), 0.9, &label);
-            assert!(found.rect[3] < 0.9, "{label}: the bottom edge {} is in the holes", found.rect[3]);
+            assert!(
+                found.rect[3] < 0.9,
+                "{label}: the bottom edge {} is in the holes",
+                found.rect[3]
+            );
         }
     }
 
@@ -974,7 +1195,8 @@ mod tests {
                 let (w, h) = (900, 600);
                 let scan = render(&scene, angle, w, h, 11);
                 let label = format!("edge to edge {frame:?} at {angle}");
-                let found = find_frame(&scan, w, h, None, 0.01).unwrap_or_else(|e| panic!("{label}: {e}"));
+                let found =
+                    find_frame(&scan, w, h, None, 0.01).unwrap_or_else(|e| panic!("{label}: {e}"));
                 check(&found, &scene, angle, (w, h), 0.9, &label);
             }
         }
@@ -989,7 +1211,11 @@ mod tests {
             .map(|i| {
                 let (x, y) = ((i % w) as f32 / w as f32, (i / w) as f32 / h as f32);
                 let k = 0.3 + 0.1 * (x * 20.0).sin();
-                if x < 0.7 && y < 0.8 { [BASE[0] * k, BASE[1] * k, BASE[2] * k] } else { BASE }
+                if x < 0.7 && y < 0.8 {
+                    [BASE[0] * k, BASE[1] * k, BASE[2] * k]
+                } else {
+                    BASE
+                }
             })
             .collect();
         let found = find_frame(&scan, w, h, Some(BASE), 0.01);
@@ -1014,12 +1240,22 @@ mod tests {
             let scan: Vec<[f32; 3]> = (0..w * h)
                 .map(|i| {
                     let (x, y) = (i % w, i / w);
-                    let c = if (10..90).contains(&x) && (10..90).contains(&y) { picture } else { base };
+                    let c = if (10..90).contains(&x) && (10..90).contains(&y) {
+                        picture
+                    } else {
+                        base
+                    };
                     c.map(|v| v * scale)
                 })
                 .collect();
-            let found = find_frame(&scan, w, h, Some(base.map(|v| v * scale)), 0.0).unwrap_or_else(|e| panic!("scale {scale}: {e}"));
-            assert!(found.rect[0] >= 0.05 && found.rect[2] <= 0.95 && found.rect[2] - found.rect[0] > 0.6, "scale {scale}: {found:?}");
+            let found = find_frame(&scan, w, h, Some(base.map(|v| v * scale)), 0.0)
+                .unwrap_or_else(|e| panic!("scale {scale}: {e}"));
+            assert!(
+                found.rect[0] >= 0.05
+                    && found.rect[2] <= 0.95
+                    && found.rect[2] - found.rect[0] > 0.6,
+                "scale {scale}: {found:?}"
+            );
         }
     }
 
@@ -1046,19 +1282,35 @@ mod tests {
     #[test]
     fn no_frame_in_a_flat_tiny_or_all_picture_scan() {
         let flat = vec![BASE; 400 * 300];
-        assert_eq!(find_frame(&flat, 400, 300, None, 0.01), Err(NoFrame::NoImage));
+        assert_eq!(
+            find_frame(&flat, 400, 300, None, 0.01),
+            Err(NoFrame::NoImage)
+        );
         let grey = vec![[0.3; 3]; 400 * 300];
         assert!(find_frame(&grey, 400, 300, None, 0.01).is_err());
         let black = vec![[0.0; 3]; 400 * 300];
         assert!(find_frame(&black, 400, 300, None, 0.01).is_err());
-        assert_eq!(find_frame(&[[0.5; 3]], 1, 1, None, 0.01), Err(NoFrame::TooSmall));
-        assert_eq!(find_frame(&[[0.5; 3]; 6], 3, 2, None, 0.01), Err(NoFrame::TooSmall));
+        assert_eq!(
+            find_frame(&[[0.5; 3]], 1, 1, None, 0.01),
+            Err(NoFrame::TooSmall)
+        );
+        assert_eq!(
+            find_frame(&[[0.5; 3]; 6], 3, 2, None, 0.01),
+            Err(NoFrame::TooSmall)
+        );
         // all picture: the frame covers the whole scan
-        let scene = Scene { frame: [-1.0, -1.0, 2.0, 2.0], strip: [-1.0, -1.0, 2.0, 2.0], ..Scene::new([0.0; 4]) };
+        let scene = Scene {
+            frame: [-1.0, -1.0, 2.0, 2.0],
+            strip: [-1.0, -1.0, 2.0, 2.0],
+            ..Scene::new([0.0; 4])
+        };
         let all = render(&scene, 0.0, 400, 300, 1);
         // (without a base the smooth picture can pass for base: no frame either way)
         assert!(find_frame(&all, 400, 300, None, 0.01).is_err());
-        assert_eq!(find_frame(&all, 400, 300, Some(BASE), 0.01), Err(NoFrame::FillsScan));
+        assert_eq!(
+            find_frame(&all, 400, 300, Some(BASE), 0.01),
+            Err(NoFrame::FillsScan)
+        );
     }
 
     /// The step from the holder to the film base is the film area's edge, not texture in the picture: a small
@@ -1069,7 +1321,11 @@ mod tests {
         let scan: Vec<[f32; 3]> = (0..w * h)
             .map(|i| {
                 let (x, y) = (i % w, i / w);
-                if (6..58).contains(&x) && (5..43).contains(&y) { BASE } else { [0.004; 3] }
+                if (6..58).contains(&x) && (5..43).contains(&y) {
+                    BASE
+                } else {
+                    [0.004; 3]
+                }
             })
             .collect();
         for method in [Method::Auto, Method::Holder, Method::Picture] {
@@ -1093,7 +1349,13 @@ mod tests {
             (vec![[f32::INFINITY; 3]; n], w, h, None, f32::NAN),
             (vec![[-5.0; 3]; n], w, h, Some([f32::NAN; 3]), -1.0),
             (vec![[1e30; 3]; n], w, h, Some([0.0; 3]), 100.0),
-            ((0..n).map(|i| [noise(i as i64, 1, 1).abs(); 3]).collect(), w, h, None, 0.5),
+            (
+                (0..n).map(|i| [noise(i as i64, 1, 1).abs(); 3]).collect(),
+                w,
+                h,
+                None,
+                0.5,
+            ),
             (vec![[0.5; 3]; 16 * 16], 16, 16, None, 0.0),
             (vec![[0.5; 3]; n], w, h, Some(BASE), f32::NAN),
             (vec![[0.5; 3]; n], w, h, Some(BASE), f32::INFINITY),

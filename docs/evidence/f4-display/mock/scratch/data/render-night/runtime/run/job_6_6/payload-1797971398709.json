@@ -1,0 +1,18 @@
+{
+  "blendPath": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/fixtures/shot_jpg.blend",
+  "overrides": {},
+  "frames": [
+    1,
+    2
+  ],
+  "outputPattern": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/frames/shot_####.jpg",
+  "outputDir": "//render/",
+  "controlFile": "/home/bheeshamks/rn-worktrees/f4-display/docs/evidence/f4-display/mock/scratch/data/render-night/runtime/run/job_6_6/control.json",
+  "crashPolicy": {
+    "maxRetries": 2,
+    "fallbackToCpu": true,
+    "skipOnFailure": true,
+    "maxConsecutiveCrashes": 3
+  },
+  "renderMissingOnly": false
+}

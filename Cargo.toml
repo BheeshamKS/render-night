@@ -11,8 +11,12 @@ resolver = "2"
 # The fuzz crate has its own workspace and nightly toolchain.
 exclude = ["fuzz", "third_party/lightcraft", "crates/rn-grade-spike"]
 
+# BUI 0.5.1 with a small introspection/clipping patch (see vendor/blenderui/PATCH.md).
+[patch.crates-io]
+blenderui = { path = "vendor/blenderui" }
+
 [workspace.package]
-version = "0.1.0-alpha.7"
+version = "0.1.0"
 edition = "2021"
 authors = ["BheeshamKS <bheeshamkumarsajnani3@gmail.com>"]
 license = "GPL-3.0-or-later"

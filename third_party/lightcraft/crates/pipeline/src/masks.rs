@@ -62,7 +62,9 @@ pub struct Mattes {
 
 impl std::fmt::Debug for Mattes {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_list().entries(self.mattes.iter().map(|(k, m)| (k, m.width, m.height))).finish()
+        f.debug_list()
+            .entries(self.mattes.iter().map(|(k, m)| (k, m.width, m.height)))
+            .finish()
     }
 }
 
@@ -90,7 +92,11 @@ impl Mattes {
     }
 
     fn of(&self, kinds: &[MatteKind]) -> Vec<&Image<u8>> {
-        self.mattes.iter().filter(|(k, _)| kinds.contains(k)).map(|(_, m)| m).collect()
+        self.mattes
+            .iter()
+            .filter(|(k, _)| kinds.contains(k))
+            .map(|(_, m)| m)
+            .collect()
     }
 
     /// Whether a mask of the photo's Subject comes from these mattes (a person, or a person's
@@ -105,7 +111,11 @@ impl Mattes {
         // the whole person: a person matte, else the union of the parts
         let person = || {
             let p = self.of(&[Person]);
-            if p.is_empty() { self.of(&[Skin, Hair, Teeth, Glasses]) } else { p }
+            if p.is_empty() {
+                self.of(&[Skin, Hair, Teeth, Glasses])
+            } else {
+                p
+            }
         };
         match shape {
             MaskShape::Sky => self.of(&[Sky]),
@@ -115,14 +125,24 @@ impl Mattes {
                     .iter()
                     .filter_map(|p| {
                         let p = p.to_ascii_lowercase();
-                        [("skin", Skin), ("hair", Hair), ("teeth", Teeth), ("glasses", Glasses)]
-                            .into_iter()
-                            .find(|(n, _)| p.contains(n))
-                            .map(|(_, k)| k)
+                        [
+                            ("skin", Skin),
+                            ("hair", Hair),
+                            ("teeth", Teeth),
+                            ("glasses", Glasses),
+                        ]
+                        .into_iter()
+                        .find(|(n, _)| p.contains(n))
+                        .map(|(_, k)| k)
                     })
                     .collect();
-                let whole =
-                    parts.is_empty() || parts.iter().any(|p| matches!(p.to_ascii_lowercase().as_str(), "person" | "entire person" | "entireperson"));
+                let whole = parts.is_empty()
+                    || parts.iter().any(|p| {
+                        matches!(
+                            p.to_ascii_lowercase().as_str(),
+                            "person" | "entire person" | "entireperson"
+                        )
+                    });
                 // parts without a matte (lips, clothes, …) keep the heuristic
                 if whole { person() } else { self.of(&wanted) }
             }
@@ -153,7 +173,9 @@ const MAX_ALPHA_BYTES: u64 = 2 << 30;
 
 fn cap_for(w: usize, h: usize) -> usize {
     let plane = (w as u64).saturating_mul(h as u64).saturating_mul(4).max(1);
-    usize::try_from(MAX_ALPHA_BYTES / plane).unwrap_or(usize::MAX).max(1)
+    usize::try_from(MAX_ALPHA_BYTES / plane)
+        .unwrap_or(usize::MAX)
+        .max(1)
 }
 
 /// How many visible, nonempty masks to evaluate, in order, for this output. The cap comes from
@@ -161,40 +183,82 @@ fn cap_for(w: usize, h: usize) -> usize {
 /// window applies the same masks as a full-size export, #5527), and is tightened if an upscaled
 /// output or window would exceed the alpha-plane byte bound.
 pub fn max_masks(frame: &Frame, w: usize, h: usize) -> usize {
-    let (sw, sh) =
-        frame.native_size.filter(|&(nw, nh)| nw > 0 && nh > 0 && nw.max(nh) > frame.src_w.max(frame.src_h)).unwrap_or((frame.src_w, frame.src_h));
+    let (sw, sh) = frame
+        .native_size
+        .filter(|&(nw, nh)| nw > 0 && nh > 0 && nw.max(nh) > frame.src_w.max(frame.src_h))
+        .unwrap_or((frame.src_w, frame.src_h));
     let source = cap_for(sw, sh);
-    let full = frame.view.map_or(source, |v| source.min(cap_for(v.full_w as usize, v.full_h as usize)));
+    let full = frame.view.map_or(source, |v| {
+        source.min(cap_for(v.full_w as usize, v.full_h as usize))
+    });
     full.min(cap_for(w, h))
 }
 
 /// The visible masks with components that fit within [`max_masks`] for a `w` × `h` render of `frame`, in order.
-pub fn evaluated<'a>(masks: &'a [Mask], frame: &Frame, w: usize, h: usize) -> impl Iterator<Item = &'a Mask> + use<'a> {
+pub fn evaluated<'a>(
+    masks: &'a [Mask],
+    frame: &Frame,
+    w: usize,
+    h: usize,
+) -> impl Iterator<Item = &'a Mask> + use<'a> {
     evaluated_up_to(masks, max_masks(frame, w, h))
 }
 
 /// Select the same prefix during window planning, before the window's frame exists.
 pub(crate) fn evaluated_up_to(masks: &[Mask], limit: usize) -> impl Iterator<Item = &Mask> {
-    masks.iter().filter(|m| m.visible && !m.components.is_empty()).take(limit)
+    masks
+        .iter()
+        .filter(|m| m.visible && !m.components.is_empty())
+        .take(limit)
 }
 
 /// The visible masks with components, evaluated in order (`mattes`: the source's, see [`Mattes`]).
 #[allow(clippy::too_many_arguments)]
-pub fn evaluate(masks: &[Mask], frame: &Frame, w: usize, h: usize, img: &Rgb32f, log_l: &Plane, ev: f32, mattes: Option<&Mattes>) -> Vec<Evaluated> {
+pub fn evaluate(
+    masks: &[Mask],
+    frame: &Frame,
+    w: usize,
+    h: usize,
+    img: &Rgb32f,
+    log_l: &Plane,
+    ev: f32,
+    mattes: Option<&Mattes>,
+) -> Vec<Evaluated> {
     evaluated(masks, frame, w, h)
-        .map(|m| Evaluated { id: m.id, alpha: evaluate_one(m, frame, w, h, img, log_l, ev, mattes), adjust: m.adjust })
+        .map(|m| Evaluated {
+            id: m.id,
+            alpha: evaluate_one(m, frame, w, h, img, log_l, ev, mattes),
+            adjust: m.adjust,
+        })
         .collect()
 }
 
 /// The alpha plane of mask `m` (whether visible or not): its components combined, inverted and
 /// scaled by its amount.
 #[allow(clippy::too_many_arguments)]
-pub fn evaluate_one(m: &Mask, frame: &Frame, w: usize, h: usize, img: &Rgb32f, log_l: &Plane, ev: f32, mattes: Option<&Mattes>) -> Plane {
-    evaluate_one_with(m, frame, w, h, Some((img, log_l)), ev, mattes).unwrap_or_else(|| Plane::new(w, h))
+pub fn evaluate_one(
+    m: &Mask,
+    frame: &Frame,
+    w: usize,
+    h: usize,
+    img: &Rgb32f,
+    log_l: &Plane,
+    ev: f32,
+    mattes: Option<&Mattes>,
+) -> Plane {
+    evaluate_one_with(m, frame, w, h, Some((img, log_l)), ev, mattes)
+        .unwrap_or_else(|| Plane::new(w, h))
 }
 
 /// Evaluate a mask without an image guide, or return `None` if one is needed.
-pub fn evaluate_one_without_guide(m: &Mask, frame: &Frame, w: usize, h: usize, ev: f32, mattes: Option<&Mattes>) -> Option<Plane> {
+pub fn evaluate_one_without_guide(
+    m: &Mask,
+    frame: &Frame,
+    w: usize,
+    h: usize,
+    ev: f32,
+    mattes: Option<&Mattes>,
+) -> Option<Plane> {
     if mask_needs_image(m, frame, w, mattes) {
         return None;
     }
@@ -260,23 +324,43 @@ pub(crate) fn evaluate_one_with(
 /// [`rasterize_brush`] without evaluating anything.
 pub(crate) fn mask_needs_image(m: &Mask, frame: &Frame, w: usize, mattes: Option<&Mattes>) -> bool {
     let frame = &*frame.for_mask(m.on_photo);
-    m.refine > 0.0 || m.components.iter().any(|c| shape_needs_image(&c.shape, frame, w, mattes))
+    m.refine > 0.0
+        || m.components
+            .iter()
+            .any(|c| shape_needs_image(&c.shape, frame, w, mattes))
 }
 
 /// Whether [`shape_alpha_with`] returns `None` for `shape` without an image guide.
-pub(crate) fn shape_needs_image(shape: &MaskShape, frame: &Frame, w: usize, mattes: Option<&Mattes>) -> bool {
+pub(crate) fn shape_needs_image(
+    shape: &MaskShape,
+    frame: &Frame,
+    w: usize,
+    mattes: Option<&Mattes>,
+) -> bool {
     if mattes.is_some_and(|m| !m.for_shape(shape).is_empty()) {
         return false;
     }
     match shape {
-        MaskShape::Linear { .. } | MaskShape::Radial { .. } | MaskShape::DepthRange { .. } | MaskShape::Landscape { .. } => false,
+        MaskShape::Linear { .. }
+        | MaskShape::Radial { .. }
+        | MaskShape::DepthRange { .. }
+        | MaskShape::Landscape { .. } => false,
         MaskShape::Brush { strokes } => strokes.iter().any(|s| s.auto_mask),
         MaskShape::LuminanceRange { .. } | MaskShape::ColorRange { .. } | MaskShape::Sky => true,
-        MaskShape::Object { seg, detail, .. } | MaskShape::Prompt { seg, detail, .. } if seg.is_some() || !detail.is_empty() => {
+        MaskShape::Object { seg, detail, .. } | MaskShape::Prompt { seg, detail, .. }
+            if seg.is_some() || !detail.is_empty() =>
+        {
             // `sample_seg` follows the photo's edges where a grid cell is at least a pixel
             let coarse = seg.as_ref().and_then(SegGrid::new);
-            let patches = detail.iter().take(lightcraft_develop::segmask::MAX_DETAIL).filter_map(SegGrid::new);
-            let cell = coarse.iter().map(|g| g.cell_px(frame, w)).chain(patches.map(|g| g.cell_px(frame, w))).fold(0.0, f64::max);
+            let patches = detail
+                .iter()
+                .take(lightcraft_develop::segmask::MAX_DETAIL)
+                .filter_map(SegGrid::new);
+            let cell = coarse
+                .iter()
+                .map(|g| g.cell_px(frame, w))
+                .chain(patches.map(|g| g.cell_px(frame, w)))
+                .fold(0.0, f64::max);
             cell >= 1.0
         }
         MaskShape::Object { hint, .. } if hint.is_empty() => false,
@@ -287,7 +371,13 @@ pub(crate) fn shape_needs_image(shape: &MaskShape, frame: &Frame, w: usize, matt
 }
 
 /// Per-pixel positions in long-edge units for output pixel centres.
-fn for_each_pos(frame: &Frame, w: usize, h: usize, out: &mut Plane, f: impl Fn(Point, usize) -> f32 + Sync + Send) {
+fn for_each_pos(
+    frame: &Frame,
+    w: usize,
+    h: usize,
+    out: &mut Plane,
+    f: impl Fn(Point, usize) -> f32 + Sync + Send,
+) {
     let m = frame.out_to_mask(w, h);
     let (ow, oh, l) = (frame.ow, frame.oh, frame.ow.max(frame.oh));
     for_rows(&mut out.data, w, |y, row| {
@@ -300,12 +390,29 @@ fn for_each_pos(frame: &Frame, w: usize, h: usize, out: &mut Plane, f: impl Fn(P
 
 /// The alpha plane of one component shape. AI shapes use the source's matching `mattes`, if any.
 #[allow(clippy::too_many_arguments)]
-pub fn shape_alpha(shape: &MaskShape, frame: &Frame, w: usize, h: usize, img: &Rgb32f, log_l: &Plane, ev: f32, mattes: Option<&Mattes>) -> Plane {
-    shape_alpha_with(shape, frame, w, h, Some((img, log_l)), ev, mattes).unwrap_or_else(|| Plane::new(w, h))
+pub fn shape_alpha(
+    shape: &MaskShape,
+    frame: &Frame,
+    w: usize,
+    h: usize,
+    img: &Rgb32f,
+    log_l: &Plane,
+    ev: f32,
+    mattes: Option<&Mattes>,
+) -> Plane {
+    shape_alpha_with(shape, frame, w, h, Some((img, log_l)), ev, mattes)
+        .unwrap_or_else(|| Plane::new(w, h))
 }
 
 /// Evaluate a component without an image guide, or return `None` if one is needed.
-pub fn shape_alpha_without_guide(shape: &MaskShape, frame: &Frame, w: usize, h: usize, ev: f32, mattes: Option<&Mattes>) -> Option<Plane> {
+pub fn shape_alpha_without_guide(
+    shape: &MaskShape,
+    frame: &Frame,
+    w: usize,
+    h: usize,
+    ev: f32,
+    mattes: Option<&Mattes>,
+) -> Option<Plane> {
     if shape_needs_image(shape, frame, w, mattes) {
         return None;
     }
@@ -340,7 +447,14 @@ pub(crate) fn shape_alpha_with(
                 1.0 - smooth(0.0, 1.0, t)
             });
         }
-        MaskShape::Radial { center, rx, ry, angle, feather, invert } => {
+        MaskShape::Radial {
+            center,
+            rx,
+            ry,
+            angle,
+            feather,
+            invert,
+        } => {
             let c = to_long(*center);
             let (s, co) = (-angle.to_radians()).sin_cos();
             let f = (*feather / 100.0).clamp(0.0, 1.0) as f32;
@@ -355,9 +469,19 @@ pub(crate) fn shape_alpha_with(
             });
         }
         MaskShape::Brush { strokes } => rasterize_brush(strokes, frame, guide, &mut out)?,
-        MaskShape::LuminanceRange { lo, hi, lo_feather, hi_feather } => {
+        MaskShape::LuminanceRange {
+            lo,
+            hi,
+            lo_feather,
+            hi_feather,
+        } => {
             let (_, log_l) = guide?;
-            let (lo, hi, lf, hf) = (*lo as f32, *hi as f32, (*lo_feather as f32).max(1e-3), (*hi_feather as f32).max(1e-3));
+            let (lo, hi, lf, hf) = (
+                *lo as f32,
+                *hi as f32,
+                (*lo_feather as f32).max(1e-3),
+                (*hi_feather as f32).max(1e-3),
+            );
             for (v, l) in out.data.iter_mut().zip(&log_l.data) {
                 // map log luminance to a 0..1 perceptual scale (−8..+4 EV)
                 let y = ((l + ev + 8.0) / 12.0).clamp(0.0, 1.0);
@@ -368,13 +492,23 @@ pub(crate) fn shape_alpha_with(
             let (img, _) = guide?;
             let tol = color_range_tolerance(*refine);
             // (a settings value built in code can skip the deserializer's cap: cost is pixels x samples)
-            let samples: Vec<[f32; 3]> =
-                samples.iter().take(lightcraft_develop::MAX_COLOR_RANGE_SAMPLES).map(|s| [s[0] as f32, s[1] as f32, s[2] as f32]).collect();
+            let samples: Vec<[f32; 3]> = samples
+                .iter()
+                .take(lightcraft_develop::MAX_COLOR_RANGE_SAMPLES)
+                .map(|s| [s[0] as f32, s[1] as f32, s[2] as f32])
+                .collect();
             for (v, c) in out.data.iter_mut().zip(&img.data) {
-                let lab = lightcraft_color::perceptual::oklab_from_2020(tonemap_for_select(c.map(|v| v * gain)));
+                let lab = lightcraft_color::perceptual::oklab_from_2020(tonemap_for_select(
+                    c.map(|v| v * gain),
+                ));
                 let d = samples
                     .iter()
-                    .map(|s| ((lab[1] - s[1]).powi(2) + (lab[2] - s[2]).powi(2) + 0.25 * (lab[0] - s[0]).powi(2)).sqrt())
+                    .map(|s| {
+                        ((lab[1] - s[1]).powi(2)
+                            + (lab[2] - s[2]).powi(2)
+                            + 0.25 * (lab[0] - s[0]).powi(2))
+                        .sqrt()
+                    })
                     .fold(f32::MAX, f32::min);
                 *v = 1.0 - smooth(tol * 0.5, tol, d);
             }
@@ -391,16 +525,30 @@ pub(crate) fn shape_alpha_with(
                 let l = log_l.data[i] + ev;
                 let blue = (c[2] - c[0]).max(0.0) / (c[2] + 1e-4);
                 let top = 1.0 - smooth(0.25, 0.7, n.y as f32);
-                *v = top * smooth(-3.5, -1.0, l) * (0.4 + 0.6 * smooth(0.0, 0.3, blue).max(smooth(0.0, 1.5, l)));
+                *v = top
+                    * smooth(-3.5, -1.0, l)
+                    * (0.4 + 0.6 * smooth(0.0, 0.3, blue).max(smooth(0.0, 1.5, l)));
             }
             smooth_plane(&mut out, 0.01 * frame_px(frame, w));
         }
-        MaskShape::Object { seg, detail, edge, .. } | MaskShape::Prompt { seg, detail, edge, .. } if seg.is_some() || !detail.is_empty() => {
+        MaskShape::Object {
+            seg, detail, edge, ..
+        }
+        | MaskShape::Prompt {
+            seg, detail, edge, ..
+        } if seg.is_some() || !detail.is_empty() => {
             // Edge: below 0 a steeper transition (up to 8× the logits), above 0 feathered (up to
             // 2 % of the long edge, so previews and exports match)
             let e = (*edge / 100.0).clamp(-1.0, 1.0) as f32;
             let gain = if e < 0.0 { 1.0 - 7.0 * e } else { 1.0 };
-            sample_seg(seg.as_ref(), detail, gain, frame, guide.map(|(_, log_l)| log_l), &mut out)?;
+            sample_seg(
+                seg.as_ref(),
+                detail,
+                gain,
+                frame,
+                guide.map(|(_, log_l)| log_l),
+                &mut out,
+            )?;
             if e > 0.0 {
                 smooth_plane(&mut out, e * 0.02 * frame_px(frame, w));
             }
@@ -441,7 +589,11 @@ pub struct SegGrid {
 
 impl SegGrid {
     pub fn new(seg: &SegMask) -> Option<SegGrid> {
-        Some(SegGrid { logits: seg.logits()?, side: seg.side as usize, r: seg.bounds()? })
+        Some(SegGrid {
+            logits: seg.logits()?,
+            side: seg.side as usize,
+            r: seg.bounds()?,
+        })
     }
 
     pub fn contains(&self, n: Point) -> bool {
@@ -452,11 +604,22 @@ impl SegGrid {
     /// `(i + 0.5) / side` of the rectangle).
     pub fn logit(&self, n: Point) -> f32 {
         let side = self.side;
-        let at = |x: usize, y: usize| self.logits.get(y.min(side - 1) * side + x.min(side - 1)).copied().unwrap_or(-16.0);
+        let at = |x: usize, y: usize| {
+            self.logits
+                .get(y.min(side - 1) * side + x.min(side - 1))
+                .copied()
+                .unwrap_or(-16.0)
+        };
         let u = (n.x - self.r[0]) / (self.r[2] - self.r[0]);
         let v = (n.y - self.r[1]) / (self.r[3] - self.r[1]);
-        let (fx, fy) = ((u * side as f64 - 0.5) as f32, (v * side as f64 - 0.5) as f32);
-        let (fx, fy) = (fx.clamp(0.0, (side - 1) as f32), fy.clamp(0.0, (side - 1) as f32));
+        let (fx, fy) = (
+            (u * side as f64 - 0.5) as f32,
+            (v * side as f64 - 0.5) as f32,
+        );
+        let (fx, fy) = (
+            fx.clamp(0.0, (side - 1) as f32),
+            fy.clamp(0.0, (side - 1) as f32),
+        );
         let (x0, y0) = (fx.floor() as usize, fy.floor() as usize);
         let (tx, ty) = (fx - x0 as f32, fy - y0 as f32);
         let top = at(x0, y0) * (1.0 - tx) + at(x0 + 1, y0) * tx;
@@ -468,7 +631,8 @@ impl SegGrid {
     /// rectangle).
     fn cell_px(&self, frame: &Frame, w: usize) -> f64 {
         let px = frame.px_per_long(w) / frame.ow.max(frame.oh).max(1e-9);
-        ((self.r[2] - self.r[0]) * frame.ow).max((self.r[3] - self.r[1]) * frame.oh) * px / self.side.max(1) as f64
+        ((self.r[2] - self.r[0]) * frame.ow).max((self.r[3] - self.r[1]) * frame.oh) * px
+            / self.side.max(1) as f64
     }
 }
 
@@ -495,27 +659,51 @@ const SEG_EPS: f32 = 0.01;
 /// window is all inside or all outside (|mean logit| ≥ 7, times `gain`) keep their sample exactly,
 /// as do those where the photo has no edge to follow. Refine Edges
 /// then works on the combined mask ([`evaluate_one`]) and finds these edges already in place.
-fn sample_seg(seg: Option<&SegMask>, detail: &[SegMask], gain: f32, frame: &Frame, log_l: Option<&Plane>, out: &mut Plane) -> Option<()> {
+fn sample_seg(
+    seg: Option<&SegMask>,
+    detail: &[SegMask],
+    gain: f32,
+    frame: &Frame,
+    log_l: Option<&Plane>,
+    out: &mut Plane,
+) -> Option<()> {
     let (w, h) = (out.width, out.height);
     let coarse = seg.and_then(SegGrid::new);
     // (capped: a hostile document can hold many)
-    let patches: Vec<SegGrid> = detail.iter().take(lightcraft_develop::segmask::MAX_DETAIL).filter_map(SegGrid::new).collect();
+    let patches: Vec<SegGrid> = detail
+        .iter()
+        .take(lightcraft_develop::segmask::MAX_DETAIL)
+        .filter_map(SegGrid::new)
+        .collect();
     if coarse.is_none() && patches.is_empty() {
         return Some(());
     }
     // (the coarsest grid sets the window: it leaves the widest uncertain band)
-    let cell = coarse.iter().chain(&patches).map(|g| g.cell_px(frame, w)).fold(0.0, f64::max);
+    let cell = coarse
+        .iter()
+        .chain(&patches)
+        .map(|g| g.cell_px(frame, w))
+        .fold(0.0, f64::max);
     let guide = if cell >= 1.0 { Some(log_l?) } else { None };
     let m = frame.out_to_mask(w, h);
     for_rows(&mut out.data, w, |y, row| {
         for (x, v) in row.iter_mut().enumerate() {
             let n = m.apply(Point::new(x as f64 + 0.5, y as f64 + 0.5));
-            let fine = patches.iter().filter(|p| p.contains(n)).map(|p| p.logit(n)).reduce(f32::max);
-            *v = fine.or_else(|| coarse.as_ref().map(|c| c.logit(n))).unwrap_or(-16.0) * gain;
+            let fine = patches
+                .iter()
+                .filter(|p| p.contains(n))
+                .map(|p| p.logit(n))
+                .reduce(f32::max);
+            *v = fine
+                .or_else(|| coarse.as_ref().map(|c| c.logit(n)))
+                .unwrap_or(-16.0)
+                * gain;
         }
     });
     if let Some(guide) = guide {
-        guided_cross_fast(guide, out, (SEG_WINDOW * cell) as f32, SEG_EPS, |mean| 1.0 - smooth(3.0 * gain, 7.0 * gain, mean.abs()));
+        guided_cross_fast(guide, out, (SEG_WINDOW * cell) as f32, SEG_EPS, |mean| {
+            1.0 - smooth(3.0 * gain, 7.0 * gain, mean.abs())
+        });
     }
     out.map_in_place(|l| 1.0 / (1.0 + (-l).exp()));
     Some(())
@@ -537,12 +725,25 @@ fn matte_alpha(mattes: &[&Image<u8>], frame: &Frame, w: usize, h: usize) -> Plan
     let o2t = frame.out_to_oriented(w, h);
     let ppl = frame.px_per_long(w).max(1e-9);
     for m in mattes {
-        let oriented =
-            if frame.orient == Orientation::Normal { std::borrow::Cow::Borrowed(*m) } else { std::borrow::Cow::Owned(m.oriented(frame.orient)) };
+        let oriented = if frame.orient == Orientation::Normal {
+            std::borrow::Cow::Borrowed(*m)
+        } else {
+            std::borrow::Cow::Owned(m.oriented(frame.orient))
+        };
         // matte px per output px
         let k = oriented.width as f64 / frame.ow * frame.ow.max(frame.oh) / ppl;
-        let base = box_down(&oriented, if k >= 2.0 { (k.floor() as usize).min(64) } else { 1 });
-        let (sx, sy) = ((base.width as f64 / frame.ow) as f32, (base.height as f64 / frame.oh) as f32);
+        let base = box_down(
+            &oriented,
+            if k >= 2.0 {
+                (k.floor() as usize).min(64)
+            } else {
+                1
+            },
+        );
+        let (sx, sy) = (
+            (base.width as f64 / frame.ow) as f32,
+            (base.height as f64 / frame.oh) as f32,
+        );
         for_rows(&mut out.data, w, |y, row| {
             for (x, v) in row.iter_mut().enumerate() {
                 let s = match &frame.warp {
@@ -587,12 +788,16 @@ fn box_down(m: &Image<u8>, f: usize) -> Plane {
 fn bilinear(p: &Plane, x: f32, y: f32) -> f32 {
     // (held a pixel outside, which reads the same edge: an infinite coordinate reads the edge
     // instead of a NaN weight and a neighbour index past isize::MAX)
-    let (fx, fy) = (x.clamp(-1.0, p.width as f32 + 1.0) - 0.5, y.clamp(-1.0, p.height as f32 + 1.0) - 0.5);
+    let (fx, fy) = (
+        x.clamp(-1.0, p.width as f32 + 1.0) - 0.5,
+        y.clamp(-1.0, p.height as f32 + 1.0) - 0.5,
+    );
     let (x0, y0) = (fx.floor(), fy.floor());
     let (tx, ty) = (fx - x0, fy - y0);
     let (x0, y0) = (x0 as isize, y0 as isize);
     let a = p.get_clamped(x0, y0) + (p.get_clamped(x0 + 1, y0) - p.get_clamped(x0, y0)) * tx;
-    let b = p.get_clamped(x0, y0 + 1) + (p.get_clamped(x0 + 1, y0 + 1) - p.get_clamped(x0, y0 + 1)) * tx;
+    let b = p.get_clamped(x0, y0 + 1)
+        + (p.get_clamped(x0 + 1, y0 + 1) - p.get_clamped(x0, y0 + 1)) * tx;
     a + (b - a) * ty
 }
 
@@ -651,7 +856,15 @@ impl BrushDabs {
         match self.pressure.get(i) {
             Some(&p) => {
                 let r = pressure_radius(self.r, p);
-                (r, if self.r > 0.0 { self.hard * r / self.r } else { self.hard }, pressure_flow(self.flow, p))
+                (
+                    r,
+                    if self.r > 0.0 {
+                        self.hard * r / self.r
+                    } else {
+                        self.hard
+                    },
+                    pressure_flow(self.flow, p),
+                )
             }
             None => (self.r, self.hard, self.flow),
         }
@@ -663,7 +876,10 @@ impl BrushDabs {
             .map(|i| {
                 let (r, _, flow) = self.pressed(i);
                 // the first dab counts one radius: a click paints its flow, as before
-                let dist = match (i.checked_sub(1).and_then(|j| self.dabs.get(j)), self.dabs.get(i)) {
+                let dist = match (
+                    i.checked_sub(1).and_then(|j| self.dabs.get(j)),
+                    self.dabs.get(i),
+                ) {
                     (Some(a), Some(b)) => a.dist(*b),
                     _ => r,
                 };
@@ -723,7 +939,11 @@ pub fn travel_flow(flow: f32, dist: f64, r: f64) -> f32 {
         return 1.0;
     }
     // (a degenerate radius or distance counts one radius; a long jump at most saturates)
-    let t = if r > 0.0 && dist.is_finite() { (dist / r).clamp(0.0, 64.0) } else { 1.0 };
+    let t = if r > 0.0 && dist.is_finite() {
+        (dist / r).clamp(0.0, 64.0)
+    } else {
+        1.0
+    };
     1.0 - (1.0 - flow).powf(t as f32)
 }
 
@@ -731,7 +951,11 @@ pub fn travel_flow(flow: f32, dist: f64, r: f64) -> f32 {
 /// brush at the lightest touch to the full brush at full pressure, never below half a pixel.
 #[inline]
 pub fn pressure_radius(r: f64, p: f32) -> f64 {
-    let p = if p.is_nan() { 1.0 } else { f64::from(p.clamp(0.0, 1.0)) };
+    let p = if p.is_nan() {
+        1.0
+    } else {
+        f64::from(p.clamp(0.0, 1.0))
+    };
     (r * (0.1 + 0.9 * p)).max(0.5).min(r.max(0.5))
 }
 
@@ -773,7 +997,13 @@ pub fn brush_dabs(s: &BrushStroke, frame: &Frame, w: usize, h: usize) -> BrushDa
 ///
 /// Ask for one more than the threshold to tell "at it" from "past it": a result shorter than
 /// `max` is the whole stroke.
-pub fn brush_dabs_within(s: &BrushStroke, frame: &Frame, w: usize, h: usize, max: usize) -> BrushDabs {
+pub fn brush_dabs_within(
+    s: &BrushStroke,
+    frame: &Frame,
+    w: usize,
+    h: usize,
+    max: usize,
+) -> BrushDabs {
     let to_out = frame.mask_to_out(w, h);
     let ppl = frame.px_per_long(w);
     let r = (s.size * ppl).max(0.5);
@@ -817,7 +1047,11 @@ pub fn brush_dabs_within(s: &BrushStroke, frame: &Frame, w: usize, h: usize, max
         flows: Vec::new(),
         feather_by_stroke: frame.brush_stroke_feather && !s.auto_mask,
     };
-    if frame.brush_flow_per_radius { bd.flow_by_travel() } else { bd }
+    if frame.brush_flow_per_radius {
+        bd.flow_by_travel()
+    } else {
+        bd
+    }
 }
 
 /// Distance between consecutive dabs of a brush of radius `r` (pixels): a quarter of the radius,
@@ -842,7 +1076,13 @@ pub fn push_dabs(dabs: &mut Vec<Point>, prev: Option<Point>, q: Point, r: f64) -
 /// Append one segment using a persistent count of all dabs emitted for this stroke, including
 /// dabs no longer held in `dabs`. Incremental callers retain `emitted` when clearing their buffer;
 /// it advances only by the number actually appended. Acceptance and spacing match [`push_dabs`].
-pub fn push_dabs_counted(dabs: &mut Vec<Point>, emitted: &mut usize, prev: Option<Point>, q: Point, r: f64) -> bool {
+pub fn push_dabs_counted(
+    dabs: &mut Vec<Point>,
+    emitted: &mut usize,
+    prev: Option<Point>,
+    q: Point,
+    r: f64,
+) -> bool {
     push_dabs_within(dabs, emitted, prev, q, r, MAX_STROKE_DABS)
 }
 
@@ -851,7 +1091,14 @@ pub fn push_dabs_counted(dabs: &mut Vec<Point>, emitted: &mut usize, prev: Optio
 /// A caller that will not look at more than `max` dabs should build no more than `max`: a length
 /// check after the vector exists bounds nothing, it only throws away what was already paid for
 /// (#1520).
-pub fn push_dabs_within(dabs: &mut Vec<Point>, emitted: &mut usize, prev: Option<Point>, q: Point, r: f64, max: usize) -> bool {
+pub fn push_dabs_within(
+    dabs: &mut Vec<Point>,
+    emitted: &mut usize,
+    prev: Option<Point>,
+    q: Point,
+    r: f64,
+    max: usize,
+) -> bool {
     let room = max.min(MAX_STROKE_DABS).saturating_sub(*emitted);
     if room == 0 || !(q.x.is_finite() && q.y.is_finite()) {
         return false;
@@ -865,7 +1112,11 @@ pub fn push_dabs_within(dabs: &mut Vec<Point>, emitted: &mut usize, prev: Option
         let n = (dist / dab_spacing(r)).ceil();
         // a hostile or degenerate segment (huge) gets no in-between dabs rather than a huge
         // allocation: 1 M dabs is far more than any on-screen stroke needs
-        let n = if n.is_finite() && n <= 1_000_000.0 { n.max(0.0) as usize } else { 0 };
+        let n = if n.is_finite() && n <= 1_000_000.0 {
+            n.max(0.0) as usize
+        } else {
+            0
+        };
         // the in-between dabs and `q` together fit what is left of the stroke's budget
         let n = n.min(room);
         for k in 1..n {
@@ -912,7 +1163,9 @@ pub fn chromaticity(c: [f32; 3]) -> [f32; 3] {
 #[inline]
 pub fn auto_similarity(l: f32, ch: [f32; 3], rl: f32, rch: [f32; 3]) -> f32 {
     let dl = (l - rl) / AUTO_TOL_EV;
-    let dc = ((ch[0] - rch[0]).powi(2) + (ch[1] - rch[1]).powi(2) + (ch[2] - rch[2]).powi(2)).sqrt() / AUTO_TOL_CHROMA;
+    let dc = ((ch[0] - rch[0]).powi(2) + (ch[1] - rch[1]).powi(2) + (ch[2] - rch[2]).powi(2))
+        .sqrt()
+        / AUTO_TOL_CHROMA;
     1.0 - smooth(0.5, 1.0, (dl * dl + dc * dc).sqrt())
 }
 
@@ -953,7 +1206,10 @@ fn guided_coeffs(guide: &Plane, p: &Plane, sigma: f32, eps: f32, with_edge: bool
     let cii = gaussian(&guide.map(|a| a * a), sigma);
     let mut a = Plane::new(p.width, p.height);
     let mut b = Plane::new(p.width, p.height);
-    let mut edge = Plane::new(if with_edge { p.width } else { 0 }, if with_edge { p.height } else { 0 });
+    let mut edge = Plane::new(
+        if with_edge { p.width } else { 0 },
+        if with_edge { p.height } else { 0 },
+    );
     for i in 0..p.data.len() {
         let var = (cii.data[i] - mi.data[i] * mi.data[i]).max(0.0);
         let k = (cip.data[i] - mi.data[i] * mp.data[i]) / (var + eps);
@@ -963,7 +1219,12 @@ fn guided_coeffs(guide: &Plane, p: &Plane, sigma: f32, eps: f32, with_edge: bool
             *e = var / (var + eps);
         }
     }
-    Guided { a: gaussian(&a, sigma), b: gaussian(&b, sigma), mean: mp, edge: with_edge.then(|| gaussian(&edge, sigma)) }
+    Guided {
+        a: gaussian(&a, sigma),
+        b: gaussian(&b, sigma),
+        mean: mp,
+        edge: with_edge.then(|| gaussian(&edge, sigma)),
+    }
 }
 
 /// Guided filter of `p` steered by `guide` (He et al.), clamped to 0..1: `p`'s edges snap to the
@@ -986,7 +1247,13 @@ pub fn guided_cross(guide: &Plane, p: &Plane, sigma: f32, eps: f32) -> Plane {
 /// edge the guide has there (0 keeps it exactly: where the photo is flat the filter could only
 /// blur `p`). Extra memory: the reduced planes only (the coefficients are sampled per pixel, not
 /// enlarged into planes).
-fn guided_cross_fast(guide: &Plane, p: &mut Plane, sigma: f32, eps: f32, weight: impl Fn(f32) -> f32 + Sync + Send) {
+fn guided_cross_fast(
+    guide: &Plane,
+    p: &mut Plane,
+    sigma: f32,
+    eps: f32,
+    weight: impl Fn(f32) -> f32 + Sync + Send,
+) {
     use lightcraft_raster::resample::{Filter, resize};
     let (w, h) = (p.width, p.height);
     if guide.width != w || guide.height != h || w == 0 || h == 0 || !sigma.is_finite() {
@@ -996,7 +1263,13 @@ fn guided_cross_fast(guide: &Plane, p: &mut Plane, sigma: f32, eps: f32, weight:
     let sigma = sigma.clamp(0.5, w.max(h) as f32);
     let s = crate::local::guided_fast_step(sigma);
     let (lw, lh) = (w.div_ceil(s).max(1), h.div_ceil(s).max(1));
-    let g = guided_coeffs(&resize(guide, lw, lh, Filter::Box), &resize(p, lw, lh, Filter::Box), sigma / s as f32, eps, true);
+    let g = guided_coeffs(
+        &resize(guide, lw, lh, Filter::Box),
+        &resize(p, lw, lh, Filter::Box),
+        sigma / s as f32,
+        eps,
+        true,
+    );
     let Some(edge) = &g.edge else {
         return;
     };
@@ -1008,7 +1281,11 @@ fn guided_cross_fast(guide: &Plane, p: &mut Plane, sigma: f32, eps: f32, weight:
             let fx = (x as f32 + 0.5) * kx;
             let k = weight(bilinear(&g.mean, fx, fy));
             // (no edge in the photo: nothing to follow, keep the sample)
-            let k = if k > 0.0 { k * smooth(0.05, 1.0, bilinear(edge, fx, fy)) } else { 0.0 };
+            let k = if k > 0.0 {
+                k * smooth(0.05, 1.0, bilinear(edge, fx, fy))
+            } else {
+                0.0
+            };
             if k > 0.0 {
                 let q = bilinear(&g.a, fx, fy) * i + bilinear(&g.b, fx, fy);
                 *v += (q - *v) * k;
@@ -1033,7 +1310,9 @@ pub fn brush_over_budget(strokes: &[BrushStroke], frame: &Frame, w: usize, h: us
         if n >= room {
             // the budget is exactly filled, or the stroke was cut off at it: one more dab says which (a stroke
             // already at its own cap [`MAX_STROKE_DABS`] is cut off, whatever it would have held)
-            if room >= MAX_STROKE_DABS || brush_dabs_within(s, frame, w, h, room + 1).dabs.len() > room {
+            if room >= MAX_STROKE_DABS
+                || brush_dabs_within(s, frame, w, h, room + 1).dabs.len() > room
+            {
                 return true;
             }
         }
@@ -1045,28 +1324,59 @@ pub fn brush_over_budget(strokes: &[BrushStroke], frame: &Frame, w: usize, h: us
 /// The pixels stroke `bd`'s dabs can reach in a `w × h` output, `(x0, y0, x1, y1)` (end
 /// exclusive, empty when it has no dabs): its dabs' centres ± its radius (pen pressure only shrinks it).
 fn stroke_bounds(bd: &BrushDabs, w: usize, h: usize) -> (usize, usize, usize, usize) {
-    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-    for d in bd.dabs.iter().filter(|d| d.x.is_finite() && d.y.is_finite()) {
-        (x0, y0, x1, y1) = (x0.min(d.x - bd.r), y0.min(d.y - bd.r), x1.max(d.x + bd.r), y1.max(d.y + bd.r));
+    let (mut x0, mut y0, mut x1, mut y1) = (
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for d in bd
+        .dabs
+        .iter()
+        .filter(|d| d.x.is_finite() && d.y.is_finite())
+    {
+        (x0, y0, x1, y1) = (
+            x0.min(d.x - bd.r),
+            y0.min(d.y - bd.r),
+            x1.max(d.x + bd.r),
+            y1.max(d.y + bd.r),
+        );
     }
     if x0 > x1 || y0 > y1 {
         return (0, 0, 0, 0);
     }
     let clip = |v: f64, n: usize| v.clamp(0.0, n as f64) as usize;
     let (x0, y0) = (clip(x0.floor(), w), clip(y0.floor(), h));
-    (x0, y0, clip(x1.ceil(), w).max(x0), clip(y1.ceil(), h).max(y0))
+    (
+        x0,
+        y0,
+        clip(x1.ceil(), w).max(x0),
+        clip(y1.ceil(), h).max(y0),
+    )
 }
 
 /// Stamp the dabs in image coordinates into the local alpha plane at `origin`.
-fn stamp_stroke(bd: &BrushDabs, bounds: (usize, usize, usize, usize), origin: (usize, usize), guide: Option<(&Rgb32f, &Plane)>, alpha: &mut Plane) {
+fn stamp_stroke(
+    bd: &BrushDabs,
+    bounds: (usize, usize, usize, usize),
+    origin: (usize, usize),
+    guide: Option<(&Rgb32f, &Plane)>,
+    alpha: &mut Plane,
+) {
     let (left, top, right, bottom) = bounds;
     let (width, height) = (right - left, bottom - top);
     // Cache colour only when the dabs overlap enough to pay for visiting their bounding rectangle.
     // A long thin diagonal can have a large rectangle but touch few of its pixels.
     let chroma = guide
         .filter(|_| bd.dabs.len() as f64 * bd.r * bd.r > (width * height) as f64)
-        .map(|(img, _)| Rgb32f::from_fn(width, height, |x, y| chromaticity(img.get(left + x, top + y))));
-    let mut edge = bd.feather_by_stroke.then(|| Plane::new(alpha.width, alpha.height));
+        .map(|(img, _)| {
+            Rgb32f::from_fn(width, height, |x, y| {
+                chromaticity(img.get(left + x, top + y))
+            })
+        });
+    let mut edge = bd
+        .feather_by_stroke
+        .then(|| Plane::new(alpha.width, alpha.height));
     for (k, d) in bd.dabs.iter().enumerate() {
         let (r, hard, flow) = bd.dab(k);
         let refc = guide.map(|(img, log_l)| {
@@ -1095,7 +1405,10 @@ fn stamp_stroke(bd: &BrushDabs, bounds: (usize, usize, usize, usize), origin: (u
                     feather_dab(&mut alpha.data[i], &mut edge.data[i], falloff, flow);
                 } else {
                     let sim = refc.map_or(1.0, |(img, log_l, rl, rch)| {
-                        let ch = chroma.as_ref().map_or_else(|| chromaticity(img.get(x, y)), |c| c.get(x - left, y - top));
+                        let ch = chroma.as_ref().map_or_else(
+                            || chromaticity(img.get(x, y)),
+                            |c| c.get(x - left, y - top),
+                        );
                         auto_similarity(log_l.get(x, y), ch, rl, rch)
                     });
                     alpha.data[i] = accumulate(alpha.data[i], falloff * sim, flow, bd.density);
@@ -1113,7 +1426,12 @@ fn stamp_stroke(bd: &BrushDabs, bounds: (usize, usize, usize, usize), origin: (u
 /// Stamp brush strokes into `out` (max-combine; erase strokes subtract). Auto Mask strokes weight
 /// each dab by [`auto_similarity`] to the pixel under its centre and are refined with
 /// [`guided_cross`] on log luminance.
-pub(crate) fn rasterize_brush(strokes: &[BrushStroke], frame: &Frame, guide: Option<(&Rgb32f, &Plane)>, out: &mut Plane) -> Option<()> {
+pub(crate) fn rasterize_brush(
+    strokes: &[BrushStroke],
+    frame: &Frame,
+    guide: Option<(&Rgb32f, &Plane)>,
+    out: &mut Plane,
+) -> Option<()> {
     let (w, h) = (out.width, out.height);
     if w == 0 || h == 0 {
         return Some(());
@@ -1135,13 +1453,21 @@ pub(crate) fn rasterize_brush(strokes: &[BrushStroke], frame: &Frame, guide: Opt
         let refine = guide.map(|(_, log_l)| (log_l, auto_refine(bd.r)));
         // The guide first averages the samples, then averages the resulting coefficients.
         // Each average reaches the sum of the three Gaussian box radii along either axis.
-        let margin = refine.map_or(0, |(_, (sigma, _))| 2 * lightcraft_raster::blur::box_radii(sigma).iter().sum::<usize>());
+        let margin = refine.map_or(0, |(_, (sigma, _))| {
+            2 * lightcraft_raster::blur::box_radii(sigma)
+                .iter()
+                .sum::<usize>()
+        });
         let (left, top) = (x0.saturating_sub(margin), y0.saturating_sub(margin));
-        let (right, bottom) = (x1.saturating_add(margin).min(w), y1.saturating_add(margin).min(h));
+        let (right, bottom) = (
+            x1.saturating_add(margin).min(w),
+            y1.saturating_add(margin).min(h),
+        );
         let mut alpha = Plane::new(right - left, bottom - top);
         stamp_stroke(&bd, bounds, (left, top), guide, &mut alpha);
         if let Some((log_l, (sigma, eps))) = refine {
-            let crop = (alpha.width != w || alpha.height != h).then(|| log_l.crop(left, top, alpha.width, alpha.height));
+            let crop = (alpha.width != w || alpha.height != h)
+                .then(|| log_l.crop(left, top, alpha.width, alpha.height));
             let q = guided_cross(crop.as_ref().unwrap_or(log_l), &alpha, sigma, eps);
             for (v, refined) in alpha.data.iter_mut().zip(q.data) {
                 *v = v.max(refined);

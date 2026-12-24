@@ -33,7 +33,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--binary", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--display", default=os.environ.get("RN_E2E_DISPLAY", ":97"))
+    ap.add_argument("--display", default=os.environ.get("RN_E2E_DISPLAY", ":99"))
     args = ap.parse_args()
 
     g = load_driver()

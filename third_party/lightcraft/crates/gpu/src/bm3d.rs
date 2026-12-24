@@ -61,11 +61,32 @@ struct Pipes {
 fn build_pipes(d: &Dev) -> Pipes {
     use wgpu::BufferBindingType::{Storage, Uniform};
     let (ro, rw) = (Storage { read_only: true }, Storage { read_only: false });
-    let layout =
-        |entries: &[wgpu::BindGroupLayoutEntry]| d.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries });
+    let layout = |entries: &[wgpu::BindGroupLayoutEntry]| {
+        d.device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: None,
+                entries,
+            })
+    };
     let matching_layout = layout(&[entry(0, Uniform), entry(1, ro), entry(2, ro), entry(3, rw)]);
-    let collab_layout = layout(&[entry(0, Uniform), entry(1, ro), entry(2, ro), entry(3, ro), entry(4, ro), entry(5, rw), entry(6, rw)]);
-    let agg_layout = layout(&[entry(0, Uniform), entry(1, ro), entry(2, ro), entry(3, ro), entry(4, ro), entry(5, ro), entry(6, rw)]);
+    let collab_layout = layout(&[
+        entry(0, Uniform),
+        entry(1, ro),
+        entry(2, ro),
+        entry(3, ro),
+        entry(4, ro),
+        entry(5, rw),
+        entry(6, rw),
+    ]);
+    let agg_layout = layout(&[
+        entry(0, Uniform),
+        entry(1, ro),
+        entry(2, ro),
+        entry(3, ro),
+        entry(4, ro),
+        entry(5, ro),
+        entry(6, rw),
+    ]);
     let common = include_str!("wgsl/bm3d_common.wgsl");
     let transform = include_str!("wgsl/bm3d_transform.wgsl");
     // the group's transforms, for the noisy blocks (`buf`) and for the pilot's (`pb`)
@@ -82,10 +103,26 @@ fn build_pipes(d: &Dev) -> Pipes {
         built.push((name.to_string(), started.elapsed().as_secs_f64() * 1000.0));
         p
     };
-    let matching = make("bm3d match", include_str!("wgsl/bm3d_match.wgsl"), &matching_layout);
+    let matching = make(
+        "bm3d match",
+        include_str!("wgsl/bm3d_match.wgsl"),
+        &matching_layout,
+    );
     let collab = make("bm3d filter", &collab_source, &collab_layout);
-    let agg = make("bm3d put back", include_str!("wgsl/bm3d_agg.wgsl"), &agg_layout);
-    Pipes { matching, matching_layout, collab, collab_layout, agg, agg_layout, built }
+    let agg = make(
+        "bm3d put back",
+        include_str!("wgsl/bm3d_agg.wgsl"),
+        &agg_layout,
+    );
+    Pipes {
+        matching,
+        matching_layout,
+        collab,
+        collab_layout,
+        agg,
+        agg_layout,
+        built,
+    }
 }
 
 /// One tile's buffers and bind groups.
@@ -130,24 +167,43 @@ impl Bm3dGpu {
     /// the kernels do not do, the device refusing the buffers). Creates the device on first use and compiles the kernels.
     pub fn new(params: &Params, t: usize) -> Result<Bm3dGpu, String> {
         let _work = crate::exit::enter().ok_or(CLOSING)?;
-        let Some(plan) = bm3d::plan(params, t, 0.0) else { return unsupported("the tile is smaller than a block") };
+        let Some(plan) = bm3d::plan(params, t, 0.0) else {
+            return unsupported("the tile is smaller than a block");
+        };
         let p = plan.params;
         if p.block != BLOCK || p.group > GROUP || p.step == 0 {
-            return unsupported(format!("the kernels do {BLOCK} x {BLOCK} blocks in groups of at most {GROUP}"));
+            return unsupported(format!(
+                "the kernels do {BLOCK} x {BLOCK} blocks in groups of at most {GROUP}"
+            ));
         }
         if t > MAX_TILE {
-            return unsupported(format!("tiles of more than {MAX_TILE} cells on a side are not done on the GPU"));
+            return unsupported(format!(
+                "tiles of more than {MAX_TILE} cells on a side are not done on the GPU"
+            ));
         }
         let d = dev()?;
         let nb = t + 1 - BLOCK;
         let axis = bm3d::starts(nb, p.step);
         let nr = axis.len();
         let blocks_bytes = (nr * nr * 4 * GROUP * BLOCK * BLOCK * 4) as u64;
-        if blocks_bytes > d.limits.max_storage_buffer_binding_size.min(d.limits.max_buffer_size) {
-            return unsupported(format!("{} cannot hold a tile's filtered blocks ({} MB)", d.info.name, blocks_bytes >> 20));
+        if blocks_bytes
+            > d.limits
+                .max_storage_buffer_binding_size
+                .min(d.limits.max_buffer_size)
+        {
+            return unsupported(format!(
+                "{} cannot hold a tile's filtered blocks ({} MB)",
+                d.info.name,
+                blocks_bytes >> 20
+            ));
         }
         let (dct, window) = bm3d::constants(BLOCK);
-        let consts: Vec<u32> = dct.iter().chain(&window).map(|v| v.to_bits()).chain(axis.iter().map(|&a| a as u32)).collect();
+        let consts: Vec<u32> = dct
+            .iter()
+            .chain(&window)
+            .map(|v| v.to_bits())
+            .chain(axis.iter().map(|&a| a as u32))
+            .collect();
         let scope = [
             d.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory),
             d.device.push_error_scope(wgpu::ErrorFilter::Validation),
@@ -155,19 +211,38 @@ impl Bm3dGpu {
         ];
         // the driver compiles the kernels here: a crash in it is reported at the next launch (issue #250)
         let pipes = crate::backend::with_marker("denoise kernel compilation", || build_pipes(d));
-        let consts = d.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("bm3d consts"),
-            contents: bytemuck::cast_slice(&consts),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
-        let mut me =
-            Bm3dGpu { dev: d, pipes, requested: *params, t, nr, nb, consts, free: Mutex::new(Vec::new()), made: Mutex::new(1), wake: Condvar::new() };
+        let consts = d
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("bm3d consts"),
+                contents: bytemuck::cast_slice(&consts),
+                usage: wgpu::BufferUsages::STORAGE,
+            });
+        let mut me = Bm3dGpu {
+            dev: d,
+            pipes,
+            requested: *params,
+            t,
+            nr,
+            nb,
+            consts,
+            free: Mutex::new(Vec::new()),
+            made: Mutex::new(1),
+            wake: Condvar::new(),
+        };
         let first = me.workspace();
         me.free = Mutex::new(vec![first]);
         let [oom, validation, internal] = scope;
-        let errors = [pollster::block_on(internal.pop()), pollster::block_on(validation.pop()), pollster::block_on(oom.pop())];
+        let errors = [
+            pollster::block_on(internal.pop()),
+            pollster::block_on(validation.pop()),
+            pollster::block_on(oom.pop()),
+        ];
         if let Some(e) = errors.into_iter().flatten().next() {
-            return Err(format!("{}: the denoise kernels could not be set up ({e})", d.info.name));
+            return Err(format!(
+                "{}: the denoise kernels could not be set up ({e})",
+                d.info.name
+            ));
         }
         Ok(me)
     }
@@ -184,7 +259,12 @@ impl Bm3dGpu {
 
     /// How long each kernel took to build, e.g. `bm3d match: 812 ms`.
     pub fn build_report(&self) -> String {
-        self.pipes.built.iter().map(|(k, ms)| format!("{k}: {ms:.0} ms")).collect::<Vec<_>>().join(", ")
+        self.pipes
+            .built
+            .iter()
+            .map(|(k, ms)| format!("{k}: {ms:.0} ms"))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     /// A new workspace for this runner's tile size: the plane, scratch and staging buffers and the six bind groups.
@@ -197,9 +277,24 @@ impl Bm3dGpu {
             storage(d, "bm3d basic", planes, wgpu::BufferUsages::COPY_SRC),
             storage(d, "bm3d out", planes, wgpu::BufferUsages::COPY_SRC),
         );
-        let members = storage(d, "bm3d members", (groups * (GROUP + 1) * 4) as u64, wgpu::BufferUsages::empty());
-        let blocks = storage(d, "bm3d blocks", (groups * 4 * GROUP * BLOCK * BLOCK * 4) as u64, wgpu::BufferUsages::empty());
-        let weights = storage(d, "bm3d weights", (groups * 4 * 4) as u64, wgpu::BufferUsages::empty());
+        let members = storage(
+            d,
+            "bm3d members",
+            (groups * (GROUP + 1) * 4) as u64,
+            wgpu::BufferUsages::empty(),
+        );
+        let blocks = storage(
+            d,
+            "bm3d blocks",
+            (groups * 4 * GROUP * BLOCK * BLOCK * 4) as u64,
+            wgpu::BufferUsages::empty(),
+        );
+        let weights = storage(
+            d,
+            "bm3d weights",
+            (groups * 4 * 4) as u64,
+            wgpu::BufferUsages::empty(),
+        );
         let uniform = |label| {
             d.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -216,11 +311,25 @@ impl Bm3dGpu {
             mapped_at_creation: false,
         });
         let bind = |layout: &wgpu::BindGroupLayout, buffers: &[&wgpu::Buffer]| {
-            let entries: Vec<wgpu::BindGroupEntry> =
-                buffers.iter().enumerate().map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect();
-            d.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout, entries: &entries })
+            let entries: Vec<wgpu::BindGroupEntry> = buffers
+                .iter()
+                .enumerate()
+                .map(|(i, b)| wgpu::BindGroupEntry {
+                    binding: i as u32,
+                    resource: b.as_entire_binding(),
+                })
+                .collect();
+            d.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout,
+                entries: &entries,
+            })
         };
-        let (m, c, a) = (&self.pipes.matching_layout, &self.pipes.collab_layout, &self.pipes.agg_layout);
+        let (m, c, a) = (
+            &self.pipes.matching_layout,
+            &self.pipes.collab_layout,
+            &self.pipes.agg_layout,
+        );
         let k = &self.consts;
         let bound = [
             bind(m, &[&first, k, &y, &members]),
@@ -231,7 +340,16 @@ impl Bm3dGpu {
             bind(c, &[&second, k, &y, &basic, &members, &blocks, &weights]),
             bind(a, &[&second, k, &y, &members, &blocks, &weights, &out]),
         ];
-        Workspace { y, basic, out, first, second, staging, bound, _slots: [members, blocks, weights] }
+        Workspace {
+            y,
+            basic,
+            out,
+            first,
+            second,
+            staging,
+            bound,
+            _slots: [members, blocks, weights],
+        }
     }
 
     /// A free workspace, a new one when fewer than [`WORKSPACES`] exist, else wait for one to come back.
@@ -248,14 +366,21 @@ impl Bm3dGpu {
                     drop(made);
                     drop(free);
                     let d = self.dev;
-                    let scopes =
-                        [d.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory), d.device.push_error_scope(wgpu::ErrorFilter::Validation)];
+                    let scopes = [
+                        d.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory),
+                        d.device.push_error_scope(wgpu::ErrorFilter::Validation),
+                    ];
                     let w = self.workspace();
                     let [oom, validation] = scopes;
-                    let (validation, oom) = (pollster::block_on(validation.pop()), pollster::block_on(oom.pop()));
+                    let (validation, oom) = (
+                        pollster::block_on(validation.pop()),
+                        pollster::block_on(oom.pop()),
+                    );
                     if let Some(e) = oom.or(validation) {
                         self.forget();
-                        return Err(Error::Runtime(format!("the GPU could not make room for another tile: {e}")));
+                        return Err(Error::Runtime(format!(
+                            "the GPU could not make room for another tile: {e}"
+                        )));
                     }
                     return Ok(w);
                 }
@@ -282,25 +407,42 @@ impl Bm3dGpu {
     }
 
     /// Denoise four unit-noise planes of `t × t` cells as [`bm3d::filter`] does; `noise` as there.
-    pub fn filter(&self, planes: &[Vec<f32>], t: usize, noise: f32) -> Result<Vec<Vec<f32>>, Error> {
+    pub fn filter(
+        &self,
+        planes: &[Vec<f32>],
+        t: usize,
+        noise: f32,
+    ) -> Result<Vec<Vec<f32>>, Error> {
         if let Some(why) = crate::nn::broken_reason() {
-            return Err(Error::Runtime(format!("the GPU is not used any more: {why}")));
+            return Err(Error::Runtime(format!(
+                "the GPU is not used any more: {why}"
+            )));
         }
         let Some(plan) = bm3d::plan(&self.requested, t, noise).filter(|_| t == self.t) else {
-            return Err(Error::Input("the tile is not the size the filter was made for".into()));
+            return Err(Error::Input(
+                "the tile is not the size the filter was made for".into(),
+            ));
         };
         if planes.len() != 4 || planes.iter().any(|p| p.len() != t * t) {
             return Err(Error::Input("the tile is not four square planes".into()));
         }
         let y = hadamard(planes);
         // one tile is one piece of GPU work: a photo's worth would outlast any wait at exit
-        let Some(_work) = crate::exit::enter() else { return Err(Error::Runtime(CLOSING.into())) };
+        let Some(_work) = crate::exit::enter() else {
+            return Err(Error::Runtime(CLOSING.into()));
+        };
         let w = self.take()?;
         let flat: Vec<f32> = y.concat();
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.execute(&w, &flat, &plan))) {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.execute(&w, &flat, &plan)
+        })) {
             Ok(Ok(out)) => {
                 self.give(w);
-                Ok(hadamard(&out.chunks_exact(t * t).map(<[f32]>::to_vec).collect::<Vec<_>>()))
+                Ok(hadamard(
+                    &out.chunks_exact(t * t)
+                        .map(<[f32]>::to_vec)
+                        .collect::<Vec<_>>(),
+                ))
             }
             Ok(Err(e)) => {
                 // its readback buffer may be left half-mapped: a fresh workspace is made when one is next needed
@@ -347,15 +489,27 @@ impl Bm3dGpu {
             d.device.push_error_scope(wgpu::ErrorFilter::Internal),
         ];
         d.queue.write_buffer(&w.y, 0, bytemuck::cast_slice(y));
-        d.queue.write_buffer(&w.first, 0, bytemuck::bytes_of(&uniforms(p.tau1 * var, 0)));
-        d.queue.write_buffer(&w.second, 0, bytemuck::bytes_of(&uniforms(p.tau2 * var, 1)));
-        let mut enc = d.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        d.queue
+            .write_buffer(&w.first, 0, bytemuck::bytes_of(&uniforms(p.tau1 * var, 0)));
+        d.queue
+            .write_buffer(&w.second, 0, bytemuck::bytes_of(&uniforms(p.tau2 * var, 1)));
+        let mut enc = d
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
         {
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("bm3d tile"), timestamp_writes: None });
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("bm3d tile"),
+                timestamp_writes: None,
+            });
             let steps = if p.wiener { 2 } else { 1 };
             for step in 0..steps {
-                for (i, (pipe, count)) in
-                    [(&self.pipes.matching, groups), (&self.pipes.collab, groups * 4), (&self.pipes.agg, cells)].into_iter().enumerate()
+                for (i, (pipe, count)) in [
+                    (&self.pipes.matching, groups),
+                    (&self.pipes.collab, groups * 4),
+                    (&self.pipes.agg, cells),
+                ]
+                .into_iter()
+                .enumerate()
                 {
                     pass.set_pipeline(pipe);
                     pass.set_bind_group(0, w.bound.get(step * 3 + i), &[]);
@@ -372,9 +526,16 @@ impl Bm3dGpu {
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        let waited = d.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: Some(TIMEOUT) });
+        let waited = d.device.poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: Some(TIMEOUT),
+        });
         let [oom, validation, internal] = scopes;
-        let errors = [pollster::block_on(internal.pop()), pollster::block_on(validation.pop()), pollster::block_on(oom.pop())];
+        let errors = [
+            pollster::block_on(internal.pop()),
+            pollster::block_on(validation.pop()),
+            pollster::block_on(oom.pop()),
+        ];
         let [internal, validation, oom] = errors;
         if let Some(e) = oom {
             // not a broken device: this tile runs on the CPU, and the next may fit
@@ -390,12 +551,26 @@ impl Bm3dGpu {
         }
         match rx.recv_timeout(Duration::from_secs(10)) {
             Ok(Ok(())) => {}
-            Ok(Err(e)) => return Err(Error::Runtime(format!("reading the result back failed: {e}"))),
-            Err(e) => return Err(Error::Runtime(format!("reading the result back failed: {e}"))),
+            Ok(Err(e)) => {
+                return Err(Error::Runtime(format!(
+                    "reading the result back failed: {e}"
+                )));
+            }
+            Err(e) => {
+                return Err(Error::Runtime(format!(
+                    "reading the result back failed: {e}"
+                )));
+            }
         }
         let out = {
-            let data = slice.get_mapped_range().map_err(|e| Error::Runtime(format!("reading the result back failed: {e:?}")))?;
-            data.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect::<Vec<f32>>()
+            let data = slice
+                .get_mapped_range()
+                .map_err(|e| Error::Runtime(format!("reading the result back failed: {e:?}")))?;
+            data.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b))
+                .collect::<Vec<f32>>()
         };
         w.staging.unmap();
         Ok(out)
@@ -442,21 +617,30 @@ impl BuiltinRunner {
             let (mut worst, mut sum, mut n) = (0f32, 0f64, 0usize);
             for (a, b) in want.iter().flatten().zip(got.iter().flatten()) {
                 let d = (a - b).abs();
-                worst = if d.is_nan() { f32::INFINITY } else { worst.max(d) };
+                worst = if d.is_nan() {
+                    f32::INFINITY
+                } else {
+                    worst.max(d)
+                };
                 sum += f64::from(d);
                 n += 1;
             }
-            seen.set(Some(Agreement { worst, mean: (sum / n.max(1) as f64) as f32 }));
+            seen.set(Some(Agreement {
+                worst,
+                mean: (sum / n.max(1) as f64) as f32,
+            }));
             Ok(got)
         })?;
-        seen.get().ok_or_else(|| Error::Runtime("the filter was not run".into()))
+        seen.get()
+            .ok_or_else(|| Error::Runtime("the filter was not run".into()))
     }
 }
 
 impl TileRunner for BuiltinRunner {
     /// Clean one tile with the built-in pipeline, its block-matching filter running on the card.
     fn run(&self, input: &[f32]) -> Result<Vec<f32>, Error> {
-        self.builtin.run_with(input, &|planes, t, noise| self.gpu.filter(planes, t, noise))
+        self.builtin
+            .run_with(input, &|planes, t, noise| self.gpu.filter(planes, t, noise))
     }
 }
 
@@ -468,7 +652,9 @@ mod tests {
     fn scene(t: usize, seed: u64) -> Vec<Vec<f32>> {
         let mut state = seed;
         let mut uniform = move || {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((state >> 40) as f32 + 0.5) / (1u64 << 24) as f32
         };
         (0..4)
@@ -478,7 +664,11 @@ mod tests {
                         let (x, y) = ((i % t) as f32, (i / t) as f32);
                         let signal = 20.0
                             + 0.1 * x
-                            + if (x as usize / 17 + y as usize / 23).is_multiple_of(2) { 6.0 } else { 0.0 }
+                            + if (x as usize / 17 + y as usize / 23).is_multiple_of(2) {
+                                6.0
+                            } else {
+                                0.0
+                            }
                             + 2.0 * ((x + 3.0 * c as f32) * 0.9).sin();
                         let (u, v) = (uniform(), uniform());
                         signal + (-2.0 * u.ln()).sqrt() * (std::f32::consts::TAU * v).cos()
@@ -515,15 +705,27 @@ mod tests {
     #[test]
     fn the_gpu_gives_what_the_cpu_gives() {
         let p = Params::default();
-        for (t, seed, noise) in [(32usize, 1u64, 0.003f32), (64, 2, 0.01), (100, 3, 0.04), (256, 4, 0.02)] {
+        for (t, seed, noise) in [
+            (32usize, 1u64, 0.003f32),
+            (64, 2, 0.01),
+            (100, 3, 0.04),
+            (256, 4, 0.02),
+        ] {
             let Some(g) = gpu(&p, t) else { return };
             let planes = scene(t, seed);
             let want = bm3d::filter(&planes, t, &p, noise);
             let got = g.filter(&planes, t, noise).unwrap();
             let (worst, mean) = differ(&got, &want);
-            eprintln!("{}: tile {t}, noise {noise}: worst {worst:e}, mean {mean:e} (noise deviation 1); {}", g.adapter(), g.build_report());
+            eprintln!(
+                "{}: tile {t}, noise {noise}: worst {worst:e}, mean {mean:e} (noise deviation 1); {}",
+                g.adapter(),
+                g.build_report()
+            );
             assert!(got.iter().flatten().all(|v| v.is_finite()));
-            assert!(mean < 1e-3 && worst < 0.1, "tile {t}: the GPU is off by {worst:e} at most and {mean:e} on average");
+            assert!(
+                mean < 1e-3 && worst < 0.1,
+                "tile {t}: the GPU is off by {worst:e} at most and {mean:e} on average"
+            );
         }
     }
 
@@ -531,14 +733,20 @@ mod tests {
     /// a slot given up in between cannot be announced to nobody (the waiter would sleep on a free slot for good).
     #[test]
     fn forgetting_a_workspace_waits_for_a_taker_that_is_about_to_sleep() {
-        let Some(g) = gpu(&Params::default(), 32) else { return };
+        let Some(g) = gpu(&Params::default(), 32) else {
+            return;
+        };
         let g = Arc::new(g);
         let before = *g.made.lock().unwrap();
         let held = g.free.lock().unwrap();
         let other = g.clone();
         let forgetter = std::thread::spawn(move || other.forget());
         std::thread::sleep(std::time::Duration::from_millis(200));
-        assert_eq!(*g.made.lock().unwrap(), before, "forget changed the count while a taker held the free list");
+        assert_eq!(
+            *g.made.lock().unwrap(),
+            before,
+            "forget changed the count while a taker held the free list"
+        );
         drop(held);
         forgetter.join().unwrap();
         assert_eq!(*g.made.lock().unwrap(), before.saturating_sub(1));
@@ -560,7 +768,10 @@ mod tests {
                         let want = bm3d::filter(&planes, t, &Params::default(), 0.01);
                         let got = g.filter(&planes, t, 0.01).unwrap();
                         let (worst, mean) = differ(&got, &want);
-                        assert!(mean < 1e-3 && worst < 0.1, "thread {k}, round {round}: off by {worst:e} / {mean:e}");
+                        assert!(
+                            mean < 1e-3 && worst < 0.1,
+                            "thread {k}, round {round}: off by {worst:e} / {mean:e}"
+                        );
                     }
                 })
             })
@@ -575,14 +786,41 @@ mod tests {
     #[test]
     fn what_the_kernels_do_not_do_is_an_error_and_odd_inputs_never_panic() {
         // not the block or group size the kernels are written for, or too big a tile
-        assert!(Bm3dGpu::new(&Params { block: 6, ..Params::default() }, 64).is_err());
-        assert!(Bm3dGpu::new(&Params { group: 32, ..Params::default() }, 64).is_err());
+        assert!(
+            Bm3dGpu::new(
+                &Params {
+                    block: 6,
+                    ..Params::default()
+                },
+                64
+            )
+            .is_err()
+        );
+        assert!(
+            Bm3dGpu::new(
+                &Params {
+                    group: 32,
+                    ..Params::default()
+                },
+                64
+            )
+            .is_err()
+        );
         assert!(Bm3dGpu::new(&Params::default(), 2).is_err());
         assert!(Bm3dGpu::new(&Params::default(), 4096).is_err());
-        let Some(g) = gpu(&Params::default(), 32) else { return };
+        let Some(g) = gpu(&Params::default(), 32) else {
+            return;
+        };
         // a tile of another size, planes of the wrong size, numbers that are not finite
         assert!(g.filter(&scene(40, 1), 40, 0.5).is_err());
-        assert!(g.filter(&scene(32, 1).into_iter().take(3).collect::<Vec<_>>(), 32, 0.5).is_err());
+        assert!(
+            g.filter(
+                &scene(32, 1).into_iter().take(3).collect::<Vec<_>>(),
+                32,
+                0.5
+            )
+            .is_err()
+        );
         let nan = vec![vec![f32::NAN; 32 * 32]; 4];
         let _ = g.filter(&nan, 32, f32::NAN);
         let flat = vec![vec![5.0f32; 32 * 32]; 4];

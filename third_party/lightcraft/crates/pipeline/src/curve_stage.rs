@@ -65,14 +65,20 @@ fn response(fit: &[m::Response; 2], amount: f32, x: f32) -> f32 {
     let (t, x) = ((f64::from(amount) / 100.0).abs().min(1.0), f64::from(x));
     let r: f64 = side
         .iter()
-        .map(|[a1, a2, a3, p0, p1, q0, q1]| (a1 * t + a2 * t * t + a3 * t * t * t) * bump(x, (p0 + p1 * t).exp(), (q0 + q1 * t).exp()))
+        .map(|[a1, a2, a3, p0, p1, q0, q1]| {
+            (a1 * t + a2 * t * t + a3 * t * t * t)
+                * bump(x, (p0 + p1 * t).exp(), (q0 + q1 * t).exp())
+        })
         .sum();
     r as f32
 }
 
 /// Whether `c` holds the default splits, the ones the regions are fitted for.
 fn default_splits(c: &ToneCurve) -> bool {
-    [c.split_shadows, c.split_mid, c.split_highlights].iter().zip(DEFAULT_SPLITS).all(|(s, d)| (s - d).abs() <= 1e-6)
+    [c.split_shadows, c.split_mid, c.split_highlights]
+        .iter()
+        .zip(DEFAULT_SPLITS)
+        .all(|(s, d)| (s - d).abs() <= 1e-6)
 }
 
 /// The fitted regions at `x`, before the curve is kept monotone: the four responses added to the diagonal.
@@ -82,7 +88,11 @@ fn regions_at(amounts: [f32; 4], x: f32) -> f32 {
 
 /// The sum of the four fitted region responses at `x`.
 fn regions_delta(amounts: [f32; 4], x: f32) -> f32 {
-    amounts.iter().zip(m::REGIONS.iter()).map(|(a, r)| response(r, *a, x)).sum()
+    amounts
+        .iter()
+        .zip(m::REGIONS.iter())
+        .map(|(a, r)| response(r, *a, x))
+        .sum()
 }
 
 /// The fitted parametric curve at the default splits.
@@ -114,7 +124,8 @@ impl ParametricGraph {
     /// The graph for `s`: the fitted curve when `s`'s process is V18 or later and the splits are the defaults.
     pub fn new(s: &DevelopSettings) -> ParametricGraph {
         let model = ParametricCurve::new(&s.curve);
-        let fitted = (s.process.process() >= Process::V18 && default_splits(&s.curve)).then(|| fitted_parametric(model.amounts.map(|a| a as f32)));
+        let fitted = (s.process.process() >= Process::V18 && default_splits(&s.curve))
+            .then(|| fitted_parametric(model.amounts.map(|a| a as f32)));
         ParametricGraph { model, fitted }
     }
 
@@ -151,13 +162,19 @@ impl ParametricGraph {
         }
         if self.fitted.is_none() {
             let per_unit = self.model.level_per_unit(region, x);
-            return if per_unit.abs() > f64::EPSILON { (from + delta / per_unit).clamp(-100.0, 100.0).round() } else { from };
+            return if per_unit.abs() > f64::EPSILON {
+                (from + delta / per_unit).clamp(-100.0, 100.0).round()
+            } else {
+                from
+            };
         }
         // The fitted regions are not linear in the amount: search the amount that puts the drawn curve at the target,
         // on the side of `from` the drag goes to (so a flat stretch never makes the slider jump back). The drawn curve
         // is kept monotone, a running maximum, so its level at `x` reads the curve's entries up to `x`; the other
         // regions' share of them is the same for every amount tried.
-        let Some(fit) = m::REGIONS.get(region) else { return from };
+        let Some(fit) = m::REGIONS.get(region) else {
+            return from;
+        };
         let pos = x.clamp(0.0, 1.0) as f32 * (N - 1) as f32;
         let j = (pos as usize).min(N - 2);
         let f = pos - j as f32;
@@ -190,7 +207,11 @@ impl ParametricGraph {
         if (delta > 0.0 && reach < target) || (delta < 0.0 && reach > target) {
             return end;
         }
-        let (mut lo, mut hi) = if delta > 0.0 { (from, 100.0) } else { (-100.0, from) };
+        let (mut lo, mut hi) = if delta > 0.0 {
+            (from, 100.0)
+        } else {
+            (-100.0, from)
+        };
         // 20 halvings of the 200-wide range are well inside the rounding to whole amounts
         for _ in 0..20 {
             let mid = (lo + hi) / 2.0;
@@ -210,7 +231,9 @@ fn whites(amount: f64) -> Option<Lut1> {
     if amount == 0.0 {
         return None;
     }
-    let mut lut = Lut1::from_fn(N, |x| (x + response(&m::WHITES, amount as f32, x)).clamp(0.0, 1.0));
+    let mut lut = Lut1::from_fn(N, |x| {
+        (x + response(&m::WHITES, amount as f32, x)).clamp(0.0, 1.0)
+    });
     monotone(&mut lut);
     Some(lut)
 }
@@ -231,7 +254,8 @@ impl CurveStage {
             return None;
         }
         let c = &s.curve;
-        let parametric_on = c.highlights != 0.0 || c.lights != 0.0 || c.darks != 0.0 || c.shadows != 0.0;
+        let parametric_on =
+            c.highlights != 0.0 || c.lights != 0.0 || c.darks != 0.0 || c.shadows != 0.0;
         let master = !ToneCurve::point_curve_is_identity(&c.master);
         let chans = [&c.red, &c.green, &c.blue].map(|p| !ToneCurve::point_curve_is_identity(p));
         let w = whites(s.light.whites);
@@ -239,22 +263,39 @@ impl CurveStage {
             return None;
         }
         let to_pts = |p: &[Point]| p.iter().map(|q| (q.x, q.y)).collect::<Vec<_>>();
-        let mut base = if parametric_on { parametric(c) } else { Lut1::identity(N) };
+        let mut base = if parametric_on {
+            parametric(c)
+        } else {
+            Lut1::identity(N)
+        };
         if let Some(w) = &w {
             base = base.compose_len(w, N);
         }
         if master {
-            base = MonotoneCurve::new(&to_pts(&c.master)).to_lut(N).compose_len(&base, N);
+            base = MonotoneCurve::new(&to_pts(&c.master))
+                .to_lut(N)
+                .compose_len(&base, N);
         }
         let per = [&c.red, &c.green, &c.blue];
         let chan = std::array::from_fn(|i| match per.get(i) {
-            Some(p) if chans.get(i).copied().unwrap_or(false) => MonotoneCurve::new(&to_pts(p)).to_lut(N),
+            Some(p) if chans.get(i).copied().unwrap_or(false) => {
+                MonotoneCurve::new(&to_pts(p)).to_lut(N)
+            }
             _ => Lut1::identity(N),
         });
         let curves_on = parametric_on || master || chans.iter().any(|b| *b);
-        let refine = if curves_on { (c.refine_saturation / 100.0).clamp(0.0, 1.0) as f32 } else { 1.0 };
+        let refine = if curves_on {
+            (c.refine_saturation / 100.0).clamp(0.0, 1.0) as f32
+        } else {
+            1.0
+        };
         let whites = w.filter(|_| refine < 1.0);
-        Some(CurveStage { chan, base, refine, whites })
+        Some(CurveStage {
+            chan,
+            base,
+            refine,
+            whites,
+        })
     }
 
     /// Linear Rec.2020 in and out (display referred, after the tone map).
@@ -277,7 +318,12 @@ impl CurveStage {
     }
 
     /// [`Self::apply`] with the sRGB transfer `encode` (linear to encoded) and `decode` (encoded to linear), both on [0, 1].
-    fn apply_with(&self, d: [f32; 3], encode: &dyn Fn(f32) -> f32, decode: &dyn Fn(f32) -> f32) -> [f32; 3] {
+    fn apply_with(
+        &self,
+        d: [f32; 3],
+        encode: &dyn Fn(f32) -> f32,
+        decode: &dyn Fn(f32) -> f32,
+    ) -> [f32; 3] {
         let (to, from) = matrices();
         let p = mul3(to, d);
         let pc = p.map(|v| v.clamp(0.0, 1.0));
@@ -301,7 +347,11 @@ impl CurveStage {
                 Some(w) => hue_preserving(w, e, pc, hi, lo, decode).map(encode),
                 None => e,
             };
-            let r = lin(crate::finish::refine_saturation(reference, curved, self.refine));
+            let r = lin(crate::finish::refine_saturation(
+                reference,
+                curved,
+                self.refine,
+            ));
             let y = |v: [f32; 3]| PRO_Y[0] * v[0] + PRO_Y[1] * v[1] + PRO_Y[2] * v[2];
             let (yq, yr) = (y(q), y(r));
             q = if yr > 1e-6 { r.map(|v| v * yq / yr) } else { r };
@@ -318,11 +368,22 @@ impl CurveStage {
 /// `table` on the largest and smallest channel of the encoded colour `e` (`pc` in linear light, `hi` and `lo` its
 /// largest and smallest channel); the middle one keeps its place between them in linear light. Linear, in [0, 1].
 /// `decode`: the sRGB transfer from encoded to linear.
-fn hue_preserving(table: &Lut1, e: [f32; 3], pc: [f32; 3], hi: usize, lo: usize, decode: &dyn Fn(f32) -> f32) -> [f32; 3] {
+fn hue_preserving(
+    table: &Lut1,
+    e: [f32; 3],
+    pc: [f32; 3],
+    hi: usize,
+    lo: usize,
+    decode: &dyn Fn(f32) -> f32,
+) -> [f32; 3] {
     let (la, lb) = (decode(table.eval(e[hi])), decode(table.eval(e[lo])));
     let (pa, pb) = (pc[hi], pc[lo]);
     std::array::from_fn(|k| {
-        let t = if pa > pb { (pc[k] - pb) / (pa - pb) } else { 1.0 };
+        let t = if pa > pb {
+            (pc[k] - pb) / (pa - pb)
+        } else {
+            1.0
+        };
         (lb + (la - lb) * t).clamp(0.0, 1.0)
     })
 }
@@ -344,7 +405,10 @@ mod tests {
 
     /// Default settings on process V18.
     fn v18() -> DevelopSettings {
-        DevelopSettings { process: Process::V18.version(), ..Default::default() }
+        DevelopSettings {
+            process: Process::V18.version(),
+            ..Default::default()
+        }
     }
 
     /// V18 settings with only Whites at `v`.
@@ -361,9 +425,15 @@ mod tests {
 
     #[test]
     fn earlier_processes_and_neutral_settings_have_no_stage() {
-        assert!(CurveStage::new(&v18()).is_none(), "neutral settings are the identity");
+        assert!(
+            CurveStage::new(&v18()).is_none(),
+            "neutral settings are the identity"
+        );
         for p in Process::ALL.iter().filter(|p| **p < Process::V18) {
-            let s = DevelopSettings { process: p.version(), ..with_whites(-50.0) };
+            let s = DevelopSettings {
+                process: p.version(),
+                ..with_whites(-50.0)
+            };
             assert!(CurveStage::new(&s).is_none(), "{p:?}");
         }
     }
@@ -372,7 +442,10 @@ mod tests {
     fn whites_reaches_into_the_midtones_as_measured() {
         let stage = CurveStage::new(&with_whites(-50.0)).expect("Whites set");
         let drop = (0.6 - grey(&stage, 0.6)) * 255.0;
-        assert!((7.0..13.0).contains(&drop), "encoded 0.6 fell by {drop}/255");
+        assert!(
+            (7.0..13.0).contains(&drop),
+            "encoded 0.6 fell by {drop}/255"
+        );
         let dark = (0.05 - grey(&stage, 0.05)).abs() * 255.0;
         assert!(dark < 2.0, "the shadows hardly move: {dark}/255");
         let up = CurveStage::new(&with_whites(50.0)).expect("Whites set");
@@ -392,8 +465,14 @@ mod tests {
             c.shadows = 50.0;
             c.highlights = 50.0;
         });
-        assert!(grey(&shadows, 0.15) - 0.15 > 3.0 * (grey(&shadows, 0.85) - 0.85).abs(), "Shadows lifts the dark end");
-        assert!(grey(&highlights, 0.85) - 0.85 > 3.0 * (grey(&highlights, 0.15) - 0.15).abs(), "Highlights lifts the bright end");
+        assert!(
+            grey(&shadows, 0.15) - 0.15 > 3.0 * (grey(&shadows, 0.85) - 0.85).abs(),
+            "Shadows lifts the dark end"
+        );
+        assert!(
+            grey(&highlights, 0.85) - 0.85 > 3.0 * (grey(&highlights, 0.15) - 0.15).abs(),
+            "Highlights lifts the bright end"
+        );
         for e in [0.15f32, 0.4, 0.6, 0.85] {
             let sum = e + (grey(&shadows, e) - e) + (grey(&highlights, e) - e);
             assert!((grey(&both, e) - sum).abs() < 1.5 / 255.0, "{e}");
@@ -406,7 +485,10 @@ mod tests {
         s.curve.highlights = 50.0;
         s.curve.split_mid = 40.0;
         let stage = CurveStage::new(&s).expect("a region set");
-        assert_eq!(stage.base.v, crate::curve::ParametricCurve::new(&s.curve).to_lut().v);
+        assert_eq!(
+            stage.base.v,
+            crate::curve::ParametricCurve::new(&s.curve).to_lut().v
+        );
     }
 
     /// Every fitted response grows with its slider in the slider's direction, never acts against it, and is 0 at black,
@@ -422,16 +504,25 @@ mod tests {
                     for a in (0..=20).map(|j| sign * 5.0 * j as f32) {
                         let r = sign * response(fit, a, x);
                         // steadily: never back by more than a twentieth of an 8-bit level
-                        assert!(r >= -1e-6 && r + 0.05 / 255.0 >= prev, "fit {i} at {x}, amount {a}: {r} after {prev}");
+                        assert!(
+                            r >= -1e-6 && r + 0.05 / 255.0 >= prev,
+                            "fit {i} at {x}, amount {a}: {r} after {prev}"
+                        );
                         prev = r;
                     }
-                    assert_eq!(response(fit, sign * 150.0, x), response(fit, sign * 100.0, x));
+                    assert_eq!(
+                        response(fit, sign * 150.0, x),
+                        response(fit, sign * 100.0, x)
+                    );
                 }
                 // black and white stay in place (inside half an 8-bit level) once the stage clamps to 0..1
                 for a in (0..=20).map(|j| sign * 5.0 * j as f32) {
                     for end in [0.0f32, 1.0] {
                         let out = (end + response(fit, a, end)).clamp(0.0, 1.0);
-                        assert!((out - end).abs() < 0.5 / 255.0, "fit {i}, amount {a}: {end} → {out}");
+                        assert!(
+                            (out - end).abs() < 0.5 / 255.0,
+                            "fit {i}, amount {a}: {end} → {out}"
+                        );
                     }
                 }
             }
@@ -447,7 +538,13 @@ mod tests {
         let peak = |fit: &[m::Response; 2]| {
             (0..=256)
                 .map(|k| k as f32 / 256.0)
-                .fold((0.0f32, 0.0f32), |b, x| if response(fit, 50.0, x) > b.1 { (x, response(fit, 50.0, x)) } else { b })
+                .fold((0.0f32, 0.0f32), |b, x| {
+                    if response(fit, 50.0, x) > b.1 {
+                        (x, response(fit, 50.0, x))
+                    } else {
+                        b
+                    }
+                })
                 .0
         };
         let peaks = m::REGIONS.each_ref().map(peak);
@@ -458,13 +555,21 @@ mod tests {
     #[test]
     fn the_graph_is_the_curve_the_stage_renders() {
         let mut s = v18();
-        (s.curve.shadows, s.curve.darks, s.curve.lights, s.curve.highlights) = (40.0, -30.0, 25.0, -60.0);
+        (
+            s.curve.shadows,
+            s.curve.darks,
+            s.curve.lights,
+            s.curve.highlights,
+        ) = (40.0, -30.0, 25.0, -60.0);
         let graph = ParametricGraph::new(&s);
         assert!(graph.is_fitted());
         let stage = CurveStage::new(&s).expect("regions set");
         for i in 0..=64 {
             let x = i as f32 / 64.0;
-            assert!((graph.at(x as f64) as f32 - stage.base.eval(x)).abs() < 1e-6, "{x}");
+            assert!(
+                (graph.at(x as f64) as f32 - stage.base.eval(x)).abs() < 1e-6,
+                "{x}"
+            );
         }
         // moved splits and earlier processes draw the analytic curve, as they render it
         s.curve.split_mid = 40.0;
@@ -472,7 +577,10 @@ mod tests {
         assert!(!moved.is_fitted());
         assert_eq!(moved.at(0.6), ParametricCurve::new(&s.curve).at(0.6));
         s.curve.split_mid = 50.0;
-        let v17 = DevelopSettings { process: Process::V17.version(), ..s };
+        let v17 = DevelopSettings {
+            process: Process::V17.version(),
+            ..s
+        };
         assert!(!ParametricGraph::new(&v17).is_fitted());
     }
 
@@ -489,13 +597,29 @@ mod tests {
         let mut s = v18();
         s.light.whites = 80.0;
         let alone = CurveStage::new(&s).expect("Whites").apply(colour);
-        s.curve.master = vec![Point { x: 0.0, y: 0.0 }, Point { x: 0.5, y: 0.56 }, Point { x: 1.0, y: 1.0 }];
+        s.curve.master = vec![
+            Point { x: 0.0, y: 0.0 },
+            Point { x: 0.5, y: 0.56 },
+            Point { x: 1.0, y: 1.0 },
+        ];
         s.curve.refine_saturation = 0.0;
-        let refined = CurveStage::new(&s).expect("Whites and a curve").apply(colour);
+        let refined = CurveStage::new(&s)
+            .expect("Whites and a curve")
+            .apply(colour);
         let whites_did = (sat(alone) - sat(colour)).abs();
-        assert!(whites_did > 0.05, "Whites changes the saturation: {} vs {}", sat(alone), sat(colour));
+        assert!(
+            whites_did > 0.05,
+            "Whites changes the saturation: {} vs {}",
+            sat(alone),
+            sat(colour)
+        );
         // close to Whites alone, not pulled back towards the colour before Whites
-        assert!((sat(refined) - sat(alone)).abs() < 0.3 * whites_did, "refined {} vs Whites alone {}", sat(refined), sat(alone));
+        assert!(
+            (sat(refined) - sat(alone)).abs() < 0.3 * whites_did,
+            "refined {} vs Whites alone {}",
+            sat(refined),
+            sat(alone)
+        );
     }
 
     /// In every region, the amount a drag picks moves the drawn curve by the drag's motion.
@@ -510,13 +634,33 @@ mod tests {
                 let a = graph.dragged_amount(region, x, from, delta);
                 let mut after = s.clone();
                 let c = &mut after.curve;
-                *[&mut c.shadows, &mut c.darks, &mut c.lights, &mut c.highlights][region] = a;
+                *[
+                    &mut c.shadows,
+                    &mut c.darks,
+                    &mut c.lights,
+                    &mut c.highlights,
+                ][region] = a;
                 let got = ParametricGraph::new(&after).at(x) - graph.at(x);
-                assert!((got - delta).abs() < 0.004, "region {region} at {x}: moved {got}, wanted {delta} (amount {from} → {a})");
+                assert!(
+                    (got - delta).abs() < 0.004,
+                    "region {region} at {x}: moved {got}, wanted {delta} (amount {from} → {a})"
+                );
             }
-            assert_eq!(graph.dragged_amount(region, x, graph.amount(region), 0.0), graph.amount(region), "no motion, no change");
-            assert_eq!(graph.dragged_amount(region, x, 0.0, 1.0), 100.0, "out of reach saturates high");
-            assert_eq!(graph.dragged_amount(region, x, 0.0, -1.0), -100.0, "and low");
+            assert_eq!(
+                graph.dragged_amount(region, x, graph.amount(region), 0.0),
+                graph.amount(region),
+                "no motion, no change"
+            );
+            assert_eq!(
+                graph.dragged_amount(region, x, 0.0, 1.0),
+                100.0,
+                "out of reach saturates high"
+            );
+            assert_eq!(
+                graph.dragged_amount(region, x, 0.0, -1.0),
+                -100.0,
+                "and low"
+            );
         }
     }
 
@@ -526,25 +670,45 @@ mod tests {
     #[test]
     fn a_graph_drag_follows_the_drawn_curve_where_it_is_flattened() {
         let mut s = v18();
-        (s.curve.shadows, s.curve.darks, s.curve.lights, s.curve.highlights) = (-50.0, 100.0, 80.0, -100.0);
+        (
+            s.curve.shadows,
+            s.curve.darks,
+            s.curve.lights,
+            s.curve.highlights,
+        ) = (-50.0, 100.0, 80.0, -100.0);
         let graph = ParametricGraph::new(&s);
         let x = 0.86;
         let raw = regions_at(graph.model.amounts.map(|v| v as f32), x as f32) as f64;
-        assert!(graph.at(x) - raw > 0.05, "the stretch is flattened, or this proves nothing: {} vs {raw}", graph.at(x));
+        assert!(
+            graph.at(x) - raw > 0.05,
+            "the stretch is flattened, or this proves nothing: {} vs {raw}",
+            graph.at(x)
+        );
         let drawn = |region: usize, a: f64| {
             let mut after = s.clone();
             let c = &mut after.curve;
-            *[&mut c.shadows, &mut c.darks, &mut c.lights, &mut c.highlights][region] = a;
+            *[
+                &mut c.shadows,
+                &mut c.darks,
+                &mut c.lights,
+                &mut c.highlights,
+            ][region] = a;
             ParametricGraph::new(&after).at(x)
         };
         for (region, delta) in [(2usize, -0.03), (3, 0.03)] {
             let from = graph.amount(region);
             let a = graph.dragged_amount(region, x, from, delta);
             let moved = drawn(region, a) - graph.at(x);
-            assert!((moved - delta).abs() < 0.004, "region {region}: {from} → {a} moved the line {moved}");
+            assert!(
+                (moved - delta).abs() < 0.004,
+                "region {region}: {from} → {a} moved the line {moved}"
+            );
         }
         // Shadows does not reach the peak that holds the line, so its slider stays
-        assert!((drawn(0, 100.0) - graph.at(x)).abs() < REACH_MIN, "Shadows cannot move the held line");
+        assert!(
+            (drawn(0, 100.0) - graph.at(x)).abs() < REACH_MIN,
+            "Shadows cannot move the held line"
+        );
         assert_eq!(graph.dragged_amount(0, x, -50.0, 0.03), -50.0);
     }
 
@@ -556,7 +720,14 @@ mod tests {
             s.curve.lights = 100.0;
             let stage = CurveStage::new(&s).expect("set");
             assert!(stage.base.v.windows(2).all(|p| p[0] <= p[1]), "{w}");
-            assert!(stage.chan.iter().chain([&stage.base]).all(|l| l.v.len() == N), "{w}");
+            assert!(
+                stage
+                    .chan
+                    .iter()
+                    .chain([&stage.base])
+                    .all(|l| l.v.len() == N),
+                "{w}"
+            );
         }
     }
 
@@ -573,7 +744,11 @@ mod tests {
     #[test]
     fn colour_curves_act_per_channel_after_the_master() {
         let mut s = v18();
-        s.curve.red = vec![Point { x: 0.0, y: 0.0 }, Point { x: 0.5, y: 0.7 }, Point { x: 1.0, y: 1.0 }];
+        s.curve.red = vec![
+            Point { x: 0.0, y: 0.0 },
+            Point { x: 0.5, y: 0.7 },
+            Point { x: 1.0, y: 1.0 },
+        ];
         let stage = CurveStage::new(&s).expect("a red curve");
         let (to, from) = matrices();
         let out = mul3(to, stage.apply(mul3(from, [srgb_to_linear(0.5); 3])));
@@ -597,15 +772,26 @@ mod tests {
         let pro = [0.02, 0.05, -0.08];
         let out = mul3(to, stage.apply(mul3(from, pro)));
         assert!((out[2] - pro[2]).abs() < 2e-3, "{pro:?} -> {out:?}");
-        let (a, b) = (stage.apply(mul3(from, [0.0, 0.0, -0.1])), stage.apply(mul3(from, [0.0, 0.0, -0.2])));
+        let (a, b) = (
+            stage.apply(mul3(from, [0.0, 0.0, -0.1])),
+            stage.apply(mul3(from, [0.0, 0.0, -0.2])),
+        );
         let (a, b) = (mul3(to, a), mul3(to, b));
-        assert!((a[2] - b[2] - 0.1).abs() < 1e-3, "slope 1 below black: {a:?} {b:?}");
+        assert!(
+            (a[2] - b[2] - 0.1).abs() < 1e-3,
+            "slope 1 below black: {a:?} {b:?}"
+        );
     }
 
     #[test]
     fn refine_saturation_at_zero_undoes_what_the_curves_added() {
         let mut s = v18();
-        s.curve.master = vec![Point { x: 0.0, y: 0.0 }, Point { x: 0.25, y: 0.15 }, Point { x: 0.75, y: 0.85 }, Point { x: 1.0, y: 1.0 }];
+        s.curve.master = vec![
+            Point { x: 0.0, y: 0.0 },
+            Point { x: 0.25, y: 0.15 },
+            Point { x: 0.75, y: 0.85 },
+            Point { x: 1.0, y: 1.0 },
+        ];
         let sat = |stage: &CurveStage| {
             let (to, from) = matrices();
             let p = mul3(to, stage.apply(mul3(from, [0.5, 0.25, 0.12]))).map(linear_to_srgb);
@@ -625,13 +811,29 @@ mod tests {
         let mut s = with_whites(-40.0);
         s.curve.highlights = -30.0;
         s.curve.shadows = 20.0;
-        s.curve.master = vec![Point { x: 0.0, y: 0.0 }, Point { x: 0.25, y: 0.2 }, Point { x: 0.75, y: 0.8 }, Point { x: 1.0, y: 1.0 }];
-        s.curve.red = vec![Point { x: 0.0, y: 0.0 }, Point { x: 0.5, y: 0.6 }, Point { x: 1.0, y: 1.0 }];
+        s.curve.master = vec![
+            Point { x: 0.0, y: 0.0 },
+            Point { x: 0.25, y: 0.2 },
+            Point { x: 0.75, y: 0.8 },
+            Point { x: 1.0, y: 1.0 },
+        ];
+        s.curve.red = vec![
+            Point { x: 0.0, y: 0.0 },
+            Point { x: 0.5, y: 0.6 },
+            Point { x: 1.0, y: 1.0 },
+        ];
         s.curve.refine_saturation = 50.0;
         // and a master curve with a steep ramp in the shadows (slope about 500, review on #5824)
         let mut steep = v18();
-        steep.curve.master = vec![Point { x: 0.0, y: 0.0 }, Point { x: 0.041, y: 0.0 }, Point { x: 0.043, y: 1.0 }, Point { x: 1.0, y: 1.0 }];
-        let ramp: Vec<f32> = (0..=200).map(|i| srgb_to_linear(0.040 + 0.004 * i as f32 / 200.0)).collect();
+        steep.curve.master = vec![
+            Point { x: 0.0, y: 0.0 },
+            Point { x: 0.041, y: 0.0 },
+            Point { x: 0.043, y: 1.0 },
+            Point { x: 1.0, y: 1.0 },
+        ];
+        let ramp: Vec<f32> = (0..=200)
+            .map(|i| srgb_to_linear(0.040 + 0.004 * i as f32 / 200.0))
+            .collect();
         let steps = [0.0, 0.002, 0.01, 0.05, 0.18, 0.4, 0.7, 1.0, 1.3];
         let mut grid = Vec::new();
         for r in steps {
@@ -641,17 +843,28 @@ mod tests {
                 }
             }
         }
-        let cases =
-            [(CurveStage::new(&s).expect("curves set"), grid), (CurveStage::new(&steep).expect("a curve"), ramp.iter().map(|&v| [v; 3]).collect())];
+        let cases = [
+            (CurveStage::new(&s).expect("curves set"), grid),
+            (
+                CurveStage::new(&steep).expect("a curve"),
+                ramp.iter().map(|&v| [v; 3]).collect(),
+            ),
+        ];
         let mut worst = 0f32;
         for (stage, colours) in &cases {
             for &c in colours {
                 let (exact, preview) = (stage.apply(c), stage.apply_preview(c));
                 for k in 0..3 {
-                    worst = worst.max((linear_to_srgb(exact[k].max(0.0)) - linear_to_srgb(preview[k].max(0.0))).abs());
+                    worst = worst.max(
+                        (linear_to_srgb(exact[k].max(0.0)) - linear_to_srgb(preview[k].max(0.0)))
+                            .abs(),
+                    );
                 }
             }
         }
-        assert!(worst < 1.0 / 1023.0, "the preview is {worst} from the exact stage");
+        assert!(
+            worst < 1.0 / 1023.0,
+            "the preview is {worst} from the exact stage"
+        );
     }
 }

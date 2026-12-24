@@ -32,8 +32,16 @@ pub fn attach(m: &mut Mask, frame: &Frame) {
     let (sx, sy) = (f.ow / l, f.oh / l);
     for c in &mut m.components {
         match &mut c.shape {
-            MaskShape::Linear { start, end } => (*start, *end) = attach_linear(*start, *end, &fwd, sx, sy),
-            MaskShape::Radial { center, rx, ry, angle, .. } => {
+            MaskShape::Linear { start, end } => {
+                (*start, *end) = attach_linear(*start, *end, &fwd, sx, sy)
+            }
+            MaskShape::Radial {
+                center,
+                rx,
+                ry,
+                angle,
+                ..
+            } => {
                 let mid = *center;
                 *center = fwd(mid);
                 if let Some(j) = jacobian(&fwd, mid, sx, sy)
@@ -53,8 +61,17 @@ pub fn attach(m: &mut Mask, frame: &Frame) {
 /// `(a dx + b dy, c dx + d dy)`. `None` where `f` isn't finite or collapses.
 fn jacobian(f: &dyn Fn(Point) -> Point, p: Point, sx: f64, sy: f64) -> Option<[f64; 4]> {
     const H: f64 = 1e-4;
-    let (o, px, py) = (f(p), f(Point::new(p.x + H, p.y)), f(Point::new(p.x, p.y + H)));
-    let j = [(px.x - o.x) / H, (py.x - o.x) * sx / (H * sy), (px.y - o.y) * sy / (H * sx), (py.y - o.y) / H];
+    let (o, px, py) = (
+        f(p),
+        f(Point::new(p.x + H, p.y)),
+        f(Point::new(p.x, p.y + H)),
+    );
+    let j = [
+        (px.x - o.x) / H,
+        (py.x - o.x) * sx / (H * sy),
+        (px.y - o.y) * sy / (H * sx),
+        (py.y - o.y) / H,
+    ];
     let det = j[0] * j[3] - j[1] * j[2];
     (j.iter().all(|v| v.is_finite()) && det.is_finite() && det.abs() > 1e-9).then_some(j)
 }
@@ -63,10 +80,18 @@ fn jacobian(f: &dyn Fn(Point) -> Point, p: Point, sx: f64, sy: f64) -> Option<[f
 /// its start moves through `f`, and its direction and length follow the local linear part, so
 /// its bands (lines at right angles to it) land on the same content. The end moves through `f`
 /// alone where that part isn't defined.
-fn attach_linear(start: Point, end: Point, f: &dyn Fn(Point) -> Point, sx: f64, sy: f64) -> (Point, Point) {
+fn attach_linear(
+    start: Point,
+    end: Point,
+    f: &dyn Fn(Point) -> Point,
+    sx: f64,
+    sy: f64,
+) -> (Point, Point) {
     let (a, plain_end) = (f(start), f(end));
     let mid = Point::new((start.x + end.x) / 2.0, (start.y + end.y) / 2.0);
-    let Some([ja, jb, jc, jd]) = jacobian(f, mid, sx, sy) else { return (a, plain_end) };
+    let Some([ja, jb, jc, jd]) = jacobian(f, mid, sx, sy) else {
+        return (a, plain_end);
+    };
     // the bands are level sets of (p - start)·d / |d|²: through J they keep that form with the
     // normal J^-T d, and the same |d|² sets the length
     let d = ((end.x - start.x) * sx, (end.y - start.y) * sy);
@@ -78,7 +103,11 @@ fn attach_linear(start: Point, end: Point, f: &dyn Fn(Point) -> Point, sx: f64, 
     }
     let k = dd / nn;
     let e = Point::new(a.x + n.0 * k / sx, a.y + n.1 * k / sy);
-    if e.x.is_finite() && e.y.is_finite() { (a, e) } else { (a, plain_end) }
+    if e.x.is_finite() && e.y.is_finite() {
+        (a, e)
+    } else {
+        (a, plain_end)
+    }
 }
 
 /// An ellipse of radii `rx`, `ry` (long-edge units) turned by `angle` degrees, through the linear
@@ -87,9 +116,18 @@ fn attach_linear(start: Point, end: Point, f: &dyn Fn(Point) -> Point, sx: f64, 
 fn attach_ellipse(j: [f64; 4], rx: f64, ry: f64, angle: f64) -> Option<(f64, f64, f64)> {
     let (s, c) = angle.to_radians().sin_cos();
     // M = J · R(angle) · diag(rx, ry): its columns are the images of the two semi-axes
-    let m = [(j[0] * c + j[1] * s) * rx, (j[1] * c - j[0] * s) * ry, (j[2] * c + j[3] * s) * rx, (j[3] * c - j[2] * s) * ry];
+    let m = [
+        (j[0] * c + j[1] * s) * rx,
+        (j[1] * c - j[0] * s) * ry,
+        (j[2] * c + j[3] * s) * rx,
+        (j[3] * c - j[2] * s) * ry,
+    ];
     // the new ellipse's axes: eigenvectors of M Mᵀ, its radii the square roots of the eigenvalues
-    let (p, q, r) = (m[0] * m[0] + m[1] * m[1], m[0] * m[2] + m[1] * m[3], m[2] * m[2] + m[3] * m[3]);
+    let (p, q, r) = (
+        m[0] * m[0] + m[1] * m[1],
+        m[0] * m[2] + m[1] * m[3],
+        m[2] * m[2] + m[3] * m[3],
+    );
     let (half, det) = ((p + r) / 2.0, p * r - q * q);
     let root = (half * half - det).max(0.0).sqrt();
     let (l1, l2) = (half + root, (half - root).max(0.0));
@@ -106,11 +144,20 @@ fn attach_ellipse(j: [f64; 4], rx: f64, ry: f64, angle: f64) -> Option<(f64, f64
     // the old rx axis, mapped
     let a = (m[0], m[2]);
     let along1 = (a.0 * v1.0 + a.1 * v1.1).abs() >= (a.0 * v2.0 + a.1 * v2.1).abs();
-    let (axis, nrx, nry) = if along1 { (v1, l1.sqrt(), l2.sqrt()) } else { (v2, l2.sqrt(), l1.sqrt()) };
+    let (axis, nrx, nry) = if along1 {
+        (v1, l1.sqrt(), l2.sqrt())
+    } else {
+        (v2, l2.sqrt(), l1.sqrt())
+    };
     // (pointing the way the old axis went)
-    let axis = if axis.0 * a.0 + axis.1 * a.1 < 0.0 { (-axis.0, -axis.1) } else { axis };
+    let axis = if axis.0 * a.0 + axis.1 * a.1 < 0.0 {
+        (-axis.0, -axis.1)
+    } else {
+        axis
+    };
     let na = axis.1.atan2(axis.0).to_degrees();
-    (nrx.is_finite() && nry.is_finite() && na.is_finite() && nrx > 0.0 && nry > 0.0).then_some((nrx, nry, na))
+    (nrx.is_finite() && nry.is_finite() && na.is_finite() && nrx > 0.0 && nry > 0.0)
+        .then_some((nrx, nry, na))
 }
 
 /// Follow `turn` (the change of the user orientation, e.g. a quarter turn clockwise): mask
@@ -149,7 +196,12 @@ fn turned(turn: Orientation, p: Point) -> Point {
 }
 
 /// Turn a fixed Lens Blur area with the oriented photo, preserving its position under warps.
-pub fn turn_focus_area(area: &mut lightcraft_develop::FocusArea, turn: Orientation, from: &Frame, to: &Frame) {
+pub fn turn_focus_area(
+    area: &mut lightcraft_develop::FocusArea,
+    turn: Orientation,
+    from: &Frame,
+    to: &Frame,
+) {
     let (f, t) = (from.for_mask(true), to.for_mask(true));
     area.center = carried(turn, &f, &t, area.center);
     if !turn.to_parts().1.is_multiple_of(2) {
@@ -158,7 +210,12 @@ pub fn turn_focus_area(area: &mut lightcraft_develop::FocusArea, turn: Orientati
 }
 
 /// Turn a Lens Blur brush stroke with the oriented photo, preserving its points under warps.
-pub fn turn_lens_blur_stroke(stroke: &mut lightcraft_develop::BrushStroke, turn: Orientation, from: &Frame, to: &Frame) {
+pub fn turn_lens_blur_stroke(
+    stroke: &mut lightcraft_develop::BrushStroke,
+    turn: Orientation,
+    from: &Frame,
+    to: &Frame,
+) {
     let (f, t) = (from.for_mask(true), to.for_mask(true));
     for point in &mut stroke.points {
         *point = carried(turn, &f, &t, *point);
@@ -194,7 +251,9 @@ pub fn turn_spot(spot: &mut lightcraft_develop::Spot, turn: Orientation, from: &
         (Some(p0), Some(o)) => Some(carried(turn, &f, &t, Point::new(p0.x + o.x, p0.y + o.y))),
         _ => None,
     };
-    spot.points.iter_mut().for_each(|p| *p = carried(turn, &f, &t, *p));
+    spot.points
+        .iter_mut()
+        .for_each(|p| *p = carried(turn, &f, &t, *p));
     if let (Some(s), Some(p0)) = (source, spot.points.first()) {
         spot.source_offset = Some(Point::new(s.x - p0.x, s.y - p0.y));
     }
@@ -204,7 +263,12 @@ pub fn turn_spot(spot: &mut lightcraft_develop::Spot, turn: Orientation, from: &
 /// its content through a warp, its radii (long-edge fractions along x and y) swap when the axes
 /// do (ignoring the warp's local scale), and the catchlight offset (in pupil radii, the same
 /// unit on both axes) turns as a vector on the screen, through the flips.
-pub fn turn_red_eye(eye: &mut lightcraft_develop::RedEye, turn: Orientation, from: &Frame, to: &Frame) {
+pub fn turn_red_eye(
+    eye: &mut lightcraft_develop::RedEye,
+    turn: Orientation,
+    from: &Frame,
+    to: &Frame,
+) {
     if turn == Orientation::Normal {
         return;
     }
@@ -215,14 +279,27 @@ pub fn turn_red_eye(eye: &mut lightcraft_develop::RedEye, turn: Orientation, fro
     }
     // the renderer adds the catchlight offset in output pixels, after the flips: mirror it out
     // of the old frame's flips, turn it, and mirror it into the new frame's
-    let mirror = |v: Point, f: &Frame| Point::new(if f.flip_h { -v.x } else { v.x }, if f.flip_v { -v.y } else { v.y });
-    eye.catchlight = eye.catchlight.map(|c| mirror(turned_offset(turn, mirror(c, from)), to));
+    let mirror = |v: Point, f: &Frame| {
+        Point::new(
+            if f.flip_h { -v.x } else { v.x },
+            if f.flip_v { -v.y } else { v.y },
+        )
+    };
+    eye.catchlight = eye
+        .catchlight
+        .map(|c| mirror(turned_offset(turn, mirror(c, from)), to));
 }
 
 /// Move every place `m` stores: `fwd` maps an old point to the new frame, `back` a new point to
 /// the old one (for resampling segmentations); radial angles change by `delta` degrees. With
 /// `gradients` false, linear and radial gradients are left to the caller.
-fn remap(m: &mut Mask, fwd: &dyn Fn(Point) -> Point, back: &dyn Fn(Point) -> Point, delta: f64, gradients: bool) {
+fn remap(
+    m: &mut Mask,
+    fwd: &dyn Fn(Point) -> Point,
+    back: &dyn Fn(Point) -> Point,
+    delta: f64,
+    gradients: bool,
+) {
     for c in &mut m.components {
         match &mut c.shape {
             MaskShape::Linear { start, end } if gradients => {
@@ -242,8 +319,16 @@ fn remap(m: &mut Mask, fwd: &dyn Fn(Point) -> Point, back: &dyn Fn(Point) -> Poi
                     s.points.iter_mut().for_each(|p| *p = fwd(*p));
                 }
             }
-            MaskShape::Object { hint, exclude, seg, detail, .. } => {
-                hint.iter_mut().chain(exclude.iter_mut()).for_each(|p| *p = fwd(*p));
+            MaskShape::Object {
+                hint,
+                exclude,
+                seg,
+                detail,
+                ..
+            } => {
+                hint.iter_mut()
+                    .chain(exclude.iter_mut())
+                    .for_each(|p| *p = fwd(*p));
                 remap_segs(seg, detail, fwd, back);
             }
             MaskShape::Prompt { seg, detail, .. } => remap_segs(seg, detail, fwd, back),
@@ -264,7 +349,12 @@ fn remap(m: &mut Mask, fwd: &dyn Fn(Point) -> Point, back: &dyn Fn(Point) -> Poi
 /// A stored selection and its zoomed-in passes, resampled onto the new frame. Where a pass's new
 /// box reaches past what it covered, it takes the whole-photo selection there (what the render
 /// showed), not a copy of its own edge.
-fn remap_segs(seg: &mut Option<SegMask>, detail: &mut [SegMask], fwd: &dyn Fn(Point) -> Point, back: &dyn Fn(Point) -> Point) {
+fn remap_segs(
+    seg: &mut Option<SegMask>,
+    detail: &mut [SegMask],
+    fwd: &dyn Fn(Point) -> Point,
+    back: &dyn Fn(Point) -> Point,
+) {
     let coarse = seg.as_ref().and_then(SegGrid::new);
     for d in detail.iter_mut() {
         if let Some(m) = moved(d, fwd, back, coarse.as_ref()) {
@@ -298,7 +388,12 @@ fn map_rect(r: [f64; 4], f: &dyn Fn(Point) -> Point) -> [f64; 4] {
     if x0 > x1 || y0 > y1 {
         return r;
     }
-    [x0.clamp(0.0, 1.0), y0.clamp(0.0, 1.0), x1.clamp(0.0, 1.0), y1.clamp(0.0, 1.0)]
+    [
+        x0.clamp(0.0, 1.0),
+        y0.clamp(0.0, 1.0),
+        x1.clamp(0.0, 1.0),
+        y1.clamp(0.0, 1.0),
+    ]
 }
 
 /// Segmentation `s` resampled onto the new frame: a grid of the same side over the mapped box
@@ -306,7 +401,12 @@ fn map_rect(r: [f64; 4], f: &dyn Fn(Point) -> Point) -> [f64; 4] {
 /// back. A cell whose centre maps back outside what `s` covered takes `outside`'s logit there
 /// (for a zoomed-in pass: the whole-photo selection), else selects nothing. `None` when the data
 /// is damaged (it is kept as it is).
-fn moved(s: &SegMask, fwd: &dyn Fn(Point) -> Point, back: &dyn Fn(Point) -> Point, outside: Option<&SegGrid>) -> Option<SegMask> {
+fn moved(
+    s: &SegMask,
+    fwd: &dyn Fn(Point) -> Point,
+    back: &dyn Fn(Point) -> Point,
+    outside: Option<&SegGrid>,
+) -> Option<SegMask> {
     let old = SegGrid::new(s)?;
     let side = s.side as usize;
     let rect = match s.rect {
@@ -317,9 +417,16 @@ fn moved(s: &SegMask, fwd: &dyn Fn(Point) -> Point, back: &dyn Fn(Point) -> Poin
     let logits: Vec<f32> = (0..side * side)
         .map(|i| {
             let (x, y) = ((i % side) as f64 + 0.5, (i / side) as f64 + 0.5);
-            let n = Point::new(b[0] + x / side as f64 * (b[2] - b[0]), b[1] + y / side as f64 * (b[3] - b[1]));
+            let n = Point::new(
+                b[0] + x / side as f64 * (b[2] - b[0]),
+                b[1] + y / side as f64 * (b[3] - b[1]),
+            );
             let o = back(n);
-            if old.contains(o) { old.logit(o) } else { outside.map_or(-16.0, |g| g.logit(o)) }
+            if old.contains(o) {
+                old.logit(o)
+            } else {
+                outside.map_or(-16.0, |g| g.logit(o))
+            }
         })
         .collect();
     Some(match rect {
@@ -334,26 +441,47 @@ mod tests {
     use lightcraft_develop::{BrushStroke, DevelopSettings, MaskComponent, MaskOp};
 
     fn comp(shape: MaskShape) -> MaskComponent {
-        MaskComponent { name: None, op: MaskOp::Add, invert: false, shape }
+        MaskComponent {
+            name: None,
+            op: MaskOp::Add,
+            invert: false,
+            shape,
+        }
     }
 
     fn mask(shape: MaskShape) -> Mask {
-        Mask { components: vec![comp(shape)], ..Default::default() }
+        Mask {
+            components: vec![comp(shape)],
+            ..Default::default()
+        }
     }
 
     fn seg_at(p: Point) -> SegMask {
         const SIDE: usize = 32;
         let l: Vec<f32> = (0..SIDE * SIDE)
             .map(|i| {
-                let (x, y) = (((i % SIDE) as f64 + 0.5) / SIDE as f64, ((i / SIDE) as f64 + 0.5) / SIDE as f64);
-                if (x - p.x).hypot(y - p.y) < 0.08 { 8.0 } else { -8.0 }
+                let (x, y) = (
+                    ((i % SIDE) as f64 + 0.5) / SIDE as f64,
+                    ((i / SIDE) as f64 + 0.5) / SIDE as f64,
+                );
+                if (x - p.x).hypot(y - p.y) < 0.08 {
+                    8.0
+                } else {
+                    -8.0
+                }
             })
             .collect();
         SegMask::from_logits(SIDE, &l)
     }
 
     fn object_at(p: Point) -> MaskShape {
-        MaskShape::Object { hint: vec![p], exclude: Vec::new(), seg: Some(seg_at(p)), detail: Vec::new(), edge: 0.0 }
+        MaskShape::Object {
+            hint: vec![p],
+            exclude: Vec::new(),
+            seg: Some(seg_at(p)),
+            detail: Vec::new(),
+            edge: 0.0,
+        }
     }
 
     /// The centre of what `s` selects (sampled on a fine grid).
@@ -361,7 +489,10 @@ mod tests {
         let g = SegGrid::new(s).unwrap();
         let (mut sx, mut sy, mut n) = (0.0, 0.0, 0.0);
         for i in 0..200 * 200 {
-            let p = Point::new(((i % 200) as f64 + 0.5) / 200.0, ((i / 200) as f64 + 0.5) / 200.0);
+            let p = Point::new(
+                ((i % 200) as f64 + 0.5) / 200.0,
+                ((i / 200) as f64 + 0.5) / 200.0,
+            );
             if g.contains(p) && g.logit(p) > 0.0 {
                 (sx, sy, n) = (sx + p.x, sy + p.y, n + 1.0);
             }
@@ -380,24 +511,53 @@ mod tests {
     #[test]
     fn a_quarter_turn_turns_every_place_a_mask_keeps() {
         let p = Point::new(0.2, 0.3);
-        let mut m = mask(MaskShape::Radial { center: p, rx: 0.1, ry: 0.05, angle: 10.0, feather: 50.0, invert: false });
-        m.components.push(comp(MaskShape::Brush { strokes: vec![BrushStroke { points: vec![p], ..Default::default() }] }));
+        let mut m = mask(MaskShape::Radial {
+            center: p,
+            rx: 0.1,
+            ry: 0.05,
+            angle: 10.0,
+            feather: 50.0,
+            invert: false,
+        });
+        m.components.push(comp(MaskShape::Brush {
+            strokes: vec![BrushStroke {
+                points: vec![p],
+                ..Default::default()
+            }],
+        }));
         m.components.push(comp(object_at(p)));
         turn(&mut m, Orientation::Rotate90);
         // a quarter turn clockwise: (x, y) → (1 − y, x)
         let want = Point::new(0.7, 0.2);
-        let MaskShape::Radial { center, angle, .. } = &m.components[0].shape else { panic!() };
-        assert!((center.x - want.x).abs() < 1e-9 && (center.y - want.y).abs() < 1e-9, "{center:?}");
+        let MaskShape::Radial { center, angle, .. } = &m.components[0].shape else {
+            panic!()
+        };
+        assert!(
+            (center.x - want.x).abs() < 1e-9 && (center.y - want.y).abs() < 1e-9,
+            "{center:?}"
+        );
         assert_eq!(*angle, 100.0);
-        let MaskShape::Brush { strokes } = &m.components[1].shape else { panic!() };
+        let MaskShape::Brush { strokes } = &m.components[1].shape else {
+            panic!()
+        };
         assert!((strokes[0].points[0].x - want.x).abs() < 1e-9);
-        let MaskShape::Object { hint, .. } = &m.components[2].shape else { panic!() };
-        assert!((hint[0].x - want.x).abs() < 1e-9 && (hint[0].y - want.y).abs() < 1e-9, "{hint:?}");
+        let MaskShape::Object { hint, .. } = &m.components[2].shape else {
+            panic!()
+        };
+        assert!(
+            (hint[0].x - want.x).abs() < 1e-9 && (hint[0].y - want.y).abs() < 1e-9,
+            "{hint:?}"
+        );
         let c = centre_of(seg_of(&m, 2));
-        assert!((c.x - want.x).abs() < 0.04 && (c.y - want.y).abs() < 0.04, "{c:?}");
+        assert!(
+            (c.x - want.x).abs() < 0.04 && (c.y - want.y).abs() < 0.04,
+            "{c:?}"
+        );
         // and back
         turn(&mut m, Orientation::Rotate270);
-        let MaskShape::Radial { center, angle, .. } = &m.components[0].shape else { panic!() };
+        let MaskShape::Radial { center, angle, .. } = &m.components[0].shape else {
+            panic!()
+        };
         assert!((center.x - p.x).abs() < 1e-9 && (center.y - p.y).abs() < 1e-9 && *angle == 10.0);
     }
 
@@ -408,18 +568,32 @@ mod tests {
         s.geometry.rotate = 5.0;
         let frame = Frame::new(300, 200, &s, false);
         let p = Point::new(0.3, 0.4);
-        let mut m = mask(MaskShape::Linear { start: p, end: Point::new(0.6, 0.4) });
+        let mut m = mask(MaskShape::Linear {
+            start: p,
+            end: Point::new(0.6, 0.4),
+        });
         m.components.push(comp(object_at(p)));
         m.on_photo = false;
         attach(&mut m, &frame);
         assert!(m.on_photo);
         let on = frame.for_mask(true);
-        let MaskShape::Linear { start, .. } = &m.components[0].shape else { panic!() };
+        let MaskShape::Linear { start, .. } = &m.components[0].shape else {
+            panic!()
+        };
         let back = on.mask_to_norm(*start);
-        assert!((back.x - p.x).abs() < 1e-6 && (back.y - p.y).abs() < 1e-6, "{back:?}");
-        assert!((start.x - p.x).hypot(start.y - p.y) > 0.005, "the warp moved it on the photo: {start:?}");
+        assert!(
+            (back.x - p.x).abs() < 1e-6 && (back.y - p.y).abs() < 1e-6,
+            "{back:?}"
+        );
+        assert!(
+            (start.x - p.x).hypot(start.y - p.y) > 0.005,
+            "the warp moved it on the photo: {start:?}"
+        );
         let c = on.mask_to_norm(centre_of(seg_of(&m, 1)));
-        assert!((c.x - p.x).abs() < 0.04 && (c.y - p.y).abs() < 0.04, "{c:?}");
+        assert!(
+            (c.x - p.x).abs() < 0.04 && (c.y - p.y).abs() < 0.04,
+            "{c:?}"
+        );
         // attaching again changes nothing
         let before = m.clone();
         attach(&mut m, &frame);
@@ -428,13 +602,29 @@ mod tests {
 
     #[test]
     fn damaged_or_hostile_masks_move_without_a_panic() {
-        let mut m =
-            mask(MaskShape::Radial { center: Point::new(f64::NAN, f64::INFINITY), rx: 0.1, ry: 0.1, angle: f64::NAN, feather: 0.0, invert: false });
+        let mut m = mask(MaskShape::Radial {
+            center: Point::new(f64::NAN, f64::INFINITY),
+            rx: 0.1,
+            ry: 0.1,
+            angle: f64::NAN,
+            feather: 0.0,
+            invert: false,
+        });
         m.components.push(comp(MaskShape::Object {
             hint: vec![Point::new(1e300, -1e300)],
             exclude: Vec::new(),
-            seg: Some(SegMask { side: 1024, data: "not base64".into(), rect: Some([f64::NAN, 0.0, 2.0, -1.0]), grid: None }),
-            detail: vec![SegMask { side: 0, data: String::new(), rect: None, grid: None }],
+            seg: Some(SegMask {
+                side: 1024,
+                data: "not base64".into(),
+                rect: Some([f64::NAN, 0.0, 2.0, -1.0]),
+                grid: None,
+            }),
+            detail: vec![SegMask {
+                side: 0,
+                data: String::new(),
+                rect: None,
+                grid: None,
+            }],
             edge: 0.0,
         }));
         m.on_photo = false;
@@ -442,7 +632,11 @@ mod tests {
         s.geometry.vertical = 80.0;
         s.optics.distortion = 100.0;
         attach(&mut m, &Frame::new(300, 200, &s, false));
-        for o in [Orientation::Rotate90, Orientation::FlipH, Orientation::Rotate180] {
+        for o in [
+            Orientation::Rotate90,
+            Orientation::FlipH,
+            Orientation::Rotate180,
+        ] {
             turn(&mut m, o);
         }
         assert!(m.on_photo);
@@ -466,8 +660,16 @@ mod tests {
         let log_l = lightcraft_raster::Plane::new(w, h);
         let pa = crate::masks::evaluate_one(a, &frame, w, h, &img, &log_l, 0.0, None);
         let pb = crate::masks::evaluate_one(b, &frame, w, h, &img, &log_l, 0.0, None);
-        let d: Vec<f32> = pa.data.iter().zip(&pb.data).map(|(x, y)| (x - y).abs()).collect();
-        (d.iter().sum::<f32>() / d.len().max(1) as f32, d.iter().copied().fold(0.0, f32::max))
+        let d: Vec<f32> = pa
+            .data
+            .iter()
+            .zip(&pb.data)
+            .map(|(x, y)| (x - y).abs())
+            .collect();
+        (
+            d.iter().sum::<f32>() / d.len().max(1) as f32,
+            d.iter().copied().fold(0.0, f32::max),
+        )
     }
 
     /// An old gradient keeps its region when it goes onto the photo: its shape goes through the
@@ -477,8 +679,18 @@ mod tests {
         let s = warped();
         let frame = Frame::new(300, 200, &s, false);
         for shape in [
-            MaskShape::Radial { center: Point::new(0.3, 0.35), rx: 0.18, ry: 0.07, angle: 30.0, feather: 30.0, invert: false },
-            MaskShape::Linear { start: Point::new(0.2, 0.25), end: Point::new(0.45, 0.6) },
+            MaskShape::Radial {
+                center: Point::new(0.3, 0.35),
+                rx: 0.18,
+                ry: 0.07,
+                angle: 30.0,
+                feather: 30.0,
+                invert: false,
+            },
+            MaskShape::Linear {
+                start: Point::new(0.2, 0.25),
+                end: Point::new(0.45, 0.6),
+            },
         ] {
             let mut old = mask(shape.clone());
             old.on_photo = false;
@@ -487,12 +699,21 @@ mod tests {
             // what moving the points alone would give
             let mut naive = old.clone();
             naive.on_photo = true;
-            remap(&mut naive, &|p| frame.for_mask(true).norm_to_mask(p), &|p| frame.for_mask(true).mask_to_norm(p), 0.0, true);
+            remap(
+                &mut naive,
+                &|p| frame.for_mask(true).norm_to_mask(p),
+                &|p| frame.for_mask(true).mask_to_norm(p),
+                0.0,
+                true,
+            );
             let (mean, max) = alpha_diff(&old, &on, &s);
             let (naive_mean, naive_max) = alpha_diff(&old, &naive, &s);
             // (the warp isn't linear across the whole gradient: a little is left at its far edge)
             assert!(mean < 0.01, "{shape:?}: mean {mean}, max {max}");
-            assert!(naive_mean > 1.5 * mean && naive_max > 2.0 * max, "{shape:?}: points alone {naive_mean} / {naive_max} vs {mean} / {max}");
+            assert!(
+                naive_mean > 1.5 * mean && naive_max > 2.0 * max,
+                "{shape:?}: points alone {naive_mean} / {naive_max} vs {mean} / {max}"
+            );
         }
     }
 
@@ -508,18 +729,31 @@ mod tests {
         for whole in [8.0f32, -8.0] {
             let detail = SegMask::from_logits_in(SIDE, &[8.0; SIDE * SIDE], [0.4, 0.4, 0.6, 0.6]);
             let coarse = SegMask::from_logits(SIDE, &[whole; SIDE * SIDE]);
-            let mut m =
-                mask(MaskShape::Object { hint: vec![Point::new(0.5, 0.5)], exclude: Vec::new(), seg: Some(coarse), detail: vec![detail], edge: 0.0 });
+            let mut m = mask(MaskShape::Object {
+                hint: vec![Point::new(0.5, 0.5)],
+                exclude: Vec::new(),
+                seg: Some(coarse),
+                detail: vec![detail],
+                edge: 0.0,
+            });
             m.on_photo = false;
             attach(&mut m, &frame);
-            let MaskShape::Object { detail, .. } = &m.components[0].shape else { panic!() };
+            let MaskShape::Object { detail, .. } = &m.components[0].shape else {
+                panic!()
+            };
             let g = SegGrid::new(&detail[0]).unwrap();
             let b = detail[0].bounds().unwrap();
             // a corner of the new box is outside the turned patch: the whole-photo selection's sign
             let inset = |t: f64| Point::new(b[0] + t * (b[2] - b[0]), b[1] + t * (b[3] - b[1]));
             let corner = g.logit(inset(0.03));
-            assert!((corner > 0.0) == (whole > 0.0), "whole {whole}: corner {corner}");
-            assert!(g.logit(inset(0.5)) > 0.0, "whole {whole}: the patch itself stays selected");
+            assert!(
+                (corner > 0.0) == (whole > 0.0),
+                "whole {whole}: corner {corner}"
+            );
+            assert!(
+                g.logit(inset(0.5)) > 0.0,
+                "whole {whole}: the patch itself stays selected"
+            );
         }
     }
 
@@ -542,7 +776,12 @@ mod tests {
                 (x0, y0, x1, y1) = (x0.min(p.x), y0.min(p.y), x1.max(p.x), y1.max(p.y));
             }
         }
-        let want = [x0.clamp(0.0, 1.0), y0.clamp(0.0, 1.0), x1.clamp(0.0, 1.0), y1.clamp(0.0, 1.0)];
+        let want = [
+            x0.clamp(0.0, 1.0),
+            y0.clamp(0.0, 1.0),
+            x1.clamp(0.0, 1.0),
+            y1.clamp(0.0, 1.0),
+        ];
         for k in 0..4 {
             assert!((b[k] - want[k]).abs() < 5e-4, "{b:?} vs {want:?}");
         }

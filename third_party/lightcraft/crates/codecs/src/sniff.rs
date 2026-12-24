@@ -78,7 +78,9 @@ impl Format {
             Format::Heif => Some(crate::heif::NOT_IN_BUILD),
             #[cfg(not(all(feature = "avif", not(target_arch = "wasm32"))))]
             Format::Avif => Some("AVIF decoding is not included in this build"),
-            Format::RawTiffLike | Format::RawOther => Some("camera raw: decode with lightcraft-raw"),
+            Format::RawTiffLike | Format::RawOther => {
+                Some("camera raw: decode with lightcraft-raw")
+            }
             _ => None,
         }
     }
@@ -107,22 +109,34 @@ pub fn sniff(b: &[u8]) -> Option<Format> {
     if b.len() >= 12 && &b[4..8] == b"ftyp" {
         // A JPEG comment can put these bytes at this offset. Check the leading JPEG signature first.
         return match craft_image_codecs::detect(b) {
-            Some(craft_image_codecs::Format::Jpeg | craft_image_codecs::Format::JpegLs) => Some(Format::Jpeg),
+            Some(craft_image_codecs::Format::Jpeg | craft_image_codecs::Format::JpegLs) => {
+                Some(Format::Jpeg)
+            }
             _ => sniff_bmff(b),
         };
     }
-    if b.starts_with(b"IIRO") || b.starts_with(b"IIRS") || b.starts_with(b"MMOR") || b.starts_with(b"IIU\0") {
+    if b.starts_with(b"IIRO")
+        || b.starts_with(b"IIRS")
+        || b.starts_with(b"MMOR")
+        || b.starts_with(b"IIU\0")
+    {
         // Olympus ORF / Panasonic RW2: TIFF-structured with a private magic.
         return Some(Format::RawTiffLike);
     }
     if b.starts_with(b"II*\0") || b.starts_with(b"MM\0*") {
-        return Some(if craft_image_codecs::legacy_tiff_raw_hint(b) { Format::RawTiffLike } else { Format::Tiff });
+        return Some(if craft_image_codecs::legacy_tiff_raw_hint(b) {
+            Format::RawTiffLike
+        } else {
+            Format::Tiff
+        });
     }
     if craft_image_codecs::bmp_probe::is_supported_header(b) {
         return Some(Format::Bmp);
     }
     match craft_image_codecs::detect(b) {
-        Some(craft_image_codecs::Format::Jpeg | craft_image_codecs::Format::JpegLs) => Some(Format::Jpeg),
+        Some(craft_image_codecs::Format::Jpeg | craft_image_codecs::Format::JpegLs) => {
+            Some(Format::Jpeg)
+        }
         Some(craft_image_codecs::Format::Png) => Some(Format::Png),
         Some(craft_image_codecs::Format::Gif) => Some(Format::Gif),
         Some(craft_image_codecs::Format::WebP) => Some(Format::WebP),
@@ -145,7 +159,21 @@ fn sniff_bmff(b: &[u8]) -> Option<Format> {
         return Some(Format::Avif);
     }
     brands
-        .any(|brand| matches!(brand, b"heic" | b"heix" | b"hevc" | b"hevx" | b"heim" | b"heis" | b"hevm" | b"hevs" | b"mif1" | b"msf1"))
+        .any(|brand| {
+            matches!(
+                brand,
+                b"heic"
+                    | b"heix"
+                    | b"hevc"
+                    | b"hevx"
+                    | b"heim"
+                    | b"heis"
+                    | b"hevm"
+                    | b"hevs"
+                    | b"mif1"
+                    | b"msf1"
+            )
+        })
         .then_some(Format::Heif)
 }
 
@@ -158,9 +186,16 @@ fn tiff_is_raw(b: &[u8]) -> bool {
         return true;
     }
     let Some(t) = Tiff::new(b) else { return false };
-    let Some(ifd0) = t.first_ifd() else { return false };
+    let Some(ifd0) = t.first_ifd() else {
+        return false;
+    };
     let sony = t.ifd(ifd0).is_some_and(|(entries, _)| {
-        entries.iter().any(|e| e.tag == 0x010f && t.bytes(e).and_then(|v| v.get(..4)).is_some_and(|v| v.eq_ignore_ascii_case(b"SONY")))
+        entries.iter().any(|e| {
+            e.tag == 0x010f
+                && t.bytes(e)
+                    .and_then(|v| v.get(..4))
+                    .is_some_and(|v| v.eq_ignore_ascii_case(b"SONY"))
+        })
     });
     let mut stack = vec![ifd0];
     let mut seen = 0;
@@ -169,18 +204,37 @@ fn tiff_is_raw(b: &[u8]) -> bool {
         if seen > 16 {
             break;
         }
-        let Some((entries, _)) = t.ifd(pos) else { continue };
+        let Some((entries, _)) = t.ifd(pos) else {
+            continue;
+        };
         // Sony M/S lossless ARWs retain a dummy CFA pattern, but store linear YCbCr.
         // Requiring the raw pattern plus this layout keeps ordinary Sony TIFFs as TIFFs.
-        let uint = |tag| entries.iter().find(|e| e.tag == tag).and_then(|e| t.uint(e));
-        if sony && entries.iter().any(|e| e.tag == 0x828e) && uint(0x0103) == Some(7) && uint(0x0106) == Some(6) && uint(0x0115) == Some(3) {
+        let uint = |tag| {
+            entries
+                .iter()
+                .find(|e| e.tag == tag)
+                .and_then(|e| t.uint(e))
+        };
+        if sony
+            && entries.iter().any(|e| e.tag == 0x828e)
+            && uint(0x0103) == Some(7)
+            && uint(0x0106) == Some(6)
+            && uint(0x0115) == Some(3)
+        {
             return true;
         }
         for e in &entries {
             match e.tag {
                 0xC612 => return true, // DNGVersion
                 0x0106 if matches!(t.uint(e), Some(32803 | 34892)) => return true,
-                0x0103 if matches!(t.uint(e), Some(32767 | 32769 | 32770 | 34316 | 34713 | 65000 | 65535)) => return true,
+                0x0103
+                    if matches!(
+                        t.uint(e),
+                        Some(32767 | 32769 | 32770 | 34316 | 34713 | 65000 | 65535)
+                    ) =>
+                {
+                    return true;
+                }
                 0x014A => {
                     // SubIFDs (LONG or IFD type): walk them.
                     let n = e.count.min(8) as usize;
@@ -232,12 +286,20 @@ mod tests {
         for fixture in fixtures {
             for end in 0..=fixture.len() {
                 let bytes = &fixture[..end];
-                assert_eq!(craft_image_codecs::legacy_tiff_raw_hint(bytes), tiff_is_raw(bytes), "truncation {end}");
+                assert_eq!(
+                    craft_image_codecs::legacy_tiff_raw_hint(bytes),
+                    tiff_is_raw(bytes),
+                    "truncation {end}"
+                );
                 for i in 0..bytes.len() {
                     for value in [0, 255] {
                         let mut changed = bytes.to_vec();
                         changed[i] = value;
-                        assert_eq!(craft_image_codecs::legacy_tiff_raw_hint(&changed), tiff_is_raw(&changed), "byte {i} value {value} length {end}");
+                        assert_eq!(
+                            craft_image_codecs::legacy_tiff_raw_hint(&changed),
+                            tiff_is_raw(&changed),
+                            "byte {i} value {value} length {end}"
+                        );
                     }
                 }
             }
@@ -250,9 +312,18 @@ mod tests {
         assert_eq!(sniff(b"\x89PNG\r\n\x1a\n...."), Some(Format::Png));
         assert_eq!(sniff(b"GIF89a......"), Some(Format::Gif));
         assert_eq!(sniff(b"RIFF\0\0\0\0WEBPVP8 "), Some(Format::WebP));
-        assert_eq!(sniff(b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf"), Some(Format::Avif));
-        assert_eq!(sniff(b"\0\0\0\x18ftypheic\0\0\0\0mif1heic"), Some(Format::Heif));
-        assert_eq!(sniff(b"\0\0\0\x18ftypcrx \0\0\0\x01crx isom"), Some(Format::RawOther));
+        assert_eq!(
+            sniff(b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf"),
+            Some(Format::Avif)
+        );
+        assert_eq!(
+            sniff(b"\0\0\0\x18ftypheic\0\0\0\0mif1heic"),
+            Some(Format::Heif)
+        );
+        assert_eq!(
+            sniff(b"\0\0\0\x18ftypcrx \0\0\0\x01crx isom"),
+            Some(Format::RawOther)
+        );
         assert_eq!(sniff(&[0xFF, 0x0A, 0xFA, 0x7F]), Some(Format::Jxl));
         assert_eq!(sniff(b"8BPS\0\x01\0\0\0\0\0\0"), Some(Format::Psd));
         assert_eq!(sniff(b"FUJIFILMCCD-RAW 0201"), Some(Format::RawOther));
@@ -277,10 +348,16 @@ mod tests {
 
         let pixels = [32, 83, 170].repeat(12);
         let image = EncodeImage::new(4, 3, 3, Samples::U8(&pixels));
-        let jpeg = encode_jpeg(&image, 85, ChromaSubsampling::S444, &EncodeMeta::default()).unwrap();
+        let jpeg =
+            encode_jpeg(&image, 85, ChromaSubsampling::S444, &EncodeMeta::default()).unwrap();
         let header = crate::read_header(&jpeg).unwrap();
-        assert_eq!((header.format, header.width, header.height), (Format::Jpeg, 4, 3));
-        let expected = crate::decode(&jpeg, crate::DecodeOptions::default()).unwrap().to_srgb8();
+        assert_eq!(
+            (header.format, header.width, header.height),
+            (Format::Jpeg, 4, 3)
+        );
+        let expected = crate::decode(&jpeg, crate::DecodeOptions::default())
+            .unwrap()
+            .to_srgb8();
 
         for apparent_brand in [b"avif", b"test"] {
             // The two-byte comment length and the start of its payload form the apparent ftyp.
@@ -295,7 +372,13 @@ mod tests {
 
             assert_eq!(sniff(&commented), Some(Format::Jpeg), "{apparent_brand:?}");
             assert_eq!(crate::read_header(&commented).unwrap(), header);
-            assert_eq!(crate::decode(&commented, crate::DecodeOptions::default()).unwrap().to_srgb8().data, expected.data);
+            assert_eq!(
+                crate::decode(&commented, crate::DecodeOptions::default())
+                    .unwrap()
+                    .to_srgb8()
+                    .data,
+                expected.data
+            );
         }
     }
 
@@ -375,17 +458,50 @@ mod tests {
     #[test]
     fn bmff_probe_precedence_cr3_jxl_avif_heif() {
         // CR3 (`crx `) wins over JXL, AVIF, and HEIF regardless of brand position.
-        assert_eq!(sniff(&ftyp_box(None, b"crx ", &[b"jxl ", b"avif", b"heic", b"mif1"])), Some(Format::RawOther));
-        assert_eq!(sniff(&ftyp_box(None, b"mif1", &[b"heic", b"avif", b"jxl ", b"crx "])), Some(Format::RawOther));
-        assert_eq!(sniff(&ftyp_box(None, b"avif", &[b"crx "])), Some(Format::RawOther));
+        assert_eq!(
+            sniff(&ftyp_box(
+                None,
+                b"crx ",
+                &[b"jxl ", b"avif", b"heic", b"mif1"]
+            )),
+            Some(Format::RawOther)
+        );
+        assert_eq!(
+            sniff(&ftyp_box(
+                None,
+                b"mif1",
+                &[b"heic", b"avif", b"jxl ", b"crx "]
+            )),
+            Some(Format::RawOther)
+        );
+        assert_eq!(
+            sniff(&ftyp_box(None, b"avif", &[b"crx "])),
+            Some(Format::RawOther)
+        );
 
         // JXL (`jxl `) wins over AVIF and HEIF regardless of brand position.
-        assert_eq!(sniff(&ftyp_box(None, b"jxl ", &[b"avif", b"avis", b"heic", b"mif1"])), Some(Format::Jxl));
-        assert_eq!(sniff(&ftyp_box(None, b"avif", &[b"jxl "])), Some(Format::Jxl));
-        assert_eq!(sniff(&ftyp_box(None, b"mif1", &[b"jxl "])), Some(Format::Jxl));
+        assert_eq!(
+            sniff(&ftyp_box(
+                None,
+                b"jxl ",
+                &[b"avif", b"avis", b"heic", b"mif1"]
+            )),
+            Some(Format::Jxl)
+        );
+        assert_eq!(
+            sniff(&ftyp_box(None, b"avif", &[b"jxl "])),
+            Some(Format::Jxl)
+        );
+        assert_eq!(
+            sniff(&ftyp_box(None, b"mif1", &[b"jxl "])),
+            Some(Format::Jxl)
+        );
 
         // AVIF (`avif` / `avis`) wins over all HEIF brands regardless of brand position.
-        let heif_brands: [&[u8; 4]; 10] = [b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1", b"msf1"];
+        let heif_brands: [&[u8; 4]; 10] = [
+            b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1",
+            b"msf1",
+        ];
         for heif in heif_brands {
             assert_eq!(sniff(&ftyp_box(None, b"avif", &[heif])), Some(Format::Avif));
             assert_eq!(sniff(&ftyp_box(None, b"avis", &[heif])), Some(Format::Avif));

@@ -257,11 +257,19 @@ fn proraw_fields(p: &mut Block, aux: &mut Vec<f32>, fp: &FinishParams) {
         off
     };
     let proraw = fp.proraw.as_ref().map(|map| {
-        let stages = map
-            .stages()
-            .map(|s| (push(&s.pre), s.blacks.as_ref().map(|(t, k)| (push(t), *k)), s.whites.as_ref().map(|(t, k)| (push(t), *k)), push(&s.post)));
+        let stages = map.stages().map(|s| {
+            (
+                push(&s.pre),
+                s.blacks.as_ref().map(|(t, k)| (push(t), *k)),
+                s.whites.as_ref().map(|(t, k)| (push(t), *k)),
+                push(&s.post),
+            )
+        });
         let contrast = map.contrast_table().map(&mut push);
-        let hs_in = map.stages().filter(|_| map.hs_inside()).map(|s| (push(&s.profile), push(&s.profile_inv), push(&s.context)));
+        let hs_in = map
+            .stages()
+            .filter(|_| map.hs_inside())
+            .map(|s| (push(&s.profile), push(&s.profile_inv), push(&s.context)));
         let hdr = map.hdr().map(|(_, t)| push(t));
         (stages, contrast, hs_in, hdr)
     });
@@ -316,7 +324,13 @@ fn proraw_fields(p: &mut Block, aux: &mut Vec<f32>, fp: &FinishParams) {
 ///
 /// A curve whose length is not [`CURVE_N`] fails the render ([`FailKind::Fatal`]) and returns an
 /// empty parameter block with a truncated aux table, which the caller discards (CPU fallback).
-pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Present, deep: bool, grid_groups: u32) -> (Vec<u32>, Vec<f32>) {
+pub fn finish_block(
+    fp: &FinishParams,
+    masks: &[[f32; MASK_TERMS]],
+    present: &Present,
+    deep: bool,
+    grid_groups: u32,
+) -> (Vec<u32>, Vec<f32>) {
     let (tone, chroma): (&[f32], &[f32]) = match &fp.proraw {
         Some(map) => (map.lut(), &[1.0; lightcraft_pipeline::tone::CHROMA_N]),
         None => (fp.tone.lut(), fp.tone.chroma_lut()),
@@ -329,14 +343,25 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
     let stage_off = curve_off + fp.curves.as_ref().map_or(0, |c| c.len() * CURVE_N as usize);
     // process V18's stage (red, green, blue, then the base table) or the earlier processes' curves
     // (and Whites alone after the base table, when Refine Saturation needs it)
-    let tables = fp.curves.iter().flatten().chain(fp.curve_stage.iter().flat_map(|c| c.chan.iter().chain([&c.base]).chain(c.whites.iter())));
+    let tables = fp.curves.iter().flatten().chain(
+        fp.curve_stage
+            .iter()
+            .flat_map(|c| c.chan.iter().chain([&c.base]).chain(c.whites.iter())),
+    );
     for l in tables {
         if l.v.len() != CURVE_N as usize {
             // a wrong-length curve would shift every later aux offset (CURVE_OFF, MASK_OFF and
             // the mask terms that follow) and make the kernel read the wrong data. `fail()`
             // records the failure on this thread so the render falls back to the CPU; the
             // partial `(p, aux)` returned here is never bound to a pipeline.
-            fail(FailKind::Fatal, format!("curve table has {} entries, expected {}", l.v.len(), CURVE_N));
+            fail(
+                FailKind::Fatal,
+                format!(
+                    "curve table has {} entries, expected {}",
+                    l.v.len(),
+                    CURVE_N
+                ),
+            );
             // `p` is only assembled below the curve loop, so an empty block is as good as any:
             // the caller (render.rs) gates on `failed()` right after this returns and bails to
             // the CPU fallback before indexing `p` or uploading `aux`.
@@ -398,7 +423,10 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
             }
         }
     }
-    p.fs("LIGHT_W", &light.iter().map(|op| op.weight).collect::<Vec<f32>>());
+    p.fs(
+        "LIGHT_W",
+        &light.iter().map(|op| op.weight).collect::<Vec<f32>>(),
+    );
     p.f("PEAK", fp.peak);
     p.b("MONOTONE_CHROMA", fp.chroma_bound.is_some());
     if let Some(bound) = &fp.chroma_bound {
@@ -416,7 +444,10 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
     p.b("CURVES", fp.curves.is_some());
     p.b("STAGE", fp.curve_stage.is_some());
     p.u("STAGE_OFF", stage_off as u32);
-    p.f("STAGE_REFINE", fp.curve_stage.as_ref().map_or(1.0, |c| c.refine));
+    p.f(
+        "STAGE_REFINE",
+        fp.curve_stage.as_ref().map_or(1.0, |c| c.refine),
+    );
     p.b("MSTAGE", fp.mixer_stage.is_some());
     p.u("MSTAGE_OFF", mstage_off as u32);
     // 0: off, else 1 + the number of wheels with a tint
@@ -426,7 +457,10 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
     p.b("HS_RANGE", fp.hs_range.is_some());
     p.f("HS_RANGE_LO", fp.hs_range.map_or(0.0, |r| r.lo));
     p.f("HS_RANGE_HI", fp.hs_range.map_or(0.0, |r| r.hi));
-    p.b("STAGE_WHITES", fp.curve_stage.as_ref().is_some_and(|c| c.whites.is_some()));
+    p.b(
+        "STAGE_WHITES",
+        fp.curve_stage.as_ref().is_some_and(|c| c.whites.is_some()),
+    );
     p.f("REFINE_SAT", fp.refine_sat);
     p.f("GAIN", fp.gain);
     p.f("EXPO_KNEE", fp.expo_knee);
@@ -443,7 +477,14 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
     p.f("SHARPEN_LIMIT", fp.sharpen_limit);
     p.f("SHARPEN_GAIN", fp.sharpen_gain);
     p.b("SHARPEN_V3", fp.pixel_sharpen);
-    p.u("SHP_OFF", if present.texture { (fp.w * fp.h) as u32 } else { 0 });
+    p.u(
+        "SHP_OFF",
+        if present.texture {
+            (fp.w * fp.h) as u32
+        } else {
+            0
+        },
+    );
     p.b("HAS_SHP", present.sharpen);
     p.b("HAS_CLAR", present.clarity);
     p.b("HAS_TEX", present.texture);
@@ -510,7 +551,8 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
         p.u("LUT_N", l.size as u32);
         p.f("LUT_AMT", *amount);
         p.b("LUT_CLIP", fp.lut_clips());
-        let (k0, k1) = lightcraft_pipeline::color_table::hdr_knees(l.size, &l.domain_min, &l.domain_max);
+        let (k0, k1) =
+            lightcraft_pipeline::color_table::hdr_knees(l.size, &l.domain_min, &l.domain_max);
         p.u("LUT_KNEE0", k0 as u32);
         p.u("LUT_KNEE", k1 as u32);
         p.fs("LUT_MIN", &l.domain_min);
@@ -552,7 +594,17 @@ pub fn finish_block(fp: &FinishParams, masks: &[[f32; MASK_TERMS]], present: &Pr
         let long = fp.ow.max(fp.oh);
         let [a, b, c, d, e, f] = fp.out_to_norm.0;
         let (kx, ky) = (fp.ow / long, fp.oh / long);
-        p.fs("GRAIN_AFF", &[(a * kx) as f32, (b * ky) as f32, (c * kx) as f32, (d * ky) as f32, (e * kx) as f32, (f * ky) as f32]);
+        p.fs(
+            "GRAIN_AFF",
+            &[
+                (a * kx) as f32,
+                (b * ky) as f32,
+                (c * kx) as f32,
+                (d * ky) as f32,
+                (e * kx) as f32,
+                (f * ky) as f32,
+            ],
+        );
     }
     (p.0, aux)
 }

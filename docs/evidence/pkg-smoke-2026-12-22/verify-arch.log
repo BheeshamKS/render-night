@@ -1,0 +1,4 @@
+verify-arch-package: version=0.1.0-alpha.7 pkgver=0.1.0_alpha.7 sha=e7316c3
+verify-arch-package: render-night -> render-night 0.1.0-alpha.7 (sha e7316c3)
+verify-arch-package: render-night-gui -> render-night-gui 0.1.0-alpha.7 (sha e7316c3)
+verify-arch-package: OK

@@ -41,14 +41,26 @@ pub struct SegMask {
 impl SegMask {
     /// From `side × side` logits over the whole image.
     pub fn from_logits(side: usize, logits: &[f32]) -> SegMask {
-        let q: Vec<u8> = logits.iter().take(side * side).map(|l| ((l * SCALE).round().clamp(-127.0, 127.0) as i8) as u8).collect();
+        let q: Vec<u8> = logits
+            .iter()
+            .take(side * side)
+            .map(|l| ((l * SCALE).round().clamp(-127.0, 127.0) as i8) as u8)
+            .collect();
         let z = miniz_oxide::deflate::compress_to_vec(&q, 8);
-        SegMask { side: side as u32, data: base64_encode(&z), rect: None, grid: None }
+        SegMask {
+            side: side as u32,
+            data: base64_encode(&z),
+            rect: None,
+            grid: None,
+        }
     }
 
     /// From `side × side` logits over the part `rect` of the image.
     pub fn from_logits_in(side: usize, logits: &[f32], rect: [f64; 4]) -> SegMask {
-        SegMask { rect: Some(rect), ..SegMask::from_logits(side, logits) }
+        SegMask {
+            rect: Some(rect),
+            ..SegMask::from_logits(side, logits)
+        }
     }
 
     /// The covered part, normalized (the whole image without a `rect`); `None` when damaged.
@@ -100,7 +112,8 @@ impl Serialize for SegMask {
         // While a snapshot is being written with a shared grid table, a mask whose exact bytes
         // are in the table refers to it by index instead of repeating the blob (issue #2154).
         if !self.data.is_empty()
-            && let Some(id) = INTERNER.with(|i| i.borrow().as_ref().and_then(|m| m.get(&self.data).copied()))
+            && let Some(id) =
+                INTERNER.with(|i| i.borrow().as_ref().and_then(|m| m.get(&self.data).copied()))
         {
             let len = if self.rect.is_some() { 3 } else { 2 };
             let mut map = serializer.serialize_map(Some(len))?;
@@ -139,7 +152,10 @@ pub(crate) fn de_detail<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Se
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
             f.write_str("a list of segmentations")
         }
-        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<SegMask>, A::Error> {
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Vec<SegMask>, A::Error> {
             let mut out = Vec::new();
             while out.len() < MAX_DETAIL {
                 match seq.next_element::<SegMask>()? {
@@ -220,7 +236,9 @@ mod tests {
         let patch = serde_json::to_value(SegMask::from_logits(4, &[1.0; 16])).unwrap();
         let shape = serde_json::json!({"kind": "object", "hint": [{"x": 0.5, "y": 0.5}], "detail": vec![patch; 10_000]});
         let s: crate::MaskShape = serde_json::from_value(shape).unwrap();
-        let crate::MaskShape::Object { detail, .. } = s else { panic!("an Object") };
+        let crate::MaskShape::Object { detail, .. } = s else {
+            panic!("an Object")
+        };
         assert_eq!(detail.len(), MAX_DETAIL);
         // and a whole develop document with them still loads
         let mut d = crate::DevelopSettings::default();
@@ -230,12 +248,20 @@ mod tests {
                 name: None,
                 op: crate::MaskOp::Add,
                 invert: false,
-                shape: crate::MaskShape::Prompt { text: "x".into(), seg: None, detail: vec![SegMask::from_logits(4, &[1.0; 16]); 50], edge: 0.0 },
+                shape: crate::MaskShape::Prompt {
+                    text: "x".into(),
+                    seg: None,
+                    detail: vec![SegMask::from_logits(4, &[1.0; 16]); 50],
+                    edge: 0.0,
+                },
             }],
             ..Default::default()
         });
-        let back: crate::DevelopSettings = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
-        let crate::MaskShape::Prompt { detail, .. } = &back.masks[0].components[0].shape else { panic!("a Prompt") };
+        let back: crate::DevelopSettings =
+            serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+        let crate::MaskShape::Prompt { detail, .. } = &back.masks[0].components[0].shape else {
+            panic!("a Prompt")
+        };
         assert_eq!(detail.len(), MAX_DETAIL);
     }
 
@@ -246,8 +272,24 @@ mod tests {
         assert!(m.logits().is_none(), "size mismatch");
         m.side = 100_000;
         assert!(m.logits().is_none(), "absurd size");
-        assert!(SegMask { side: 8, data: "not base64 !".into(), rect: None, grid: None }.logits().is_none());
-        assert!(SegMask { rect: Some([0.5, 0.0, 0.2, 1.0]), ..SegMask::from_logits(2, &[0.0; 4]) }.bounds().is_none());
+        assert!(
+            SegMask {
+                side: 8,
+                data: "not base64 !".into(),
+                rect: None,
+                grid: None
+            }
+            .logits()
+            .is_none()
+        );
+        assert!(
+            SegMask {
+                rect: Some([0.5, 0.0, 0.2, 1.0]),
+                ..SegMask::from_logits(2, &[0.0; 4])
+            }
+            .bounds()
+            .is_none()
+        );
     }
 
     /// A `grid` read from a document is never written outside the snapshot interner, with or
@@ -255,12 +297,32 @@ mod tests {
     /// a stray value (issue #2154).
     #[test]
     fn stray_grid_is_never_written_outside_the_interner() {
-        let empty = SegMask { side: 4, data: String::new(), rect: None, grid: None };
-        let stray = SegMask { grid: Some(3), ..empty.clone() };
-        assert_eq!(serde_json::to_string(&stray).unwrap(), "{\"side\":4,\"data\":\"\"}");
-        assert_eq!(serde_json::to_string(&stray).unwrap(), serde_json::to_string(&empty).unwrap());
-        let with_data = SegMask { grid: Some(3), ..SegMask::from_logits(4, &[1.0; 16]) };
-        assert!(!serde_json::to_string(&with_data).unwrap().contains("grid"), "no grid key outside the interner");
+        let empty = SegMask {
+            side: 4,
+            data: String::new(),
+            rect: None,
+            grid: None,
+        };
+        let stray = SegMask {
+            grid: Some(3),
+            ..empty.clone()
+        };
+        assert_eq!(
+            serde_json::to_string(&stray).unwrap(),
+            "{\"side\":4,\"data\":\"\"}"
+        );
+        assert_eq!(
+            serde_json::to_string(&stray).unwrap(),
+            serde_json::to_string(&empty).unwrap()
+        );
+        let with_data = SegMask {
+            grid: Some(3),
+            ..SegMask::from_logits(4, &[1.0; 16])
+        };
+        assert!(
+            !serde_json::to_string(&with_data).unwrap().contains("grid"),
+            "no grid key outside the interner"
+        );
     }
 
     /// Without the snapshot interner the JSON is exactly the derived form it always was; with
@@ -269,17 +331,36 @@ mod tests {
     fn serialization_refs_only_under_the_interner() {
         let m = SegMask::from_logits(4, &[1.0; 16]);
         let plain = serde_json::to_string(&m).unwrap();
-        assert_eq!(plain, format!("{{\"side\":4,\"data\":\"{}\"}}", m.data), "no interner: unchanged bytes");
-        let with_rect = SegMask { rect: Some([0.0, 0.0, 0.5, 0.5]), ..m.clone() };
-        assert_eq!(serde_json::to_string(&with_rect).unwrap(), format!("{{\"side\":4,\"data\":\"{}\",\"rect\":[0.0,0.0,0.5,0.5]}}", m.data));
+        assert_eq!(
+            plain,
+            format!("{{\"side\":4,\"data\":\"{}\"}}", m.data),
+            "no interner: unchanged bytes"
+        );
+        let with_rect = SegMask {
+            rect: Some([0.0, 0.0, 0.5, 0.5]),
+            ..m.clone()
+        };
+        assert_eq!(
+            serde_json::to_string(&with_rect).unwrap(),
+            format!(
+                "{{\"side\":4,\"data\":\"{}\",\"rect\":[0.0,0.0,0.5,0.5]}}",
+                m.data
+            )
+        );
 
         let mut table = std::collections::HashMap::new();
         table.insert(m.data.clone(), 3u32);
         let referenced = with_grid_interner(table, || serde_json::to_string(&m).unwrap()).unwrap();
-        assert_eq!(referenced, "{\"side\":4,\"grid\":3}", "pooled grid: an index, no data");
+        assert_eq!(
+            referenced, "{\"side\":4,\"grid\":3}",
+            "pooled grid: an index, no data"
+        );
         // a grid the table doesn't hold, and an empty-data mask, stay inline
         let other = SegMask::from_logits(2, &[0.0; 4]);
-        let mixed = with_grid_interner(std::collections::HashMap::new(), || serde_json::to_string(&other).unwrap()).unwrap();
+        let mixed = with_grid_interner(std::collections::HashMap::new(), || {
+            serde_json::to_string(&other).unwrap()
+        })
+        .unwrap();
         assert_eq!(mixed, format!("{{\"side\":2,\"data\":\"{}\"}}", other.data));
         // the interner is gone afterwards: serialization is inline again
         assert_eq!(serde_json::to_string(&m).unwrap(), plain);
@@ -287,7 +368,10 @@ mod tests {
         let outer_table = std::collections::HashMap::from([(m.data.clone(), 0u32)]);
         let nested = with_grid_interner(outer_table, || {
             let inner_table = std::collections::HashMap::from([(other.data.clone(), 1u32)]);
-            (with_grid_interner(inner_table, || serde_json::to_string(&other).unwrap()), serde_json::to_string(&m).unwrap())
+            (
+                with_grid_interner(inner_table, || serde_json::to_string(&other).unwrap()),
+                serde_json::to_string(&m).unwrap(),
+            )
         })
         .unwrap();
         assert_eq!(nested.0, None, "the nested writer is refused");

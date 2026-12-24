@@ -30,7 +30,9 @@ impl Rng {
 /// luminance noise of `noise` stops and colour noise.
 fn noisy_scene(noise: f32) -> Rgb32f {
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-    let n: Vec<[f32; 4]> = (0..W * H).map(|_| [rng.normal(), rng.normal(), rng.normal(), rng.normal()]).collect();
+    let n: Vec<[f32; 4]> = (0..W * H)
+        .map(|_| [rng.normal(), rng.normal(), rng.normal(), rng.normal()])
+        .collect();
     Rgb32f::from_fn(W, H, |x, y| {
         let r = n[y * W + x];
         let (xf, yf) = (x as f32, y as f32);
@@ -46,13 +48,24 @@ fn noisy_scene(noise: f32) -> Rgb32f {
 }
 
 fn scaled(img: &Rgb32f, s: f32) -> Rgb32f {
-    resize(img, (W as f32 * s).round() as usize, (H as f32 * s).round() as usize, Filter::Mitchell)
+    resize(
+        img,
+        (W as f32 * s).round() as usize,
+        (H as f32 * s).round() as usize,
+        Filter::Mitchell,
+    )
 }
 
 /// RMS difference of log2 luminance (stops).
 fn rms_log(a: &Rgb32f, b: &Rgb32f) -> f32 {
     let n = a.data.len() as f32;
-    (a.data.iter().zip(&b.data).map(|(p, q)| (log_lum(*p) - log_lum(*q)).powi(2)).sum::<f32>() / n).sqrt()
+    (a.data
+        .iter()
+        .zip(&b.data)
+        .map(|(p, q)| (log_lum(*p) - log_lum(*q)).powi(2))
+        .sum::<f32>()
+        / n)
+        .sqrt()
 }
 
 /// RMS difference of chromaticity (r and b over r + g + b).
@@ -61,13 +74,24 @@ fn rms_chroma(a: &Rgb32f, b: &Rgb32f) -> f32 {
         let s = (p[0] + p[1] + p[2]).max(1e-6);
         [p[0] / s, p[2] / s]
     };
-    let d = |p: [f32; 3], q: [f32; 3]| (ch(p)[0] - ch(q)[0]).powi(2) + (ch(p)[1] - ch(q)[1]).powi(2);
-    (a.data.iter().zip(&b.data).map(|(p, q)| d(*p, *q)).sum::<f32>() / a.data.len() as f32).sqrt()
+    let d =
+        |p: [f32; 3], q: [f32; 3]| (ch(p)[0] - ch(q)[0]).powi(2) + (ch(p)[1] - ch(q)[1]).powi(2);
+    (a.data
+        .iter()
+        .zip(&b.data)
+        .map(|(p, q)| d(*p, *q))
+        .sum::<f32>()
+        / a.data.len() as f32)
+        .sqrt()
 }
 
 /// For each preview scale `k`: (k, how far the preview is from the full-size render scaled down,
 /// how far it would be with noise reduction left off).
-fn preview_error(s: &DevelopSettings, scales: &[f32], metric: fn(&Rgb32f, &Rgb32f) -> f32) -> Vec<(f32, f32, f32)> {
+fn preview_error(
+    s: &DevelopSettings,
+    scales: &[f32],
+    metric: fn(&Rgb32f, &Rgb32f) -> f32,
+) -> Vec<(f32, f32, f32)> {
     let src = noisy_scene(0.15);
     let mut full = src.clone();
     denoise(&mut full, s, 1.0, None);
@@ -93,10 +117,15 @@ fn luminance_nr_preview_matches_full_size_scaled_down() {
     s.detail.nr_color = 0.0;
     for (k, err, off) in preview_error(&s, &SCALES, rms_log) {
         let ratio = err / off;
-        eprintln!("luminance NR, preview at {k}: {err:.4} stops from the full-size render scaled down ({ratio:.2} of NR off)");
+        eprintln!(
+            "luminance NR, preview at {k}: {err:.4} stops from the full-size render scaled down ({ratio:.2} of NR off)"
+        );
         // Before #960 the radius stopped shrinking at 0.4×: 2.3× (at 0.167) to 6× (at 0.05) further
         // off than no noise reduction at all, and 0.53 / 0.70 of it at 0.5 / 0.33.
-        assert!(ratio <= 1.0, "preview at {k} is further off than no noise reduction: {err} vs {off}");
+        assert!(
+            ratio <= 1.0,
+            "preview at {k} is further off than no noise reduction: {err} vs {off}"
+        );
         assert!(err <= 0.01, "preview at {k} is {err} stops off");
         if k >= 0.33 {
             assert!(ratio <= 0.4, "preview at {k}: {ratio}");
@@ -113,7 +142,9 @@ fn colour_nr_preview_matches_full_size_scaled_down() {
     s.detail.nr_color_smoothness = 50.0;
     for (k, err, off) in preview_error(&s, &SCALES, rms_chroma) {
         let ratio = err / off;
-        eprintln!("colour NR, preview at {k}: {err:.6} from the full-size render scaled down ({ratio:.2} of NR off)");
+        eprintln!(
+            "colour NR, preview at {k}: {err:.6} from the full-size render scaled down ({ratio:.2} of NR off)"
+        );
         // before #960: 0.00020 (0.31 of NR off) at 0.167, 0.00022 (0.75) at 0.1
         assert!(err <= 1.2e-4, "preview at {k} is {err} off");
         if k >= 0.1 {
@@ -154,7 +185,10 @@ fn tiny_previews_skip_noise_reduction_and_hostile_scales_are_safe() {
     assert_eq!(nr_params(&s, 0.0), (None, None));
     for k in [f32::NAN, f32::INFINITY, -1.0, 7.0] {
         let (l, c) = nr_params(&s, k);
-        let vals = [l.map(|l| [l.sigma, l.eps, l.k]), c.map(|c| [c.sigma, c.t, 1.0])];
+        let vals = [
+            l.map(|l| [l.sigma, l.eps, l.k]),
+            c.map(|c| [c.sigma, c.t, 1.0]),
+        ];
         for v in vals.into_iter().flatten().flatten() {
             assert!(v.is_finite() && v >= 0.0, "{k}: {v}");
         }
@@ -162,8 +196,18 @@ fn tiny_previews_skip_noise_reduction_and_hostile_scales_are_safe() {
 }
 
 fn mean_abs_diff(a: &Rgba8, b: &Rgba8) -> f32 {
-    let px = |p: &[u8; 4], q: &[u8; 4]| (0..3).map(|i| (f32::from(p[i]) - f32::from(q[i])).abs()).sum::<f32>() / 3.0;
-    a.data.iter().zip(&b.data).map(|(p, q)| px(p, q)).sum::<f32>() / a.data.len() as f32
+    let px = |p: &[u8; 4], q: &[u8; 4]| {
+        (0..3)
+            .map(|i| (f32::from(p[i]) - f32::from(q[i])).abs())
+            .sum::<f32>()
+            / 3.0
+    };
+    a.data
+        .iter()
+        .zip(&b.data)
+        .map(|(p, q)| px(p, q))
+        .sum::<f32>()
+        / a.data.len() as f32
 }
 
 #[test]
@@ -177,11 +221,20 @@ fn preview_from_a_smaller_source_level_matches_one_from_the_original() {
     let original = noisy_scene(0.15);
     let thumb_level = scaled(&original, 512.0 / W as f32);
     let req = RenderRequest::fit(256, 256);
-    let raw = SourceInfo { raw: true, ..Default::default() };
-    let told = SourceInfo { native_long: Some(W), ..raw.clone() };
+    let raw = SourceInfo {
+        raw: true,
+        ..Default::default()
+    };
+    let told = SourceInfo {
+        native_long: Some(W),
+        ..raw.clone()
+    };
     assert!((plan(&thumb_level, &told, &s, &req).detail_scale - 256.0 / W as f32).abs() < 1e-4);
     assert!((plan(&original, &raw, &s, &req).detail_scale - 256.0 / W as f32).abs() < 1e-4);
-    assert!((plan(&thumb_level, &raw, &s, &req).detail_scale - 0.5).abs() < 1e-4, "original unknown: the source's pixels");
+    assert!(
+        (plan(&thumb_level, &raw, &s, &req).detail_scale - 0.5).abs() < 1e-4,
+        "original unknown: the source's pixels"
+    );
 
     let mut plain = s.clone();
     plain.detail.nr_luminance = 0.0;
@@ -190,10 +243,18 @@ fn preview_from_a_smaller_source_level_matches_one_from_the_original() {
     let told_diff = mean_abs_diff(&render(&thumb_level, &told, &s, &req).image, &from_original);
     let untold_diff = mean_abs_diff(&render(&thumb_level, &raw, &s, &req).image, &from_original);
     // (the two sources differ a little anyway: the thumbnail level is resampled twice)
-    let resampling = mean_abs_diff(&render(&thumb_level, &told, &plain, &req).image, &render(&original, &raw, &plain, &req).image);
-    eprintln!("mean |Δ| (8-bit) from the original's render: told {told_diff:.3}, not told {untold_diff:.3}, NR off {resampling:.3}");
+    let resampling = mean_abs_diff(
+        &render(&thumb_level, &told, &plain, &req).image,
+        &render(&original, &raw, &plain, &req).image,
+    );
+    eprintln!(
+        "mean |Δ| (8-bit) from the original's render: told {told_diff:.3}, not told {untold_diff:.3}, NR off {resampling:.3}"
+    );
     assert!(told_diff <= resampling + 0.1, "{told_diff} vs {resampling}");
-    assert!(untold_diff > told_diff + 0.3, "the copy's own pixels change the result: {untold_diff} vs {told_diff}");
+    assert!(
+        untold_diff > told_diff + 0.3,
+        "the copy's own pixels change the result: {untold_diff} vs {told_diff}"
+    );
 }
 
 #[test]
@@ -217,9 +278,15 @@ fn raw_joint_colour_nr_averages_signed_shadow_samples_before_clamping() {
         let n = if (x + y) % 2 == 0 { 1.0 } else { -1.0 };
         [0.008 + 0.022 * n, 0.008 - 0.007 * n, 0.008 + 0.012 * n]
     });
-    let info = SourceInfo { raw: true, ..Default::default() };
+    let info = SourceInfo {
+        raw: true,
+        ..Default::default()
+    };
     let linear = |process: Process, amount| {
-        let mut s = DevelopSettings { process: process.version(), ..Default::default() };
+        let mut s = DevelopSettings {
+            process: process.version(),
+            ..Default::default()
+        };
         s.detail.nr_color = amount;
         let req = RenderRequest::fit(128, 128);
         let plan = crate::plan(&src, &info, &s, &req);
@@ -229,7 +296,9 @@ fn raw_joint_colour_nr_averages_signed_shadow_samples_before_clamping() {
         if plan.signed_nr {
             crate::local::clamp_after_nr(&mut img);
         }
-        std::array::from_fn::<_, 3, _>(|c| img.data.iter().map(|p| f64::from(p[c])).sum::<f64>() / img.data.len() as f64)
+        std::array::from_fn::<_, 3, _>(|c| {
+            img.data.iter().map(|p| f64::from(p[c])).sum::<f64>() / img.data.len() as f64
+        })
     };
     let early = linear(Process::V17, 100.0);
     assert_eq!(linear(Process::V18, 100.0), early);

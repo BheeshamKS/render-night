@@ -75,9 +75,13 @@ case "$(basename "${APPIMAGE}")" in
 esac
 
 chmod +x "${APPIMAGE}"
+case "${APPIMAGE}" in
+    /*) APPIMAGE_ABS="${APPIMAGE}" ;;
+    *) APPIMAGE_ABS="${ROOT_DIR}/${APPIMAGE}" ;;
+esac
 (
     cd "${TMP}"
-    "${ROOT_DIR}/${APPIMAGE}" --appimage-extract >/dev/null
+    "${APPIMAGE_ABS}" --appimage-extract >/dev/null
 ) || fail "AppImage could not be extracted without FUSE"
 APP_ROOT="${TMP}/squashfs-root"
 

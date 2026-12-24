@@ -6,6 +6,7 @@ pub mod decoder;
 pub mod lru_cache;
 pub mod proxy;
 pub mod ring_buffer;
+pub mod scan;
 pub mod watcher;
 
 use std::path::{Path, PathBuf};
@@ -31,11 +32,15 @@ pub struct DecodeRequest {
 
 pub type DecodeResult = (u64, StdResult<DecodedFrame, String>);
 pub type DecodeResultReceiver = Arc<Mutex<std::sync::mpsc::Receiver<DecodeResult>>>;
+/// Called from a decoder worker after a result is queued. The preview dock
+/// uses it to wake the UI thread so the decoded frame is shown without input.
+pub type DecodeWake = Arc<dyn Fn() + Send + Sync>;
 
 pub struct DecodePool {
     task_tx: std::sync::mpsc::Sender<DecodeRequest>,
     result_rx: DecodeResultReceiver,
     pub epoch: Arc<AtomicU64>,
+    wake: Arc<Mutex<Option<DecodeWake>>>,
 }
 
 impl std::fmt::Debug for DecodePool {
@@ -52,6 +57,7 @@ impl Clone for DecodePool {
             task_tx: self.task_tx.clone(),
             result_rx: Arc::clone(&self.result_rx),
             epoch: Arc::clone(&self.epoch),
+            wake: Arc::clone(&self.wake),
         }
     }
 }
@@ -64,12 +70,14 @@ impl DecodePool {
 
         let task_rx = Arc::new(Mutex::new(task_rx));
         let epoch = Arc::new(AtomicU64::new(1));
+        let wake: Arc<Mutex<Option<DecodeWake>>> = Arc::new(Mutex::new(None));
 
         let workers = num_workers.max(1);
         for i in 0..workers {
             let task_rx = Arc::clone(&task_rx);
             let result_tx = result_tx.clone();
             let epoch = Arc::clone(&epoch);
+            let wake = Arc::clone(&wake);
 
             let _ = std::thread::Builder::new()
                 .name(format!("rn-decoder-{}", i))
@@ -92,6 +100,10 @@ impl DecodePool {
 
                         if req.epoch == epoch.load(Ordering::Relaxed) {
                             let _ = result_tx.send((req.epoch, res));
+                            let cb = wake.lock().ok().and_then(|guard| guard.clone());
+                            if let Some(cb) = cb {
+                                cb();
+                            }
                         }
                     }
                 });
@@ -101,6 +113,14 @@ impl DecodePool {
             task_tx,
             result_rx: Arc::new(Mutex::new(result_rx)),
             epoch,
+            wake,
+        }
+    }
+
+    /// Set the callback a worker calls after it queues a result.
+    pub fn set_wake(&self, cb: DecodeWake) {
+        if let Ok(mut guard) = self.wake.lock() {
+            *guard = Some(cb);
         }
     }
 
@@ -116,6 +136,18 @@ impl DecodePool {
 
     pub fn cancel_stale(&self) {
         self.epoch.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// Drain finished decode results without blocking. Each item carries the
+    /// epoch it was decoded under.
+    pub fn try_drain_results(&self) -> Vec<DecodeResult> {
+        let mut out = Vec::new();
+        if let Ok(rx) = self.result_rx.try_lock() {
+            while let Ok(item) = rx.try_recv() {
+                out.push(item);
+            }
+        }
+        out
     }
 }
 
@@ -209,11 +241,7 @@ impl SequencePlayer {
             return PathBuf::from(format!("frame_{:04}.png", frame));
         };
 
-        let file_name = if self.file_pattern.contains("####") {
-            self.file_pattern.replace("####", &format!("{:04}", frame))
-        } else {
-            format!("frame_{:04}.png", frame)
-        };
+        let file_name = scan::expand_frame_pattern(&self.file_pattern, frame);
 
         dir.join(file_name)
     }
@@ -250,13 +278,9 @@ impl SequencePlayer {
             let pat = self.file_pattern.clone();
             self.missing_frames.retain(|&f| {
                 let path = if let Some(ref dir) = seq_dir {
-                    if pat.contains("####") {
-                        dir.join(pat.replace("####", &format!("{:04}", f)))
-                    } else {
-                        dir.join(format!("frame_{:04}.png", f))
-                    }
+                    dir.join(scan::expand_frame_pattern(&pat, f))
                 } else {
-                    PathBuf::from(format!("frame_{:04}.png", f))
+                    PathBuf::from(scan::expand_frame_pattern(&pat, f))
                 };
                 !path.exists()
             });

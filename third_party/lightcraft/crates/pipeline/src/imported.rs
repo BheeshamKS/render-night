@@ -68,7 +68,11 @@ impl Registration {
             }
         }
         h.u64(self.look.as_ref().map_or(0, Look::fingerprint));
-        h.u128(self.table.as_ref().map_or(0, crate::color_table::ColorTable::fingerprint));
+        h.u128(
+            self.table
+                .as_ref()
+                .map_or(0, crate::color_table::ColorTable::fingerprint),
+        );
         if self.sdr_only {
             h.str("sdr-only");
         }
@@ -127,14 +131,33 @@ struct LutParts {
 impl ProfileContent {
     /// The content back as a registration (its colour table's text is read again).
     pub fn registration(self) -> Result<Registration, String> {
-        let lut = self.lut.map(|l| Lut3d { size: l.size, data: l.data, domain_min: l.domain_min, domain_max: l.domain_max, title: l.title });
+        let lut = self.lut.map(|l| Lut3d {
+            size: l.size,
+            data: l.data,
+            domain_min: l.domain_min,
+            domain_max: l.domain_max,
+            title: l.title,
+        });
         if let Some(l) = &lut
             && l.data.len() != l.size.saturating_mul(l.size).saturating_mul(l.size)
         {
-            return Err(format!("a LUT of size {} with {} entries", l.size, l.data.len()));
+            return Err(format!(
+                "a LUT of size {} with {} entries",
+                l.size,
+                l.data.len()
+            ));
         }
-        let table = self.table.map(crate::color_table::ColorTable::from_parts_checked).transpose()?;
-        Ok(Registration { lut, look: self.look.map(Look::from_parts), table, camera: self.camera, sdr_only: self.sdr_only })
+        let table = self
+            .table
+            .map(crate::color_table::ColorTable::from_parts_checked)
+            .transpose()?;
+        Ok(Registration {
+            lut,
+            look: self.look.map(Look::from_parts),
+            table,
+            camera: self.camera,
+            sdr_only: self.sdr_only,
+        })
     }
 }
 
@@ -150,7 +173,10 @@ impl ImportedProfile {
                 title: l.title.clone(),
             }),
             look: self.look.as_deref().map(Look::parts),
-            table: self.table.as_deref().map(crate::color_table::ColorTable::parts),
+            table: self
+                .table
+                .as_deref()
+                .map(crate::color_table::ColorTable::parts),
             camera: self.camera.clone(),
             sdr_only: self.sdr_only,
         }
@@ -165,7 +191,10 @@ impl ImportedProfile {
     pub fn applies_at(&self, amount: f64) -> bool {
         (self.lut.is_some() && (amount / 100.0).clamp(0.0, 2.0) > 0.0)
             || self.look_strength(amount) > 0.0
-            || self.table.as_ref().is_some_and(|t| t.amount_fraction(amount) > 0.0)
+            || self
+                .table
+                .as_ref()
+                .is_some_and(|t| t.amount_fraction(amount) > 0.0)
     }
 
     /// The strength (0–2) its look applies at, at profile Amount `amount` (0–200 %): `0` when it has no look, or one
@@ -174,7 +203,9 @@ impl ImportedProfile {
     /// both what a render applies ([`crate::profiles::effective`]) and whether the profile changes it
     /// ([`Self::applies_at`]) use, so the two never disagree.
     pub fn look_strength(&self, amount: f64) -> f64 {
-        let Some(look) = self.look.as_ref().filter(|l| !l.is_empty()) else { return 0.0 };
+        let Some(look) = self.look.as_ref().filter(|l| !l.is_empty()) else {
+            return 0.0;
+        };
         let k = match &self.table {
             // a profile with a colour table applies its look within the table's Amount range
             Some(t) if look.supports_amount() => t.amount_fraction(amount),
@@ -191,14 +222,22 @@ impl ImportedProfile {
     /// applied nothing).
     pub fn applied_to(&self, look_applied: bool, amount: f64) -> bool {
         (self.lut.is_some() && (amount / 100.0).clamp(0.0, 2.0) > 0.0)
-            || self.table.as_ref().is_some_and(|t| t.amount_fraction(amount) > 0.0)
-            || self.look.as_ref().is_some_and(|l| l.applied_to(look_applied, self.look_strength(amount)))
+            || self
+                .table
+                .as_ref()
+                .is_some_and(|t| t.amount_fraction(amount) > 0.0)
+            || self
+                .look
+                .as_ref()
+                .is_some_and(|l| l.applied_to(look_applied, self.look_strength(amount)))
     }
 
     /// Whether a photo from camera `camera` (its maker and model, as the catalog has them) may use it.
     pub fn fits_camera<'a>(&self, camera: impl Into<PhotoCamera<'a>>) -> bool {
         let camera = camera.into();
-        self.camera.as_deref().is_none_or(|want| camera_matches(want, camera))
+        self.camera
+            .as_deref()
+            .is_none_or(|want| camera_matches(want, camera))
     }
 }
 
@@ -233,7 +272,10 @@ impl<'a> From<&'a String> for PhotoCamera<'a> {
 
 /// A camera name as [`camera_matches`] compares it: lower case, single spaces.
 fn norm_camera(s: &str) -> String {
-    s.split_whitespace().map(str::to_lowercase).collect::<Vec<_>>().join(" ")
+    s.split_whitespace()
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Whether a photo from camera `camera` (its maker and model, as the catalog has them) may use a profile made for the
@@ -248,7 +290,11 @@ fn norm_camera(s: &str) -> String {
 /// names, and is offered it, rather than losing it.
 pub fn camera_matches<'a>(want: &str, camera: impl Into<PhotoCamera<'a>>) -> bool {
     let photo = camera.into();
-    let (want, camera, make) = (norm_camera(want), norm_camera(photo.camera), norm_camera(photo.make));
+    let (want, camera, make) = (
+        norm_camera(want),
+        norm_camera(photo.camera),
+        norm_camera(photo.make),
+    );
     if want.is_empty() || camera.is_empty() {
         return true;
     }
@@ -259,12 +305,16 @@ pub fn camera_matches<'a>(want: &str, camera: impl Into<PhotoCamera<'a>>) -> boo
         // the maker not recorded: never guessed (it may be several words), so the restriction is the end of the name,
         // or the name the end of the restriction (a catalog name without the maker matches a restriction with it only
         // when it names more than a bare model number: "Synthetic S1" is "Testmaker Synthetic S1", "S1" isn't)
-        return camera.ends_with(&format!(" {want}")) || (camera.contains(' ') && want.ends_with(&format!(" {camera}")));
+        return camera.ends_with(&format!(" {want}"))
+            || (camera.contains(' ') && want.ends_with(&format!(" {camera}")));
     }
     // the maker recorded: the restriction is the photo's model, or its maker and model, exactly (a camera name that
     // ends a restriction is not that camera when the restriction names another maker before it: "Othermaker Testmaker
     // Mini S1" is not the "Testmaker Mini S1")
-    let model = camera.strip_prefix(&make).and_then(|m| m.strip_prefix(' ')).unwrap_or(&camera);
+    let model = camera
+        .strip_prefix(&make)
+        .and_then(|m| m.strip_prefix(' '))
+        .unwrap_or(&camera);
     model == want || format!("{make} {model}") == want
 }
 
@@ -282,7 +332,13 @@ pub struct ImportedProfiles {
 impl PartialEq for ImportedProfiles {
     fn eq(&self, other: &ImportedProfiles) -> bool {
         Arc::ptr_eq(&self.map, &other.map)
-            || (self.map.len() == other.map.len() && self.map.iter().all(|(id, p)| other.map.get(id).is_some_and(|q| q.fingerprint == p.fingerprint)))
+            || (self.map.len() == other.map.len()
+                && self.map.iter().all(|(id, p)| {
+                    other
+                        .map
+                        .get(id)
+                        .is_some_and(|q| q.fingerprint == p.fingerprint)
+                }))
     }
 }
 
@@ -338,7 +394,10 @@ impl ImportedProfiles {
     /// A catalogue of just profile `id` with `p`'s content: a render worker's snapshot for one job.
     pub fn only(id: &str, p: Arc<ImportedProfile>) -> ImportedProfiles {
         let restricted = usize::from(p.camera.is_some());
-        ImportedProfiles { map: Arc::new(HashMap::from([(id.to_string(), p)])), restricted }
+        ImportedProfiles {
+            map: Arc::new(HashMap::from([(id.to_string(), p)])),
+            restricted,
+        }
     }
 
     /// Profile `id` renders with nothing of its own any more (deleted).
@@ -346,19 +405,28 @@ impl ImportedProfiles {
         if self.map.contains_key(id)
             && let Some(gone) = Arc::make_mut(&mut self.map).remove(id)
         {
-            self.restricted = self.restricted.saturating_sub(usize::from(gone.camera.is_some()));
+            self.restricted = self
+                .restricted
+                .saturating_sub(usize::from(gone.camera.is_some()));
         }
     }
 
     /// Just profile `id`, when a photo from camera `camera` can use it (empty otherwise): the snapshot of a render job
     /// whose settings can't change and name `id` (a profile browser's variant tile). Looked up, never a pass over the
     /// whole catalogue, so a browser of many tiles over many profiles costs one lookup per tile.
-    pub fn for_profile<'a>(&self, id: &str, camera: impl Into<PhotoCamera<'a>>) -> ImportedProfiles {
+    pub fn for_profile<'a>(
+        &self,
+        id: &str,
+        camera: impl Into<PhotoCamera<'a>>,
+    ) -> ImportedProfiles {
         let camera = camera.into();
         match self.map.get(id).filter(|p| p.fits_camera(camera)) {
             Some(p) => {
                 let restricted = usize::from(p.camera.is_some());
-                ImportedProfiles { map: Arc::new(HashMap::from([(id.to_string(), p.clone())])), restricted }
+                ImportedProfiles {
+                    map: Arc::new(HashMap::from([(id.to_string(), p.clone())])),
+                    restricted,
+                }
             }
             None => ImportedProfiles::default(),
         }
@@ -371,16 +439,26 @@ impl ImportedProfiles {
         if self.restricted == 0 || self.map.values().all(|p| p.fits_camera(camera)) {
             return self.clone();
         }
-        let map: HashMap<_, _> = self.map.iter().filter(|(_, p)| p.fits_camera(camera)).map(|(id, p)| (id.clone(), p.clone())).collect();
+        let map: HashMap<_, _> = self
+            .map
+            .iter()
+            .filter(|(_, p)| p.fits_camera(camera))
+            .map(|(id, p)| (id.clone(), p.clone()))
+            .collect();
         let restricted = map.values().filter(|p| p.camera.is_some()).count();
-        ImportedProfiles { map: Arc::new(map), restricted }
+        ImportedProfiles {
+            map: Arc::new(map),
+            restricted,
+        }
     }
 
     /// [`Self::fingerprint`] of profile `id` for a photo from camera `camera` (`0` when it is made
     /// for another camera): what [`Self::for_camera`]'s snapshot gives.
     pub fn fingerprint_for<'a>(&self, id: &str, camera: impl Into<PhotoCamera<'a>>) -> u128 {
         let camera = camera.into();
-        self.get(id).filter(|p| p.fits_camera(camera)).map_or(0, |p| p.fingerprint)
+        self.get(id)
+            .filter(|p| p.fits_camera(camera))
+            .map_or(0, |p| p.fingerprint)
     }
 
     /// How many profiles it holds.
@@ -474,7 +552,13 @@ mod tests {
     use super::*;
 
     fn lut(v: f32) -> Lut3d {
-        Lut3d { size: 2, data: vec![[v; 3]; 8], domain_min: [0.0; 3], domain_max: [1.0; 3], title: None }
+        Lut3d {
+            size: 2,
+            data: vec![[v; 3]; 8],
+            domain_min: [0.0; 3],
+            domain_max: [1.0; 3],
+            title: None,
+        }
     }
 
     fn look(contrast: f64) -> Look {
@@ -489,20 +573,54 @@ mod tests {
     fn a_profile_set_whole_clears_the_other_kind() {
         let id = "lut:test-imported-kind";
         let mut c = ImportedProfiles::default();
-        c.set(id, Registration { lut: Some(lut(0.5)), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                lut: Some(lut(0.5)),
+                ..Default::default()
+            },
+        );
         assert!(c.lut(id).is_some());
         let cube = c.fingerprint(id);
         assert_ne!(cube, 0);
-        c.set(id, Registration { look: Some(look(30.0)), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(30.0)),
+                ..Default::default()
+            },
+        );
         assert!(c.lut(id).is_none(), "the cube is gone");
         assert!(c.look(id).is_some());
         let l30 = c.fingerprint(id);
         assert_ne!(l30, cube);
-        c.set(id, Registration { look: Some(look(30.0)), ..Default::default() });
-        assert_eq!(c.fingerprint(id), l30, "the same content, the same fingerprint");
-        c.set(id, Registration { look: Some(look(40.0)), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(30.0)),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            c.fingerprint(id),
+            l30,
+            "the same content, the same fingerprint"
+        );
+        c.set(
+            id,
+            Registration {
+                look: Some(look(40.0)),
+                ..Default::default()
+            },
+        );
         assert_ne!(c.fingerprint(id), l30);
-        c.set(id, Registration { lut: Some(lut(0.5)), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                lut: Some(lut(0.5)),
+                ..Default::default()
+            },
+        );
         assert!(c.look(id).is_none(), "the look is gone");
         assert_eq!(c.fingerprint(id), cube);
         c.remove(id);
@@ -516,15 +634,41 @@ mod tests {
     fn snapshots_and_catalogues_are_independent() {
         let id = "lut:test-imported-snapshot";
         let mut a = ImportedProfiles::default();
-        a.set(id, Registration { lut: Some(lut(0.1)), ..Default::default() });
+        a.set(
+            id,
+            Registration {
+                lut: Some(lut(0.1)),
+                ..Default::default()
+            },
+        );
         let snap = a.clone();
         assert_eq!(snap, a);
-        a.set(id, Registration { lut: Some(lut(0.9)), ..Default::default() });
+        a.set(
+            id,
+            Registration {
+                lut: Some(lut(0.9)),
+                ..Default::default()
+            },
+        );
         assert_ne!(snap, a);
-        assert_eq!(snap.lut(id).map(|l| l.data[0]), Some([0.1; 3]), "the snapshot keeps the old table");
+        assert_eq!(
+            snap.lut(id).map(|l| l.data[0]),
+            Some([0.1; 3]),
+            "the snapshot keeps the old table"
+        );
         let mut b = ImportedProfiles::default();
-        b.set(id, Registration { look: Some(look(10.0)), ..Default::default() });
-        assert_eq!(a.lut(id).map(|l| l.data[0]), Some([0.9; 3]), "another session's id doesn't touch this one");
+        b.set(
+            id,
+            Registration {
+                look: Some(look(10.0)),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            a.lut(id).map(|l| l.data[0]),
+            Some([0.9; 3]),
+            "another session's id doesn't touch this one"
+        );
         assert!(b.lut(id).is_none());
         b.remove(id);
         assert!(a.get(id).is_some());
@@ -536,9 +680,26 @@ mod tests {
     fn a_camera_restricted_profile_resolves_only_for_its_camera() {
         let id = "lut:test-imported-camera";
         let mut c = ImportedProfiles::default();
-        c.set(id, Registration { look: Some(look(20.0)), camera: Some("Synthetic S1".into()), ..Default::default() });
-        c.set("lut:test-any", Registration { look: Some(look(10.0)), ..Default::default() });
-        for camera in ["Testmaker Synthetic S1", "testmaker  synthetic s1", "Synthetic S1"] {
+        c.set(
+            id,
+            Registration {
+                look: Some(look(20.0)),
+                camera: Some("Synthetic S1".into()),
+                ..Default::default()
+            },
+        );
+        c.set(
+            "lut:test-any",
+            Registration {
+                look: Some(look(10.0)),
+                ..Default::default()
+            },
+        );
+        for camera in [
+            "Testmaker Synthetic S1",
+            "testmaker  synthetic s1",
+            "Synthetic S1",
+        ] {
             assert!(c.for_camera(camera).get(id).is_some(), "{camera}");
             assert_ne!(c.fingerprint_for(id, camera), 0, "{camera}");
         }
@@ -550,9 +711,15 @@ mod tests {
         for camera in ["Testmaker Synthetic X2", "Othermaker Q 9", "S1"] {
             assert!(c.for_camera(camera).get(id).is_none(), "{camera}");
             assert_eq!(c.fingerprint_for(id, camera), 0, "{camera}");
-            assert!(c.for_camera(camera).get("lut:test-any").is_some(), "an unrestricted one stays: {camera}");
+            assert!(
+                c.for_camera(camera).get("lut:test-any").is_some(),
+                "an unrestricted one stays: {camera}"
+            );
         }
-        assert!(camera_matches("Testmaker Synthetic S1", "Synthetic S1"), "a restriction naming the maker, a catalog without it");
+        assert!(
+            camera_matches("Testmaker Synthetic S1", "Synthetic S1"),
+            "a restriction naming the maker, a catalog without it"
+        );
     }
 
     /// A look that loses its colour table (or whose table changes) under the same id has none
@@ -560,21 +727,62 @@ mod tests {
     #[test]
     fn a_look_without_its_table_has_none() {
         let id = "lut:test-imported-table";
-        let grey = crate::color_table::decode::encode::table(5, |c| [(c[0] + c[1] + c[2]) / 3.0; 3], (0, 1, 0, 0.0, 2.0));
-        let swap = crate::color_table::decode::encode::table(5, |c| [c[1], c[0], c[2]], (0, 1, 0, 0.0, 2.0));
+        let grey = crate::color_table::decode::encode::table(
+            5,
+            |c| [(c[0] + c[1] + c[2]) / 3.0; 3],
+            (0, 1, 0, 0.0, 2.0),
+        );
+        let swap = crate::color_table::decode::encode::table(
+            5,
+            |c| [c[1], c[0], c[2]],
+            (0, 1, 0, 0.0, 2.0),
+        );
         let table = |t: &str| crate::color_table::decode(t).ok();
         let mut c = ImportedProfiles::default();
-        c.set(id, Registration { look: Some(look(10.0)), table: table(&grey), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(10.0)),
+                table: table(&grey),
+                ..Default::default()
+            },
+        );
         assert!(c.table(id).is_some());
         let with_grey = c.fingerprint(id);
-        c.set(id, Registration { look: Some(look(10.0)), table: table(&grey), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(10.0)),
+                table: table(&grey),
+                ..Default::default()
+            },
+        );
         assert_eq!(c.fingerprint(id), with_grey);
-        c.set(id, Registration { look: Some(look(10.0)), table: table(&swap), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(10.0)),
+                table: table(&swap),
+                ..Default::default()
+            },
+        );
         assert_ne!(c.fingerprint(id), with_grey, "another table");
-        c.set(id, Registration { look: Some(look(10.0)), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(10.0)),
+                ..Default::default()
+            },
+        );
         assert!(c.table(id).is_none(), "no table left behind");
         assert_ne!(c.fingerprint(id), with_grey);
-        c.set(id, Registration { lut: Some(lut(0.3)), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                lut: Some(lut(0.3)),
+                ..Default::default()
+            },
+        );
         assert!(c.table(id).is_none() && c.look(id).is_none());
     }
 
@@ -585,23 +793,69 @@ mod tests {
     fn a_snapshot_without_camera_restricted_profiles_is_the_catalogue_itself() {
         let mut c = ImportedProfiles::default();
         for i in 0..50 {
-            c.set(&format!("lut:test-many-{i}"), Registration { lut: Some(lut(i as f32 / 50.0)), ..Default::default() });
+            c.set(
+                &format!("lut:test-many-{i}"),
+                Registration {
+                    lut: Some(lut(i as f32 / 50.0)),
+                    ..Default::default()
+                },
+            );
         }
         assert_eq!(c.restricted, 0);
-        assert!(Arc::ptr_eq(&c.for_camera("Othermaker Q 9").map, &c.map), "the same catalogue, not a copy");
+        assert!(
+            Arc::ptr_eq(&c.for_camera("Othermaker Q 9").map, &c.map),
+            "the same catalogue, not a copy"
+        );
         let id = "lut:test-many-3";
-        c.set(id, Registration { look: Some(look(20.0)), camera: Some("Synthetic S1".into()), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(20.0)),
+                camera: Some("Synthetic S1".into()),
+                ..Default::default()
+            },
+        );
         assert_eq!(c.restricted, 1);
-        assert!(c.for_camera("Othermaker Q 9").get(id).is_none(), "left out for another camera");
-        assert_eq!(c.for_camera("Othermaker Q 9").restricted, 0, "the snapshot counts what it kept");
+        assert!(
+            c.for_camera("Othermaker Q 9").get(id).is_none(),
+            "left out for another camera"
+        );
+        assert_eq!(
+            c.for_camera("Othermaker Q 9").restricted,
+            0,
+            "the snapshot counts what it kept"
+        );
         assert!(c.for_camera("Testmaker Synthetic S1").get(id).is_some());
         // replaced by an unrestricted profile under the same id, then restricted again and removed
-        c.set(id, Registration { lut: Some(lut(0.3)), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                lut: Some(lut(0.3)),
+                ..Default::default()
+            },
+        );
         assert_eq!(c.restricted, 0);
-        c.set(id, Registration { look: Some(look(20.0)), camera: Some("Synthetic S1".into()), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(20.0)),
+                camera: Some("Synthetic S1".into()),
+                ..Default::default()
+            },
+        );
         c.set(id, Registration::default());
-        assert_eq!(c.restricted, 0, "a registration with nothing in it leaves nothing counted");
-        c.set(id, Registration { look: Some(look(20.0)), camera: Some("Synthetic S1".into()), ..Default::default() });
+        assert_eq!(
+            c.restricted, 0,
+            "a registration with nothing in it leaves nothing counted"
+        );
+        c.set(
+            id,
+            Registration {
+                look: Some(look(20.0)),
+                camera: Some("Synthetic S1".into()),
+                ..Default::default()
+            },
+        );
         c.remove(id);
         assert_eq!(c.restricted, 0);
         assert!(Arc::ptr_eq(&c.for_camera("Othermaker Q 9").map, &c.map));
@@ -614,15 +868,25 @@ mod tests {
     #[test]
     fn a_profile_set_again_with_only_another_camera_is_other_content() {
         let id = "lut:test-imported-recamera";
-        let reg = |camera: Option<&str>| Registration { look: Some(look(20.0)), camera: camera.map(str::to_string), ..Default::default() };
+        let reg = |camera: Option<&str>| Registration {
+            look: Some(look(20.0)),
+            camera: camera.map(str::to_string),
+            ..Default::default()
+        };
         let mut c = ImportedProfiles::default();
         c.set(id, reg(Some("Synthetic S1")));
         let before = c.clone();
         c.set(id, reg(Some("synthetic  S1")));
-        assert_eq!(c, before, "the same camera, spelled otherwise: the same content");
+        assert_eq!(
+            c, before,
+            "the same camera, spelled otherwise: the same content"
+        );
         c.set(id, reg(Some("Synthetic X2")));
         assert_ne!(c, before, "another camera: other content");
-        assert_ne!(c.fingerprint_for(id, "Testmaker Synthetic X2"), before.fingerprint_for(id, "Testmaker Synthetic X2"));
+        assert_ne!(
+            c.fingerprint_for(id, "Testmaker Synthetic X2"),
+            before.fingerprint_for(id, "Testmaker Synthetic X2")
+        );
         c.set(id, reg(None));
         assert_ne!(c, before, "no restriction: other content");
         let mut d = ImportedProfiles::default();
@@ -641,28 +905,58 @@ mod tests {
         table.amount = [0.0, 0.0];
         let id = "lut:test-look-range-none";
         let mut c = ImportedProfiles::default();
-        c.set(id, Registration { look: Some(look(30.0)), table: Some(table), sdr_only: true, ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(30.0)),
+                table: Some(table),
+                sdr_only: true,
+                ..Default::default()
+            },
+        );
         let p = c.get(id).unwrap().clone();
         let mut s = lightcraft_develop::DevelopSettings::default();
         s.profile.id = id.into();
-        let info = crate::SourceInfo { profiles: c, ..Default::default() };
+        let info = crate::SourceInfo {
+            profiles: c,
+            ..Default::default()
+        };
         for amount in [0.0, 50.0, 100.0, 200.0] {
             s.profile.amount = amount;
             assert_eq!(p.look_strength(amount), 0.0, "{amount}");
             assert!(!p.applies_at(amount), "nothing of it applies at {amount}");
-            assert_eq!(*crate::profiles::effective(&s, &info), s, "the render applies nothing at {amount}");
+            assert_eq!(
+                *crate::profiles::effective(&s, &info),
+                s,
+                "the render applies nothing at {amount}"
+            );
         }
         // with a range that applies it, both agree again
         let mut table = crate::color_table::decode(&text).unwrap();
         table.amount = [0.5, 1.5];
         let mut c = ImportedProfiles::default();
-        c.set(id, Registration { look: Some(look(30.0)), table: Some(table), sdr_only: true, ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(30.0)),
+                table: Some(table),
+                sdr_only: true,
+                ..Default::default()
+            },
+        );
         let p = c.get(id).unwrap().clone();
-        let info = crate::SourceInfo { profiles: c, ..Default::default() };
+        let info = crate::SourceInfo {
+            profiles: c,
+            ..Default::default()
+        };
         s.profile.amount = 0.0;
         assert_eq!(p.look_strength(0.0), 0.5);
         assert!(p.applies_at(0.0));
-        assert_ne!(*crate::profiles::effective(&s, &info), s, "the range's lower bound applies at 0 %");
+        assert_ne!(
+            *crate::profiles::effective(&s, &info),
+            s,
+            "the range's lower bound applies at 0 %"
+        );
     }
 
     /// A restriction without the maker is the photo's model exactly, never the end of it: "S1" is not the "Testmaker
@@ -672,32 +966,91 @@ mod tests {
     #[test]
     fn a_model_restriction_is_the_photos_model_exactly() {
         let mini = PhotoCamera::new("Testmaker", "Testmaker Mini S1");
-        assert!(!camera_matches("S1", mini), "another camera's model ends in it");
-        assert!(camera_matches("S1", "Testmaker Mini S1"), "the maker not recorded: the end of the name");
+        assert!(
+            !camera_matches("S1", mini),
+            "another camera's model ends in it"
+        );
+        assert!(
+            camera_matches("S1", "Testmaker Mini S1"),
+            "the maker not recorded: the end of the name"
+        );
         assert!(camera_matches("Mini S1", mini));
-        assert!(camera_matches("mini  s1", mini), "case and spacing don't count");
+        assert!(
+            camera_matches("mini  s1", mini),
+            "case and spacing don't count"
+        );
         assert!(camera_matches("Testmaker Mini S1", mini));
-        assert!(camera_matches("S1", PhotoCamera::new("Testmaker", "Testmaker S1")));
-        assert!(camera_matches("Synthetic S1", PhotoCamera::new("Testmaker", "Testmaker Synthetic S1")));
-        assert!(camera_matches("IQ4", PhotoCamera::new("Phase One", "Phase One IQ4")), "a maker of two words");
-        assert!(!camera_matches("One IQ4", PhotoCamera::new("Phase One", "Phase One IQ4")));
-        assert!(camera_matches("Testmaker Synthetic S1", "Synthetic S1"), "a restriction naming the maker, a catalog without it");
-        assert!(camera_matches("S1", PhotoCamera::new("", "")), "a camera not recorded");
+        assert!(camera_matches(
+            "S1",
+            PhotoCamera::new("Testmaker", "Testmaker S1")
+        ));
+        assert!(camera_matches(
+            "Synthetic S1",
+            PhotoCamera::new("Testmaker", "Testmaker Synthetic S1")
+        ));
+        assert!(
+            camera_matches("IQ4", PhotoCamera::new("Phase One", "Phase One IQ4")),
+            "a maker of two words"
+        );
+        assert!(!camera_matches(
+            "One IQ4",
+            PhotoCamera::new("Phase One", "Phase One IQ4")
+        ));
+        assert!(
+            camera_matches("Testmaker Synthetic S1", "Synthetic S1"),
+            "a restriction naming the maker, a catalog without it"
+        );
+        assert!(
+            camera_matches("S1", PhotoCamera::new("", "")),
+            "a camera not recorded"
+        );
         // the maker recorded: a restriction naming another maker before the photo's camera name is another camera
         assert!(!camera_matches("Othermaker Testmaker Mini S1", mini));
-        assert!(!camera_matches("Acme Imaging X1", PhotoCamera::new("Imaging", "Imaging X1")));
-        assert!(camera_matches("Imaging X1", PhotoCamera::new("Imaging", "Imaging X1")));
-        assert!(camera_matches("X1", PhotoCamera::new("Imaging", "Imaging X1")));
-        assert!(camera_matches("Testmaker Synthetic S1", PhotoCamera::new("Testmaker", "Synthetic S1")), "a catalog name without the maker");
-        assert!(camera_matches("Synthetic S1", PhotoCamera::new("Testmaker", "Synthetic S1")));
-        assert!(camera_matches("Acme Imaging X1", "Imaging X1"), "the maker not recorded: the end of the restriction");
+        assert!(!camera_matches(
+            "Acme Imaging X1",
+            PhotoCamera::new("Imaging", "Imaging X1")
+        ));
+        assert!(camera_matches(
+            "Imaging X1",
+            PhotoCamera::new("Imaging", "Imaging X1")
+        ));
+        assert!(camera_matches(
+            "X1",
+            PhotoCamera::new("Imaging", "Imaging X1")
+        ));
+        assert!(
+            camera_matches(
+                "Testmaker Synthetic S1",
+                PhotoCamera::new("Testmaker", "Synthetic S1")
+            ),
+            "a catalog name without the maker"
+        );
+        assert!(camera_matches(
+            "Synthetic S1",
+            PhotoCamera::new("Testmaker", "Synthetic S1")
+        ));
+        assert!(
+            camera_matches("Acme Imaging X1", "Imaging X1"),
+            "the maker not recorded: the end of the restriction"
+        );
         // the catalogue's snapshot for a photo goes by the same rule
         let id = "lut:test-model-exact";
         let mut c = ImportedProfiles::default();
-        c.set(id, Registration { look: Some(look(10.0)), camera: Some("S1".into()), ..Default::default() });
+        c.set(
+            id,
+            Registration {
+                look: Some(look(10.0)),
+                camera: Some("S1".into()),
+                ..Default::default()
+            },
+        );
         assert!(c.for_camera(mini).get(id).is_none());
         assert_eq!(c.fingerprint_for(id, mini), 0);
-        assert!(c.for_camera(PhotoCamera::new("Testmaker", "Testmaker S1")).get(id).is_some());
+        assert!(
+            c.for_camera(PhotoCamera::new("Testmaker", "Testmaker S1"))
+                .get(id)
+                .is_some()
+        );
     }
 
     /// A photo whose maker isn't recorded (added before the catalog kept it: `make` is "") never has its maker guessed
@@ -707,24 +1060,64 @@ mod tests {
     #[test]
     fn cameras_whose_maker_isnt_recorded_match_by_the_end_of_the_name() {
         let cases = [
-            ("NIKON CORPORATION NIKON Z 8", "NIKON CORPORATION", "Nikon Z 8", "Nikon Z 9"),
-            ("RICOH IMAGING COMPANY, LTD. PENTAX K-1", "RICOH IMAGING COMPANY, LTD.", "Pentax K-1", "Pentax K-3"),
-            ("LEICA CAMERA AG LEICA Q2", "LEICA CAMERA AG", "Leica Q2", "Leica Q3"),
+            (
+                "NIKON CORPORATION NIKON Z 8",
+                "NIKON CORPORATION",
+                "Nikon Z 8",
+                "Nikon Z 9",
+            ),
+            (
+                "RICOH IMAGING COMPANY, LTD. PENTAX K-1",
+                "RICOH IMAGING COMPANY, LTD.",
+                "Pentax K-1",
+                "Pentax K-3",
+            ),
+            (
+                "LEICA CAMERA AG LEICA Q2",
+                "LEICA CAMERA AG",
+                "Leica Q2",
+                "Leica Q3",
+            ),
         ];
         for (camera, make, want, other) in cases {
             let unrecorded = PhotoCamera::new("", camera);
-            assert!(camera_matches(want, unrecorded), "{camera}: {want}, maker not recorded");
-            assert!(camera_matches(want, camera), "{camera}: {want}, a plain name");
-            assert!(camera_matches(want, PhotoCamera::new(make, camera)), "{camera}: {want}, maker recorded");
-            assert!(!camera_matches(other, unrecorded), "{camera}: {other} is another camera");
-            assert!(!camera_matches(other, PhotoCamera::new(make, camera)), "{camera}: {other} is another camera");
+            assert!(
+                camera_matches(want, unrecorded),
+                "{camera}: {want}, maker not recorded"
+            );
+            assert!(
+                camera_matches(want, camera),
+                "{camera}: {want}, a plain name"
+            );
+            assert!(
+                camera_matches(want, PhotoCamera::new(make, camera)),
+                "{camera}: {want}, maker recorded"
+            );
+            assert!(
+                !camera_matches(other, unrecorded),
+                "{camera}: {other} is another camera"
+            );
+            assert!(
+                !camera_matches(other, PhotoCamera::new(make, camera)),
+                "{camera}: {other} is another camera"
+            );
             let id = "lut:test-unrecorded-maker";
             let mut c = ImportedProfiles::default();
-            c.set(id, Registration { look: Some(look(10.0)), camera: Some(want.into()), ..Default::default() });
+            c.set(
+                id,
+                Registration {
+                    look: Some(look(10.0)),
+                    camera: Some(want.into()),
+                    ..Default::default()
+                },
+            );
             assert!(c.for_camera(unrecorded).get(id).is_some(), "{camera}");
             assert!(c.for_profile(id, unrecorded).get(id).is_some(), "{camera}");
             assert_ne!(c.fingerprint_for(id, unrecorded), 0, "{camera}");
-            assert!(c.get(id).is_some_and(|p| p.fits_camera(unrecorded)), "{camera}");
+            assert!(
+                c.get(id).is_some_and(|p| p.fits_camera(unrecorded)),
+                "{camera}"
+            );
         }
     }
 }

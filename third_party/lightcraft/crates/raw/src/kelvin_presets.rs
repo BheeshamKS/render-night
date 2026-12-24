@@ -150,7 +150,20 @@ const BRANDS: &[(&str, &[&str])] = &[
     ("SONY", &["DSC-R1"]),
     ("PANASONIC", &[]),
     ("LEICA", &[]),
-    ("PENTAX", &["*ist D", "*ist DS", "*ist DS2", "*ist DL", "*ist DL2", "K100D", "K100D Super", "K110D", "K-3 Mark III Monochrome"]),
+    (
+        "PENTAX",
+        &[
+            "*ist D",
+            "*ist DS",
+            "*ist DS2",
+            "*ist DL",
+            "*ist DL2",
+            "K100D",
+            "K100D Super",
+            "K110D",
+            "K-3 Mark III Monochrome",
+        ],
+    ),
 ];
 
 /// Whether a raw of this Exif make and model is edited in Kelvin through its presets (when it has no colour
@@ -171,9 +184,14 @@ pub fn covers(make: Option<&str>, model: &str) -> bool {
             .map(|(_, rest)| rest.trim_start())
     };
     // A DxO demosaiced DNG keeps the Fujifilm model but carries DxO as its make.
-    MODELS.iter().any(|(b, m)| brand.is_none_or(|x| x.eq_ignore_ascii_case(b)) && bare(b).unwrap_or(model).eq_ignore_ascii_case(m))
-        || (brand.is_none_or(|b| b.eq_ignore_ascii_case("FUJIFILM") || b.eq_ignore_ascii_case("DxO"))
-            && FUJI_MODELS.iter().any(|m| bare("FUJIFILM").unwrap_or(model).eq_ignore_ascii_case(m)))
+    MODELS.iter().any(|(b, m)| {
+        brand.is_none_or(|x| x.eq_ignore_ascii_case(b))
+            && bare(b).unwrap_or(model).eq_ignore_ascii_case(m)
+    }) || (brand
+        .is_none_or(|b| b.eq_ignore_ascii_case("FUJIFILM") || b.eq_ignore_ascii_case("DxO"))
+        && FUJI_MODELS
+            .iter()
+            .any(|m| bare("FUJIFILM").unwrap_or(model).eq_ignore_ascii_case(m)))
         || BRANDS.iter().any(|(b, skip)| {
             // the brand is the make, or leads the model (Ricoh's Pentax bodies: make RICOH, model "PENTAX K-3 Mark III")
             let rest = match (brand, bare(b)) {
@@ -194,11 +212,15 @@ pub fn covers_camera(camera: &str) -> bool {
             let n = s.split_whitespace().count();
             words.len() > n
                 && words[words.len() - n..].join(" ").eq_ignore_ascii_case(s)
-                && words[..words.len() - n].iter().any(|w| w.eq_ignore_ascii_case(b))
+                && words[..words.len() - n]
+                    .iter()
+                    .any(|w| w.eq_ignore_ascii_case(b))
         })
     });
     // the make can be several words ("NIKON CORPORATION"), so try every split, as `spectral::find_camera` does
-    !skipped && ((1..words.len()).any(|i| covers(Some(&words[..i].join(" ")), &words[i..].join(" "))) || covers(None, camera))
+    !skipped
+        && ((1..words.len()).any(|i| covers(Some(&words[..i].join(" ")), &words[i..].join(" ")))
+            || covers(None, camera))
 }
 
 /// Most points a curve keeps (Canon writes about seven at a stated temperature, Sony five).
@@ -227,7 +249,10 @@ fn usable(m: [f32; 3]) -> bool {
 }
 
 fn log_point(m: [f32; 3]) -> [f64; 2] {
-    [(m[0] as f64 / m[1] as f64).ln(), (m[2] as f64 / m[1] as f64).ln()]
+    [
+        (m[0] as f64 / m[1] as f64).ln(),
+        (m[2] as f64 / m[1] as f64).ln(),
+    ]
 }
 
 fn locus_uv(t: f64) -> (f64, f64) {
@@ -237,7 +262,9 @@ fn locus_uv(t: f64) -> (f64, f64) {
 impl KelvinPresets {
     /// Heap storage retained by the calibrated temperature/multiplier points.
     pub fn bytes(&self) -> usize {
-        self.points.capacity().saturating_mul(std::mem::size_of::<(f32, [f32; 3])>())
+        self.points
+            .capacity()
+            .saturating_mul(std::mem::size_of::<(f32, [f32; 3])>())
     }
 
     /// `points` as (Kelvin, multipliers), ascending in Kelvin; `None` unless they make a curve: three to
@@ -245,13 +272,18 @@ impl KelvinPresets {
     pub fn new(points: impl IntoIterator<Item = (f32, [f32; 3])>) -> Option<KelvinPresets> {
         let points: Vec<_> = points.into_iter().take(MAX_POINTS + 1).collect();
         let ok = (3..=MAX_POINTS).contains(&points.len())
-            && points.iter().all(|(k, m)| *k > 0.0 && k.is_finite() && usable(*m))
+            && points
+                .iter()
+                .all(|(k, m)| *k > 0.0 && k.is_finite() && usable(*m))
             && points.windows(2).all(|w| {
                 let (a, b) = (log_point(w[0].1), log_point(w[1].1));
                 w[0].0 < w[1].0 && b[0] > a[0] && b[1] < a[1]
             });
         ok.then(|| KelvinPresets {
-            points: points.into_iter().map(|(k, m)| (k, [m[0] / m[1], 1.0, m[2] / m[1]])).collect(),
+            points: points
+                .into_iter()
+                .map(|(k, m)| (k, [m[0] / m[1], 1.0, m[2] / m[1]]))
+                .collect(),
             pair: None,
             lights: None,
         })
@@ -260,8 +292,14 @@ impl KelvinPresets {
     /// A curve from presets in any order, as a camera lists them by name (Canon's Daylight, Shade, Cloudy, …):
     /// sorted by Kelvin, a repeated temperature kept once, unusable points and any that would turn the curve back
     /// (red not rising or blue not falling from the warmer neighbour kept) dropped; then [`Self::new`].
-    pub fn from_unordered(points: impl IntoIterator<Item = (f32, [f32; 3])>) -> Option<KelvinPresets> {
-        let mut pts: Vec<_> = points.into_iter().take(MAX_POINTS).filter(|(k, m)| *k > 0.0 && k.is_finite() && usable(*m)).collect();
+    pub fn from_unordered(
+        points: impl IntoIterator<Item = (f32, [f32; 3])>,
+    ) -> Option<KelvinPresets> {
+        let mut pts: Vec<_> = points
+            .into_iter()
+            .take(MAX_POINTS)
+            .filter(|(k, m)| *k > 0.0 && k.is_finite() && usable(*m))
+            .collect();
         pts.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut kept: Vec<(f32, [f32; 3])> = Vec::with_capacity(pts.len());
         for p in pts {
@@ -294,11 +332,17 @@ impl KelvinPresets {
         if !usable(a) || !usable(d65) {
             return None;
         }
-        let (ta, td) = (cct::xy_to_temp_tint(lights[0]).0, cct::xy_to_temp_tint(lights[1]).0);
+        let (ta, td) = (
+            cct::xy_to_temp_tint(lights[0]).0,
+            cct::xy_to_temp_tint(lights[1]).0,
+        );
         if (ta + 300.0).partial_cmp(&td) != Some(std::cmp::Ordering::Less) {
             return None;
         }
-        let (a, d65) = ([a[0] / a[1], 1.0, a[2] / a[1]], [d65[0] / d65[1], 1.0, d65[2] / d65[1]]);
+        let (a, d65) = (
+            [a[0] / a[1], 1.0, a[2] / a[1]],
+            [d65[0] / d65[1], 1.0, d65[2] / d65[1]],
+        );
         let (pa, pd) = (log_point(a), log_point(d65));
         let (ma, md) = (1e6 / ta, 1e6 / td);
         let points = POINT_KELVIN.map(|k| {
@@ -324,15 +368,25 @@ impl KelvinPresets {
             return None;
         }
         let t = [d[0] / len, d[1] / len];
-        let n = if t[0] - t[1] < 0.0 { [t[1], -t[0]] } else { [-t[1], t[0]] };
+        let n = if t[0] - t[1] < 0.0 {
+            [t[1], -t[0]]
+        } else {
+            [-t[1], t[0]]
+        };
         let r = [q[0] - pa[0], q[1] - pa[1]];
         let along = (r[0] * t[0] + r[1] * t[1]) / len;
         let off = r[0] * n[0] + r[1] * n[1];
-        let ((ta, tint_a), (td, tint_d)) = (cct::xy_to_temp_tint(lights[0]), cct::xy_to_temp_tint(lights[1]));
+        let ((ta, tint_a), (td, tint_d)) = (
+            cct::xy_to_temp_tint(lights[0]),
+            cct::xy_to_temp_tint(lights[1]),
+        );
         let ((u0, v0), (u1, v1)) = (locus_uv(ta), locus_uv(td));
         let tint_per_len = cct::TINT_SCALE * (u1 - u0).hypot(v1 - v0) / len;
         let mired = 1e6 / ta + along * (1e6 / td - 1e6 / ta);
-        Some((1e6 / mired.clamp(1e6 / MAX_K, 1e6 / MIN_K), tint_a + along * (tint_d - tint_a) + tint_per_len * off))
+        Some((
+            1e6 / mired.clamp(1e6 / MAX_K, 1e6 / MIN_K),
+            tint_a + along * (tint_d - tint_a) + tint_per_len * off,
+        ))
     }
 
     /// Temperature (K) and tint of the white these multipliers balance (see the module docs); `None` for unusable
@@ -343,7 +397,9 @@ impl KelvinPresets {
         }
         let q = log_point(wb_multipliers);
         if let Some(pair) = self.pair {
-            let lights = self.lights.map_or([A_XY, D65_XY], |l| l.map(|p| Xy::new(p[0], p[1])));
+            let lights = self
+                .lights
+                .map_or([A_XY, D65_XY], |l| l.map(|p| Xy::new(p[0], p[1])));
             let (t, tint) = Self::pair_temp_tint(pair, lights, q)?;
             return Some((t, tint.clamp(-MAX_TINT, MAX_TINT)));
         }
@@ -360,7 +416,11 @@ impl KelvinPresets {
             }
             let t = [d[0] / len, d[1] / len];
             // the normal towards higher red and blue: a green white
-            let n = if t[0] - t[1] < 0.0 { [t[1], -t[0]] } else { [-t[1], t[0]] };
+            let n = if t[0] - t[1] < 0.0 {
+                [t[1], -t[0]]
+            } else {
+                [-t[1], t[0]]
+            };
             let r = [q[0] - p0[0], q[1] - p0[1]];
             let along = (r[0] * t[0] + r[1] * t[1]) / len;
             let off = r[0] * n[0] + r[1] * n[1];
@@ -422,17 +482,29 @@ mod tests {
 
     #[test]
     fn neutral_lights_read_back_and_reject_close_lights() {
-        let (warm, cool) = (cct::temp_tint_to_xy(3200.0, 0.0), cct::temp_tint_to_xy(5500.0, 0.0));
+        let (warm, cool) = (
+            cct::temp_tint_to_xy(3200.0, 0.0),
+            cct::temp_tint_to_xy(5500.0, 0.0),
+        );
         let (a, d) = ([1.0, 1.0, 2.4], [1.4, 1.0, 1.7]);
         let p = KelvinPresets::from_neutral_lights([warm, cool], [a, d]).unwrap();
         assert!((p.temp_tint(a).unwrap().0 - 3200.0).abs() < 40.0);
         assert!((p.temp_tint(d).unwrap().0 - 5500.0).abs() < 40.0);
         assert!(p.temp_tint(a).unwrap().0 < p.temp_tint([1.2, 1.0, 2.0]).unwrap().0);
         // lights less than 300 K apart, or in the wrong order, make no line
-        assert_eq!(KelvinPresets::from_neutral_lights([cool, warm], [d, a]), None);
-        assert_eq!(KelvinPresets::from_neutral_lights([warm, cct::temp_tint_to_xy(3400.0, 0.0)], [a, d]), None);
+        assert_eq!(
+            KelvinPresets::from_neutral_lights([cool, warm], [d, a]),
+            None
+        );
+        assert_eq!(
+            KelvinPresets::from_neutral_lights([warm, cct::temp_tint_to_xy(3400.0, 0.0)], [a, d]),
+            None
+        );
         // A and D65 as the lights are the plain pair
-        assert_eq!(KelvinPresets::from_neutral_lights([A_XY, D65_XY], [a, d]), KelvinPresets::from_neutral_pair(a, d));
+        assert_eq!(
+            KelvinPresets::from_neutral_lights([A_XY, D65_XY], [a, d]),
+            KelvinPresets::from_neutral_pair(a, d)
+        );
     }
 
     #[test]
@@ -440,10 +512,16 @@ mod tests {
         let p = a99m2();
         for &(k, m) in &p.points {
             let (t, tint) = p.temp_tint(m).unwrap();
-            assert!((t - k as f64).abs() < 0.5 && tint.abs() < 1e-6, "{k}: {t} {tint}");
+            assert!(
+                (t - k as f64).abs() < 0.5 && tint.abs() < 1e-6,
+                "{k}: {t} {tint}"
+            );
             // the scale of the multipliers doesn't matter, only their ratios to green
             let (t2, tint2) = p.temp_tint(m.map(|v| v * 2.3)).unwrap();
-            assert!((t2 - t).abs() < 1e-3 && (tint2 - tint).abs() < 1e-4, "{t2} {tint2}");
+            assert!(
+                (t2 - t).abs() < 1e-3 && (tint2 - tint).abs() < 1e-4,
+                "{t2} {tint2}"
+            );
         }
     }
 
@@ -452,12 +530,18 @@ mod tests {
         let p = a99m2();
         let mid = |a: [f32; 3], b: [f32; 3]| [(a[0] * b[0]).sqrt(), 1.0, (a[2] * b[2]).sqrt()];
         let (t, tint) = p.temp_tint(mid(p.points[2].1, p.points[3].1)).unwrap();
-        assert!((4500.0..6000.0).contains(&t) && tint.abs() < 1.0, "{t} {tint}");
+        assert!(
+            (4500.0..6000.0).contains(&t) && tint.abs() < 1.0,
+            "{t} {tint}"
+        );
         // beyond the ends: extended, then held to the slider's range
         let (hot, _) = p.temp_tint([3.5, 1.0, 1.15]).unwrap();
         let (cold, _) = p.temp_tint([1.15, 1.0, 4.0]).unwrap();
         let (coldest, _) = p.temp_tint([0.3, 1.0, 20.0]).unwrap();
-        assert!((8500.0..MAX_K).contains(&hot) && (MIN_K..2500.0).contains(&cold) && coldest == MIN_K, "{hot} {cold} {coldest}");
+        assert!(
+            (8500.0..MAX_K).contains(&hot) && (MIN_K..2500.0).contains(&cold) && coldest == MIN_K,
+            "{hot} {cold} {coldest}"
+        );
     }
 
     #[test]
@@ -489,9 +573,15 @@ mod tests {
         let mut pts = p.points.clone();
         pts[0].1[0] = 0.0;
         assert_eq!(KelvinPresets::new(pts), None);
-        assert_eq!(as_shot_white(&ColorData::default(), Some([2.0, 1.0, 1.5])), None);
+        assert_eq!(
+            as_shot_white(&ColorData::default(), Some([2.0, 1.0, 1.5])),
+            None
+        );
         assert_eq!(KelvinPresets::new(p.points[..2].to_vec()), None, "too few");
-        let with = ColorData { kelvin_presets: Some(p), ..Default::default() };
+        let with = ColorData {
+            kelvin_presets: Some(p),
+            ..Default::default()
+        };
         assert!(as_shot_white(&with, Some([2.0, 1.0, 1.5])).is_some());
     }
 
@@ -515,20 +605,45 @@ mod tests {
         assert!(p.points.windows(2).all(|w| w[0].0 < w[1].0));
         let (t, tint) = p.temp_tint(g(1653.0, 1171.0)).unwrap();
         assert!((t - 7505.0).abs() < 1.0 && tint.abs() < 0.1, "{t} {tint}");
-        assert_eq!(KelvinPresets::from_unordered([(5000.0, g(1400.0, 1400.0)), (6000.0, g(1500.0, 1300.0))]), None);
+        assert_eq!(
+            KelvinPresets::from_unordered([
+                (5000.0, g(1400.0, 1400.0)),
+                (6000.0, g(1500.0, 1300.0))
+            ]),
+            None
+        );
         assert_eq!(KelvinPresets::from_unordered(std::iter::empty()), None);
         // a stored curve with a repeated point (only deserializing can make one) reads without dividing by zero
-        let bad = KelvinPresets { points: vec![(5000.0, g(1400.0, 1400.0)); 3], pair: None, lights: None };
+        let bad = KelvinPresets {
+            points: vec![(5000.0, g(1400.0, 1400.0)); 3],
+            pair: None,
+            lights: None,
+        };
         assert_eq!(bad.temp_tint(g(1400.0, 1400.0)), None);
-        assert_eq!(KelvinPresets { points: vec![], pair: None, lights: None }.temp_tint(g(1400.0, 1400.0)), None);
+        assert_eq!(
+            KelvinPresets {
+                points: vec![],
+                pair: None,
+                lights: None
+            }
+            .temp_tint(g(1400.0, 1400.0)),
+            None
+        );
         // and so does a stored neutral pair with equal endpoints
-        let same = KelvinPresets { points: vec![], pair: Some([[1.0, 1.0, 1.0]; 2]), lights: None };
+        let same = KelvinPresets {
+            points: vec![],
+            pair: Some([[1.0, 1.0, 1.0]; 2]),
+            lights: None,
+        };
         assert_eq!(same.temp_tint(g(1400.0, 1400.0)), None);
     }
 
     /// An X-T20's stored pair (`302 366 866 17 302 646 498 21`).
     fn xt20() -> (KelvinPresets, [f32; 3], [f32; 3]) {
-        let (a, d) = ([366.0 / 302.0, 1.0, 866.0 / 302.0], [646.0 / 302.0, 1.0, 498.0 / 302.0]);
+        let (a, d) = (
+            [366.0 / 302.0, 1.0, 866.0 / 302.0],
+            [646.0 / 302.0, 1.0, 498.0 / 302.0],
+        );
         (KelvinPresets::from_neutral_pair(a, d).unwrap(), a, d)
     }
 
@@ -538,12 +653,22 @@ mod tests {
         let (ta, tint_a) = p.temp_tint(a).unwrap();
         let (td, tint_d) = p.temp_tint(d).unwrap();
         let (want_t, want_tint) = cct::xy_to_temp_tint(D65_XY);
-        assert!((ta - cct::xy_to_temp_tint(A_XY).0).abs() < 2.0 && (tint_a - cct::xy_to_temp_tint(A_XY).1).abs() < 0.5, "{ta} {tint_a}");
-        assert!((td - want_t).abs() < 2.0 && (tint_d - want_tint).abs() < 0.5, "{td} {tint_d}");
+        assert!(
+            (ta - cct::xy_to_temp_tint(A_XY).0).abs() < 2.0
+                && (tint_a - cct::xy_to_temp_tint(A_XY).1).abs() < 0.5,
+            "{ta} {tint_a}"
+        );
+        assert!(
+            (td - want_t).abs() < 2.0 && (tint_d - want_tint).abs() < 0.5,
+            "{td} {tint_d}"
+        );
         // the points are the same reading at their temperatures, on the locus
         for (k, m) in p.points.clone() {
             let (t, tint) = p.temp_tint(m).unwrap();
-            assert!((t - k as f64).abs() < 2.0 && tint.abs() < 12.0, "{k}: {t} {tint}");
+            assert!(
+                (t - k as f64).abs() < 2.0 && tint.abs() < 12.0,
+                "{k}: {t} {tint}"
+            );
         }
         // greener light than the daylight pair: positive tint, as for a matrix camera
         let (_, green) = p.temp_tint([d[0] * 1.06, 1.0, d[2] * 1.06]).unwrap();
@@ -553,15 +678,30 @@ mod tests {
 
     #[test]
     fn unusable_pairs_give_nothing() {
-        assert_eq!(KelvinPresets::from_neutral_pair([0.0, 1.0, 1.0], [2.0, 1.0, 1.5]), None);
+        assert_eq!(
+            KelvinPresets::from_neutral_pair([0.0, 1.0, 1.0], [2.0, 1.0, 1.5]),
+            None
+        );
     }
 
     #[test]
     fn fujifilm_x_trans_iii_models_are_covered() {
-        for c in ["FUJIFILM X-T20", "Fujifilm X-T2", "FUJIFILM X100F", "FUJIFILM X-H1", "FUJIFILM X-Pro2", "FUJIFILM X-E3"] {
+        for c in [
+            "FUJIFILM X-T20",
+            "Fujifilm X-T2",
+            "FUJIFILM X100F",
+            "FUJIFILM X-H1",
+            "FUJIFILM X-Pro2",
+            "FUJIFILM X-E3",
+        ] {
             assert!(covers_camera(c), "{c}");
         }
-        for c in ["FUJIFILM X-T3", "FUJIFILM X-T30", "Canon X-T20", "FUJIFILM GFX 100"] {
+        for c in [
+            "FUJIFILM X-T3",
+            "FUJIFILM X-T30",
+            "Canon X-T20",
+            "FUJIFILM GFX 100",
+        ] {
             assert!(!covers_camera(c), "{c}");
         }
     }
@@ -576,7 +716,11 @@ mod tests {
 
     #[test]
     fn covered_models() {
-        assert!(covers_camera("NIKON CORPORATION NIKON Z5_2") && covers_camera("NIKON Z5_2") && !covers_camera("NIKON CORPORATION NIKON Z6"));
+        assert!(
+            covers_camera("NIKON CORPORATION NIKON Z5_2")
+                && covers_camera("NIKON Z5_2")
+                && !covers_camera("NIKON CORPORATION NIKON Z6")
+        );
         for c in [
             "SONY ILCA-99M2",
             "SONY DSC-RX10",
@@ -616,9 +760,16 @@ mod tests {
         ] {
             assert!(!covers_camera(c), "{c}");
         }
-        assert!(covers(Some("SONY"), "ILCA-99M2") && covers(None, "ILCA-99M2") && !covers(Some("NIKON CORPORATION"), "ILCA-99M2"));
+        assert!(
+            covers(Some("SONY"), "ILCA-99M2")
+                && covers(None, "ILCA-99M2")
+                && !covers(Some("NIKON CORPORATION"), "ILCA-99M2")
+        );
         // the Pentax bodies before the K10D write no Kelvin presets, so they stay relative
-        assert!(!covers(Some("PENTAX Corporation"), "PENTAX *ist DS") && !covers(Some("PENTAX Corporation"), "PENTAX K110D"));
+        assert!(
+            !covers(Some("PENTAX Corporation"), "PENTAX *ist DS")
+                && !covers(Some("PENTAX Corporation"), "PENTAX K110D")
+        );
         assert!(covers(Some("PENTAX Corporation"), "PENTAX K10D"));
     }
 }

@@ -25,7 +25,11 @@ pub enum ScopeTrc {
 impl ScopeTrc {
     /// Linear → encoded (input clamped to 0..1).
     pub fn encode(self, v: f32) -> f32 {
-        let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+        let v = if v.is_finite() {
+            v.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         match self {
             ScopeTrc::Srgb => lightcraft_color::transfer::linear_to_srgb(v),
             ScopeTrc::Gamma(g) => v.powf(1.0 / Self::positive(g)),
@@ -41,7 +45,11 @@ impl ScopeTrc {
 
     /// Encoded → linear (input clamped to 0..1).
     pub fn decode(self, e: f32) -> f32 {
-        let e = if e.is_finite() { e.clamp(0.0, 1.0) } else { 0.0 };
+        let e = if e.is_finite() {
+            e.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         match self {
             ScopeTrc::Srgb => lightcraft_color::transfer::srgb_to_linear(e),
             ScopeTrc::Gamma(g) => e.powf(Self::positive(g)),
@@ -87,15 +95,33 @@ fn apply(m: &[[f32; 3]; 3], v: [f32; 3]) -> [f32; 3] {
 
 impl ScopeSpace {
     /// sRGB with BT.709 luma: the space the scopes have always measured in.
-    pub const SRGB: ScopeSpace =
-        ScopeSpace { luma: [0.2126, 0.7152, 0.0722], from_srgb: IDENTITY, to_srgb: IDENTITY, trc: ScopeTrc::Srgb, cb_div: 1.8556, cr_div: 1.5748 };
+    pub const SRGB: ScopeSpace = ScopeSpace {
+        luma: [0.2126, 0.7152, 0.0722],
+        from_srgb: IDENTITY,
+        to_srgb: IDENTITY,
+        trc: ScopeTrc::Srgb,
+        cb_div: 1.8556,
+        cr_div: 1.5748,
+    };
 
     /// A space from its luma weights, the matrices between linear sRGB and its linear RGB, and its
     /// transfer curve.
-    pub fn new(luma: [f32; 3], from_srgb: [[f32; 3]; 3], to_srgb: [[f32; 3]; 3], trc: ScopeTrc) -> ScopeSpace {
+    pub fn new(
+        luma: [f32; 3],
+        from_srgb: [[f32; 3]; 3],
+        to_srgb: [[f32; 3]; 3],
+        trc: ScopeTrc,
+    ) -> ScopeSpace {
         // (weights that leave no room for chroma on an axis keep the divisor away from zero)
         let div = |k: f32| (2.0 * (1.0 - k)).max(f32::EPSILON);
-        ScopeSpace { luma, from_srgb, to_srgb, trc, cb_div: div(luma[2]), cr_div: div(luma[0]) }
+        ScopeSpace {
+            luma,
+            from_srgb,
+            to_srgb,
+            trc,
+            cb_div: div(luma[2]),
+            cr_div: div(luma[0]),
+        }
     }
 
     /// Whether this is [`Self::SRGB`].
@@ -122,7 +148,11 @@ impl ScopeSpace {
         let lin = rgb.map(|c| self.trc.decode(f32::from(c) / 255.0));
         let s = apply(&self.to_srgb, lin);
         s.map(|v| {
-            let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+            let v = if v.is_finite() {
+                v.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             (lightcraft_color::transfer::linear_to_srgb(v) * 255.0 + 0.5) as u8
         })
     }
@@ -140,7 +170,15 @@ impl ScopeSpace {
 
     /// The chroma of this space's own 100 % red, magenta, blue, cyan, green and yellow, in that order.
     pub fn targets(&self) -> [[f32; 2]; 6] {
-        [[255, 0, 0], [255, 0, 255], [0, 0, 255], [0, 255, 255], [0, 255, 0], [255, 255, 0]].map(|c| chroma_in(c, self))
+        [
+            [255, 0, 0],
+            [255, 0, 255],
+            [0, 0, 255],
+            [0, 255, 255],
+            [0, 255, 0],
+            [255, 255, 0],
+        ]
+        .map(|c| chroma_in(c, self))
     }
 }
 
@@ -203,14 +241,24 @@ pub struct LabHistogram {
 
 impl LabHistogram {
     pub fn of(img: &Rgba8, space: &ScopeSpace) -> Self {
-        let mut h = Self { l: [0; 101], a: [0; 256], b: [0; 256], total: 0 };
+        let mut h = Self {
+            l: [0; 101],
+            a: [0; 256],
+            b: [0; 256],
+            total: 0,
+        };
         let srgb = space.is_srgb();
         for_each_sample(img, |_, _, [r, g, b, alpha]| {
             if alpha == 0 {
                 return;
             }
-            let rgb = if srgb { [r, g, b] } else { space.to_srgb8([r, g, b]) };
-            let [l, a, b] = lightcraft_color::perceptual::srgb_to_cielab(rgb.map(|x| f32::from(x) / 255.0));
+            let rgb = if srgb {
+                [r, g, b]
+            } else {
+                space.to_srgb8([r, g, b])
+            };
+            let [l, a, b] =
+                lightcraft_color::perceptual::srgb_to_cielab(rgb.map(|x| f32::from(x) / 255.0));
             let signed = |x: f32| (x.round() + 128.0).clamp(0.0, 255.0) as usize;
             h.l[l.round().clamp(0.0, 100.0) as usize] += 1;
             h.a[signed(a)] += 1;
@@ -335,7 +383,9 @@ impl SkinTones {
     /// Whether a chroma point is in the band around `center` degrees.
     fn contains_around(c: [f32; 2], center: f32) -> bool {
         let r = c[0].hypot(c[1]);
-        let Some(h) = hue_degrees(c) else { return false };
+        let Some(h) = hue_degrees(c) else {
+            return false;
+        };
         // (the shorter way round the circle)
         let d = (h - center).abs();
         (Self::MIN_CHROMA..=Self::MAX_CHROMA).contains(&r) && d.min(360.0 - d) <= Self::HALF_WIDTH
@@ -447,12 +497,23 @@ impl Vectorscope {
 
     /// [`Self::plot_position`] on a plot whose edge is at chroma `reach`.
     pub fn plot_position_within(c: [f32; 2], reach: f32) -> [f32; 2] {
-        let [cb, cr] = if c[0].is_finite() && c[1].is_finite() { c.map(f64::from) } else { [0.0, 0.0] };
-        let reach = f64::from(if reach.is_finite() && reach > 0.0 { reach } else { Self::REACH });
+        let [cb, cr] = if c[0].is_finite() && c[1].is_finite() {
+            c.map(f64::from)
+        } else {
+            [0.0, 0.0]
+        };
+        let reach = f64::from(if reach.is_finite() && reach > 0.0 {
+            reach
+        } else {
+            Self::REACH
+        });
         // (in f64: a huge chroma's length or a tiny reach would overflow or vanish in f32)
         let r = cb.hypot(cr);
         let k = if r > reach { reach / r } else { 1.0 };
-        [(0.5 + 0.5 * cb * k / reach) as f32, (0.5 - 0.5 * cr * k / reach) as f32]
+        [
+            (0.5 + 0.5 * cb * k / reach) as f32,
+            (0.5 - 0.5 * cr * k / reach) as f32,
+        ]
     }
 
     /// The cell a chroma point falls in (index into `counts`) on a plot reaching `reach`.
@@ -476,7 +537,11 @@ impl Vectorscope {
 
     /// The share of the photo's colourful pixels that are skin tones, 0..1 (0 for a grey photo).
     pub fn skin_share(&self) -> f32 {
-        if self.chromatic == 0 { 0.0 } else { self.skin as f32 / self.chromatic as f32 }
+        if self.chromatic == 0 {
+            0.0
+        } else {
+            self.skin as f32 / self.chromatic as f32
+        }
     }
 }
 
@@ -559,7 +624,10 @@ impl ColumnGrid {
     /// The share of its column a cell must hold to be drawn at full strength: the 98th percentile
     /// of the occupied cells' shares, so one hot spot doesn't dim everything else.
     fn reference_share(&self) -> f32 {
-        let mut shares: Vec<f32> = (0..self.counts.len()).filter(|&i| self.counts[i] > 0).filter_map(|i| self.share(i)).collect();
+        let mut shares: Vec<f32> = (0..self.counts.len())
+            .filter(|&i| self.counts[i] > 0)
+            .filter_map(|i| self.share(i))
+            .collect();
         shares.sort_by(f32::total_cmp);
         let at = shares.len().saturating_sub(1) * 98 / 100;
         shares.get(at).copied().filter(|s| *s > 0.0).unwrap_or(1.0)
@@ -575,7 +643,8 @@ impl ColumnGrid {
     /// How strongly cell `i` is drawn, 0..=1: its share of its column against the reference share
     /// (so columns with unequal pixel counts compare), 0 for an empty cell.
     pub fn density(&self, i: usize) -> f32 {
-        self.share(i).map_or(0.0, |s| (s / self.reference).clamp(0.0, 1.0))
+        self.share(i)
+            .map_or(0.0, |s| (s / self.reference).clamp(0.0, 1.0))
     }
 
     /// The highest count of any cell.
@@ -595,7 +664,8 @@ impl ColumnGrid {
 
     /// The column a point `fx` (0..=1) across the photo falls in; `None` for an empty grid.
     pub fn column_at(&self, fx: f32) -> Option<usize> {
-        (self.columns > 0 && fx.is_finite()).then(|| ((fx.clamp(0.0, 1.0) * self.columns as f32) as usize).min(self.columns - 1))
+        (self.columns > 0 && fx.is_finite())
+            .then(|| ((fx.clamp(0.0, 1.0) * self.columns as f32) as usize).min(self.columns - 1))
     }
 }
 
@@ -652,11 +722,17 @@ impl Waveform {
             return;
         }
         let rgb = [p[0], p[1], p[2]];
-        let col = ((x as u64 * self.luma.columns as u64 / width as u64) as usize).min(self.luma.columns.saturating_sub(1));
-        for (grid, c) in [&mut self.red, &mut self.green, &mut self.blue].into_iter().zip(rgb) {
+        let col = ((x as u64 * self.luma.columns as u64 / width as u64) as usize)
+            .min(self.luma.columns.saturating_sub(1));
+        for (grid, c) in [&mut self.red, &mut self.green, &mut self.blue]
+            .into_iter()
+            .zip(rgb)
+        {
             grid.add(col, f32::from(c) / 255.0, c == 255, c == 0);
         }
-        let i = self.luma.add(col, luma_in(rgb, space), rgb == [255; 3], rgb == [0; 3]);
+        let i = self
+            .luma
+            .add(col, luma_in(rgb, space), rgb == [255; 3], rgb == [0; 3]);
         if let Some(sum) = self.sums.get_mut(i) {
             for (s, c) in sum.iter_mut().zip(p) {
                 *s += u32::from(c);
@@ -674,7 +750,8 @@ impl Waveform {
 /// average of the 3 × 3 pixels around it: what the scopes mark for the point under the pointer.
 /// `None` off the image, for an empty image, or where every pixel around it is transparent.
 pub fn color_at(img: &Rgba8, [fx, fy]: [f32; 2]) -> Option<[u8; 3]> {
-    if img.width == 0 || img.height == 0 || !(0.0..=1.0).contains(&fx) || !(0.0..=1.0).contains(&fy) {
+    if img.width == 0 || img.height == 0 || !(0.0..=1.0).contains(&fx) || !(0.0..=1.0).contains(&fy)
+    {
         return None;
     }
     let cx = ((fx * img.width as f32) as usize).min(img.width - 1);
@@ -700,7 +777,16 @@ mod tests {
 
     #[test]
     fn lab_histograms_separate_lightness_and_the_two_signed_axes() {
-        let sample = |color| LabHistogram::of(&Rgba8 { width: 2, height: 1, data: vec![color, [0; 4]] }, &ScopeSpace::SRGB);
+        let sample = |color| {
+            LabHistogram::of(
+                &Rgba8 {
+                    width: 2,
+                    height: 1,
+                    data: vec![color, [0; 4]],
+                },
+                &ScopeSpace::SRGB,
+            )
+        };
         let peak = |bins: &[u32]| bins.iter().position(|&n| n > 0).unwrap();
         let black = sample([0, 0, 0, 255]);
         let white = sample([255; 4]);
@@ -712,7 +798,10 @@ mod tests {
         let yellow = sample([255, 255, 0, 255]);
         assert!(peak(&red.a) > peak(&white.a) && peak(&green.a) < peak(&black.a));
         assert!(peak(&yellow.b) > peak(&white.b) && peak(&blue.b) < peak(&black.b));
-        assert_eq!(yellow.total, 1, "transparent pixels are outside the histogram");
+        assert_eq!(
+            yellow.total, 1,
+            "transparent pixels are outside the histogram"
+        );
     }
 
     fn hue(rgb: [u8; 3]) -> f32 {
@@ -732,13 +821,18 @@ mod tests {
         // a near-grey the scope counts as grey has no hue either; a hair below 0° reads 0°, not 360°
         assert_eq!(hue_degrees(chroma([129, 128, 128])), None);
         assert!(hue_degrees([0.5, -1e-8]).is_some_and(|h| (0.0..360.0).contains(&h)));
-        let img = Rgba8::from_fn(8, 8, |x, _| [(x * 30) as u8, (x * 30) as u8, (x * 30) as u8, 255]);
+        let img = Rgba8::from_fn(8, 8, |x, _| {
+            [(x * 30) as u8, (x * 30) as u8, (x * 30) as u8, 255]
+        });
         let v = Vectorscope::of_srgb8(&img);
         assert_eq!(v.total, 64);
         assert_eq!(v.chromatic, 0);
         assert_eq!(v.skin_share(), 0.0);
         let mid = Vectorscope::SIZE / 2;
-        let near_center: u32 = (mid - 1..=mid).flat_map(|r| (mid - 1..=mid).map(move |c| r * Vectorscope::SIZE + c)).map(|i| v.counts[i]).sum();
+        let near_center: u32 = (mid - 1..=mid)
+            .flat_map(|r| (mid - 1..=mid).map(move |c| r * Vectorscope::SIZE + c))
+            .map(|i| v.counts[i])
+            .sum();
         assert_eq!(near_center, 64, "every gray pixel is at the center");
     }
 
@@ -746,17 +840,34 @@ mod tests {
     /// cyan, blue, magenta counter-clockwise, each complement opposite, all inside the plot.
     #[test]
     fn hues_go_round_in_broadcast_order() {
-        let order = [[255, 0, 0], [255, 255, 0], [0, 255, 0], [0, 255, 255], [0, 0, 255], [255, 0, 255]].map(hue);
+        let order = [
+            [255, 0, 0],
+            [255, 255, 0],
+            [0, 255, 0],
+            [0, 255, 255],
+            [0, 0, 255],
+            [255, 0, 255],
+        ]
+        .map(hue);
         let start = order[0];
-        let turned: Vec<f32> = order.iter().map(|h| (h - start).rem_euclid(360.0)).collect();
+        let turned: Vec<f32> = order
+            .iter()
+            .map(|h| (h - start).rem_euclid(360.0))
+            .collect();
         assert!(turned.windows(2).all(|w| w[0] < w[1]), "{order:?}");
         for (a, b) in [(0, 3), (1, 4), (2, 5)] {
             let apart = (order[a] - order[b]).rem_euclid(360.0);
-            assert!((apart - 180.0).abs() < 1.0, "{a} and {b} are {apart}° apart");
+            assert!(
+                (apart - 180.0).abs() < 1.0,
+                "{a} and {b} are {apart}° apart"
+            );
         }
         for rgb in [[255, 0, 0], [0, 255, 0], [255, 0, 255]] {
             let c = chroma(rgb);
-            assert!(c[0].hypot(c[1]) <= Vectorscope::REACH, "{rgb:?} reaches past the plot");
+            assert!(
+                c[0].hypot(c[1]) <= Vectorscope::REACH,
+                "{rgb:?} reaches past the plot"
+            );
         }
         // red is up and to the left of the centre, blue to the right
         let [u, v] = Vectorscope::plot_position(chroma([255, 0, 0]));
@@ -768,7 +879,13 @@ mod tests {
     /// and an empty cell has none.
     #[test]
     fn a_cell_keeps_its_pixels_color() {
-        let img = Rgba8::from_fn(2, 1, |x, _| if x == 0 { [200, 60, 60, 255] } else { [202, 62, 62, 255] });
+        let img = Rgba8::from_fn(2, 1, |x, _| {
+            if x == 0 {
+                [200, 60, 60, 255]
+            } else {
+                [202, 62, 62, 255]
+            }
+        });
         let v = Vectorscope::of_srgb8(&img);
         let cells: Vec<usize> = (0..v.counts.len()).filter(|&i| v.counts[i] > 0).collect();
         let colors: Vec<[u8; 3]> = cells.iter().filter_map(|&i| v.mean_color(i)).collect();
@@ -783,8 +900,20 @@ mod tests {
     /// and a saturated orange aren't.
     #[test]
     fn skin_is_in_the_skin_range_and_other_colors_are_not() {
-        for skin in [[250, 220, 200], [235, 190, 160], [210, 155, 120], [180, 125, 95], [140, 90, 50], [95, 62, 45], [70, 48, 38]] {
-            assert!(SkinTones::contains(chroma(skin)), "{skin:?} at {}°", hue(skin));
+        for skin in [
+            [250, 220, 200],
+            [235, 190, 160],
+            [210, 155, 120],
+            [180, 125, 95],
+            [140, 90, 50],
+            [95, 62, 45],
+            [70, 48, 38],
+        ] {
+            assert!(
+                SkinTones::contains(chroma(skin)),
+                "{skin:?} at {}°",
+                hue(skin)
+            );
         }
         for other in [
             [148, 137, 134],
@@ -798,42 +927,90 @@ mod tests {
             [255, 120, 0],
             [60, 90, 160],
         ] {
-            assert!(!SkinTones::contains(chroma(other)), "{other:?} at {}°", hue(other));
+            assert!(
+                !SkinTones::contains(chroma(other)),
+                "{other:?} at {}°",
+                hue(other)
+            );
         }
-        let img = Rgba8::from_fn(10, 1, |x, _| if x < 3 { [210, 155, 120, 255] } else { [40, 90, 200, 255] });
+        let img = Rgba8::from_fn(10, 1, |x, _| {
+            if x < 3 {
+                [210, 155, 120, 255]
+            } else {
+                [40, 90, 200, 255]
+            }
+        });
         let v = Vectorscope::of_srgb8(&img);
-        assert!(v.skin_share() > 0.2 && v.skin_share() < 0.4, "{}", v.skin_share());
+        assert!(
+            v.skin_share() > 0.2 && v.skin_share() < 0.4,
+            "{}",
+            v.skin_share()
+        );
     }
 
     /// Zoomed in, the colours near grey spread out (a faint cast leaves the centre cells), and the
     /// extents say how far each hue reaches, whatever the zoom.
     #[test]
     fn zoom_spreads_the_center_and_extents_follow_the_pixels() {
-        let img = Rgba8::from_fn(4, 1, |x, _| if x < 2 { [134, 128, 124, 255] } else { [40, 90, 200, 255] });
+        let img = Rgba8::from_fn(4, 1, |x, _| {
+            if x < 2 {
+                [134, 128, 124, 255]
+            } else {
+                [40, 90, 200, 255]
+            }
+        });
         let cast = chroma([134, 128, 124]);
         let center = |v: &Vectorscope| Vectorscope::plot_position_within(cast, v.reach);
         let (one, four) = (Vectorscope::of_srgb8(&img), Vectorscope::zoomed(&img, 4.0));
         let off = |p: [f32; 2]| (p[0] - 0.5).hypot(p[1] - 0.5);
-        assert!(off(center(&four)) > off(center(&one)) * 3.0, "{:?} vs {:?}", center(&four), center(&one));
+        assert!(
+            off(center(&four)) > off(center(&one)) * 3.0,
+            "{:?} vs {:?}",
+            center(&four),
+            center(&one)
+        );
         assert_eq!(one.total, four.total);
         assert_eq!(one.extents, four.extents);
         let blue = chroma([40, 90, 200]);
-        let at = (hue_degrees(blue).unwrap_or(0.0) / 360.0 * Vectorscope::EXTENT_BINS as f32) as usize;
-        assert!((one.extents[at] - blue[0].hypot(blue[1])).abs() < 1e-6, "{:?}", one.extents);
-        assert_eq!(one.extents.iter().filter(|&&e| e > 0.0).count(), 1, "the near-gray cast has no hue to reach in");
-        assert_eq!(Vectorscope::zoomed(&img, f32::NAN).reach, Vectorscope::REACH);
+        let at =
+            (hue_degrees(blue).unwrap_or(0.0) / 360.0 * Vectorscope::EXTENT_BINS as f32) as usize;
+        assert!(
+            (one.extents[at] - blue[0].hypot(blue[1])).abs() < 1e-6,
+            "{:?}",
+            one.extents
+        );
+        assert_eq!(
+            one.extents.iter().filter(|&&e| e > 0.0).count(),
+            1,
+            "the near-gray cast has no hue to reach in"
+        );
+        assert_eq!(
+            Vectorscope::zoomed(&img, f32::NAN).reach,
+            Vectorscope::REACH
+        );
     }
 
     /// The plot keeps every point on it: saturated or hostile values go to the rim or the centre,
     /// and transparent pixels aren't counted.
     #[test]
     fn every_point_stays_on_the_plot() {
-        for c in [[5.0, -5.0], [f32::NAN, 0.1], [f32::INFINITY, f32::NEG_INFINITY], [-0.6, 0.6]] {
+        for c in [
+            [5.0, -5.0],
+            [f32::NAN, 0.1],
+            [f32::INFINITY, f32::NEG_INFINITY],
+            [-0.6, 0.6],
+        ] {
             // also on a zoomed plot, and one given a reach that is no number or no size
             for reach in [Vectorscope::REACH, 0.05, 0.0, f32::NAN] {
                 let [u, v] = Vectorscope::plot_position_within(c, reach);
-                assert!((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v), "{c:?} at {reach} → {u} {v}");
-                assert!(Vectorscope::cell(c, reach) < Vectorscope::SIZE * Vectorscope::SIZE, "{c:?} at {reach}");
+                assert!(
+                    (0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v),
+                    "{c:?} at {reach} → {u} {v}"
+                );
+                assert!(
+                    Vectorscope::cell(c, reach) < Vectorscope::SIZE * Vectorscope::SIZE,
+                    "{c:?} at {reach}"
+                );
             }
         }
         // a huge chroma still lands on the rim, not in the centre
@@ -841,53 +1018,99 @@ mod tests {
         assert!(((u - 0.5).hypot(v - 0.5) - 0.5).abs() < 1e-3, "{u} {v}");
         let img = Rgba8::from_fn(4, 4, |x, _| [255, 0, 0, if x < 2 { 0 } else { 255 }]);
         assert_eq!(Vectorscope::of_srgb8(&img).total, 8);
-        assert_eq!(Vectorscope::of_srgb8(&Rgba8::from_fn(0, 0, |_, _| [0; 4])).peak(), 0);
+        assert_eq!(
+            Vectorscope::of_srgb8(&Rgba8::from_fn(0, 0, |_, _| [0; 4])).peak(),
+            0
+        );
     }
 
     /// A big image is sampled, not read whole: about a million pixels whatever its shape, and a
     /// pattern repeating at the sampling stride is seen in every phase.
     #[test]
     fn sampling_stays_in_budget_and_sees_every_phase() {
-        for (w, h) in [(1, 100_000_000), (100_000_000, 1), (6000, 4000), (2048, 1024)] {
+        for (w, h) in [
+            (1, 100_000_000),
+            (100_000_000, 1),
+            (6000, 4000),
+            (2048, 1024),
+        ] {
             let s = sample_step(w, h);
             assert!(w.div_ceil(s) * h.div_ceil(s) <= 1_000_000, "{w}×{h} at {s}");
         }
         assert_eq!(sample_step(1000, 1000), 1, "a small image is read whole");
-        let img = Rgba8::from_fn(2048, 1024, |x, _| if x % 2 == 0 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let img = Rgba8::from_fn(2048, 1024, |x, _| {
+            if x % 2 == 0 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        });
         let v = Vectorscope::of_srgb8(&img);
-        let [red, blue] = [[255, 0, 0], [0, 0, 255]].map(|c| v.counts[Vectorscope::cell(chroma(c), Vectorscope::REACH)]);
-        assert!(red > 0 && blue > 0 && red.abs_diff(blue) <= red.max(blue) / 10, "red {red}, blue {blue}");
+        let [red, blue] = [[255, 0, 0], [0, 0, 255]]
+            .map(|c| v.counts[Vectorscope::cell(chroma(c), Vectorscope::REACH)]);
+        assert!(
+            red > 0 && blue > 0 && red.abs_diff(blue) <= red.max(blue) / 10,
+            "red {red}, blue {blue}"
+        );
     }
 
     /// The point under the pointer reads the pixels there, not elsewhere; points off the image read
     /// nothing.
     #[test]
     fn color_at_reads_the_pixels_at_the_point() {
-        let img = Rgba8::from_fn(20, 10, |x, _| if x < 10 { [200, 30, 30, 255] } else { [30, 30, 200, 255] });
+        let img = Rgba8::from_fn(20, 10, |x, _| {
+            if x < 10 {
+                [200, 30, 30, 255]
+            } else {
+                [30, 30, 200, 255]
+            }
+        });
         assert_eq!(color_at(&img, [0.2, 0.5]), Some([200, 30, 30]));
         assert_eq!(color_at(&img, [0.8, 0.5]), Some([30, 30, 200]));
-        assert_eq!(color_at(&img, [1.0, 1.0]), Some([30, 30, 200]), "the far corner is on the image");
+        assert_eq!(
+            color_at(&img, [1.0, 1.0]),
+            Some([30, 30, 200]),
+            "the far corner is on the image"
+        );
         for off in [[-0.1, 0.5], [0.5, 1.1], [f32::NAN, 0.5]] {
             assert_eq!(color_at(&img, off), None, "{off:?}");
         }
-        assert_eq!(color_at(&Rgba8::from_fn(0, 0, |_, _| [0; 4]), [0.5, 0.5]), None);
+        assert_eq!(
+            color_at(&Rgba8::from_fn(0, 0, |_, _| [0; 4]), [0.5, 0.5]),
+            None
+        );
     }
 
     /// A busiest-row helper: the row with the most pixels in `col`.
     fn busiest_row(w: &Waveform, col: usize) -> usize {
-        (0..w.luma.levels).max_by_key(|&r| (w.luma.counts[r * w.luma.columns + col], std::cmp::Reverse(r))).unwrap_or(0)
+        (0..w.luma.levels)
+            .max_by_key(|&r| {
+                (
+                    w.luma.counts[r * w.luma.columns + col],
+                    std::cmp::Reverse(r),
+                )
+            })
+            .unwrap_or(0)
     }
 
     /// A ramp from black to white across the photo rises across the plot: each column's busiest
     /// row is higher (a smaller row number) than the one to its left.
     #[test]
     fn a_ramp_rises_across_the_waveform() {
-        let img = Rgba8::from_fn(64, 4, |x, _| [(x * 4) as u8, (x * 4) as u8, (x * 4) as u8, 255]);
+        let img = Rgba8::from_fn(64, 4, |x, _| {
+            [(x * 4) as u8, (x * 4) as u8, (x * 4) as u8, 255]
+        });
         let w = Waveform::of_srgb8(&img);
-        assert_eq!(w.luma.columns, img.width, "a narrow image has a column per pixel column");
+        assert_eq!(
+            w.luma.columns, img.width,
+            "a narrow image has a column per pixel column"
+        );
         let rows: Vec<usize> = (0..w.luma.columns).map(|c| busiest_row(&w, c)).collect();
         assert!(rows.windows(2).all(|p| p[1] < p[0]), "{rows:?}");
-        assert!(w.luma.low.iter().zip(&w.luma.high).all(|(l, h)| l == h), "one grey per column");
+        assert!(
+            w.luma.low.iter().zip(&w.luma.high).all(|(l, h)| l == h),
+            "one grey per column"
+        );
     }
 
     /// A flat grey is one row in every column, whatever the width, and every column is drawn at full
@@ -896,12 +1119,25 @@ mod tests {
     fn a_flat_grey_is_one_row_in_every_column() {
         let img = Rgba8::from_fn(300, 5, |_, _| [100, 100, 100, 255]);
         let w = Waveform::of_srgb8(&img);
-        assert!(w.luma.columns < img.width, "a wide image is binned into fewer columns");
-        assert!(w.luma.column_pixels.iter().any(|&n| n != w.luma.column_pixels[0]), "unequal columns: {:?}", w.luma.column_pixels);
+        assert!(
+            w.luma.columns < img.width,
+            "a wide image is binned into fewer columns"
+        );
+        assert!(
+            w.luma
+                .column_pixels
+                .iter()
+                .any(|&n| n != w.luma.column_pixels[0]),
+            "unequal columns: {:?}",
+            w.luma.column_pixels
+        );
         let row = busiest_row(&w, 0);
         for c in 0..w.luma.columns {
             assert_eq!(busiest_row(&w, c), row);
-            assert_eq!(w.luma.counts[row * w.luma.columns + c], w.luma.column_pixels[c]);
+            assert_eq!(
+                w.luma.counts[row * w.luma.columns + c],
+                w.luma.column_pixels[c]
+            );
             assert!((w.luma.density(row * w.luma.columns + c) - 1.0).abs() < 1e-6);
         }
         assert_eq!(w.luma.counts.iter().sum::<u32>(), w.luma.total);
@@ -934,11 +1170,20 @@ mod tests {
         assert_eq!(w.luma.total, 8);
         assert_eq!((w.luma.low[2], w.luma.high[2]), (None, None));
         assert_eq!(w.luma.column_pixels[2], 0);
-        assert!((0..w.luma.levels).all(|r| w.luma.density(r * w.luma.columns + 2) == 0.0), "an empty column has no density");
-        assert!((0..w.luma.levels).any(|r| w.luma.density(r * w.luma.columns + 1) > 0.0), "an occupied column has");
+        assert!(
+            (0..w.luma.levels).all(|r| w.luma.density(r * w.luma.columns + 2) == 0.0),
+            "an empty column has no density"
+        );
+        assert!(
+            (0..w.luma.levels).any(|r| w.luma.density(r * w.luma.columns + 1) > 0.0),
+            "an occupied column has"
+        );
         assert!(w.luma.low[1].is_some() && w.luma.high[1].is_some());
         let empty = Waveform::of_srgb8(&Rgba8::from_fn(0, 0, |_, _| [0; 4]));
-        assert_eq!((empty.luma.columns, empty.luma.total, empty.luma.peak()), (0, 0, 0));
+        assert_eq!(
+            (empty.luma.columns, empty.luma.total, empty.luma.peak()),
+            (0, 0, 0)
+        );
         assert_eq!(empty.luma.column_at(0.5), None);
     }
 
@@ -950,7 +1195,14 @@ mod tests {
         let cell = w.luma.counts.iter().position(|&c| c > 0).unwrap_or(0);
         assert_eq!(w.mean_color(cell), Some([200, 100, 50]));
         assert_eq!(w.mean_color(usize::MAX), None);
-        assert_eq!((w.luma.column_at(0.0), w.luma.column_at(1.0), w.luma.column_at(0.6)), (Some(0), Some(3), Some(2)));
+        assert_eq!(
+            (
+                w.luma.column_at(0.0),
+                w.luma.column_at(1.0),
+                w.luma.column_at(0.6)
+            ),
+            (Some(0), Some(3), Some(2))
+        );
     }
 
     /// A pure red ramp rises across the red grid, while green and blue stay at level 0 throughout.
@@ -963,7 +1215,12 @@ mod tests {
         for grid in [&w.green, &w.blue] {
             assert!(grid.high.iter().all(|h| *h == Some(0.0)), "{:?}", grid.high);
             // every pixel is in the bottom row
-            assert_eq!(grid.counts[(grid.levels - 1) * grid.columns..].iter().sum::<u32>(), grid.total);
+            assert_eq!(
+                grid.counts[(grid.levels - 1) * grid.columns..]
+                    .iter()
+                    .sum::<u32>(),
+                grid.total
+            );
         }
     }
 
@@ -976,7 +1233,10 @@ mod tests {
         assert!(w.red.clipped_high > 0 && w.red.clips_high(0));
         assert_eq!((w.green.clipped_high, w.blue.clipped_high), (0, 0));
         assert_eq!(w.luma.clipped_high, 0);
-        assert_eq!((w.red.clipped_low, w.green.clipped_low, w.blue.clipped_low), (0, 0, 0));
+        assert_eq!(
+            (w.red.clipped_low, w.green.clipped_low, w.blue.clipped_low),
+            (0, 0, 0)
+        );
     }
 
     /// Transparent pixels aren't counted in the channel grids either.
@@ -1019,8 +1279,14 @@ mod tests {
         assert!(c[0].hypot(c[1]) > at, "P3 red {c:?} vs outline {at}");
         let red = chroma_in(p3.from_srgb8([255, 0, 0]), &p3);
         let at = outline[hue_bin(red, bins)];
-        assert!(red[0].hypot(red[1]) <= at + 0.02, "sRGB red in P3 {red:?} vs outline {at}");
-        assert!(outline.iter().all(|r| *r > 0.0), "no hue left without an outline");
+        assert!(
+            red[0].hypot(red[1]) <= at + 0.02,
+            "sRGB red in P3 {red:?} vs outline {at}"
+        );
+        assert!(
+            outline.iter().all(|r| *r > 0.0),
+            "no hue left without an outline"
+        );
     }
 
     /// Grey has no chroma and the same brightness whatever space it is read in.
@@ -1030,7 +1296,9 @@ mod tests {
         for s in &spaces {
             let c = chroma_in([128, 128, 128], s);
             assert!(c[0].hypot(c[1]) < 1e-3, "{c:?}");
-            assert!((luma_in([128, 128, 128], s) - luma_in([128, 128, 128], &spaces[0])).abs() < 2e-3);
+            assert!(
+                (luma_in([128, 128, 128], s) - luma_in([128, 128, 128], &spaces[0])).abs() < 2e-3
+            );
         }
     }
 
@@ -1041,7 +1309,11 @@ mod tests {
         assert!(SkinTones::contains(chroma(skin)));
         for s in [p3(), rec2020()] {
             let c = chroma_in(s.from_srgb8(skin), &s);
-            assert!(SkinTones::contains_in(c, &s), "{c:?} centre {}", SkinTones::center_in(&s));
+            assert!(
+                SkinTones::contains_in(c, &s),
+                "{c:?} centre {}",
+                SkinTones::center_in(&s)
+            );
         }
     }
 }

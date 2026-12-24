@@ -15,8 +15,16 @@ const MIN_TRANSMITTANCE_SRGB: f32 = MIN_TRANSMITTANCE * 12.92;
 /// Relative scene exposure (≥ 1) behind a linear scan value `t` of a negative with film base
 /// `t_base` (both linear light, 0..1). Values brighter than the base read as the base.
 pub fn exposure(t: f32, t_base: f32) -> f32 {
-    let t_base = if t_base.is_finite() { t_base.max(MIN_TRANSMITTANCE) } else { MIN_TRANSMITTANCE };
-    let t = if t.is_finite() { t.clamp(MIN_TRANSMITTANCE, t_base) } else { t_base };
+    let t_base = if t_base.is_finite() {
+        t_base.max(MIN_TRANSMITTANCE)
+    } else {
+        MIN_TRANSMITTANCE
+    };
+    let t = if t.is_finite() {
+        t.clamp(MIN_TRANSMITTANCE, t_base)
+    } else {
+        t_base
+    };
     libm::powf(t_base / t, 1.0 / NEGATIVE_GAMMA)
 }
 
@@ -92,12 +100,32 @@ mod tests {
         for t in [0.6, 0.3, 0.1, 0.02, 0.001, 0.0] {
             let want = exposure(t, base);
             let lin = exposure_encoded(t, Encoding::Linear, base, 1.0 / NEGATIVE_GAMMA);
-            let srgb = exposure_encoded(color::srgb_encode(t), Encoding::Srgb, base, 1.0 / NEGATIVE_GAMMA);
-            assert!((lin - want).abs() / want < 1e-3, "linear {t}: {lin} vs {want}");
-            assert!((srgb - want).abs() / want < 2e-3, "srgb {t}: {srgb} vs {want}");
+            let srgb = exposure_encoded(
+                color::srgb_encode(t),
+                Encoding::Srgb,
+                base,
+                1.0 / NEGATIVE_GAMMA,
+            );
+            assert!(
+                (lin - want).abs() / want < 1e-3,
+                "linear {t}: {lin} vs {want}"
+            );
+            assert!(
+                (srgb - want).abs() / want < 2e-3,
+                "srgb {t}: {srgb} vs {want}"
+            );
         }
-        assert_eq!(exposure_encoded(0.9, Encoding::Linear, base, 1.0 / NEGATIVE_GAMMA), 1.0, "brighter than the base");
-        assert_eq!(exposure_encoded(f32::NAN, Encoding::Srgb, base, 1.0 / NEGATIVE_GAMMA), 1.0);
-        assert!(exposure_encoded(0.0, Encoding::Srgb, f32::INFINITY, 1.0 / NEGATIVE_GAMMA).is_finite());
+        assert_eq!(
+            exposure_encoded(0.9, Encoding::Linear, base, 1.0 / NEGATIVE_GAMMA),
+            1.0,
+            "brighter than the base"
+        );
+        assert_eq!(
+            exposure_encoded(f32::NAN, Encoding::Srgb, base, 1.0 / NEGATIVE_GAMMA),
+            1.0
+        );
+        assert!(
+            exposure_encoded(0.0, Encoding::Srgb, f32::INFINITY, 1.0 / NEGATIVE_GAMMA).is_finite()
+        );
     }
 }

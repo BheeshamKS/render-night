@@ -129,11 +129,19 @@ impl TableTransfer {
 }
 
 fn srgb_encode(a: f64) -> f64 {
-    if a <= 0.003_130_8 { a * 12.92 } else { 1.055 * a.powf(1.0 / 2.4) - 0.055 }
+    if a <= 0.003_130_8 {
+        a * 12.92
+    } else {
+        1.055 * a.powf(1.0 / 2.4) - 0.055
+    }
 }
 
 fn srgb_decode(a: f64) -> f64 {
-    if a <= 0.04045 { a / 12.92 } else { ((a + 0.055) / 1.055).powf(2.4) }
+    if a <= 0.04045 {
+        a / 12.92
+    } else {
+        ((a + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// The sRGB curve, odd-symmetric and unbounded: the encoding of the per-pixel stage's output colour.
@@ -200,15 +208,24 @@ impl ColorTable {
     /// crafted to share another's fingerprint is out of reach.
     pub fn fingerprint(&self) -> u128 {
         let mut h = crate::imported::Digest::new();
-        h.str("color-table-v3").u128(self.content).u64(self.size as u64);
-        h.u64(self.primaries as u64).u64(self.transfer as u64).u64(self.gamut as u64).f64(self.amount[0]).f64(self.amount[1]);
+        h.str("color-table-v3")
+            .u128(self.content)
+            .u64(self.size as u64);
+        h.u64(self.primaries as u64)
+            .u64(self.transfer as u64)
+            .u64(self.gamut as u64)
+            .f64(self.amount[0])
+            .f64(self.amount[1]);
         h.finish()
     }
 
     /// Its text and Amount range ([`TableParts`]): what crosses to a render worker. [`ColorTable::from_parts_checked`]
     /// reads the same table back.
     pub fn parts(&self) -> TableParts {
-        TableParts { text: self.text.to_string(), amount: self.amount }
+        TableParts {
+            text: self.text.to_string(),
+            amount: self.amount,
+        }
     }
 
     /// The table [`Self::parts`] was taken from: its text read again ([`decode`]), with the Amount range it had (a
@@ -221,7 +238,10 @@ impl ColorTable {
 
     /// Whether its values are in the shared cache now (decoded by a render, and not pushed out since).
     pub fn is_decoded(&self) -> bool {
-        matches!(self.cache.peek(&CacheKey::Table(self.text.clone())), Some(Cached::Table(_)))
+        matches!(
+            self.cache.peek(&CacheKey::Table(self.text.clone())),
+            Some(Cached::Table(_))
+        )
     }
 
     /// Why its values couldn't be decoded when a render first needed them (`None`: they could, or no render has
@@ -229,7 +249,10 @@ impl ColorTable {
     /// happens to stays failed (it isn't decoded again for every render) and renders without it.
     pub fn decode_error(&self) -> Option<String> {
         let failed = FAILED.lock().unwrap_or_else(PoisonError::into_inner);
-        failed.iter().find(|(t, _)| *t == self.text).map(|(_, e)| e.to_string())
+        failed
+            .iter()
+            .find(|(t, _)| *t == self.text)
+            .map(|(_, e)| e.to_string())
     }
 
     /// Whether its tone curve is one LightCraft assumes rather than knows ([`TableTransfer::Rec2020`]):
@@ -240,8 +263,15 @@ impl ColorTable {
 
     /// Profile Amount `percent` (0–200) as the fraction this table applies at: within its range.
     pub fn amount_fraction(&self, percent: f64) -> f64 {
-        let k = if percent.is_finite() { (percent / 100.0).clamp(0.0, 2.0) } else { 1.0 };
-        k.clamp(self.amount[0].min(2.0), self.amount[1].clamp(self.amount[0].min(2.0), 2.0))
+        let k = if percent.is_finite() {
+            (percent / 100.0).clamp(0.0, 2.0)
+        } else {
+            1.0
+        };
+        k.clamp(
+            self.amount[0].min(2.0),
+            self.amount[1].clamp(self.amount[0].min(2.0), 2.0),
+        )
     }
 
     /// The table's values (encoded → encoded in its space; red fastest, domain 0–1), decoded now
@@ -285,7 +315,13 @@ impl ColorTable {
 
     /// What the Amount blends between, for an encoded input `c`: (at 0, at 1).
     fn ends(&self, lut: &Lut3d, c: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-        let cl = c.map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
+        let cl = c.map(|v| {
+            if v.is_finite() {
+                v.clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        });
         let m = lut.apply(cl.map(|v| v as f32)).map(f64::from);
         match self.gamut {
             Gamut::Clip => (cl, m.map(|v| v.clamp(0.0, 1.0))),
@@ -325,12 +361,19 @@ impl ColorTable {
         };
         #[cfg(test)]
         computing::now();
-        let (n, back, clip, transfer) = (ends.n, ends.back, self.gamut == Gamut::Clip, self.transfer);
+        let (n, back, clip, transfer) =
+            (ends.n, ends.back, self.gamut == Gamut::Clip, self.transfer);
         let mut data = vec![[0f32; 3]; ends.pairs.len()];
         data.par_chunks_mut(batch::BATCH)
             .zip(ends.pairs.par_chunks(batch::BATCH))
             .for_each(|(out, pairs)| batch::bake_batch(pairs, out, k, clip, transfer, &back));
-        let lut = Arc::new(Lut3d { size: n, data, domain_min: lo, domain_max: dom, title: None });
+        let lut = Arc::new(Lut3d {
+            size: n,
+            data,
+            domain_min: lo,
+            domain_max: dom,
+            title: None,
+        });
         self.cache.put(key, Cached::Baked(lut.clone()));
         Some(lut)
     }
@@ -356,7 +399,13 @@ impl ColorTable {
                 })
             })
             .collect();
-        Some(Lut3d { size: ends.n, data, domain_min: lo, domain_max: dom, title: None })
+        Some(Lut3d {
+            size: ends.n,
+            data,
+            domain_min: lo,
+            domain_max: dom,
+            title: None,
+        })
     }
 
     /// The encoded output values a bake covers, per channel (from 0): SDR white (1) when `top` is 1
@@ -373,7 +422,11 @@ impl ColorTable {
         let white = self.transfer.decode(1.0);
         std::array::from_fn(|i| {
             let reach = back.0[i].iter().map(|v| v.max(0.0)).sum::<f64>() * white;
-            let reach = if reach.is_finite() { reach.min(f64::from(top)) } else { 1.0 };
+            let reach = if reach.is_finite() {
+                reach.min(f64::from(top))
+            } else {
+                1.0
+            };
             (srgb_enc(reach) as f32).max(1.0)
         })
     }
@@ -393,7 +446,11 @@ impl ColorTable {
         let white = self.transfer.decode(1.0);
         std::array::from_fn(|i| {
             let reach = back.0[i].iter().map(|v| v.min(0.0)).sum::<f64>() * white;
-            let reach = if reach.is_finite() { reach.max(-f64::from(top)) } else { 0.0 };
+            let reach = if reach.is_finite() {
+                reach.max(-f64::from(top))
+            } else {
+                0.0
+            };
             // (a reach too small to matter keeps the grid as it was: no segment below 0)
             let e = srgb_enc(reach) as f32;
             if e < -1e-4 { e } else { 0.0 }
@@ -402,7 +459,13 @@ impl ColorTable {
 
     /// For every point of the output grid (over `lo`–`dom`, see [`Self::domain_below`] and [`Self::domain`]): what
     /// the Amount blends between, in the table's encoding, and the matrix back to linear output RGB.
-    fn grid_ends(&self, lut: &Lut3d, to_out: &[[f32; 3]; 3], lo: [f32; 3], dom: [f32; 3]) -> GridEnds {
+    fn grid_ends(
+        &self,
+        lut: &Lut3d,
+        to_out: &[[f32; 3]; 3],
+        lo: [f32; 3],
+        dom: [f32; 3],
+    ) -> GridEnds {
         let to_out = Mat3(to_out.map(|r| r.map(f64::from)));
         let out_to_2020 = to_out.inverse().unwrap_or(Mat3::IDENTITY);
         let space = self.primaries.space();
@@ -414,14 +477,22 @@ impl ColorTable {
         // SDR range renders the same in an HDR render as in an SDR one, and beyond them as many cells as the bake's
         // reach past SDR white and below 0 needs ([`hdr_cells_above`], [`hdr_cells_below`])
         let two = hdr_grid(&lo, &dom);
-        let (below, above) = if two { (hdr_cells_below(lower, &lo, &dom), hdr_cells_above(lower, &dom)) } else { (0, 0) };
+        let (below, above) = if two {
+            (
+                hdr_cells_below(lower, &lo, &dom),
+                hdr_cells_above(lower, &dom),
+            )
+        } else {
+            (0, 0)
+        };
         let n = below + lower + above + 1;
         let knees = (below, below + lower);
         let pairs = (0..n * n * n)
             .into_par_iter()
             .map(|i| {
                 let e = [i % n, i / n % n, i / (n * n)];
-                let e: [f64; 3] = std::array::from_fn(|c| grid_value(e[c], n, knees, (lo[c], dom[c])));
+                let e: [f64; 3] =
+                    std::array::from_fn(|c| grid_value(e[c], n, knees, (lo[c], dom[c])));
                 let t = into.apply(e.map(srgb_dec)).map(|x| self.transfer.encode(x));
                 self.ends(lut, t)
             })
@@ -451,8 +522,16 @@ impl ClipSpace {
     pub fn hold(&self, e: [f32; 3]) -> [f32; 3] {
         let dec = |v: f32| lightcraft_color::transfer::srgb_to_linear(v.abs()).copysign(v);
         let enc = |v: f32| lightcraft_color::transfer::linear_to_srgb(v.abs()).copysign(v);
-        let mul = |m: &[[f32; 3]; 3], v: [f32; 3]| std::array::from_fn::<f32, 3, _>(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2]);
-        let t = mul(&self.into, e.map(dec)).map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
+        let mul = |m: &[[f32; 3]; 3], v: [f32; 3]| {
+            std::array::from_fn::<f32, 3, _>(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])
+        };
+        let t = mul(&self.into, e.map(dec)).map(|v| {
+            if v.is_finite() {
+                v.clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        });
         mul(&self.back, t).map(enc)
     }
 }
@@ -463,9 +542,14 @@ impl ColorTable {
     pub fn clip_space(&self, to_out: &[[f32; 3]; 3]) -> ClipSpace {
         let to_out = Mat3(to_out.map(|r| r.map(f64::from)));
         let space = self.primaries.space();
-        let into = REC2020.to_space(&space).mul(&to_out.inverse().unwrap_or(Mat3::IDENTITY));
+        let into = REC2020
+            .to_space(&space)
+            .mul(&to_out.inverse().unwrap_or(Mat3::IDENTITY));
         let back = to_out.mul(&space.to_space(&REC2020));
-        ClipSpace { into: into.0.map(|r| r.map(|v| v as f32)), back: back.0.map(|r| r.map(|v| v as f32)) }
+        ClipSpace {
+            into: into.0.map(|r| r.map(|v| v as f32)),
+            back: back.0.map(|r| r.map(|v| v as f32)),
+        }
     }
 }
 
@@ -492,7 +576,11 @@ fn cells_for(lower: usize, reach: f32) -> usize {
     }
     let cells = (f64::from(reach) * lower as f64).ceil();
     let most = lower.div_ceil(2).max(ABOVE_MIN);
-    if cells.is_finite() { (cells as usize).clamp(ABOVE_MIN, most) } else { most }
+    if cells.is_finite() {
+        (cells as usize).clamp(ABOVE_MIN, most)
+    } else {
+        most
+    }
 }
 
 /// How many cells per axis a grid ([`hdr_grid`]) whose SDR segment has `lower` cells has above SDR white, for a bake
@@ -516,7 +604,10 @@ pub(crate) fn hdr_cells_below(lower: usize, lo: &[f32; 3], dom: &[f32; 3]) -> us
     if wanted == 0 {
         return 0;
     }
-    let left = lower.div_ceil(2).max(ABOVE_MIN).saturating_sub(hdr_cells_above(lower, dom));
+    let left = lower
+        .div_ceil(2)
+        .max(ABOVE_MIN)
+        .saturating_sub(hdr_cells_above(lower, dom));
     wanted.min(left.max(ABOVE_MIN))
 }
 
@@ -532,7 +623,11 @@ pub fn hdr_knees(n: usize, lo: &[f32; 3], dom: &[f32; 3]) -> (usize, usize) {
     (LOWER_MIN..=LOWER_MAX)
         .find_map(|lower| {
             let below = hdr_cells_below(lower, lo, dom);
-            (below.saturating_add(lower).saturating_add(hdr_cells_above(lower, dom)) == cells).then_some((below, below + lower))
+            (below
+                .saturating_add(lower)
+                .saturating_add(hdr_cells_above(lower, dom))
+                == cells)
+                .then_some((below, below + lower))
         })
         .unwrap_or((0, cells))
 }
@@ -623,7 +718,10 @@ impl Cached {
         let lut = |l: &Lut3d| l.data.len().saturating_mul(std::mem::size_of::<[f32; 3]>());
         match self {
             Cached::Table(l) | Cached::Baked(l) => lut(l),
-            Cached::Ends(e) => e.pairs.len().saturating_mul(std::mem::size_of::<([f64; 3], [f64; 3])>()),
+            Cached::Ends(e) => e
+                .pairs
+                .len()
+                .saturating_mul(std::mem::size_of::<([f64; 3], [f64; 3])>()),
         }
         .saturating_add(64)
     }
@@ -718,7 +816,15 @@ impl TableCache {
             c.bytes = c.bytes.saturating_sub(entry_bytes(&old.0, &old.1));
         }
         while c.bytes.saturating_add(size) > CACHE_BUDGET {
-            let Some(i) = c.entries.iter().enumerate().min_by_key(|(_, e)| e.2).map(|(i, _)| i) else { break };
+            let Some(i) = c
+                .entries
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, e)| e.2)
+                .map(|(i, _)| i)
+            else {
+                break;
+            };
             let old = c.entries.swap_remove(i);
             c.bytes = c.bytes.saturating_sub(entry_bytes(&old.0, &old.1));
         }
@@ -761,7 +867,16 @@ impl ColorTable {
         let content = h.finish();
         #[cfg(test)]
         let content = computing::digest(content);
-        ColorTable { text: Arc::from(text), size, primaries, transfer, gamut, amount, content, cache: default_cache() }
+        ColorTable {
+            text: Arc::from(text),
+            size,
+            primaries,
+            transfer,
+            gamut,
+            amount,
+            content,
+            cache: default_cache(),
+        }
     }
 }
 

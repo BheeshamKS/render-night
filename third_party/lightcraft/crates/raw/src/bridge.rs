@@ -20,15 +20,27 @@ pub fn from_craft_mat3(m: CraftMat3) -> Mat3 {
 }
 
 pub fn to_craft_rgb32f(img: &Rgb32f) -> CraftRgb32f {
-    CraftRgb32f { width: img.width, height: img.height, data: img.data.clone() }
+    CraftRgb32f {
+        width: img.width,
+        height: img.height,
+        data: img.data.clone(),
+    }
 }
 
 pub fn from_craft_rgb32f(craft: CraftRgb32f) -> Rgb32f {
-    Rgb32f { width: craft.width, height: craft.height, data: craft.data }
+    Rgb32f {
+        width: craft.width,
+        height: craft.height,
+        data: craft.data,
+    }
 }
 
 pub fn take_craft_rgb32f(img: &mut Rgb32f) -> CraftRgb32f {
-    CraftRgb32f { width: img.width, height: img.height, data: std::mem::take(&mut img.data) }
+    CraftRgb32f {
+        width: img.width,
+        height: img.height,
+        data: std::mem::take(&mut img.data),
+    }
 }
 
 pub fn put_craft_rgb32f(img: &mut Rgb32f, craft: CraftRgb32f) {

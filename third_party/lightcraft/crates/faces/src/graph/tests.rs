@@ -22,7 +22,11 @@ fn model(node: &[u8], weights: &[Vec<u8>]) -> Vec<u8> {
         len_field(5, t, &mut g);
     }
     for (id, name) in [(11, "x"), (12, "y")] {
-        len_field(id, &value_info_bytes(name, 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]), &mut g);
+        len_field(
+            id,
+            &value_info_bytes(name, 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]),
+            &mut g,
+        );
     }
     let mut ops = Vec::new();
     varint_field(2, 11, &mut ops);
@@ -105,11 +109,19 @@ fn attribute_lists_are_capped_together() {
         load(&model(&n, &[]))
     };
     assert!(with(3).is_ok(), "a few long lists are fine");
-    assert!(with(6).is_err(), "six lists of a million numbers hold more than the graph may");
+    assert!(
+        with(6).is_err(),
+        "six lists of a million numbers hold more than the graph may"
+    );
 }
 #[test]
 fn overflowing_and_cross_boundary_varints_long_strings_and_bad_shapes_are_errors() {
-    assert!(load(&[0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02]).is_err());
+    assert!(
+        load(&[
+            0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02
+        ])
+        .is_err()
+    );
     let mut t = Vec::new();
     len_field(1, &[0x80], &mut t);
     varint_field(2, 1, &mut t);

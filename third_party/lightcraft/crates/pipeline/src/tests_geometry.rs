@@ -18,13 +18,23 @@ pub(crate) fn grid_value(p: Point, step: f64) -> f32 {
 }
 
 /// Render a source of `w × h` where each pixel shows `pattern` at `undistort(pixel centre)`.
-pub(crate) fn synth(w: usize, h: usize, undistort: impl Fn(Point) -> Point + Sync, pattern: impl Fn(Point) -> [f32; 3] + Sync) -> Rgb32f {
-    Rgb32f::from_fn(w, h, |x, y| pattern(undistort(Point::new(x as f64 + 0.5, y as f64 + 0.5))))
+pub(crate) fn synth(
+    w: usize,
+    h: usize,
+    undistort: impl Fn(Point) -> Point + Sync,
+    pattern: impl Fn(Point) -> [f32; 3] + Sync,
+) -> Rgb32f {
+    Rgb32f::from_fn(w, h, |x, y| {
+        pattern(undistort(Point::new(x as f64 + 0.5, y as f64 + 0.5)))
+    })
 }
 
 /// Sub-pixel x of the dark vertical line nearest `x0` on row `y` (green channel darkness centroid).
 pub(crate) fn line_x(img: &Rgba8, y: usize, x0: f64, win: f64) -> f64 {
-    let (a, b) = ((x0 - win).max(0.0) as usize, ((x0 + win) as usize).min(img.width - 1));
+    let (a, b) = (
+        (x0 - win).max(0.0) as usize,
+        ((x0 + win) as usize).min(img.width - 1),
+    );
     let row: Vec<f64> = (a..=b).map(|x| img.get(x, y)[1] as f64).collect();
     let max = row.iter().cloned().fold(0.0, f64::max);
     let min = row.iter().cloned().fold(f64::MAX, f64::min);
@@ -42,7 +52,10 @@ pub(crate) fn line_x(img: &Rgba8, y: usize, x0: f64, win: f64) -> f64 {
 
 /// Sub-pixel y of the dark horizontal line nearest `y0` in column `x`.
 pub(crate) fn line_y(img: &Rgba8, x: usize, y0: f64, win: f64) -> f64 {
-    let (a, b) = ((y0 - win).max(0.0) as usize, ((y0 + win) as usize).min(img.height - 1));
+    let (a, b) = (
+        (y0 - win).max(0.0) as usize,
+        ((y0 + win) as usize).min(img.height - 1),
+    );
     let col: Vec<f64> = (a..=b).map(|y| img.get(x, y)[1] as f64).collect();
     let max = col.iter().cloned().fold(0.0, f64::max);
     let min = col.iter().cloned().fold(f64::MAX, f64::min);
@@ -64,16 +77,28 @@ fn spread(v: &[f64]) -> f64 {
 
 /// Asserts that a vertical edge with contrast > 1 LSB exists in row `y` around `x0 ± win`.
 fn assert_vertical_edge(img: &Rgba8, y: usize, x0: f64, win: f64) {
-    let (a, b) = ((x0 - win).max(0.0) as usize, ((x0 + win) as usize).min(img.width - 1));
+    let (a, b) = (
+        (x0 - win).max(0.0) as usize,
+        ((x0 + win) as usize).min(img.width - 1),
+    );
     let values: Vec<f64> = (a..=b).map(|x| img.get(x, y)[1] as f64).collect();
-    assert!(spread(&values) > 1.0, "no vertical edge near x={x0} on row {y}");
+    assert!(
+        spread(&values) > 1.0,
+        "no vertical edge near x={x0} on row {y}"
+    );
 }
 
 /// Asserts that a horizontal edge with contrast > 1 LSB exists in column `x` around `y0 ± win`.
 fn assert_horizontal_edge(img: &Rgba8, x: usize, y0: f64, win: f64) {
-    let (a, b) = ((y0 - win).max(0.0) as usize, ((y0 + win) as usize).min(img.height - 1));
+    let (a, b) = (
+        (y0 - win).max(0.0) as usize,
+        ((y0 + win) as usize).min(img.height - 1),
+    );
     let values: Vec<f64> = (a..=b).map(|y| img.get(x, y)[1] as f64).collect();
-    assert!(spread(&values) > 1.0, "no horizontal edge near y={y0} on column {x}");
+    assert!(
+        spread(&values) > 1.0,
+        "no horizontal edge near y={y0} on column {x}"
+    );
 }
 
 /// Barrel distortion with coefficient `k` (< 0): distorted radius = r·(1 + k·r²), r in half-diagonal units.
@@ -101,20 +126,31 @@ fn manual_distortion_straightens_barrel_grid() {
     let (w, h) = (480usize, 320usize);
     // the Distortion slider at +60 corrects exactly this barrel
     let k = -0.2 * 0.6;
-    let src = synth(w, h, barrel_undistort(w as f64, h as f64, k), |p| [grid_value(p, 40.0); 3]);
+    let src = synth(w, h, barrel_undistort(w as f64, h as f64, k), |p| {
+        [grid_value(p, 40.0); 3]
+    });
     let rows = [12usize, 150, 308];
     let measure = |s: &DevelopSettings| {
         let img = render(&src, &SourceInfo::default(), s, &RenderRequest::fit(w, h)).image;
         let xs: Vec<f64> = rows.iter().map(|&y| line_x(&img, y, 40.0, 15.0)).collect();
-        let ys: Vec<f64> = [12usize, 220, 468].iter().map(|&x| line_y(&img, x, 40.0, 15.0)).collect();
+        let ys: Vec<f64> = [12usize, 220, 468]
+            .iter()
+            .map(|&x| line_y(&img, x, 40.0, 15.0))
+            .collect();
         (spread(&xs), spread(&ys))
     };
     let (bx, by) = measure(&DevelopSettings::default());
-    assert!(bx > 4.0 && by > 3.0, "the synthetic barrel should bend lines: {bx} {by}");
+    assert!(
+        bx > 4.0 && by > 3.0,
+        "the synthetic barrel should bend lines: {bx} {by}"
+    );
     let mut s = DevelopSettings::default();
     s.optics.distortion = 60.0;
     let (cx, cy) = measure(&s);
-    assert!(cx < 1.0 && cy < 1.0, "corrected lines should be straight: {cx} {cy}");
+    assert!(
+        cx < 1.0 && cy < 1.0,
+        "corrected lines should be straight: {cx} {cy}"
+    );
 }
 
 /// CA: red plane magnified by `ar`, blue by `ab`, on a neutral disc grid.
@@ -122,26 +158,44 @@ fn ca_source(w: usize, h: usize, ar: f64, ab: f64) -> Rgb32f {
     let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
     let disc = move |p: Point| -> f32 {
         let cell = 40.0;
-        let (fx, fy) = ((p.x / cell).rem_euclid(1.0) - 0.5, (p.y / cell).rem_euclid(1.0) - 0.5);
+        let (fx, fy) = (
+            (p.x / cell).rem_euclid(1.0) - 0.5,
+            (p.y / cell).rem_euclid(1.0) - 0.5,
+        );
         let d = fx.hypot(fy) * cell - 11.0;
         (0.04 + 0.8 * (d / 1.2 + 0.5).clamp(0.0, 1.0)) as f32
     };
     Rgb32f::from_fn(w, h, |x, y| {
         let p = Point::new(x as f64 + 0.5, y as f64 + 0.5);
-        let at = |a: f64| disc(Point::new(cx + (p.x - cx) / (1.0 + a), cy + (p.y - cy) / (1.0 + a)));
+        let at = |a: f64| {
+            disc(Point::new(
+                cx + (p.x - cx) / (1.0 + a),
+                cy + (p.y - cy) / (1.0 + a),
+            ))
+        };
         [at(ar), at(0.0), at(ab)]
     })
 }
 
 fn fringe(img: &Rgba8) -> f64 {
-    img.data.iter().map(|p| (p[0] as f64 - p[1] as f64).abs() + (p[2] as f64 - p[1] as f64).abs()).sum::<f64>() / img.len() as f64
+    img.data
+        .iter()
+        .map(|p| (p[0] as f64 - p[1] as f64).abs() + (p[2] as f64 - p[1] as f64).abs())
+        .sum::<f64>()
+        / img.len() as f64
 }
 
 #[test]
 fn remove_ca_aligns_colour_planes() {
     let (w, h) = (640usize, 420usize);
     let src = ca_source(w, h, 0.005, -0.004);
-    let before = render(&src, &SourceInfo::default(), &DevelopSettings::default(), &RenderRequest::fit(w, h)).image;
+    let before = render(
+        &src,
+        &SourceInfo::default(),
+        &DevelopSettings::default(),
+        &RenderRequest::fit(w, h),
+    )
+    .image;
     let mut s = DevelopSettings::default();
     s.optics.remove_ca = true;
     let after = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(w, h)).image;
@@ -160,15 +214,29 @@ fn profile_corrections_use_embedded_lens_only_when_enabled() {
     let (w, h) = (300usize, 200usize);
     let src = synth(w, h, |p| p, |p| [grid_value(p, 30.0); 3]);
     let lens = EmbeddedLens {
-        warp: Some(EmbeddedWarp { planes: [[1.0, -0.08, 0.0, 0.0, 0.0, 0.0]; 3], center: Point::new(0.5, 0.5), radius: 0.6 }),
-        vignette: Some(EmbeddedVignette { k: [0.5, 0.0, 0.0, 0.0, 0.0].into(), center: Point::new(0.5, 0.5), radius: 0.6 }),
+        warp: Some(EmbeddedWarp {
+            planes: [[1.0, -0.08, 0.0, 0.0, 0.0, 0.0]; 3],
+            center: Point::new(0.5, 0.5),
+            radius: 0.6,
+        }),
+        vignette: Some(EmbeddedVignette {
+            k: [0.5, 0.0, 0.0, 0.0, 0.0].into(),
+            center: Point::new(0.5, 0.5),
+            radius: 0.6,
+        }),
         ..Default::default()
     };
-    let info = SourceInfo { lens: Some(lens), ..SourceInfo::default() };
+    let info = SourceInfo {
+        lens: Some(lens),
+        ..SourceInfo::default()
+    };
     let mut s = DevelopSettings::default();
     let off = render(&src, &info, &s, &RenderRequest::fit(w, h)).image;
     let plain = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(w, h)).image;
-    assert_eq!(off.data, plain.data, "profile corrections off: embedded data ignored");
+    assert_eq!(
+        off.data, plain.data,
+        "profile corrections off: embedded data ignored"
+    );
     s.optics.lens_profile = true;
     let on = render(&src, &info, &s, &RenderRequest::fit(w, h)).image;
     assert_ne!(on.data, off.data);
@@ -182,7 +250,17 @@ fn profile_corrections_use_embedded_lens_only_when_enabled() {
 
 fn mean_abs_diff_downscaled(small: &Rgba8, big: &Rgba8) -> f32 {
     let down = resize(&big.to_linear(), small.width, small.height, Filter::Box).to_srgb8();
-    small.data.iter().zip(&down.data).map(|(a, b)| (0..3).map(|i| (a[i] as f32 - b[i] as f32).abs()).sum::<f32>() / 3.0).sum::<f32>()
+    small
+        .data
+        .iter()
+        .zip(&down.data)
+        .map(|(a, b)| {
+            (0..3)
+                .map(|i| (a[i] as f32 - b[i] as f32).abs())
+                .sum::<f32>()
+                / 3.0
+        })
+        .sum::<f32>()
         / small.len() as f32
 }
 
@@ -195,8 +273,20 @@ fn optics_preview_matches_export() {
     s.optics.vignetting_midpoint = 30.0;
     s.optics.ca_red = 30.0;
     s.optics.defringe_purple_amount = 8.0;
-    let small = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(240, 240)).image;
-    let big = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(960, 960)).image;
+    let small = render(
+        &src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(240, 240),
+    )
+    .image;
+    let big = render(
+        &src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(960, 960),
+    )
+    .image;
     let err = mean_abs_diff_downscaled(&small, &big);
     assert!(err < 4.0, "mean abs error {err}");
 }
@@ -221,17 +311,40 @@ fn keystoned_grid(w: usize, h: usize, fwd: lightcraft_geom::Homography, step: f6
 
 #[test]
 fn manual_vertical_keystone_widens_the_top() {
-    let g = lightcraft_develop::Geometry { vertical: -50.0, ..Default::default() };
+    let g = lightcraft_develop::Geometry {
+        vertical: -50.0,
+        ..Default::default()
+    };
     let hm = crate::transform::manual(&g);
-    let (tl, tr) = (hm.apply(Point::new(-1.0, -0.66)), hm.apply(Point::new(1.0, -0.66)));
-    let (bl, br) = (hm.apply(Point::new(-1.0, 0.66)), hm.apply(Point::new(1.0, 0.66)));
-    assert!(tr.x - tl.x > (br.x - bl.x) * 1.15, "top {} bottom {}", tr.x - tl.x, br.x - bl.x);
+    let (tl, tr) = (
+        hm.apply(Point::new(-1.0, -0.66)),
+        hm.apply(Point::new(1.0, -0.66)),
+    );
+    let (bl, br) = (
+        hm.apply(Point::new(-1.0, 0.66)),
+        hm.apply(Point::new(1.0, 0.66)),
+    );
+    assert!(
+        tr.x - tl.x > (br.x - bl.x) * 1.15,
+        "top {} bottom {}",
+        tr.x - tl.x,
+        br.x - bl.x
+    );
     let c = hm.apply(Point::new(0.0, 0.0));
     assert!(c.dist(Point::new(0.0, 0.0)) < 1e-9, "centre stays put");
-    let g = lightcraft_develop::Geometry { horizontal: -50.0, ..Default::default() };
+    let g = lightcraft_develop::Geometry {
+        horizontal: -50.0,
+        ..Default::default()
+    };
     let hm = crate::transform::manual(&g);
-    let (lt, lb) = (hm.apply(Point::new(-0.9, -0.6)), hm.apply(Point::new(-0.9, 0.6)));
-    let (rt, rb) = (hm.apply(Point::new(0.9, -0.6)), hm.apply(Point::new(0.9, 0.6)));
+    let (lt, lb) = (
+        hm.apply(Point::new(-0.9, -0.6)),
+        hm.apply(Point::new(-0.9, 0.6)),
+    );
+    let (rt, rb) = (
+        hm.apply(Point::new(0.9, -0.6)),
+        hm.apply(Point::new(0.9, 0.6)),
+    );
     assert!(lb.y - lt.y > rb.y - rt.y, "left side enlarged");
 }
 
@@ -240,14 +353,31 @@ fn manual_vertical_keystone_widens_the_top() {
 fn manual_transforms_straighten_known_keystone() {
     let (w, h) = (480usize, 320usize);
     for g in [
-        lightcraft_develop::Geometry { vertical: -40.0, ..Default::default() },
-        lightcraft_develop::Geometry { horizontal: 35.0, rotate: 3.0, ..Default::default() },
-        lightcraft_develop::Geometry { vertical: 25.0, aspect: 30.0, scale: 110.0, offset_x: 6.0, offset_y: -4.0, ..Default::default() },
+        lightcraft_develop::Geometry {
+            vertical: -40.0,
+            ..Default::default()
+        },
+        lightcraft_develop::Geometry {
+            horizontal: 35.0,
+            rotate: 3.0,
+            ..Default::default()
+        },
+        lightcraft_develop::Geometry {
+            vertical: 25.0,
+            aspect: 30.0,
+            scale: 110.0,
+            offset_x: 6.0,
+            offset_y: -4.0,
+            ..Default::default()
+        },
     ] {
         // the source was "shot" with the inverse transform; correcting with `g` must give the straight grid back
         let fwd = crate::transform::manual(&g);
         let src = keystoned_grid(w, h, fwd, 40.0);
-        let s = DevelopSettings { geometry: g.clone(), ..Default::default() };
+        let s = DevelopSettings {
+            geometry: g.clone(),
+            ..Default::default()
+        };
         let img = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(w, h)).image;
         for &y in &[60usize, 150, 260] {
             assert_vertical_edge(&img, y, 200.0, 15.0);
@@ -255,58 +385,141 @@ fn manual_transforms_straighten_known_keystone() {
         for &x in &[60usize, 220, 420] {
             assert_horizontal_edge(&img, x, 200.0, 15.0);
         }
-        let xs: Vec<f64> = [60usize, 150, 260].iter().map(|&y| line_x(&img, y, 200.0, 15.0)).collect();
-        let ys: Vec<f64> = [60usize, 220, 420].iter().map(|&x| line_y(&img, x, 200.0, 15.0)).collect();
-        assert!(spread(&xs) < 1.0 && (xs[0] - 200.0).abs() < 1.0, "{g:?}: vertical line at {xs:?}");
-        assert!(spread(&ys) < 1.0 && (ys[0] - 200.0).abs() < 1.0, "{g:?}: horizontal line at {ys:?}");
+        let xs: Vec<f64> = [60usize, 150, 260]
+            .iter()
+            .map(|&y| line_x(&img, y, 200.0, 15.0))
+            .collect();
+        let ys: Vec<f64> = [60usize, 220, 420]
+            .iter()
+            .map(|&x| line_y(&img, x, 200.0, 15.0))
+            .collect();
+        assert!(
+            spread(&xs) < 1.0 && (xs[0] - 200.0).abs() < 1.0,
+            "{g:?}: vertical line at {xs:?}"
+        );
+        assert!(
+            spread(&ys) < 1.0 && (ys[0] - 200.0).abs() < 1.0,
+            "{g:?}: horizontal line at {ys:?}"
+        );
         // and without the correction the lines are not straight/where they belong
-        let raw = render(&src, &SourceInfo::default(), &DevelopSettings::default(), &RenderRequest::fit(w, h)).image;
-        let rx: Vec<f64> = [60usize, 150, 260].iter().map(|&y| line_x(&raw, y, 200.0, 15.0)).collect();
-        let ry: Vec<f64> = [60usize, 220, 420].iter().map(|&x| line_y(&raw, x, 200.0, 15.0)).collect();
-        assert!(spread(&rx) > 1.5 || spread(&ry) > 1.5 || (rx[0] - 200.0).abs() > 1.5, "{g:?}: source should be distorted");
+        let raw = render(
+            &src,
+            &SourceInfo::default(),
+            &DevelopSettings::default(),
+            &RenderRequest::fit(w, h),
+        )
+        .image;
+        let rx: Vec<f64> = [60usize, 150, 260]
+            .iter()
+            .map(|&y| line_x(&raw, y, 200.0, 15.0))
+            .collect();
+        let ry: Vec<f64> = [60usize, 220, 420]
+            .iter()
+            .map(|&x| line_y(&raw, x, 200.0, 15.0))
+            .collect();
+        assert!(
+            spread(&rx) > 1.5 || spread(&ry) > 1.5 || (rx[0] - 200.0).abs() > 1.5,
+            "{g:?}: source should be distorted"
+        );
     }
 }
 
 fn blank_fraction(img: &Rgba8) -> f64 {
-    let blank =
-        crate::render(&Rgb32f::filled(4, 4, crate::geometry::BLANK), &SourceInfo::default(), &DevelopSettings::default(), &RenderRequest::fit(4, 4))
-            .image
-            .get(1, 1);
-    img.data.iter().filter(|p| (0..3).all(|i| (p[i] as i32 - blank[i] as i32).abs() <= 1)).count() as f64 / img.len() as f64
+    let blank = crate::render(
+        &Rgb32f::filled(4, 4, crate::geometry::BLANK),
+        &SourceInfo::default(),
+        &DevelopSettings::default(),
+        &RenderRequest::fit(4, 4),
+    )
+    .image
+    .get(1, 1);
+    img.data
+        .iter()
+        .filter(|p| (0..3).all(|i| (p[i] as i32 - blank[i] as i32).abs() <= 1))
+        .count() as f64
+        / img.len() as f64
 }
 
 #[test]
 fn constrain_crop_removes_blank_areas() {
-    let src = Rgb32f::from_fn(300, 200, |x, y| [0.05 + 0.002 * x as f32, 0.1 + 0.002 * y as f32, 0.3]);
+    let src = Rgb32f::from_fn(300, 200, |x, y| {
+        [0.05 + 0.002 * x as f32, 0.1 + 0.002 * y as f32, 0.3]
+    });
     let mut s = DevelopSettings::default();
     s.geometry.vertical = -60.0;
     s.geometry.rotate = 4.0;
-    let free = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(300, 300)).image;
-    assert!(blank_fraction(&free) > 0.03, "keystone leaves blank corners: {}", blank_fraction(&free));
+    let free = render(
+        &src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(300, 300),
+    )
+    .image;
+    assert!(
+        blank_fraction(&free) > 0.03,
+        "keystone leaves blank corners: {}",
+        blank_fraction(&free)
+    );
     s.geometry.constrain_crop = true;
-    let c = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(300, 300)).image;
-    assert_eq!((c.width, c.height), (free.width, free.height), "constrain keeps the aspect");
-    assert!(blank_fraction(&c) < 0.002, "constrained: {}", blank_fraction(&c));
+    let c = render(
+        &src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(300, 300),
+    )
+    .image;
+    assert_eq!(
+        (c.width, c.height),
+        (free.width, free.height),
+        "constrain keeps the aspect"
+    );
+    assert!(
+        blank_fraction(&c) < 0.002,
+        "constrained: {}",
+        blank_fraction(&c)
+    );
 }
 
 /// Issue #2361: lens corrections never show the blank past the photo's edge, with or without
 /// Constrain Crop, in every colour plane; perspective alone still needs Constrain Crop.
 #[test]
 fn lens_corrections_leave_no_blank_corners() {
-    let src = Rgb32f::from_fn(300, 200, |x, y| [0.05 + 0.002 * x as f32, 0.1 + 0.002 * y as f32, 0.3]);
+    let src = Rgb32f::from_fn(300, 200, |x, y| {
+        [0.05 + 0.002 * x as f32, 0.1 + 0.002 * y as f32, 0.3]
+    });
     for (distortion, ca) in [(-80.0, 0.0), (80.0, 0.0), (-40.0, 100.0), (0.0, -100.0)] {
         let mut s = DevelopSettings::default();
         s.optics.distortion = distortion;
         s.optics.ca_red = ca;
         s.optics.ca_blue = -ca;
-        let r = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(300, 300)).image;
-        assert!(blank_fraction(&r) < 0.002, "distortion {distortion}, CA {ca}: {}", blank_fraction(&r));
+        let r = render(
+            &src,
+            &SourceInfo::default(),
+            &s,
+            &RenderRequest::fit(300, 300),
+        )
+        .image;
+        assert!(
+            blank_fraction(&r) < 0.002,
+            "distortion {distortion}, CA {ca}: {}",
+            blank_fraction(&r)
+        );
     }
     let mut s = DevelopSettings::default();
     s.optics.distortion = -60.0;
     s.geometry.vertical = -60.0;
-    let r = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(300, 300)).image;
-    assert!(blank_fraction(&r) > 0.03, "the keystone keeps its corners: {}", blank_fraction(&r));
+    let r = render(
+        &src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(300, 300),
+    )
+    .image;
+    assert!(
+        blank_fraction(&r) > 0.03,
+        "the keystone keeps its corners: {}",
+        blank_fraction(&r)
+    );
 }
 
 #[test]
@@ -318,8 +531,20 @@ fn transforms_preview_matches_export() {
     s.geometry.rotate = 2.5;
     s.geometry.scale = 105.0;
     s.geometry.constrain_crop = true;
-    let small = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(240, 240)).image;
-    let big = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(960, 960)).image;
+    let small = render(
+        &src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(240, 240),
+    )
+    .image;
+    let big = render(
+        &src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(960, 960),
+    )
+    .image;
     assert_eq!(small.width * 4, big.width);
     let err = mean_abs_diff_downscaled(&small, &big);
     assert!(err < 4.0, "mean abs error {err}");
@@ -345,7 +570,10 @@ fn segment_detector_finds_known_lines() {
     };
     let lum = lightcraft_raster::Plane::from_fn(480, 320, |x, y| {
         let p = Point::new(x as f64 + 0.5, y as f64 + 0.5);
-        let d = lines.iter().map(|(a, b)| dist(p, *a, *b)).fold(f64::MAX, f64::min);
+        let d = lines
+            .iter()
+            .map(|(a, b)| dist(p, *a, *b))
+            .fold(f64::MAX, f64::min);
         (0.15 + 0.7 * ((d - 1.0) / 1.2).clamp(0.0, 1.0)) as f32
     });
     let segs = detect_segments(&lum);
@@ -368,30 +596,62 @@ fn segment_detector_finds_known_lines() {
 /// x of the same dark vertical line at the top, bottom and middle of the output (tracked from the middle).
 fn vertical_line_track(img: &Rgba8, x0: f64) -> Vec<f64> {
     let mid = line_x(img, img.height / 2 + 7, x0, 14.0);
-    [img.height / 6 + 7, img.height * 5 / 6 - 7].iter().map(|&y| line_x(img, y, mid, 10.0)).chain([mid]).collect()
+    [img.height / 6 + 7, img.height * 5 / 6 - 7]
+        .iter()
+        .map(|&y| line_x(img, y, mid, 10.0))
+        .chain([mid])
+        .collect()
 }
 
 fn horizontal_line_track(img: &Rgba8, y0: f64) -> Vec<f64> {
     let mid = line_y(img, img.width / 2 + 7, y0, 14.0);
-    [img.width / 6 + 7, img.width * 5 / 6 - 7].iter().map(|&x| line_y(img, x, mid, 10.0)).chain([mid]).collect()
+    [img.width / 6 + 7, img.width * 5 / 6 - 7]
+        .iter()
+        .map(|&x| line_y(img, x, mid, 10.0))
+        .chain([mid])
+        .collect()
 }
 
 fn upright_render(src: &Rgb32f, mode: Upright) -> Rgba8 {
     let mut s = DevelopSettings::default();
     s.geometry.upright = mode;
-    s.geometry.upright_transform = Some(crate::upright::auto_transform(src, &SourceInfo::default(), &s, mode));
-    render(src, &SourceInfo::default(), &s, &RenderRequest::fit(src.width, src.height)).image
+    s.geometry.upright_transform = Some(crate::upright::auto_transform(
+        src,
+        &SourceInfo::default(),
+        &s,
+        mode,
+    ));
+    render(
+        src,
+        &SourceInfo::default(),
+        &s,
+        &RenderRequest::fit(src.width, src.height),
+    )
+    .image
 }
 
 #[test]
 fn upright_vertical_fixes_converging_verticals() {
     let (w, h) = (720usize, 480usize);
     // "shot from below" and slightly rolled: the inverse of what the correction should do
-    let shot = lightcraft_develop::Geometry { vertical: 35.0, rotate: -2.0, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        vertical: 35.0,
+        rotate: -2.0,
+        ..Default::default()
+    };
     let src = keystoned_grid(w, h, crate::transform::manual(&shot), 48.0);
-    let raw = render(&src, &SourceInfo::default(), &DevelopSettings::default(), &RenderRequest::fit(w, h)).image;
+    let raw = render(
+        &src,
+        &SourceInfo::default(),
+        &DevelopSettings::default(),
+        &RenderRequest::fit(w, h),
+    )
+    .image;
     let before = vertical_line_track(&raw, 130.0);
-    assert!(spread(&before) > 6.0, "source verticals converge: {before:?}");
+    assert!(
+        spread(&before) > 6.0,
+        "source verticals converge: {before:?}"
+    );
     for mode in [Upright::Vertical, Upright::Auto, Upright::Full] {
         let img = upright_render(&src, mode);
         for x0 in [130.0, 360.0, 590.0] {
@@ -406,7 +666,10 @@ fn upright_vertical_fixes_converging_verticals() {
 #[test]
 fn upright_level_straightens_a_tilted_horizon() {
     let (w, h) = (720usize, 480usize);
-    let shot = lightcraft_develop::Geometry { rotate: 3.5, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        rotate: 3.5,
+        ..Default::default()
+    };
     let src = keystoned_grid(w, h, crate::transform::manual(&shot), 48.0);
     let img = upright_render(&src, Upright::Level);
     for y0 in [120.0, 240.0, 360.0] {
@@ -418,7 +681,11 @@ fn upright_level_straightens_a_tilted_horizon() {
 #[test]
 fn upright_full_fixes_both_families() {
     let (w, h) = (720usize, 480usize);
-    let shot = lightcraft_develop::Geometry { vertical: 25.0, horizontal: -25.0, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        vertical: 25.0,
+        horizontal: -25.0,
+        ..Default::default()
+    };
     let src = keystoned_grid(w, h, crate::transform::manual(&shot), 48.0);
     let img = upright_render(&src, Upright::Full);
     for x0 in [200.0, 360.0, 520.0] {
@@ -434,7 +701,10 @@ fn upright_full_fixes_both_families() {
 #[test]
 fn guided_upright_from_two_vertical_guides() {
     let (w, h) = (720usize, 480usize);
-    let shot = lightcraft_develop::Geometry { vertical: 30.0, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        vertical: 30.0,
+        ..Default::default()
+    };
     let fwd = crate::transform::manual(&shot);
     let src = keystoned_grid(w, h, fwd, 48.0);
     // guides drawn along two building edges: straight lines of the "true" image, seen through fwd⁻¹
@@ -446,38 +716,72 @@ fn guided_upright_from_two_vertical_guides() {
     };
     let mut s = DevelopSettings::default();
     s.geometry.upright = Upright::Guided;
-    s.geometry.guides =
-        vec![(norm(Point::new(-0.5, -0.5)), norm(Point::new(-0.5, 0.5))), (norm(Point::new(0.55, -0.4)), norm(Point::new(0.55, 0.5)))];
+    s.geometry.guides = vec![
+        (norm(Point::new(-0.5, -0.5)), norm(Point::new(-0.5, 0.5))),
+        (norm(Point::new(0.55, -0.4)), norm(Point::new(0.55, 0.5))),
+    ];
     let img = render(&src, &SourceInfo::default(), &s, &RenderRequest::fit(w, h)).image;
     for x0 in [180.0, 360.0, 540.0] {
         let t = vertical_line_track(&img, x0);
         assert!(spread(&t) < 1.2, "guided: line near {x0} at {t:?}");
     }
     // a single guide only levels (rotation): it becomes vertical
-    let one = solve_guided(&[Segment { a: Point::new(0.1, -0.5), b: Point::new(0.12, 0.5) }]);
+    let one = solve_guided(&[Segment {
+        a: Point::new(0.1, -0.5),
+        b: Point::new(0.12, 0.5),
+    }]);
     let p = one.apply(Point::new(0.1, -0.5));
     let q = one.apply(Point::new(0.12, 0.5));
-    assert!((p.x - q.x).abs() < 1e-9, "single vertical guide becomes vertical: {p:?} {q:?}");
+    assert!(
+        (p.x - q.x).abs() < 1e-9,
+        "single vertical guide becomes vertical: {p:?} {q:?}"
+    );
 }
 
 #[test]
 fn upright_analysis_is_resolution_independent() {
-    let shot = lightcraft_develop::Geometry { vertical: 30.0, rotate: 1.5, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        vertical: 30.0,
+        rotate: 1.5,
+        ..Default::default()
+    };
     let fwd = crate::transform::manual(&shot);
     let big = keystoned_grid(1200, 800, fwd, 80.0);
     let small = keystoned_grid(600, 400, fwd, 40.0);
     let s = DevelopSettings::default();
     let a = crate::upright::auto_transform(&big, &SourceInfo::default(), &s, Upright::Vertical);
     let b = crate::upright::auto_transform(&small, &SourceInfo::default(), &s, Upright::Vertical);
-    for p in [Point::new(-1.0, -0.66), Point::new(1.0, -0.66), Point::new(1.0, 0.66), Point::new(-1.0, 0.66)] {
-        assert!(a.apply(p).dist(b.apply(p)) < 0.006, "{:?} vs {:?}", a.apply(p), b.apply(p));
+    for p in [
+        Point::new(-1.0, -0.66),
+        Point::new(1.0, -0.66),
+        Point::new(1.0, 0.66),
+        Point::new(-1.0, 0.66),
+    ] {
+        assert!(
+            a.apply(p).dist(b.apply(p)) < 0.006,
+            "{:?} vs {:?}",
+            a.apply(p),
+            b.apply(p)
+        );
     }
     // a setting that names the mode without a stored transform renders like the stored one
     let mut s1 = DevelopSettings::default();
     s1.geometry.upright = Upright::Vertical;
-    let lazy = render(&small, &SourceInfo::default(), &s1, &RenderRequest::fit(300, 300)).image;
+    let lazy = render(
+        &small,
+        &SourceInfo::default(),
+        &s1,
+        &RenderRequest::fit(300, 300),
+    )
+    .image;
     s1.geometry.upright_transform = Some(b);
-    let stored = render(&small, &SourceInfo::default(), &s1, &RenderRequest::fit(300, 300)).image;
+    let stored = render(
+        &small,
+        &SourceInfo::default(),
+        &s1,
+        &RenderRequest::fit(300, 300),
+    )
+    .image;
     assert_eq!(lazy.data, stored.data);
 }
 
@@ -485,7 +789,11 @@ fn upright_analysis_is_resolution_independent() {
 /// zero (resampled as they are, they lowered the luminance and changed the correction found).
 #[test]
 fn upright_analysis_clips_negative_channels_first() {
-    let shot = lightcraft_develop::Geometry { vertical: 30.0, rotate: 1.5, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        vertical: 30.0,
+        rotate: 1.5,
+        ..Default::default()
+    };
     let grid = keystoned_grid(1200, 800, crate::transform::manual(&shot), 80.0);
     // ±0.04 of noise per channel, a hash of the position
     let noise = |i: usize, c: usize| {
@@ -497,10 +805,19 @@ fn upright_analysis_clips_negative_channels_first() {
         *p = std::array::from_fn(|c| p[c] * 0.02 + noise(i, c));
     }
     let clipped = signed.map(|p| p.map(|v| v.max(0.0)));
-    assert!(signed.data.iter().flatten().filter(|v| **v < 0.0).count() > signed.data.len() / 4, "the frame has few negatives");
+    assert!(
+        signed.data.iter().flatten().filter(|v| **v < 0.0).count() > signed.data.len() / 4,
+        "the frame has few negatives"
+    );
     let (info, s) = (SourceInfo::default(), DevelopSettings::default());
-    let (a, b) = (crate::upright::analysis_plane(&signed, &info, &s), crate::upright::analysis_plane(&clipped, &info, &s));
-    assert!(a.data == b.data, "negative channels change Upright's analysis image");
+    let (a, b) = (
+        crate::upright::analysis_plane(&signed, &info, &s),
+        crate::upright::analysis_plane(&clipped, &info, &s),
+    );
+    assert!(
+        a.data == b.data,
+        "negative channels change Upright's analysis image"
+    );
 }
 
 /// Regression: Upright Auto must not invent perspective in natural scenes (conical trees, ridgelines, a level
@@ -510,7 +827,12 @@ fn upright_auto_leaves_natural_scenes_nearly_alone() {
     use lightcraft_develop::Upright;
     for scene in lightcraft_scenes::demo_library() {
         let src = scene.render_fit(768);
-        let h = crate::upright::auto_transform(&src, &SourceInfo::default(), &DevelopSettings::default(), Upright::Auto);
+        let h = crate::upright::auto_transform(
+            &src,
+            &SourceInfo::default(),
+            &DevelopSettings::default(),
+            Upright::Auto,
+        );
         // how far the corners of the centred unit frame move
         let worst = [(-1.0, -0.66), (1.0, -0.66), (-1.0, 0.66), (1.0, 0.66)]
             .iter()
@@ -519,7 +841,11 @@ fn upright_auto_leaves_natural_scenes_nearly_alone() {
                 (p.x - x).hypot(p.y - y)
             })
             .fold(0.0f64, f64::max);
-        assert!(worst < 0.06, "{}: Auto moved a corner by {worst:.3} (centred units)", scene.name);
+        assert!(
+            worst < 0.06,
+            "{}: Auto moved a corner by {worst:.3} (centred units)",
+            scene.name
+        );
     }
 }
 
@@ -527,15 +853,39 @@ fn upright_auto_leaves_natural_scenes_nearly_alone() {
 #[test]
 #[ignore]
 fn debug_upright_scene() {
-    let scene =
-        lightcraft_scenes::demo_library().into_iter().find(|s| s.name.starts_with(std::env::var("SCENE").as_deref().unwrap_or("Lake"))).unwrap();
+    let scene = lightcraft_scenes::demo_library()
+        .into_iter()
+        .find(|s| {
+            s.name
+                .starts_with(std::env::var("SCENE").as_deref().unwrap_or("Lake"))
+        })
+        .unwrap();
     let src = scene.render_fit(768);
-    let a = crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
-    eprintln!("vert {} horiz {} vvp {:?} hvp {:?}", a.vertical.len(), a.horizontal.len(), a.vertical_vp, a.horizontal_vp);
+    let a =
+        crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
+    eprintln!(
+        "vert {} horiz {} vvp {:?} hvp {:?}",
+        a.vertical.len(),
+        a.horizontal.len(),
+        a.vertical_vp,
+        a.horizontal_vp
+    );
     for s in a.vertical.iter().take(20) {
-        eprintln!("  v {:.3},{:.3} -> {:.3},{:.3} len {:.3}", s.a.x, s.a.y, s.b.x, s.b.y, s.len());
+        eprintln!(
+            "  v {:.3},{:.3} -> {:.3},{:.3} len {:.3}",
+            s.a.x,
+            s.a.y,
+            s.b.x,
+            s.b.y,
+            s.len()
+        );
     }
-    for m in [Upright::Level, Upright::Vertical, Upright::Full, Upright::Auto] {
+    for m in [
+        Upright::Level,
+        Upright::Vertical,
+        Upright::Full,
+        Upright::Auto,
+    ] {
         eprintln!("{m:?}: {:?}", crate::upright::solve(m, &a).0);
     }
 }
@@ -556,7 +906,9 @@ fn level_degrees_sign_matches_crop_angle() {
             [0.1, 0.2, 0.3]
         }
     });
-    let deg = crate::upright::level_degrees(&src, &SourceInfo::default(), &DevelopSettings::default()).expect("lines found");
+    let deg =
+        crate::upright::level_degrees(&src, &SourceInfo::default(), &DevelopSettings::default())
+            .expect("lines found");
     assert!((deg + 4.0).abs() < 0.5, "{deg}");
 }
 
@@ -586,14 +938,21 @@ fn line_drawing(lines: &[((f32, f32), (f32, f32))]) -> Rgb32f {
     let (w, h) = (900usize, 600usize);
     let half = w as f32 / 2.0;
     Rgb32f::from_fn(w, h, |x, y| {
-        let p = ((x as f32 - w as f32 / 2.0) / half, (y as f32 - h as f32 / 2.0) / half);
+        let p = (
+            (x as f32 - w as f32 / 2.0) / half,
+            (y as f32 - h as f32 / 2.0) / half,
+        );
         let near = lines.iter().any(|&((ax, ay), (bx, by))| {
             let (dx, dy) = (bx - ax, by - ay);
             let t = (((p.0 - ax) * dx + (p.1 - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
             let (qx, qy) = (ax + t * dx - p.0, ay + t * dy - p.1);
             qx.hypot(qy) * half < 3.0
         });
-        if near { [0.05, 0.05, 0.05] } else { [0.8, 0.8, 0.8] }
+        if near {
+            [0.05, 0.05, 0.05]
+        } else {
+            [0.8, 0.8, 0.8]
+        }
     })
 }
 
@@ -602,7 +961,11 @@ fn line_drawing(lines: &[((f32, f32), (f32, f32))]) -> Rgb32f {
 #[test]
 fn auto_straighten_ignores_a_single_short_line() {
     let t = 4f32.to_radians().tan();
-    assert_eq!(auto_level(&line_drawing(&[((-0.3, -0.3 * t), (0.3, 0.3 * t))])), None, "one short line");
+    assert_eq!(
+        auto_level(&line_drawing(&[((-0.3, -0.3 * t), (0.3, 0.3 * t))])),
+        None,
+        "one short line"
+    );
     // a horizon is one straight edge too, but across the whole width
     let deg = auto_level(&tilted_scene(4.0, 0.0)).expect("a horizon");
     assert!((deg + 4.0).abs() < 0.3, "{deg}");
@@ -612,7 +975,11 @@ fn auto_straighten_ignores_a_single_short_line() {
 /// straightened by hand needed more than 6.1°, and larger "levels" came from texture.
 #[test]
 fn auto_straighten_leaves_steep_lines_alone() {
-    assert_eq!(auto_level(&tilted_scene(20.0, 30.0)), None, "20° is not a horizon to level");
+    assert_eq!(
+        auto_level(&tilted_scene(20.0, 30.0)),
+        None,
+        "20° is not a horizon to level"
+    );
     assert_eq!(auto_level(&tilted_scene(8.0, 30.0)), None, "nor is 8°");
     let deg = auto_level(&tilted_scene(4.0, 30.0)).expect("4° is");
     assert!((deg + 4.0).abs() < 0.3, "{deg}");
@@ -631,8 +998,16 @@ fn auto_straighten_finds_a_sea_horizon_among_ripples() {
         (seed >> 8) as f32 / (1u32 << 24) as f32
     };
     // ripples: short bright dashes tilted up to ±12°
-    let ripples: Vec<(f32, f32, f32, f32)> =
-        (0..400).map(|_| (rnd() * w as f32, rnd() * h as f32, (rnd() - 0.5) * 0.4, 8.0 + rnd() * 25.0)).collect();
+    let ripples: Vec<(f32, f32, f32, f32)> = (0..400)
+        .map(|_| {
+            (
+                rnd() * w as f32,
+                rnd() * h as f32,
+                (rnd() - 0.5) * 0.4,
+                8.0 + rnd() * 25.0,
+            )
+        })
+        .collect();
     let src = Rgb32f::from_fn(w, h, |x, y| {
         let (x, y) = (x as f32, y as f32);
         let yh = h as f32 * 0.4 + (x - w as f32 / 2.0) * t;
@@ -643,7 +1018,11 @@ fn auto_straighten_finds_a_sea_horizon_among_ripples() {
             let dx = x - rx;
             dx.abs() < len && (y - ry - slope * dx).abs() < 1.2 && ry > yh + 4.0
         });
-        if lit { [0.5, 0.55, 0.6] } else { [0.1, 0.15, 0.25] }
+        if lit {
+            [0.5, 0.55, 0.6]
+        } else {
+            [0.1, 0.15, 0.25]
+        }
     });
     let deg = auto_level(&src).expect("the horizon");
     assert!((deg + 2.0).abs() < 0.3, "{deg}");
@@ -677,15 +1056,28 @@ fn the_analysis_cache_tells_lenses_and_optics_apart() {
     let s = DevelopSettings::default();
     let plain = SourceInfo::default();
     let vignette = lightcraft_develop::EmbeddedVignette::default();
-    let lens =
-        SourceInfo { lens: Some(lightcraft_develop::EmbeddedLens { vignette: Some(vignette), ..Default::default() }), ..SourceInfo::default() };
+    let lens = SourceInfo {
+        lens: Some(lightcraft_develop::EmbeddedLens {
+            vignette: Some(vignette),
+            ..Default::default()
+        }),
+        ..SourceInfo::default()
+    };
     let key = crate::upright::analysis_key;
-    assert_eq!(key(&src, &plain, &s), key(&src, &plain.clone(), &s), "the same source, settings and lens");
+    assert_eq!(
+        key(&src, &plain, &s),
+        key(&src, &plain.clone(), &s),
+        "the same source, settings and lens"
+    );
     assert_ne!(key(&src, &plain, &s), key(&src, &lens, &s), "another lens");
     let mut off = s.clone();
     off.disabled_sections.push("optics".into());
     assert!(!off.section_enabled("optics"));
-    assert_ne!(key(&src, &plain, &s), key(&src, &plain, &off), "the optics section off");
+    assert_ne!(
+        key(&src, &plain, &s),
+        key(&src, &plain, &off),
+        "the optics section off"
+    );
 }
 
 /// A ceremony aisle under a pavilion, shot from below and slightly rolled. Two thick white posts,
@@ -697,7 +1089,9 @@ fn pavilion(w: usize, h: usize, fwd: lightcraft_geom::Homography) -> Rgb32f {
     let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
     // cheap deterministic noise
     let noise = |x: f64, y: f64| {
-        let n = ((x * 12.9898 + y * 78.233).sin() * 43758.5453).fract().abs();
+        let n = ((x * 12.9898 + y * 78.233).sin() * 43758.5453)
+            .fract()
+            .abs();
         n as f32
     };
     synth(
@@ -750,13 +1144,26 @@ fn pavilion(w: usize, h: usize, fwd: lightcraft_geom::Homography) -> Rgb32f {
 #[test]
 fn upright_corrects_converging_posts_among_people() {
     let (w, h) = (900usize, 600usize);
-    let shot = lightcraft_develop::Geometry { vertical: 30.0, rotate: -1.5, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        vertical: 30.0,
+        rotate: -1.5,
+        ..Default::default()
+    };
     let src = pavilion(w, h, crate::transform::manual(&shot));
-    let a = crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
-    assert!(a.vertical_vp.is_some(), "the posts give a vertical vanishing point: {:?}", a.vertical_why);
+    let a =
+        crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
+    assert!(
+        a.vertical_vp.is_some(),
+        "the posts give a vertical vanishing point: {:?}",
+        a.vertical_why
+    );
     // the middle of the bright post in a quarter of the frame, on a row (centroid of the white pixels)
     let post_x = |img: &Rgba8, y: usize, right: bool| {
-        let (a, b) = if right { (img.width * 3 / 4, img.width) } else { (0, img.width / 4) };
+        let (a, b) = if right {
+            (img.width * 3 / 4, img.width)
+        } else {
+            (0, img.width / 4)
+        };
         let (mut s, mut n) = (0.0f64, 0.0f64);
         for x in a..b {
             if img.get(x, y)[1] > 225 {
@@ -767,9 +1174,22 @@ fn upright_corrects_converging_posts_among_people() {
         assert!(n > 0.0, "a post is visible on row {y}");
         s / n
     };
-    let lean = |img: &Rgba8, right: bool| post_x(img, img.height / 6, right) - post_x(img, img.height * 5 / 6, right);
-    let raw = render(&src, &SourceInfo::default(), &DevelopSettings::default(), &RenderRequest::fit(w, h)).image;
-    assert!(lean(&raw, false).abs() > 8.0 && lean(&raw, true).abs() > 8.0, "the posts lean in the photo: {} {}", lean(&raw, false), lean(&raw, true));
+    let lean = |img: &Rgba8, right: bool| {
+        post_x(img, img.height / 6, right) - post_x(img, img.height * 5 / 6, right)
+    };
+    let raw = render(
+        &src,
+        &SourceInfo::default(),
+        &DevelopSettings::default(),
+        &RenderRequest::fit(w, h),
+    )
+    .image;
+    assert!(
+        lean(&raw, false).abs() > 8.0 && lean(&raw, true).abs() > 8.0,
+        "the posts lean in the photo: {} {}",
+        lean(&raw, false),
+        lean(&raw, true)
+    );
     for mode in [Upright::Vertical, Upright::Auto] {
         let img = upright_render(&src, mode);
         for right in [false, true] {
@@ -829,7 +1249,11 @@ fn gazebo(w: usize, h: usize, fwd: lightcraft_geom::Homography) -> Rgb32f {
                 return [0.55; 3];
             }
             // sky, a railing line
-            if (y - 0.05).abs() < 0.01 { [0.3; 3] } else { [0.62; 3] }
+            if (y - 0.05).abs() < 0.01 {
+                [0.3; 3]
+            } else {
+                [0.62; 3]
+            }
         },
     )
 }
@@ -837,12 +1261,24 @@ fn gazebo(w: usize, h: usize, fwd: lightcraft_geom::Homography) -> Rgb32f {
 #[test]
 fn upright_vertical_follows_the_posts_not_the_deck_or_the_drapes() {
     let (w, h) = (600usize, 900usize);
-    let shot = lightcraft_develop::Geometry { rotate: 1.6, ..Default::default() };
+    let shot = lightcraft_develop::Geometry {
+        rotate: 1.6,
+        ..Default::default()
+    };
     let src = gazebo(w, h, crate::transform::manual(&shot));
-    let a = crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
-    assert!(a.vertical_vp.is_some(), "the posts give a vertical vanishing point: {:?}", a.vertical_why);
+    let a =
+        crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
+    assert!(
+        a.vertical_vp.is_some(),
+        "the posts give a vertical vanishing point: {:?}",
+        a.vertical_why
+    );
     let post_x = |img: &Rgba8, y: usize, right: bool| {
-        let (a, b) = if right { (img.width * 3 / 4, img.width) } else { (0, img.width / 4) };
+        let (a, b) = if right {
+            (img.width * 3 / 4, img.width)
+        } else {
+            (0, img.width / 4)
+        };
         let (mut s, mut n) = (0.0f64, 0.0f64);
         for x in a..b {
             if img.get(x, y)[1] > 235 {
@@ -853,9 +1289,22 @@ fn upright_vertical_follows_the_posts_not_the_deck_or_the_drapes() {
         assert!(n > 0.0, "a post is visible on row {y}");
         s / n
     };
-    let lean = |img: &Rgba8, right: bool| post_x(img, img.height / 8, right) - post_x(img, img.height * 5 / 8, right);
-    let raw = render(&src, &SourceInfo::default(), &DevelopSettings::default(), &RenderRequest::fit(w, h)).image;
-    assert!(lean(&raw, false).abs() > 6.0 && lean(&raw, true).abs() > 6.0, "the posts lean: {} {}", lean(&raw, false), lean(&raw, true));
+    let lean = |img: &Rgba8, right: bool| {
+        post_x(img, img.height / 8, right) - post_x(img, img.height * 5 / 8, right)
+    };
+    let raw = render(
+        &src,
+        &SourceInfo::default(),
+        &DevelopSettings::default(),
+        &RenderRequest::fit(w, h),
+    )
+    .image;
+    assert!(
+        lean(&raw, false).abs() > 6.0 && lean(&raw, true).abs() > 6.0,
+        "the posts lean: {} {}",
+        lean(&raw, false),
+        lean(&raw, true)
+    );
     for mode in [Upright::Vertical, Upright::Auto] {
         let img = upright_render(&src, mode);
         for right in [false, true] {
@@ -886,16 +1335,25 @@ fn upright_vertical_leaves_a_gown_without_structure_alone() {
                 // folds: soft, wavy dark lines that all aim at a point far below (y = 3)
                 let a = x.atan2(3.0 - y) + 0.012 * (y * 23.0).sin();
                 let band = (a * 40.0).rem_euclid(1.0) < 0.15;
-                let piece = ((y * 9.0).floor() as i64 + (a * 40.0).floor() as i64).rem_euclid(3) == 0;
+                let piece =
+                    ((y * 9.0).floor() as i64 + (a * 40.0).floor() as i64).rem_euclid(3) == 0;
                 return if band && piece { [0.55; 3] } else { [0.92; 3] };
             }
             // a plain, soft background
             [0.35 + 0.05 * (x as f32); 3]
         },
     );
-    let a = crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
-    assert!(a.vertical_vp.is_none(), "folds are not structure: {:?}", a.vertical_vp);
-    assert!(crate::upright::shortfall(Upright::Vertical, &a).is_some(), "and it says why");
+    let a =
+        crate::upright::analyze_source(&src, &SourceInfo::default(), &DevelopSettings::default());
+    assert!(
+        a.vertical_vp.is_none(),
+        "folds are not structure: {:?}",
+        a.vertical_vp
+    );
+    assert!(
+        crate::upright::shortfall(Upright::Vertical, &a).is_some(),
+        "and it says why"
+    );
 }
 
 /// Auto's note follows what Auto did: a tilted horizon it won't fix (over 5°) and a vertical correction too steep
@@ -907,23 +1365,49 @@ fn upright_auto_says_why_whenever_it_leaves_the_photo_alone() {
     use lightcraft_geom::Homography;
     let line = |deg: f64, y: f64| {
         let (s, c) = deg.to_radians().sin_cos();
-        Segment { a: Point::new(-0.4 * c, y - 0.4 * s), b: Point::new(0.4 * c, y + 0.4 * s) }
+        Segment {
+            a: Point::new(-0.4 * c, y - 0.4 * s),
+            b: Point::new(0.4 * c, y + 0.4 * s),
+        }
     };
     // a level horizon: Auto accepts a zero-degree correction, so it has nothing to explain
-    let level = Analysis { horizontal: vec![line(0.0, -0.2), line(0.0, 0.2)], ..Analysis::default() };
+    let level = Analysis {
+        horizontal: vec![line(0.0, -0.2), line(0.0, 0.2)],
+        ..Analysis::default()
+    };
     assert_eq!(shortfall(Upright::Auto, &level), None);
     // a horizon 10° off: Auto leaves it alone, and says so
-    let tilted = Analysis { horizontal: vec![line(10.0, -0.2), line(10.0, 0.2)], ..Analysis::default() };
+    let tilted = Analysis {
+        horizontal: vec![line(10.0, -0.2), line(10.0, 0.2)],
+        ..Analysis::default()
+    };
     assert_eq!(solve(Upright::Auto, &tilted), Homography::IDENTITY);
-    assert_eq!(shortfall(Upright::Auto, &tilted), Some(Reject::TooTilted.message()), "too tilted, not too few lines");
-    assert_ne!(solve(Upright::Level, &tilted), Homography::IDENTITY, "Level still fixes it");
+    assert_eq!(
+        shortfall(Upright::Auto, &tilted),
+        Some(Reject::TooTilted.message()),
+        "too tilted, not too few lines"
+    );
+    assert_ne!(
+        solve(Upright::Level, &tilted),
+        Homography::IDENTITY,
+        "Level still fixes it"
+    );
     // lines meeting just below the photo: too steep for Auto, which says so; Vertical still corrects them
-    let steep = Analysis { vertical_vp: Some([0.0, 0.3, 1.0]), ..Analysis::default() };
+    let steep = Analysis {
+        vertical_vp: Some([0.0, 0.3, 1.0]),
+        ..Analysis::default()
+    };
     assert_eq!(solve(Upright::Auto, &steep), Homography::IDENTITY);
-    assert_eq!(shortfall(Upright::Auto, &steep), Some(Reject::TooSteep.message()));
+    assert_eq!(
+        shortfall(Upright::Auto, &steep),
+        Some(Reject::TooSteep.message())
+    );
     assert_ne!(solve(Upright::Vertical, &steep), Homography::IDENTITY);
     // Level with no lines at all says there are too few, not that they disagree
-    assert_eq!(shortfall(Upright::Level, &Analysis::default()), Some(Reject::TooFew.message()));
+    assert_eq!(
+        shortfall(Upright::Level, &Analysis::default()),
+        Some(Reject::TooFew.message())
+    );
 }
 
 /// A mode that falls back to a lesser correction says which one it applied, and "no correction" is kept for no
@@ -935,23 +1419,46 @@ fn upright_note_names_the_fallback_it_applied() {
     use lightcraft_geom::Homography;
     let line = |deg: f64, y: f64| {
         let (s, c) = deg.to_radians().sin_cos();
-        Segment { a: Point::new(-0.4 * c, y - 0.4 * s), b: Point::new(0.4 * c, y + 0.4 * s) }
+        Segment {
+            a: Point::new(-0.4 * c, y - 0.4 * s),
+            b: Point::new(0.4 * c, y + 0.4 * s),
+        }
     };
     // no verticals, a tilted horizon: Vertical and Full both level it, and say so
-    let tilted = Analysis { horizontal: vec![line(4.0, -0.2), line(4.0, 0.2)], ..Analysis::default() };
+    let tilted = Analysis {
+        horizontal: vec![line(4.0, -0.2), line(4.0, 0.2)],
+        ..Analysis::default()
+    };
     for m in [Upright::Vertical, Upright::Full] {
         assert!(shortfall(m, &tilted).is_some());
         assert_ne!(solve(m, &tilted), Homography::IDENTITY);
-        assert_eq!(fallback(m, &tilted), Some("Levelled the photo instead"), "{m:?}");
+        assert_eq!(
+            fallback(m, &tilted),
+            Some("Levelled the photo instead"),
+            "{m:?}"
+        );
     }
     // a vertical vanishing point but no horizontal one: Full straightens the verticals
-    let vertical = Analysis { vertical_vp: Some([0.0, 3.0, 1.0]), ..Analysis::default() };
+    let vertical = Analysis {
+        vertical_vp: Some([0.0, 3.0, 1.0]),
+        ..Analysis::default()
+    };
     assert!(shortfall(Upright::Full, &vertical).is_some());
     assert_ne!(solve(Upright::Full, &vertical), Homography::IDENTITY);
-    assert_eq!(fallback(Upright::Full, &vertical), Some("Straightened the vertical lines instead"));
-    assert_eq!(fallback(Upright::Vertical, &vertical), None, "Vertical did what it says");
+    assert_eq!(
+        fallback(Upright::Full, &vertical),
+        Some("Straightened the vertical lines instead")
+    );
+    assert_eq!(
+        fallback(Upright::Vertical, &vertical),
+        None,
+        "Vertical did what it says"
+    );
     // verticals already along the image's y axis: Full stores no correction, so it names no fallback
-    let straight = Analysis { vertical_vp: Some([0.0, 1.0, 0.0]), ..Analysis::default() };
+    let straight = Analysis {
+        vertical_vp: Some([0.0, 1.0, 0.0]),
+        ..Analysis::default()
+    };
     assert!(shortfall(Upright::Full, &straight).is_some());
     assert_eq!(solve(Upright::Full, &straight), Homography::IDENTITY);
     assert_eq!(fallback(Upright::Full, &straight), None);
@@ -969,25 +1476,58 @@ fn upright_hint_asks_for_the_lines_guided_needs() {
     use crate::upright::{Analysis, Segment, guided_hint};
     use lightcraft_develop::Upright;
     let none = Analysis::default();
-    assert_eq!(guided_hint(Upright::Full, &none), "two lines along what should be vertical and two along what should be horizontal");
-    assert_eq!(guided_hint(Upright::Vertical, &none), "two lines along what should be vertical");
-    assert_eq!(guided_hint(Upright::Level, &none), "a line along what should be level or upright");
+    assert_eq!(
+        guided_hint(Upright::Full, &none),
+        "two lines along what should be vertical and two along what should be horizontal"
+    );
+    assert_eq!(
+        guided_hint(Upright::Vertical, &none),
+        "two lines along what should be vertical"
+    );
+    assert_eq!(
+        guided_hint(Upright::Level, &none),
+        "a line along what should be level or upright"
+    );
     // Auto with no usable lines: either kind of guide can help
-    assert_eq!(guided_hint(Upright::Auto, &none), "two lines along what should be vertical, or one line along what should be level");
+    assert_eq!(
+        guided_hint(Upright::Auto, &none),
+        "two lines along what should be vertical, or one line along what should be level"
+    );
     // Auto stopped by a horizon over 5°: one level line fixes it (solve_guided_levels_one_guide_of_each_family_only)
     let line = |deg: f64, y: f64| {
         let (s, c) = deg.to_radians().sin_cos();
-        Segment { a: Point::new(-0.4 * c, y - 0.4 * s), b: Point::new(0.4 * c, y + 0.4 * s) }
+        Segment {
+            a: Point::new(-0.4 * c, y - 0.4 * s),
+            b: Point::new(0.4 * c, y + 0.4 * s),
+        }
     };
-    let tilted = Analysis { horizontal: vec![line(10.0, -0.2), line(10.0, 0.2)], ..Analysis::default() };
-    assert_eq!(guided_hint(Upright::Auto, &tilted), "one line along what should be level");
+    let tilted = Analysis {
+        horizontal: vec![line(10.0, -0.2), line(10.0, 0.2)],
+        ..Analysis::default()
+    };
+    assert_eq!(
+        guided_hint(Upright::Auto, &tilted),
+        "one line along what should be level"
+    );
     // the same tilt found from vertical lines only (posts 10° off, no horizon): one upright line, as
     // one vertical guide levels too (CodeRabbit, #2966)
-    let leaning = Analysis { vertical: vec![line(100.0, -0.2), line(100.0, 0.2)], ..Analysis::default() };
-    assert_eq!(guided_hint(Upright::Auto, &leaning), "one line along what should be upright");
+    let leaning = Analysis {
+        vertical: vec![line(100.0, -0.2), line(100.0, 0.2)],
+        ..Analysis::default()
+    };
+    assert_eq!(
+        guided_hint(Upright::Auto, &leaning),
+        "one line along what should be upright"
+    );
     // Auto stopped by converging posts too steep for it: a level line can't straighten them (CodeRabbit, #2966)
-    let steep = Analysis { vertical_vp: Some([0.0, 0.3, 1.0]), ..Analysis::default() };
-    assert_eq!(guided_hint(Upright::Auto, &steep), "two lines along what should be vertical");
+    let steep = Analysis {
+        vertical_vp: Some([0.0, 0.3, 1.0]),
+        ..Analysis::default()
+    };
+    assert_eq!(
+        guided_hint(Upright::Auto, &steep),
+        "two lines along what should be vertical"
+    );
 }
 
 /// What the hints promise is what Guided does: one vertical and one horizontal guide only level (the horizontal one
@@ -997,31 +1537,60 @@ fn upright_hint_asks_for_the_lines_guided_needs() {
 fn solve_guided_levels_one_guide_of_each_family_only() {
     use crate::upright::{Analysis, Reject, Segment, shortfall, solve_guided};
     use lightcraft_develop::Upright;
-    let vertical = Segment { a: Point::new(0.1, -0.5), b: Point::new(0.19, 0.5) };
-    let horizontal = Segment { a: Point::new(-0.5, 0.1), b: Point::new(0.5, 0.12) };
+    let vertical = Segment {
+        a: Point::new(0.1, -0.5),
+        b: Point::new(0.19, 0.5),
+    };
+    let horizontal = Segment {
+        a: Point::new(-0.5, 0.1),
+        b: Point::new(0.5, 0.12),
+    };
     let h = solve_guided(&[vertical, horizontal]);
     let (p, q) = (h.apply(horizontal.a), h.apply(horizontal.b));
-    assert!((p.y - q.y).abs() < 1e-9, "the horizontal guide is levelled: {p:?} {q:?}");
+    assert!(
+        (p.y - q.y).abs() < 1e-9,
+        "the horizontal guide is levelled: {p:?} {q:?}"
+    );
     let (p, q) = (h.apply(vertical.a), h.apply(vertical.b));
-    assert!((p.x - q.x).abs() > 0.03, "the vertical guide keeps its lean (no full correction): {p:?} {q:?}");
+    assert!(
+        (p.x - q.x).abs() > 0.03,
+        "the vertical guide keeps its lean (no full correction): {p:?} {q:?}"
+    );
     // a horizon 10° off: too tilted for Auto, levelled by the one line its hint asks for
     let (s, c) = 10f64.to_radians().sin_cos();
-    let horizon = Segment { a: Point::new(-0.4 * c, -0.4 * s), b: Point::new(0.4 * c, 0.4 * s) };
+    let horizon = Segment {
+        a: Point::new(-0.4 * c, -0.4 * s),
+        b: Point::new(0.4 * c, 0.4 * s),
+    };
     let tilted = Analysis {
-        horizontal: vec![horizon, Segment { a: Point::new(horizon.a.x, 0.2 + horizon.a.y), b: Point::new(horizon.b.x, 0.2 + horizon.b.y) }],
+        horizontal: vec![
+            horizon,
+            Segment {
+                a: Point::new(horizon.a.x, 0.2 + horizon.a.y),
+                b: Point::new(horizon.b.x, 0.2 + horizon.b.y),
+            },
+        ],
         ..Analysis::default()
     };
-    assert_eq!(shortfall(Upright::Auto, &tilted), Some(Reject::TooTilted.message()));
+    assert_eq!(
+        shortfall(Upright::Auto, &tilted),
+        Some(Reject::TooTilted.message())
+    );
     let h = solve_guided(&[horizon]);
     let (p, q) = (h.apply(horizon.a), h.apply(horizon.b));
-    assert!((p.y - q.y).abs() < 1e-9, "one level guide fixes it: {p:?} {q:?}");
+    assert!(
+        (p.y - q.y).abs() < 1e-9,
+        "one level guide fixes it: {p:?} {q:?}"
+    );
 }
 
 /// Convert Negative converts the photo and leaves the blank canvas of a warp as it is: the canvas
 /// of a converted render is the canvas of the same render without the conversion.
 #[test]
 fn a_converted_negative_keeps_the_blank_canvas() {
-    let src = Rgb32f::from_fn(300, 200, |x, y| [0.45 + 0.0005 * x as f32, 0.3 + 0.0005 * y as f32, 0.15]);
+    let src = Rgb32f::from_fn(300, 200, |x, y| {
+        [0.45 + 0.0005 * x as f32, 0.3 + 0.0005 * y as f32, 0.15]
+    });
     let mut s = DevelopSettings::default();
     s.geometry.vertical = -60.0;
     s.geometry.rotate = 4.0;
@@ -1029,15 +1598,31 @@ fn a_converted_negative_keeps_the_blank_canvas() {
     let plain = render(&src, &SourceInfo::default(), &s, &req).image;
     s.negative.enabled = true;
     let converted = render(&src, &SourceInfo::default(), &s, &req).image;
-    let blank =
-        crate::render(&Rgb32f::filled(4, 4, crate::geometry::BLANK), &SourceInfo::default(), &DevelopSettings::default(), &RenderRequest::fit(4, 4))
-            .image
-            .get(1, 1);
-    let canvas: Vec<usize> = (0..plain.len()).filter(|&i| (0..3).all(|c| (plain.data[i][c] as i32 - blank[c] as i32).abs() <= 1)).collect();
-    assert!(canvas.len() as f64 / plain.len() as f64 > 0.03, "the keystone leaves blank corners");
+    let blank = crate::render(
+        &Rgb32f::filled(4, 4, crate::geometry::BLANK),
+        &SourceInfo::default(),
+        &DevelopSettings::default(),
+        &RenderRequest::fit(4, 4),
+    )
+    .image
+    .get(1, 1);
+    let canvas: Vec<usize> = (0..plain.len())
+        .filter(|&i| (0..3).all(|c| (plain.data[i][c] as i32 - blank[c] as i32).abs() <= 1))
+        .collect();
+    assert!(
+        canvas.len() as f64 / plain.len() as f64 > 0.03,
+        "the keystone leaves blank corners"
+    );
     for &i in &canvas {
-        assert!((0..3).all(|c| (converted.data[i][c] as i32 - blank[c] as i32).abs() <= 1), "canvas pixel {i}: {:?}", converted.data[i]);
+        assert!(
+            (0..3).all(|c| (converted.data[i][c] as i32 - blank[c] as i32).abs() <= 1),
+            "canvas pixel {i}: {:?}",
+            converted.data[i]
+        );
     }
-    let changed = (0..plain.len()).filter(|i| !canvas.contains(i)).filter(|&i| plain.data[i] != converted.data[i]).count();
+    let changed = (0..plain.len())
+        .filter(|i| !canvas.contains(i))
+        .filter(|&i| plain.data[i] != converted.data[i])
+        .count();
     assert!(changed > plain.len() / 2, "the photo itself is converted");
 }

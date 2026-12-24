@@ -50,14 +50,22 @@ pub fn value_info_bytes(name: &str, elem: u64, dims: &[std::result::Result<u64, 
 /// weight also listed as an input, a weight with bulk data, float output `emb` `[N, output_dim]`, opset 17.
 pub fn embedder_model(output_dim: u64) -> Vec<u8> {
     let mut graph = Vec::new();
-    len_field(11, &value_info_bytes("data", 1, &[Err("N"), Ok(3), Ok(112), Ok(112)]), &mut graph);
+    len_field(
+        11,
+        &value_info_bytes("data", 1, &[Err("N"), Ok(3), Ok(112), Ok(112)]),
+        &mut graph,
+    );
     len_field(11, &value_info_bytes("w", 1, &[Ok(4)]), &mut graph);
     let mut tensor = Vec::new();
     varint_field(1, 4, &mut tensor);
     len_field(8, b"w", &mut tensor);
     len_field(9, &[7u8; 5000], &mut tensor);
     len_field(5, &tensor, &mut graph);
-    len_field(12, &value_info_bytes("emb", 1, &[Err("N"), Ok(output_dim)]), &mut graph);
+    len_field(
+        12,
+        &value_info_bytes("emb", 1, &[Err("N"), Ok(output_dim)]),
+        &mut graph,
+    );
     let mut ops = Vec::new();
     len_field(1, b"", &mut ops);
     varint_field(2, 17, &mut ops);
@@ -125,15 +133,42 @@ fn float_tensor_bytes(name: &str, dims: &[u64], values: &[f32]) -> Vec<u8> {
 /// `[1, dim]`. Its output depends on the picture's per-channel brightness, which is all the tests need.
 pub fn tiny_embedder_model(dim: u64) -> Vec<u8> {
     let mut graph = Vec::new();
-    len_field(1, &node_bytes("Conv", &["data", "w", "b"], "c", &[("kernel_shape", Attribute::Ints(&[1, 1]))]), &mut graph);
-    len_field(1, &node_bytes("GlobalAveragePool", &["c"], "p", &[]), &mut graph);
-    len_field(1, &node_bytes("Flatten", &["p"], "emb", &[("axis", Attribute::Int(1))]), &mut graph);
-    let w: Vec<f32> = (0..dim * 3).map(|i| ((i * 37 % 19) as f32 - 9.0) / 20.0).collect();
+    len_field(
+        1,
+        &node_bytes(
+            "Conv",
+            &["data", "w", "b"],
+            "c",
+            &[("kernel_shape", Attribute::Ints(&[1, 1]))],
+        ),
+        &mut graph,
+    );
+    len_field(
+        1,
+        &node_bytes("GlobalAveragePool", &["c"], "p", &[]),
+        &mut graph,
+    );
+    len_field(
+        1,
+        &node_bytes("Flatten", &["p"], "emb", &[("axis", Attribute::Int(1))]),
+        &mut graph,
+    );
+    let w: Vec<f32> = (0..dim * 3)
+        .map(|i| ((i * 37 % 19) as f32 - 9.0) / 20.0)
+        .collect();
     let b: Vec<f32> = (0..dim).map(|i| (i % 5) as f32 / 10.0 - 0.2).collect();
     len_field(5, &float_tensor_bytes("w", &[dim, 3, 1, 1], &w), &mut graph);
     len_field(5, &float_tensor_bytes("b", &[dim], &b), &mut graph);
-    len_field(11, &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]), &mut graph);
-    len_field(12, &value_info_bytes("emb", 1, &[Ok(1), Ok(dim)]), &mut graph);
+    len_field(
+        11,
+        &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]),
+        &mut graph,
+    );
+    len_field(
+        12,
+        &value_info_bytes("emb", 1, &[Ok(1), Ok(dim)]),
+        &mut graph,
+    );
     let mut ops = Vec::new();
     len_field(1, b"", &mut ops);
     varint_field(2, 13, &mut ops);
@@ -155,33 +190,68 @@ pub fn recognition_model(mut seed: u32) -> Vec<u8> {
     for (op, inputs, out, attrs) in [
         ("Sub", vec!["data", "center"], "centered", vec![]),
         ("Mul", vec!["centered", "scale"], "scaled", vec![]),
-        ("Conv", vec!["scaled", "conv.w", "conv.b"], "conv", vec![("pads", Attribute::Ints(&[1, 1, 1, 1])), ("strides", Attribute::Ints(&[2, 2]))]),
-        ("BatchNormalization", vec!["conv", "bn.s", "bn.b", "bn.m", "bn.v"], "bn", vec![("epsilon", Attribute::Float(1e-5))]),
+        (
+            "Conv",
+            vec!["scaled", "conv.w", "conv.b"],
+            "conv",
+            vec![
+                ("pads", Attribute::Ints(&[1, 1, 1, 1])),
+                ("strides", Attribute::Ints(&[2, 2])),
+            ],
+        ),
+        (
+            "BatchNormalization",
+            vec!["conv", "bn.s", "bn.b", "bn.m", "bn.v"],
+            "bn",
+            vec![("epsilon", Attribute::Float(1e-5))],
+        ),
         ("PRelu", vec!["bn", "slope"], "act", vec![]),
         ("Add", vec!["act", "bn"], "skip", vec![]),
-        ("Dropout", vec!["skip"], "drop", vec![("ratio", Attribute::Float(0.4))]),
+        (
+            "Dropout",
+            vec!["skip"],
+            "drop",
+            vec![("ratio", Attribute::Float(0.4))],
+        ),
         ("GlobalAveragePool", vec!["drop"], "pool", vec![]),
         ("Flatten", vec!["pool"], "flat", vec![]),
-        ("Gemm", vec!["flat", "fc.w", "fc.b"], "emb", vec![("transB", Attribute::Int(1))]),
+        (
+            "Gemm",
+            vec!["flat", "fc.w", "fc.b"],
+            "emb",
+            vec![("transB", Attribute::Int(1))],
+        ),
     ] {
         len_field(1, &node_bytes(op, &inputs, out, &attrs), &mut g);
     }
     for (name, dims, data) in [
         ("center", vec![1], vec![127.5]),
         ("scale", vec![1], vec![1.0 / 127.5]),
-        ("conv.w", vec![5, 3, 3, 3], (0..135).map(|_| random()).collect()),
+        (
+            "conv.w",
+            vec![5, 3, 3, 3],
+            (0..135).map(|_| random()).collect(),
+        ),
         ("conv.b", vec![5], (0..5).map(|_| random()).collect()),
         ("bn.s", vec![5], (0..5).map(|_| 1.0 + random()).collect()),
         ("bn.b", vec![5], (0..5).map(|_| random()).collect()),
         ("bn.m", vec![5], (0..5).map(|_| random()).collect()),
         ("bn.v", vec![5], (0..5).map(|_| 1.0 + random()).collect()),
-        ("slope", vec![5, 1, 1], (0..5).map(|_| 0.2 + random()).collect()),
+        (
+            "slope",
+            vec![5, 1, 1],
+            (0..5).map(|_| 0.2 + random()).collect(),
+        ),
         ("fc.w", vec![8, 5], (0..40).map(|_| random()).collect()),
         ("fc.b", vec![8], (0..8).map(|_| random()).collect()),
     ] {
         len_field(5, &float_tensor_bytes(name, &dims, &data), &mut g);
     }
-    len_field(11, &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]), &mut g);
+    len_field(
+        11,
+        &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]),
+        &mut g,
+    );
     len_field(12, &value_info_bytes("emb", 1, &[Ok(1), Ok(8)]), &mut g);
     let mut ops = Vec::new();
     varint_field(2, 11, &mut ops);
@@ -195,15 +265,36 @@ pub fn recognition_model(mut seed: u32) -> Vec<u8> {
 #[cfg(test)]
 pub(crate) fn norm_overflow_model() -> Vec<u8> {
     let mut graph = Vec::new();
-    len_field(1, &node_bytes("Flatten", &["data"], "flat", &[]), &mut graph);
-    len_field(1, &node_bytes("Gemm", &["flat", "w"], "emb", &[("transB", Attribute::Int(1))]), &mut graph);
+    len_field(
+        1,
+        &node_bytes("Flatten", &["data"], "flat", &[]),
+        &mut graph,
+    );
+    len_field(
+        1,
+        &node_bytes(
+            "Gemm",
+            &["flat", "w"],
+            "emb",
+            &[("transB", Attribute::Int(1))],
+        ),
+        &mut graph,
+    );
     let plane = 112 * 112;
     let mut weights = vec![0.0; 3 * 3 * plane];
     for c in 0..3 {
         weights[c * 3 * plane + c * plane] = 5e37;
     }
-    len_field(5, &float_tensor_bytes("w", &[3, (3 * plane) as u64], &weights), &mut graph);
-    len_field(11, &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]), &mut graph);
+    len_field(
+        5,
+        &float_tensor_bytes("w", &[3, (3 * plane) as u64], &weights),
+        &mut graph,
+    );
+    len_field(
+        11,
+        &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]),
+        &mut graph,
+    );
     len_field(12, &value_info_bytes("emb", 1, &[Ok(1), Ok(3)]), &mut graph);
     let mut ops = Vec::new();
     varint_field(2, 11, &mut ops);
@@ -217,8 +308,21 @@ pub(crate) fn norm_overflow_model() -> Vec<u8> {
 /// pixel, `dim` numbers out), so unlike [`tiny_embedder_model`] it tells a face from its mirror image.
 pub fn positional_embedder_model(dim: u64) -> Vec<u8> {
     let mut graph = Vec::new();
-    len_field(1, &node_bytes("Flatten", &["data"], "flat", &[]), &mut graph);
-    len_field(1, &node_bytes("Gemm", &["flat", "w"], "emb", &[("transB", Attribute::Int(1))]), &mut graph);
+    len_field(
+        1,
+        &node_bytes("Flatten", &["data"], "flat", &[]),
+        &mut graph,
+    );
+    len_field(
+        1,
+        &node_bytes(
+            "Gemm",
+            &["flat", "w"],
+            "emb",
+            &[("transB", Attribute::Int(1))],
+        ),
+        &mut graph,
+    );
     let n = 3 * 112 * 112;
     // each output weighs the pixels by a different slope across the picture, so left and right count differently
     let weights: Vec<f32> = (0..dim as usize * n)
@@ -228,9 +332,21 @@ pub fn positional_embedder_model(dim: u64) -> Vec<u8> {
             ((k as f32 + 1.0) * x - 0.4 * (k % 3) as f32) / n as f32
         })
         .collect();
-    len_field(5, &float_tensor_bytes("w", &[dim, n as u64], &weights), &mut graph);
-    len_field(11, &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]), &mut graph);
-    len_field(12, &value_info_bytes("emb", 1, &[Ok(1), Ok(dim)]), &mut graph);
+    len_field(
+        5,
+        &float_tensor_bytes("w", &[dim, n as u64], &weights),
+        &mut graph,
+    );
+    len_field(
+        11,
+        &value_info_bytes("data", 1, &[Ok(1), Ok(3), Ok(112), Ok(112)]),
+        &mut graph,
+    );
+    len_field(
+        12,
+        &value_info_bytes("emb", 1, &[Ok(1), Ok(dim)]),
+        &mut graph,
+    );
     let mut ops = Vec::new();
     varint_field(2, 11, &mut ops);
     let mut model = Vec::new();
@@ -242,16 +358,32 @@ pub fn positional_embedder_model(dim: u64) -> Vec<u8> {
 /// A small YuNet-shaped stand-in that reports no faces, independent of the real downloaded model.
 pub fn tiny_detector_model() -> Vec<u8> {
     let mut graph = Vec::new();
-    len_field(11, &value_info_bytes("input", 1, &[Ok(1), Ok(3), Ok(64), Ok(64)]), &mut graph);
+    len_field(
+        11,
+        &value_info_bytes("input", 1, &[Ok(1), Ok(3), Ok(64), Ok(64)]),
+        &mut graph,
+    );
     for stride in [8u64, 16, 32] {
         let cells = (64 / stride) * (64 / stride);
         for (kind, components) in [("cls", 1u64), ("obj", 1), ("bbox", 4), ("kps", 10)] {
             let name = format!("{kind}_{stride}");
             let weight = format!("weight_{name}");
             let values = vec![0.0; (cells * components) as usize];
-            len_field(5, &float_tensor_bytes(&weight, &[1, cells, components], &values), &mut graph);
-            len_field(1, &node_bytes("Identity", &[&weight], &name, &[]), &mut graph);
-            len_field(12, &value_info_bytes(&name, 1, &[Ok(1), Ok(cells), Ok(components)]), &mut graph);
+            len_field(
+                5,
+                &float_tensor_bytes(&weight, &[1, cells, components], &values),
+                &mut graph,
+            );
+            len_field(
+                1,
+                &node_bytes("Identity", &[&weight], &name, &[]),
+                &mut graph,
+            );
+            len_field(
+                12,
+                &value_info_bytes(&name, 1, &[Ok(1), Ok(cells), Ok(components)]),
+                &mut graph,
+            );
         }
     }
     let mut model = Vec::new();
@@ -285,51 +417,116 @@ pub fn every_operator_graph() -> crate::graph::Graph {
         op: op.into(),
         inputs: inputs.iter().map(|s| s.to_string()).collect(),
         outputs: vec![output.into()],
-        attrs: attrs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+        attrs: attrs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.clone()))
+            .collect(),
     };
-    let wave = |n: usize, k: usize| -> Vec<f32> { (0..n).map(|i| (((i * k) % 23) as f32 - 11.0) * 0.04).collect() };
-    let w = |dims: &[usize], v: Vec<f32>| Weight { dims: dims.to_vec(), data: Data::F32(v) };
+    let wave = |n: usize, k: usize| -> Vec<f32> {
+        (0..n)
+            .map(|i| (((i * k) % 23) as f32 - 11.0) * 0.04)
+            .collect()
+    };
+    let w = |dims: &[usize], v: Vec<f32>| Weight {
+        dims: dims.to_vec(),
+        data: Data::F32(v),
+    };
     let weights = [
         ("w1", w(&[8, 4, 3, 3], wave(288, 7))),
         ("b1", w(&[8], wave(8, 5))),
-        ("bn_s", w(&[8], (0..8).map(|i| 0.5 + i as f32 * 0.1).collect())),
+        (
+            "bn_s",
+            w(&[8], (0..8).map(|i| 0.5 + i as f32 * 0.1).collect()),
+        ),
         ("bn_b", w(&[8], wave(8, 3))),
         ("bn_m", w(&[8], wave(8, 11))),
-        ("bn_v", w(&[8], (0..8).map(|i| 0.2 + i as f32 * 0.05).collect())),
-        ("slope", w(&[8, 1, 1], (0..8).map(|i| 0.05 * i as f32).collect())),
+        (
+            "bn_v",
+            w(&[8], (0..8).map(|i| 0.2 + i as f32 * 0.05).collect()),
+        ),
+        (
+            "slope",
+            w(&[8, 1, 1], (0..8).map(|i| 0.05 * i as f32).collect()),
+        ),
         ("w2", w(&[8, 1, 3, 3], wave(72, 13))),
         ("scales", w(&[4], vec![1.0, 1.0, 2.0, 2.0])),
         ("half", w(&[1], vec![0.5])),
         ("per_channel", w(&[1, 8, 1, 1], wave(8, 17))),
         ("wg", w(&[5, 8], wave(40, 19))),
         ("bg", w(&[5], wave(5, 2))),
-        ("flat", Weight { dims: vec![2], data: Data::I64(vec![1, -1]) }),
+        (
+            "flat",
+            Weight {
+                dims: vec![2],
+                data: Data::I64(vec![1, -1]),
+            },
+        ),
     ];
     let pads = |p: i64| ("pads", Attr::Ints(vec![p; 4]));
     let nodes = vec![
         node("Conv", &["x", "w1", "b1"], "c1", &[pads(1)]),
-        node("BatchNormalization", &["c1", "bn_s", "bn_b", "bn_m", "bn_v"], "bn", &[]),
+        node(
+            "BatchNormalization",
+            &["c1", "bn_s", "bn_b", "bn_m", "bn_v"],
+            "bn",
+            &[],
+        ),
         node("PRelu", &["bn", "slope"], "pr", &[]),
-        node("Conv", &["pr", "w2"], "c2", &[("group", Attr::Int(8)), ("strides", Attr::Ints(vec![2, 2])), pads(1)]),
+        node(
+            "Conv",
+            &["pr", "w2"],
+            "c2",
+            &[
+                ("group", Attr::Int(8)),
+                ("strides", Attr::Ints(vec![2, 2])),
+                pads(1),
+            ],
+        ),
         node("Sigmoid", &["c2"], "sg", &[]),
         node("Mul", &["c2", "sg"], "swish", &[]),
         node("Resize", &["swish", "", "scales"], "up", &[]),
         node("Add", &["up", "pr"], "sum", &[]),
         node("Sub", &["sum", "half"], "less", &[]),
-        node("MaxPool", &["less"], "pool", &[("kernel_shape", Attr::Ints(vec![2, 2])), ("strides", Attr::Ints(vec![2, 2]))]),
+        node(
+            "MaxPool",
+            &["less"],
+            "pool",
+            &[
+                ("kernel_shape", Attr::Ints(vec![2, 2])),
+                ("strides", Attr::Ints(vec![2, 2])),
+            ],
+        ),
         node("Relu", &["pool"], "relu", &[]),
-        node("Transpose", &["relu"], "nhwc", &[("perm", Attr::Ints(vec![0, 2, 3, 1]))]),
-        node("Transpose", &["nhwc"], "nchw", &[("perm", Attr::Ints(vec![0, 3, 1, 2]))]),
+        node(
+            "Transpose",
+            &["relu"],
+            "nhwc",
+            &[("perm", Attr::Ints(vec![0, 2, 3, 1]))],
+        ),
+        node(
+            "Transpose",
+            &["nhwc"],
+            "nchw",
+            &[("perm", Attr::Ints(vec![0, 3, 1, 2]))],
+        ),
         node("Mul", &["nchw", "per_channel"], "scaled", &[]),
         node("Identity", &["scaled"], "same", &[]),
         node("GlobalAveragePool", &["same"], "avg", &[]),
         node("Flatten", &["avg"], "row", &[]),
         node("Reshape", &["row", "flat"], "row2", &[]),
-        node("Gemm", &["row2", "wg", "bg"], "y", &[("transB", Attr::Int(1)), ("alpha", Attr::Float(0.5))]),
+        node(
+            "Gemm",
+            &["row2", "wg", "bg"],
+            "y",
+            &[("transB", Attr::Int(1)), ("alpha", Attr::Float(0.5))],
+        ),
     ];
     Graph {
         nodes,
-        weights: weights.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+        weights: weights
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
         inputs: vec![("x".into(), vec![1, 4, 8, 8])],
         outputs: vec!["y".into(), "nhwc".into()],
     }

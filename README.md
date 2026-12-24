@@ -123,7 +123,7 @@ AppImage, or build from source.
 **Requirements:** x86_64, glibc 2.35 or newer (Ubuntu 22.04 / Pop!_OS 22.04 or newer).
 
 ```bash
-sudo apt install ./render-night_0.1.0-alpha.7_amd64.deb
+sudo apt install ./render-night_0.1.0_amd64.deb
 render-night-gui
 ```
 
@@ -135,10 +135,10 @@ The package declares the libraries it loads (`libx11-6`, `libasound2` or `libaso
 AppImage:
 
 ```bash
-chmod +x Render-Night-0.1.0-alpha.7-x86_64.AppImage
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage
+chmod +x Render-Night-0.1.0-x86_64.AppImage
+./Render-Night-0.1.0-x86_64.AppImage
 # without FUSE (containers, locked-down systems):
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage --appimage-extract-and-run
+./Render-Night-0.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 **AppImage on Arch / CachyOS:** the AppImage needs FUSE 2, which Arch does not
@@ -218,16 +218,18 @@ and session (X11/Wayland), and the last lines of `event-trace.log`.
 | Platform | Package install | GUI interaction |
 | --- | --- | --- |
 | Debian / Ubuntu | tested in a clean container (`.deb` and AppImage) | tested headless in CI |
-| Arch / CachyOS | CI builds the package and installs it in a clean Arch container | CI drives the installed GUI headless |
+| Arch / CachyOS | CI builds and installs in a clean Arch container; local package verified on CachyOS on 2026-12-22 (extracted and isolated pacman root; system-wide `pacman -U` not run locally) | headless X11 checks in CI and locally; Stage H passed against the local Arch package |
 | Windows | build only | not tested |
 | macOS | build only | not tested |
 
-The real-hardware run so far is CachyOS, an NVIDIA Quadro M5000M and Blender
-5.3.0. The GUI device badge, a Cycles render started from the GUI and the
-completion sound are UNVERIFIED until a human records them; see
-[docs/manual-verification-2026-12-11.md](docs/manual-verification-2026-12-11.md).
-The Arch package is built and tested only by CI; it has not been installed on a
-real Arch machine by the maintainer yet.
+Real-hardware checks on 2026-12-22 used CachyOS, an NVIDIA Quadro M5000M,
+Blender 5.3.1 and PipeWire 1.6.12. The GUI device badge (`GPU · Quadro M5000M`),
+a Cycles render started from the GUI and the PipeWire completion sound are
+verified with screenshots, logs and audio captures; see
+[docs/hardware-verification-2026-12-22.md](docs/hardware-verification-2026-12-22.md).
+The host session is Wayland and `--doctor` detects XWayland; GUI checks ran on a
+private Xvfb X11 display, so the live Wayland desktop GUI stays UNVERIFIED.
+Windows and macOS are still build-only and not tested on real machines.
 
 ### macOS Experimental Notes & Gatekeeper Notice
 
@@ -261,7 +263,7 @@ Render Night is written in pure Rust (2021 edition) and uses Cargo workspaces.
 # Check compilation across all workspace crates
 cargo check --workspace
 
-# Run all 98 unit, integration, golden, and property tests
+# Run the workspace unit, integration, golden and property tests
 cargo test --workspace
 
 # Check formatting and clippy lints

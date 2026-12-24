@@ -20,12 +20,21 @@ use lightcraft_develop::{DevelopSettings, Process};
 /// they were measured against. Each offset's photos, days and before/after error are in `docs/default-tone.md`, "The
 /// exposure offset"; the measurements stay outside the repository and only the fitted offsets are kept, as for the
 /// other V18 stages.
-const CAMERA_EV: [(&str, &str, f32); 4] =
-    [("Panasonic", "DC-S9", -0.10), ("Panasonic", "DC-S5", -0.04), ("Panasonic", "DC-S5M2", -0.03), ("Panasonic", "DC-S5M2X", -0.05)];
+const CAMERA_EV: [(&str, &str, f32); 4] = [
+    ("Panasonic", "DC-S9", -0.10),
+    ("Panasonic", "DC-S5", -0.04),
+    ("Panasonic", "DC-S5M2", -0.03),
+    ("Panasonic", "DC-S5M2X", -0.05),
+];
 
 /// The measured exposure offset of a camera in stops, 0 for a camera not measured.
 pub fn camera_ev(make: &str, model: &str) -> f32 {
-    CAMERA_EV.iter().find(|(m, n, _)| make.trim().eq_ignore_ascii_case(m) && model.trim().eq_ignore_ascii_case(n)).map_or(0.0, |c| c.2)
+    CAMERA_EV
+        .iter()
+        .find(|(m, n, _)| {
+            make.trim().eq_ignore_ascii_case(m) && model.trim().eq_ignore_ascii_case(n)
+        })
+        .map_or(0.0, |c| c.2)
 }
 
 /// The default curve of `info` under `s`: from process V18, for a raw whose profile has no tone curve.
@@ -57,8 +66,16 @@ fn grey(x: f32) -> f32 {
     static CURVE: std::sync::OnceLock<MonotoneCurve> = std::sync::OnceLock::new();
     let curve = CURVE.get_or_init(|| {
         let n = m::KNOTS.len().max(2) - 1;
-        let pts: Vec<(f64, f64)> =
-            m::KNOTS.iter().enumerate().map(|(i, y)| (m::STOPS.0 + (m::STOPS.1 - m::STOPS.0) * i as f64 / n as f64, *y)).collect();
+        let pts: Vec<(f64, f64)> = m::KNOTS
+            .iter()
+            .enumerate()
+            .map(|(i, y)| {
+                (
+                    m::STOPS.0 + (m::STOPS.1 - m::STOPS.0) * i as f64 / n as f64,
+                    *y,
+                )
+            })
+            .collect();
         MonotoneCurve::new(&pts)
     });
     let stops = f64::from(x).max(2f64.powf(m::STOPS.0)).log2();
@@ -81,7 +98,13 @@ pub fn rgb_tone(c: [f32; 3], tone: impl Fn(f32) -> f32) -> [f32; 3] {
     }
     let (a, b) = (p[hi], p[lo]);
     let (fa, fb) = (tone(a), tone(b));
-    let out: [f32; 3] = std::array::from_fn(|k| if a > b { fb + (fa - fb) * (p[k] - b) / (a - b) } else { fa });
+    let out: [f32; 3] = std::array::from_fn(|k| {
+        if a > b {
+            fb + (fa - fb) * (p[k] - b) / (a - b)
+        } else {
+            fa
+        }
+    });
     mul3(from, out)
 }
 
@@ -102,12 +125,19 @@ mod tests {
 
     /// Settings on process `p`.
     fn on(p: Process) -> DevelopSettings {
-        DevelopSettings { process: p.version(), ..Default::default() }
+        DevelopSettings {
+            process: p.version(),
+            ..Default::default()
+        }
     }
 
     /// A raw rendered through a profile without a tone curve, with exposure offset `ev`.
     fn raw(ev: Option<f32>) -> SourceInfo {
-        SourceInfo { raw: true, default_tone: ev, ..Default::default() }
+        SourceInfo {
+            raw: true,
+            default_tone: ev,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -116,7 +146,10 @@ mod tests {
         assert!(for_source(&on(Process::V7), &raw(Some(0.0))).is_none());
         assert!(for_source(&on(Process::V17), &raw(Some(0.0))).is_none());
         assert!(for_source(&on(Process::V18), &raw(None)).is_none());
-        let rendered = SourceInfo { raw: false, ..raw(Some(0.0)) };
+        let rendered = SourceInfo {
+            raw: false,
+            ..raw(Some(0.0))
+        };
         assert!(for_source(&on(Process::V18), &rendered).is_none());
     }
 
@@ -124,9 +157,16 @@ mod tests {
     fn the_curve_rises_with_contrast_and_the_offset_shifts_it() {
         let c = curve(0.0).unwrap();
         // tone order never reverses, and the curve runs from near black to near white over the chart's range
-        let xs: Vec<f32> = (0..=60).map(|i| 2f32.powf(-9.0 + 9.0 * i as f32 / 60.0)).collect();
+        let xs: Vec<f32> = (0..=60)
+            .map(|i| 2f32.powf(-9.0 + 9.0 * i as f32 / 60.0))
+            .collect();
         assert!(xs.windows(2).all(|w| c.apply(w[0]) <= c.apply(w[1])));
-        assert!(c.apply(0.002) < 0.002 && c.apply(1.0) > 0.99, "{} {}", c.apply(0.002), c.apply(1.0));
+        assert!(
+            c.apply(0.002) < 0.002 && c.apply(1.0) > 0.99,
+            "{} {}",
+            c.apply(0.002),
+            c.apply(1.0)
+        );
         // a toe: deep shadows are darker than the scene, the midtones brighter
         assert!(c.apply(0.004) < 0.004 && c.apply(0.05) > 0.05);
         // the chart's mid grey (scene 0.18) lands above display 0.18: a base curve with contrast and lift
@@ -141,9 +181,15 @@ mod tests {
     #[test]
     fn camera_offsets_are_by_make_and_model() {
         // matching ignores case and surrounding spaces, and tells measured bodies apart (whatever their values)
-        assert_eq!(camera_ev("PANASONIC ", "dc-s9"), camera_ev("Panasonic", "DC-S9"));
+        assert_eq!(
+            camera_ev("PANASONIC ", "dc-s9"),
+            camera_ev("Panasonic", "DC-S9")
+        );
         assert_ne!(camera_ev("Panasonic", "DC-S9"), 0.0);
-        assert_ne!(camera_ev("Panasonic", "DC-S5M2"), camera_ev("Panasonic", "DC-S9"));
+        assert_ne!(
+            camera_ev("Panasonic", "DC-S5M2"),
+            camera_ev("Panasonic", "DC-S9")
+        );
         // a camera that was not measured gets no offset
         assert_eq!(camera_ev("Panasonic", "DC-G9M2"), 0.0);
         assert_eq!(camera_ev("Sony", "ILCE-7M4"), 0.0);

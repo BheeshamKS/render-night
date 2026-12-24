@@ -166,8 +166,10 @@ if [ -z "${ONLY}" ] || [ "${ONLY}" = "sigterm" ]; then
     dir="${OUT}/sigterm"
     mkdir -p "${dir}"
     write_queue "${dir}" "${BASIC}" '{"start":1,"end":50,"step":1}' ""
-    ( RN_MOCK_SCENARIO=slow_control "${CLI}" --queue "${dir}/queue.json" \
-        --blender "${MOCK}" --post-action none >"${dir}/cli.log" 2>&1 ) &
+    # setsid gives the CLI its own process group so the test can clean up only
+    # the children it started (pid == pgid).
+    RN_MOCK_SCENARIO=slow_control setsid "${CLI}" --queue "${dir}/queue.json" \
+        --blender "${MOCK}" --post-action none >"${dir}/cli.log" 2>&1 &
     cli_pid=$!
     sleep 3
     kill -TERM "${cli_pid}" 2>/dev/null
@@ -186,7 +188,7 @@ if [ -z "${ONLY}" ] || [ "${ONLY}" = "sigterm" ]; then
     if pgrep -f "rn-mock-blender.*--python.*render_runner" >/dev/null; then
         echo "  FAIL: mock Blender child survived the SIGTERM" | tee -a "${SUMMARY}"
         FAILED=$((FAILED + 1))
-        pkill -f "rn-mock-blender.*render_runner" || true
+        kill -KILL -- "-${cli_pid}" 2>/dev/null || true
     else
         echo "  ok: no orphaned Blender child" | tee -a "${SUMMARY}"
     fi

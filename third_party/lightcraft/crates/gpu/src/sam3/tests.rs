@@ -17,10 +17,14 @@ pub(super) fn gpu() -> Option<&'static Dev> {
 
 /// Deterministic values in −scale..scale.
 pub(super) fn values(n: usize, seed: u64, scale: f32) -> Vec<f32> {
-    let mut s = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    let mut s = seed
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
     (0..n)
         .map(|_| {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 40) as f32 / (1u64 << 24) as f32 * 2.0 - 1.0) * scale
         })
         .collect()
@@ -38,7 +42,9 @@ pub(super) fn read(d: &'static Dev, g: Graph, out: &wgpu::Buffer, len: usize) ->
 
 pub(super) fn worst(got: &[f32], want: &[f32]) -> f32 {
     assert_eq!(got.len(), want.len());
-    got.iter().zip(want).fold(0f32, |m, (a, b)| m.max((a - b).abs()))
+    got.iter()
+        .zip(want)
+        .fold(0f32, |m, (a, b)| m.max((a - b).abs()))
 }
 
 /// GELU, erf form (candle's `gelu_erf`), with a high-precision erf: the kernel's approximation is what is checked.
@@ -70,8 +76,12 @@ fn erf(x: f64) -> f64 {
 
 #[test]
 fn erf_reference_is_right() {
-    for (x, want) in [(0.5, 0.520_499_877_813_046_5), (1.0, 0.842_700_792_949_714_9), (2.0, 0.995_322_265_018_952_7), (3.0, 0.999_977_909_503_001_4)]
-    {
+    for (x, want) in [
+        (0.5, 0.520_499_877_813_046_5),
+        (1.0, 0.842_700_792_949_714_9),
+        (2.0, 0.995_322_265_018_952_7),
+        (3.0, 0.999_977_909_503_001_4),
+    ] {
         assert!((erf(x) - want).abs() < 1e-13, "erf({x}) = {}", erf(x));
         assert!((erf(-x) + want).abs() < 1e-13);
     }
@@ -79,7 +89,15 @@ fn erf_reference_is_right() {
 
 /// `y = act(x · wᵀ + bias[row % rows])` (+ y0) in f64.
 #[allow(clippy::too_many_arguments)]
-fn matmul_ref(x: &[f32], w: &[f32], bias: &[f32], y0: Option<&[f32]>, (m, n, k): (usize, usize, usize), rows: usize, act: bool) -> Vec<f32> {
+fn matmul_ref(
+    x: &[f32],
+    w: &[f32],
+    bias: &[f32],
+    y0: Option<&[f32]>,
+    (m, n, k): (usize, usize, usize),
+    rows: usize,
+    act: bool,
+) -> Vec<f32> {
     let mut out = vec![0f32; m * n];
     for i in 0..m {
         for j in 0..n {
@@ -118,15 +136,38 @@ fn the_matrix_product_gives_what_the_definition_gives() {
         let w = values(n * k, 100 + case as u64, 0.2);
         let bias = values(rows * n, 200 + case as u64, 0.5);
         let y0 = values(m * n, 300 + case as u64, 1.0);
-        let (bx, bw, bb) = (upload(d, "x", &x), upload(d, "w", &w), upload(d, "b", &bias));
+        let (bx, bw, bb) = (
+            upload(d, "x", &x),
+            upload(d, "w", &w),
+            upload(d, "b", &bias),
+        );
         let by = buffer(d, "y", m * n);
         d.queue.write_buffer(&by, 0, bytemuck::cast_slice(&y0));
         let mut g = Graph::new(d);
-        g.matmul([&bx, &bw, &bb, &by], (m, n, k), rows, act, residual, Precision::F32).unwrap();
+        g.matmul(
+            [&bx, &bw, &bb, &by],
+            (m, n, k),
+            rows,
+            act,
+            residual,
+            Precision::F32,
+        )
+        .unwrap();
         let got = read(d, g, &by, m * n);
-        let want = matmul_ref(&x, &w, &bias, residual.then_some(&y0[..]), (m, n, k), rows, act);
+        let want = matmul_ref(
+            &x,
+            &w,
+            &bias,
+            residual.then_some(&y0[..]),
+            (m, n, k),
+            rows,
+            act,
+        );
         let err = worst(&got, &want);
-        assert!(err < 2e-5 * (k as f32).sqrt().max(1.0), "case {case} ({m}×{n}×{k}): off by {err}");
+        assert!(
+            err < 2e-5 * (k as f32).sqrt().max(1.0),
+            "case {case} ({m}×{n}×{k}): off by {err}"
+        );
     }
 }
 
@@ -138,16 +179,39 @@ fn the_f16_matrix_product_uses_the_rounded_weights() {
     let w = values(n * k, 2, 0.2);
     let bias = values(n, 3, 0.5);
     let rounded: Vec<f32> = w.iter().map(|v| f16_value(f16_bits(*v))).collect();
-    let (bx, bw, bb) = (upload(d, "x", &x), upload(d, "w", &pack_f16(&w)), upload(d, "b", &bias));
+    let (bx, bw, bb) = (
+        upload(d, "x", &x),
+        upload(d, "w", &pack_f16(&w)),
+        upload(d, "b", &bias),
+    );
     let by = buffer(d, "y", m * n);
     let mut g = Graph::new(d);
-    g.matmul([&bx, &bw, &bb, &by], (m, n, k), 1, true, false, Precision::F16).unwrap();
+    g.matmul(
+        [&bx, &bw, &bb, &by],
+        (m, n, k),
+        1,
+        true,
+        false,
+        Precision::F16,
+    )
+    .unwrap();
     let got = read(d, g, &by, m * n);
     let want = matmul_ref(&x, &rounded, &bias, None, (m, n, k), 1, true);
     let err = worst(&got, &want);
     assert!(err < 1e-4, "off by {err}");
     // K must be a multiple of the f16 tile
-    assert!(Graph::new(d).matmul([&bx, &bw, &bb, &by], (m, n, 40), 1, false, false, Precision::F16).is_err());
+    assert!(
+        Graph::new(d)
+            .matmul(
+                [&bx, &bw, &bb, &by],
+                (m, n, 40),
+                1,
+                false,
+                false,
+                Precision::F16
+            )
+            .is_err()
+    );
 }
 
 /// The value of half `h` (test reference).
@@ -199,9 +263,18 @@ fn halves_round_to_nearest_even() {
 fn layer_norm_gives_what_the_definition_gives() {
     let Some(d) = gpu() else { return };
     for (rows, c) in [(7, 1024), (3, 300), (2, 4)] {
-        let x: Vec<f32> = values(rows * c, c as u64, 3.0).iter().enumerate().map(|(i, v)| v + (i / c) as f32).collect();
+        let x: Vec<f32> = values(rows * c, c as u64, 3.0)
+            .iter()
+            .enumerate()
+            .map(|(i, v)| v + (i / c) as f32)
+            .collect();
         let (gamma, beta) = (values(c, 5, 1.0), values(c, 6, 0.5));
-        let (bx, bg, bb, by) = (upload(d, "x", &x), upload(d, "g", &gamma), upload(d, "b", &beta), buffer(d, "y", rows * c));
+        let (bx, bg, bb, by) = (
+            upload(d, "x", &x),
+            upload(d, "g", &gamma),
+            upload(d, "b", &beta),
+            buffer(d, "y", rows * c),
+        );
         let mut g = Graph::new(d);
         g.layernorm([&bx, &bg, &bb, &by], rows, c).unwrap();
         let got = read(d, g, &by, rows * c);
@@ -211,7 +284,9 @@ fn layer_norm_gives_what_the_definition_gives() {
             let mean = row.iter().map(|v| *v as f64).sum::<f64>() / c as f64;
             let var = row.iter().map(|v| (*v as f64 - mean).powi(2)).sum::<f64>() / c as f64;
             for i in 0..c {
-                want[r * c + i] = ((row[i] as f64 - mean) / (var + EPS as f64).sqrt() * gamma[i] as f64 + beta[i] as f64) as f32;
+                want[r * c + i] = ((row[i] as f64 - mean) / (var + EPS as f64).sqrt()
+                    * gamma[i] as f64
+                    + beta[i] as f64) as f32;
             }
         }
         let err = worst(&got, &want);
@@ -231,7 +306,11 @@ fn rope_ref(x: &[f32], table: &[f32], t: usize) -> Vec<f32> {
     let mut out = vec![0f32; x.len()];
     for (h, head) in x.chunks(HEAD_DIM).enumerate() {
         for i in 0..HEAD_DIM {
-            let rot = if i % 2 == 0 { -head[i + 1] } else { head[i - 1] };
+            let rot = if i % 2 == 0 {
+                -head[i + 1]
+            } else {
+                head[i - 1]
+            };
             out[h * HEAD_DIM + i] = head[i] * cos[i] + rot * sin[i];
         }
     }
@@ -268,15 +347,22 @@ fn rope_rotates_q_and_k_and_scales_q() {
     let stride = 3 * hidden;
     let qkv = values(tokens * stride, 9, 1.0);
     let table = rope_table(4, 4, 1.0);
-    let (bq, bt) = (buffer(d, "qkv", tokens * stride), upload(d, "table", &table));
+    let (bq, bt) = (
+        buffer(d, "qkv", tokens * stride),
+        upload(d, "table", &table),
+    );
     d.queue.write_buffer(&bq, 0, bytemuck::cast_slice(&qkv));
     let mut g = Graph::new(d);
-    g.rope(&bq, &bt, (tokens, stride, hidden), rows, 0.125).unwrap();
+    g.rope(&bq, &bt, (tokens, stride, hidden), rows, 0.125)
+        .unwrap();
     let got = read(d, g, &bq, tokens * stride);
     let mut want = qkv.clone();
     for t in 0..tokens {
         let row = &qkv[t * stride..(t + 1) * stride];
-        let q: Vec<f32> = rope_ref(&row[..hidden], &table, t % rows).iter().map(|v| v * 0.125).collect();
+        let q: Vec<f32> = rope_ref(&row[..hidden], &table, t % rows)
+            .iter()
+            .map(|v| v * 0.125)
+            .collect();
         let k = rope_ref(&row[hidden..2 * hidden], &table, t % rows);
         want[t * stride..t * stride + hidden].copy_from_slice(&q);
         want[t * stride + hidden..t * stride + 2 * hidden].copy_from_slice(&k);
@@ -286,20 +372,32 @@ fn rope_rotates_q_and_k_and_scales_q() {
 }
 
 /// Softmax attention of each query over its window's `span` keys (q already scaled), f64.
-fn attention_ref(qkv: &[f32], (tokens, stride, hidden): (usize, usize, usize), span: usize) -> Vec<f32> {
+fn attention_ref(
+    qkv: &[f32],
+    (tokens, stride, hidden): (usize, usize, usize),
+    span: usize,
+) -> Vec<f32> {
     let mut out = vec![0f32; tokens * hidden];
     for h in 0..hidden / HEAD_DIM {
         for t in 0..tokens {
             let first = t / span * span;
             let q = &qkv[t * stride + h * HEAD_DIM..][..HEAD_DIM];
             let s: Vec<f64> = (first..first + span)
-                .map(|j| q.iter().zip(&qkv[j * stride + hidden + h * HEAD_DIM..][..HEAD_DIM]).map(|(a, b)| *a as f64 * *b as f64).sum())
+                .map(|j| {
+                    q.iter()
+                        .zip(&qkv[j * stride + hidden + h * HEAD_DIM..][..HEAD_DIM])
+                        .map(|(a, b)| *a as f64 * *b as f64)
+                        .sum()
+                })
                 .collect();
             let top = s.iter().fold(f64::MIN, |m, v| m.max(*v));
             let e: Vec<f64> = s.iter().map(|v| (v - top).exp()).collect();
             let sum: f64 = e.iter().sum();
             for c in 0..HEAD_DIM {
-                let v: f64 = (first..first + span).zip(&e).map(|(j, w)| w * qkv[j * stride + 2 * hidden + h * HEAD_DIM + c] as f64).sum();
+                let v: f64 = (first..first + span)
+                    .zip(&e)
+                    .map(|(j, w)| w * qkv[j * stride + 2 * hidden + h * HEAD_DIM + c] as f64)
+                    .sum();
                 out[t * hidden + h * HEAD_DIM + c] = (v / sum) as f32;
             }
         }
@@ -318,17 +416,25 @@ fn windowed_and_global_attention_give_the_softmax_of_the_definition() {
     for span in [64, 128, 384] {
         let out = buffer(d, "out", tokens * hidden);
         let mut g = Graph::new(d);
-        g.attention(&bq, &out, (tokens, stride, hidden), span).unwrap();
+        g.attention(&bq, &out, (tokens, stride, hidden), span)
+            .unwrap();
         let got = read(d, g, &out, tokens * hidden);
         let want = attention_ref(&qkv, (tokens, stride, hidden), span);
         let err = worst(&got, &want);
         // relative to the outputs' size: Metal's exp() is a little less exact than Vulkan's
         // (span 128 is off by 2.04e-5 on an M4 Pro, 8e-6 of the largest output)
         let scale = want.iter().fold(1f32, |m, v| m.max(v.abs()));
-        assert!(err < 2e-5 * scale, "span {span}: off by {err} (scale {scale})");
+        assert!(
+            err < 2e-5 * scale,
+            "span {span}: off by {err} (scale {scale})"
+        );
     }
     // windows must hold whole workgroups of queries
-    assert!(Graph::new(d).attention(&bq, &bq, (tokens, stride, hidden), 96).is_err());
+    assert!(
+        Graph::new(d)
+            .attention(&bq, &bq, (tokens, stride, hidden), 96)
+            .is_err()
+    );
 }
 
 #[test]
@@ -350,7 +456,11 @@ fn patches_go_in_and_out_of_window_order() {
             for ky in 0..patch {
                 for kx in 0..patch {
                     let want = pixels[(ch * side + row * patch + ky) * side + col * patch + kx];
-                    assert_eq!(got[t * k + (ch * patch + ky) * patch + kx], want, "token {t}");
+                    assert_eq!(
+                        got[t * k + (ch * patch + ky) * patch + kx],
+                        want,
+                        "token {t}"
+                    );
                 }
             }
         }
@@ -366,7 +476,10 @@ fn patches_go_in_and_out_of_window_order() {
     for t in 0..grid * grid {
         let (row, col) = window_cell(t, grid, window);
         for ch in 0..channels {
-            assert_eq!(got[(ch * grid + row) * grid + col], tokens[t * channels + ch]);
+            assert_eq!(
+                got[(ch * grid + row) * grid + col],
+                tokens[t * channels + ch]
+            );
         }
     }
 }
@@ -378,7 +491,10 @@ fn the_kernel_source_is_written_out_for_both_weight_types() {
         assert!(!src.contains("{{"), "a mark left");
         assert_eq!(src.contains("fn load_b16"), f16);
         assert_eq!(src.contains("fn load_b("), !f16);
-        assert_eq!(src.matches("= fma(").count() as u32, 4 * TILE.rows * TILE.cols);
+        assert_eq!(
+            src.matches("= fma(").count() as u32,
+            4 * TILE.rows * TILE.cols
+        );
     }
 }
 
@@ -413,35 +529,103 @@ fn timings() {
     let w = buffer(d, "w", MLP * HIDDEN);
     let b = buffer(d, "b", MLP);
     let w16 = buffer(d, "w16", MLP * HIDDEN / 2);
-    for (n, k) in [(3 * HIDDEN, HIDDEN), (HIDDEN, HIDDEN), (MLP, HIDDEN), (HIDDEN, MLP)] {
+    for (n, k) in [
+        (3 * HIDDEN, HIDDEN),
+        (HIDDEN, HIDDEN),
+        (MLP, HIDDEN),
+        (HIDDEN, MLP),
+    ] {
         let flops = 2.0 * (TOKENS * n * k) as f64;
-        time(&format!("matmul {TOKENS}x{n}x{k}"), flops, &|g| g.matmul([&x, &w, &b, &y], (TOKENS, n, k), 1, false, false, Precision::F32).unwrap());
+        time(&format!("matmul {TOKENS}x{n}x{k}"), flops, &|g| {
+            g.matmul(
+                [&x, &w, &b, &y],
+                (TOKENS, n, k),
+                1,
+                false,
+                false,
+                Precision::F32,
+            )
+            .unwrap()
+        });
         time(&format!("matmul f16 {TOKENS}x{n}x{k}"), flops, &|g| {
-            g.matmul([&x, &w16, &b, &y], (TOKENS, n, k), 1, false, false, Precision::F16).unwrap()
+            g.matmul(
+                [&x, &w16, &b, &y],
+                (TOKENS, n, k),
+                1,
+                false,
+                false,
+                Precision::F16,
+            )
+            .unwrap()
         });
     }
     // other blockings (`LC_SAM3_TILES=rows,cols,bk;…`)
-    for t in std::env::var("LC_SAM3_TILES").unwrap_or_default().split(';').filter(|t| !t.is_empty()) {
+    for t in std::env::var("LC_SAM3_TILES")
+        .unwrap_or_default()
+        .split(';')
+        .filter(|t| !t.is_empty())
+    {
         let v: Vec<u32> = t.split(',').map(|v| v.trim().parse().unwrap()).collect();
-        let tile = Tile { rows: v[0], cols: v[1], bk: v[2] };
-        let kernel: &'static Matmul =
-            Box::leak(Box::new(Matmul { pipeline: pipeline(&d.device, &d.pipeline_layout, "variant", &matmul_source(tile, false), "main"), tile }));
+        let tile = Tile {
+            rows: v[0],
+            cols: v[1],
+            bk: v[2],
+        };
+        let kernel: &'static Matmul = Box::leak(Box::new(Matmul {
+            pipeline: pipeline(
+                &d.device,
+                &d.pipeline_layout,
+                "variant",
+                &matmul_source(tile, false),
+                "main",
+            ),
+            tile,
+        }));
         for (n, k) in [(3 * HIDDEN, HIDDEN), (MLP, HIDDEN), (HIDDEN, MLP)] {
             let flops = 2.0 * (TOKENS * n * k) as f64;
             time(&format!("{tile:?} {n}x{k}"), flops, &|g| {
-                g.matmul_with(kernel, Precision::F32, [&x, &w, &b, &y], (TOKENS, n, k), 1, false, false).unwrap()
+                g.matmul_with(
+                    kernel,
+                    Precision::F32,
+                    [&x, &w, &b, &y],
+                    (TOKENS, n, k),
+                    1,
+                    false,
+                    false,
+                )
+                .unwrap()
             });
         }
     }
-    time("matmul 5184x4736x1024 gelu", 2.0 * (TOKENS * MLP * HIDDEN) as f64, &|g| {
-        g.matmul([&x, &w, &b, &y], (TOKENS, MLP, HIDDEN), 1, true, false, Precision::F32).unwrap()
-    });
+    time(
+        "matmul 5184x4736x1024 gelu",
+        2.0 * (TOKENS * MLP * HIDDEN) as f64,
+        &|g| {
+            g.matmul(
+                [&x, &w, &b, &y],
+                (TOKENS, MLP, HIDDEN),
+                1,
+                true,
+                false,
+                Precision::F32,
+            )
+            .unwrap()
+        },
+    );
     for span in [WINDOW * WINDOW, TOKENS] {
         let flops = 4.0 * (TOKENS * span * HIDDEN) as f64;
-        time(&format!("attention span {span}"), flops, &|g| g.attention(&x, &y, (TOKENS, 3 * HIDDEN, HIDDEN), span).unwrap());
+        time(&format!("attention span {span}"), flops, &|g| {
+            g.attention(&x, &y, (TOKENS, 3 * HIDDEN, HIDDEN), span)
+                .unwrap()
+        });
     }
-    time("layernorm", 0.0, &|g| g.layernorm([&x, &b, &b, &y], TOKENS, HIDDEN).unwrap());
-    time("rope", 0.0, &|g| g.rope(&x, &w, (TOKENS, 3 * HIDDEN, HIDDEN), TOKENS, 0.125).unwrap());
+    time("layernorm", 0.0, &|g| {
+        g.layernorm([&x, &b, &b, &y], TOKENS, HIDDEN).unwrap()
+    });
+    time("rope", 0.0, &|g| {
+        g.rope(&x, &w, (TOKENS, 3 * HIDDEN, HIDDEN), TOKENS, 0.125)
+            .unwrap()
+    });
 }
 
 /// An adapter without the storage-buffer size or the workgroup memory the kernels need gets no device (the model then
@@ -449,12 +633,24 @@ fn timings() {
 #[test]
 fn an_adapter_short_of_the_limits_is_refused_with_what_it_lacks() {
     assert!(short_limits(&needed_limits()).is_empty());
-    let short = short_limits(&wgpu::Limits { max_storage_buffer_binding_size: 64 << 20, ..needed_limits() });
+    let short = short_limits(&wgpu::Limits {
+        max_storage_buffer_binding_size: 64 << 20,
+        ..needed_limits()
+    });
     assert_eq!(short.len(), 1, "{short:?}");
-    assert!(short[0].starts_with("max_storage_buffer_binding_size 67108864 <"), "{short:?}");
-    let short = short_limits(&wgpu::Limits { max_compute_workgroup_storage_size: 8 << 10, ..needed_limits() });
+    assert!(
+        short[0].starts_with("max_storage_buffer_binding_size 67108864 <"),
+        "{short:?}"
+    );
+    let short = short_limits(&wgpu::Limits {
+        max_compute_workgroup_storage_size: 8 << 10,
+        ..needed_limits()
+    });
     assert_eq!(short.len(), 1, "{short:?}");
-    assert!(short[0].starts_with("max_compute_workgroup_storage_size 8192 <"), "{short:?}");
+    assert!(
+        short[0].starts_with("max_compute_workgroup_storage_size 8192 <"),
+        "{short:?}"
+    );
 }
 
 /// DX12 pipeline creation can take minutes for the fully unrolled attention shader; other backends keep the larger tile.

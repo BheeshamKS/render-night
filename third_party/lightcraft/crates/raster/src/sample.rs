@@ -25,14 +25,22 @@ pub fn lanczos3_taps(t: f32) -> [f32; 6] {
         (0..=PHASES)
             .map(|i| {
                 let t = i as f32 / PHASES as f32;
-                let w: [f32; 6] = std::array::from_fn(|k| Filter::Lanczos3.eval(t + 2.0 - k as f32));
+                let w: [f32; 6] =
+                    std::array::from_fn(|k| Filter::Lanczos3.eval(t + 2.0 - k as f32));
                 let s: f32 = w.iter().sum();
                 w.map(|v| v / s)
             })
             .collect()
     });
-    let i = if t.is_finite() { (t.clamp(0.0, 1.0) * PHASES as f32).round() as usize } else { 0 };
-    table.get(i).copied().unwrap_or([0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
+    let i = if t.is_finite() {
+        (t.clamp(0.0, 1.0) * PHASES as f32).round() as usize
+    } else {
+        0
+    };
+    table
+        .get(i)
+        .copied()
+        .unwrap_or([0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
 }
 
 impl Rgb32f {
@@ -46,12 +54,17 @@ impl Rgb32f {
         }
         let fx = x.clamp(-1.0, w as f32 + 1.0) - 0.5;
         let fy = y.clamp(-1.0, h as f32 + 1.0) - 0.5;
-        let (fx, fy) = (if fx.is_finite() { fx } else { 0.0 }, if fy.is_finite() { fy } else { 0.0 });
+        let (fx, fy) = (
+            if fx.is_finite() { fx } else { 0.0 },
+            if fy.is_finite() { fy } else { 0.0 },
+        );
         let (x0, y0) = (fx.floor(), fy.floor());
         let (wx, wy) = (lanczos3_taps(fx - x0), lanczos3_taps(fy - y0));
         let (x0, y0) = (x0 as isize, y0 as isize);
-        let col: [usize; 6] = std::array::from_fn(|k| (x0 + k as isize - 2).clamp(0, w as isize - 1) as usize);
-        let row: [usize; 6] = std::array::from_fn(|k| (y0 + k as isize - 2).clamp(0, h as isize - 1) as usize * w);
+        let col: [usize; 6] =
+            std::array::from_fn(|k| (x0 + k as isize - 2).clamp(0, w as isize - 1) as usize);
+        let row: [usize; 6] =
+            std::array::from_fn(|k| (y0 + k as isize - 2).clamp(0, h as isize - 1) as usize * w);
         let px = |r: usize, c: usize| self.data.get(r + c).copied().unwrap_or_default();
         let mut acc = [0f32; 3];
         // and the range of the 4 × 4 pixels around the sample (taps 1 to 4 on each axis)
@@ -76,7 +89,13 @@ impl Rgb32f {
             }
         }
         // no finite pixel in the 4 × 4 range (NaN all around): nothing to hold the sample to
-        std::array::from_fn(|ch| if lo[ch] <= hi[ch] { acc[ch].clamp(lo[ch], hi[ch]) } else { acc[ch] })
+        std::array::from_fn(|ch| {
+            if lo[ch] <= hi[ch] {
+                acc[ch].clamp(lo[ch], hi[ch])
+            } else {
+                acc[ch]
+            }
+        })
     }
 }
 
@@ -106,7 +125,10 @@ mod tests {
             assert!((w.iter().sum::<f32>() - 1.0).abs() < 1e-5);
         }
         let w = lanczos3_taps(0.0);
-        assert!((w[2] - 1.0).abs() < 1e-5 && w.iter().enumerate().all(|(k, v)| k == 2 || v.abs() < 1e-5));
+        assert!(
+            (w[2] - 1.0).abs() < 1e-5
+                && w.iter().enumerate().all(|(k, v)| k == 2 || v.abs() < 1e-5)
+        );
         assert_eq!(lanczos3_taps(f32::NAN), lanczos3_taps(0.0));
     }
 
@@ -115,13 +137,20 @@ mod tests {
     #[test]
     fn a_half_pixel_shift_keeps_fine_detail() {
         for (f, lanczos_min, over_bilinear) in [(0.2f32, 0.9, 1.3), (0.3, 0.65, 1.9)] {
-            let img = Rgb32f::from_fn(64, 16, |x, _| [0.5 + 0.4 * (x as f32 * f * std::f32::consts::TAU).sin(); 3]);
-            let shifted = |s: &dyn Fn(f32, f32) -> [f32; 3]| Rgb32f::from_fn(64, 16, |x, y| s(x as f32 + 1.0, y as f32 + 0.5));
+            let img = Rgb32f::from_fn(64, 16, |x, _| {
+                [0.5 + 0.4 * (x as f32 * f * std::f32::consts::TAU).sin(); 3]
+            });
+            let shifted = |s: &dyn Fn(f32, f32) -> [f32; 3]| {
+                Rgb32f::from_fn(64, 16, |x, y| s(x as f32 + 1.0, y as f32 + 0.5))
+            };
             let bil = shifted(&|x, y| img.sample_bilinear(x, y));
             let lan = shifted(&|x, y| img.sample_lanczos3(x, y));
             let (e0, eb, el) = (hp(&img), hp(&bil), hp(&lan));
             assert!(el > lanczos_min * e0, "{f} c/px: lanczos {el} vs {e0}");
-            assert!(el > over_bilinear * eb, "{f} c/px: lanczos {el} vs bilinear {eb}");
+            assert!(
+                el > over_bilinear * eb,
+                "{f} c/px: lanczos {el} vs bilinear {eb}"
+            );
         }
     }
 
@@ -141,7 +170,13 @@ mod tests {
     #[test]
     fn edges_and_odd_coordinates_never_panic() {
         let img = Rgb32f::from_fn(3, 2, |x, y| [x as f32, y as f32, 1.0]);
-        for (x, y) in [(f32::INFINITY, f32::INFINITY), (f32::NEG_INFINITY, 0.0), (f32::NAN, f32::NAN), (f32::MAX, -1e30), (-5.0, 9.0)] {
+        for (x, y) in [
+            (f32::INFINITY, f32::INFINITY),
+            (f32::NEG_INFINITY, 0.0),
+            (f32::NAN, f32::NAN),
+            (f32::MAX, -1e30),
+            (-5.0, 9.0),
+        ] {
             let v = img.sample_lanczos3(x, y);
             assert!(v.iter().all(|c| c.is_finite()), "{v:?}");
         }

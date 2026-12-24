@@ -22,7 +22,11 @@ static CACHE: Cache = Cache::new(TTL);
 
 /// Free device memory of the adapter `info` describes, in bytes, or `None` when it cannot be asked.
 pub fn free_bytes(info: &wgpu::AdapterInfo) -> Option<u64> {
-    let adapter = Adapter { vendor: info.vendor, device: info.device, bus: pci_address(&info.device_pci_bus_id) };
+    let adapter = Adapter {
+        vendor: info.vendor,
+        device: info.device,
+        bus: pci_address(&info.device_pci_bus_id),
+    };
     CACHE.get(&adapter, query)
 }
 
@@ -98,7 +102,10 @@ struct Cache {
 
 impl Cache {
     const fn new(ttl: Duration) -> Self {
-        Cache { ttl, answers: Mutex::new(Vec::new()) }
+        Cache {
+            ttl,
+            answers: Mutex::new(Vec::new()),
+        }
     }
 
     /// The answer of `ask` for `adapter`: cached, refreshed in the background once it is older than the
@@ -110,7 +117,9 @@ impl Cache {
                 let busy = a.asking.is_some_and(|t| t.elapsed() < LOST);
                 if a.at.elapsed() >= self.ttl && !busy {
                     let adapter = *adapter;
-                    let refresh = std::thread::Builder::new().name("vram-query".into()).spawn(move || self.store(adapter, ask(&adapter)));
+                    let refresh = std::thread::Builder::new()
+                        .name("vram-query".into())
+                        .spawn(move || self.store(adapter, ask(&adapter)));
                     if refresh.is_err() {
                         drop(answers);
                         return self.ask_now(&adapter, ask);
@@ -136,7 +145,12 @@ impl Cache {
         if answers.len() >= ADAPTERS {
             answers.remove(0);
         }
-        answers.push(Answer { adapter, at: Instant::now(), free, asking: None });
+        answers.push(Answer {
+            adapter,
+            at: Instant::now(),
+            free,
+            asking: None,
+        });
     }
 
     /// Make `adapter`'s answer as old as the TTL (tests: no waiting, so no answer goes stale by itself
@@ -144,15 +158,23 @@ impl Cache {
     #[cfg(test)]
     fn expire(&self, adapter: &Adapter) -> bool {
         let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(a) = answers.iter_mut().find(|a| a.adapter == *adapter) else { return false };
-        let Some(at) = a.at.checked_sub(self.ttl) else { return false };
+        let Some(a) = answers.iter_mut().find(|a| a.adapter == *adapter) else {
+            return false;
+        };
+        let Some(at) = a.at.checked_sub(self.ttl) else {
+            return false;
+        };
         a.at = at;
         true
     }
 
     #[cfg(test)]
     fn asking(&self, adapter: &Adapter) -> bool {
-        self.answers.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|a| a.adapter == *adapter && a.asking.is_some())
+        self.answers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .any(|a| a.adapter == *adapter && a.asking.is_some())
     }
 }
 
@@ -169,7 +191,13 @@ fn query(adapter: &Adapter) -> Option<u64> {
 /// `DDDDDDDD:BB:DD.F, 0xDDDDVVVV, <MiB>`.
 #[cfg(not(target_arch = "wasm32"))]
 fn nvidia(adapter: &Adapter) -> Option<u64> {
-    let out = run_with_timeout("nvidia-smi", &["--query-gpu=pci.bus_id,pci.device_id,memory.free", "--format=csv,noheader,nounits"])?;
+    let out = run_with_timeout(
+        "nvidia-smi",
+        &[
+            "--query-gpu=pci.bus_id,pci.device_id,memory.free",
+            "--format=csv,noheader,nounits",
+        ],
+    )?;
     pick(&parse_nvidia(&out), adapter)
 }
 
@@ -179,9 +207,17 @@ fn parse_nvidia(out: &str) -> Vec<Card> {
         .filter_map(|l| {
             let mut f = l.split(',');
             let (bus, id, free) = (f.next()?, f.next()?, f.next()?);
-            let id = u32::from_str_radix(id.trim().trim_start_matches("0x").trim_start_matches("0X"), 16).ok()?;
+            let id = u32::from_str_radix(
+                id.trim().trim_start_matches("0x").trim_start_matches("0X"),
+                16,
+            )
+            .ok()?;
             let free = free.trim().parse::<u64>().ok()?.checked_mul(1 << 20)?;
-            Some(Card { bus: pci_address(bus), device: id >> 16, free })
+            Some(Card {
+                bus: pci_address(bus),
+                device: id >> 16,
+                free,
+            })
         })
         .collect()
 }
@@ -194,23 +230,35 @@ fn amdgpu(adapter: &Adapter) -> Option<u64> {
         let s = std::fs::read_to_string(p).ok()?;
         u32::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok()
     };
-    let read_u64 = |p: &std::path::Path| -> Option<u64> { std::fs::read_to_string(p).ok()?.trim().parse().ok() };
+    let read_u64 = |p: &std::path::Path| -> Option<u64> {
+        std::fs::read_to_string(p).ok()?.trim().parse().ok()
+    };
     let mut cards: Vec<Card> = Vec::new();
     let mut seen = Vec::new();
     for entry in std::fs::read_dir("/sys/class/drm").ok()?.flatten() {
         // card0 and renderD128 are the same device
-        let Ok(dev) = std::fs::canonicalize(entry.path().join("device")) else { continue };
+        let Ok(dev) = std::fs::canonicalize(entry.path().join("device")) else {
+            continue;
+        };
         if seen.contains(&dev) || read_hex(&dev.join("vendor")) != Some(adapter.vendor) {
             continue;
         }
         seen.push(dev.clone());
-        let (Some(device), Some(total), Some(used)) =
-            (read_hex(&dev.join("device")), read_u64(&dev.join("mem_info_vram_total")), read_u64(&dev.join("mem_info_vram_used")))
-        else {
+        let (Some(device), Some(total), Some(used)) = (
+            read_hex(&dev.join("device")),
+            read_u64(&dev.join("mem_info_vram_total")),
+            read_u64(&dev.join("mem_info_vram_used")),
+        ) else {
             continue;
         };
-        let bus = dev.file_name().and_then(|n| pci_address(&n.to_string_lossy()));
-        cards.push(Card { bus, device, free: total.saturating_sub(used) });
+        let bus = dev
+            .file_name()
+            .and_then(|n| pci_address(&n.to_string_lossy()));
+        cards.push(Card {
+            bus,
+            device,
+            free: total.saturating_sub(used),
+        });
     }
     pick(&cards, adapter)
 }
@@ -221,7 +269,10 @@ fn run_with_timeout(program: &str, args: &[&str]) -> Option<String> {
     use std::io::Read;
     use std::process::{Command, Stdio};
     let mut cmd = Command::new(program);
-    cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null());
+    cmd.args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .stdin(Stdio::null());
     // the release app has no console: without this, Windows opens one for each query
     #[cfg(windows)]
     {
@@ -253,13 +304,19 @@ mod tests {
     use super::*;
 
     const fn adapter(vendor: u32, device: u32) -> Adapter {
-        Adapter { vendor, device, bus: None }
+        Adapter {
+            vendor,
+            device,
+            bus: None,
+        }
     }
 
     /// Wait until `flag` is set (a fake query that answers when the test says so), at most 10 s.
     fn wait_for(flag: &std::sync::atomic::AtomicBool) {
         let start = Instant::now();
-        while !flag.load(std::sync::atomic::Ordering::SeqCst) && start.elapsed() < Duration::from_secs(10) {
+        while !flag.load(std::sync::atomic::Ordering::SeqCst)
+            && start.elapsed() < Duration::from_secs(10)
+        {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -292,12 +349,24 @@ mod tests {
         let t = Instant::now();
         assert_eq!(CACHE.get(&a, blocked), Some(1));
         assert_eq!(CACHE.get(&a, blocked), Some(1));
-        assert!(t.elapsed() < Duration::from_secs(5), "waited {:?} for the query", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_secs(5),
+            "waited {:?} for the query",
+            t.elapsed()
+        );
         assert!(CACHE.asking(&a));
         ANSWER.store(true, Ordering::SeqCst);
         settled(&CACHE, &a);
-        assert_eq!(CACHE.get(&a, blocked), Some(2), "the background answer is kept");
-        assert_eq!(ASKED.load(Ordering::SeqCst), 2, "one query in the background, not one per question");
+        assert_eq!(
+            CACHE.get(&a, blocked),
+            Some(2),
+            "the background answer is kept"
+        );
+        assert_eq!(
+            ASKED.load(Ordering::SeqCst),
+            2,
+            "one query in the background, not one per question"
+        );
         // another adapter is asked for directly
         assert_eq!(CACHE.get(&adapter(AMD, 2), blocked), Some(3));
     }
@@ -329,8 +398,15 @@ mod tests {
         let asked = ASKED.load(Ordering::SeqCst);
         assert_eq!(asked, 4, "one background query per card");
         let (a1, a2) = (CACHE.get(&one, ask), CACHE.get(&two, ask));
-        assert!(a1.is_some_and(|v| v / 1000 == 1) && a2.is_some_and(|v| v / 1000 == 2), "{a1:?} {a2:?}");
-        assert_eq!(ASKED.load(Ordering::SeqCst), asked, "fresh answers are not asked for again");
+        assert!(
+            a1.is_some_and(|v| v / 1000 == 1) && a2.is_some_and(|v| v / 1000 == 2),
+            "{a1:?} {a2:?}"
+        );
+        assert_eq!(
+            ASKED.load(Ordering::SeqCst),
+            asked,
+            "fresh answers are not asked for again"
+        );
     }
 
     #[test]
@@ -351,7 +427,13 @@ mod tests {
         // several GPUs and none matches: unknown
         assert_eq!(pick(&cards, &adapter(NVIDIA, 0x2204)), None);
         // a single GPU is taken even if its id is reported differently
-        assert_eq!(pick(&parse_nvidia("00000000:01:00.0, 0x179B10DE, 3990\n"), &adapter(NVIDIA, 0x1234)), Some(3990 << 20));
+        assert_eq!(
+            pick(
+                &parse_nvidia("00000000:01:00.0, 0x179B10DE, 3990\n"),
+                &adapter(NVIDIA, 0x1234)
+            ),
+            Some(3990 << 20)
+        );
         // garbage is not a number
         assert!(parse_nvidia("No devices were found\n").is_empty());
         assert_eq!(pick(&parse_nvidia(""), &adapter(NVIDIA, 0x179b)), None);
@@ -359,15 +441,22 @@ mod tests {
 
     #[test]
     fn two_cards_of_one_model_are_told_apart_by_address_or_not_at_all() {
-        let twins = parse_nvidia("00000000:01:00.0, 0x1F0810DE, 1000\n00000000:02:00.0, 0x1F0810DE, 6000\n");
-        let at = |bus| Adapter { bus: pci_address(bus), ..adapter(NVIDIA, 0x1f08) };
+        let twins = parse_nvidia(
+            "00000000:01:00.0, 0x1F0810DE, 1000\n00000000:02:00.0, 0x1F0810DE, 6000\n",
+        );
+        let at = |bus| Adapter {
+            bus: pci_address(bus),
+            ..adapter(NVIDIA, 0x1f08)
+        };
         assert_eq!(pick(&twins, &at("0000:02:00.0")), Some(6000 << 20));
         assert_eq!(pick(&twins, &at("0000:01:00.0")), Some(1000 << 20));
         // without an address the model alone is ambiguous: no answer, the caller keeps its fixed budget
         assert_eq!(pick(&twins, &adapter(NVIDIA, 0x1f08)), None);
         assert_eq!(pick(&twins, &at("")), None);
         // an address no card has is no card: the model is not looked up instead
-        let mixed = parse_nvidia("00000000:01:00.0, 0x1F0810DE, 1000\n00000000:02:00.0, 0x220410DE, 6000\n");
+        let mixed = parse_nvidia(
+            "00000000:01:00.0, 0x1F0810DE, 1000\n00000000:02:00.0, 0x220410DE, 6000\n",
+        );
         assert_eq!(pick(&mixed, &at("0000:03:00.0")), None);
     }
 }

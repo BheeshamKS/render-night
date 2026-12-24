@@ -8,7 +8,10 @@ use crate::{ColorData, RawImage};
 pub use craft_develop::sensor::color::illuminant_temperature;
 
 pub fn illuminant_weight(color: &ColorData, white: Xy) -> f64 {
-    craft_develop::sensor::color::illuminant_weight(&crate::bridge::to_craft_color_data(color), crate::bridge::to_craft_xy(white))
+    craft_develop::sensor::color::illuminant_weight(
+        &crate::bridge::to_craft_color_data(color),
+        crate::bridge::to_craft_xy(white),
+    )
 }
 
 pub fn has_matrix(color: &ColorData) -> bool {
@@ -23,15 +26,24 @@ pub fn xyz_to_camera(color: &ColorData, white: Xy) -> Mat3 {
 }
 
 pub fn camera_neutral(color: &ColorData, white: Xy) -> [f64; 3] {
-    craft_develop::sensor::color::camera_neutral(&crate::bridge::to_craft_color_data(color), crate::bridge::to_craft_xy(white))
+    craft_develop::sensor::color::camera_neutral(
+        &crate::bridge::to_craft_color_data(color),
+        crate::bridge::to_craft_xy(white),
+    )
 }
 
 pub fn wb_multipliers(color: &ColorData, white: Xy) -> [f64; 3] {
-    craft_develop::sensor::color::wb_multipliers(&crate::bridge::to_craft_color_data(color), crate::bridge::to_craft_xy(white))
+    craft_develop::sensor::color::wb_multipliers(
+        &crate::bridge::to_craft_color_data(color),
+        crate::bridge::to_craft_xy(white),
+    )
 }
 
 pub fn neutral_to_xy(color: &ColorData, neutral: [f64; 3]) -> Xy {
-    crate::bridge::from_craft_xy(craft_develop::sensor::color::neutral_to_xy(&crate::bridge::to_craft_color_data(color), neutral))
+    crate::bridge::from_craft_xy(craft_develop::sensor::color::neutral_to_xy(
+        &crate::bridge::to_craft_color_data(color),
+        neutral,
+    ))
 }
 
 pub fn as_shot_white_xy(raw: &RawImage) -> Xy {
@@ -43,7 +55,10 @@ pub fn as_shot_white_xy_of(info: &crate::RawInfo) -> Xy {
 }
 
 pub fn as_shot_white_of(c: &ColorData, wb_multipliers: Option<[f32; 3]>) -> Xy {
-    crate::bridge::from_craft_xy(craft_develop::sensor::color::as_shot_white_of(&crate::bridge::to_craft_color_data(c), wb_multipliers))
+    crate::bridge::from_craft_xy(craft_develop::sensor::color::as_shot_white_of(
+        &crate::bridge::to_craft_color_data(c),
+        wb_multipliers,
+    ))
 }
 
 pub fn camera_to_xyz_d50(color: &ColorData, white: Xy) -> Mat3 {
@@ -83,7 +98,11 @@ pub fn camera_transform(raw: &RawImage, wb_xy: Xy) -> CameraTransform {
 }
 
 pub fn camera_transform_of(color: &ColorData, wb_xy: Xy) -> CameraTransform {
-    craft_develop::sensor::color::camera_transform_of(&crate::bridge::to_craft_color_data(color), crate::bridge::to_craft_xy(wb_xy)).into()
+    craft_develop::sensor::color::camera_transform_of(
+        &crate::bridge::to_craft_color_data(color),
+        crate::bridge::to_craft_xy(wb_xy),
+    )
+    .into()
 }
 
 pub fn rebalance(color: &ColorData, from: Xy, to: Xy) -> Option<Mat3> {
@@ -96,12 +115,19 @@ pub fn rebalance(color: &ColorData, from: Xy, to: Xy) -> Option<Mat3> {
 }
 
 pub fn neutral_white(color: &ColorData, developed_for: Xy, rgb: [f64; 3]) -> Option<Xy> {
-    craft_develop::sensor::color::neutral_white(&crate::bridge::to_craft_color_data(color), crate::bridge::to_craft_xy(developed_for), rgb)
-        .map(crate::bridge::from_craft_xy)
+    craft_develop::sensor::color::neutral_white(
+        &crate::bridge::to_craft_color_data(color),
+        crate::bridge::to_craft_xy(developed_for),
+        rgb,
+    )
+    .map(crate::bridge::from_craft_xy)
 }
 
 pub fn camera_to_rec2020(raw: &RawImage, wb_xy: Xy) -> (Mat3, [f32; 3]) {
-    let (m, wb) = craft_develop::sensor::color::camera_to_rec2020(&crate::bridge::to_craft_raw_header(raw), crate::bridge::to_craft_xy(wb_xy));
+    let (m, wb) = craft_develop::sensor::color::camera_to_rec2020(
+        &crate::bridge::to_craft_raw_header(raw),
+        crate::bridge::to_craft_xy(wb_xy),
+    );
     (crate::bridge::from_craft_mat3(m), wb)
 }
 

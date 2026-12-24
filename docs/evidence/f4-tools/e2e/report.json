@@ -1,0 +1,177 @@
+{
+  "mode": "e2e",
+  "display": ":101",
+  "binary": "/tmp/rn-f4-tools-bin/render-night-gui",
+  "checks": [
+    {
+      "name": "window title is Render Night",
+      "ok": true,
+      "detail": "title='Render Night'"
+    },
+    {
+      "name": "initial queue empty",
+      "ok": true,
+      "detail": "jobs=0"
+    },
+    {
+      "name": "initial status idle",
+      "ok": true,
+      "detail": "Idle"
+    },
+    {
+      "name": "default test ids visible",
+      "ok": true,
+      "detail": "missing=[]"
+    },
+    {
+      "name": "window size matches",
+      "ok": true,
+      "detail": "reported={'width': 1280.0, 'height': 800.0, 'scale': 1.0}"
+    },
+    {
+      "name": "first-run Tools hint visible on Queue",
+      "ok": true,
+      "detail": "{'tools-hint': True, 'btn-open-tools-hint': True}"
+    },
+    {
+      "name": "Tools page shows Sequence Player, Converter and Presets cards",
+      "ok": true,
+      "detail": "{'btn-open-sequence-player': True, 'btn-open-converter': True, 'btn-open-presets': True}"
+    },
+    {
+      "name": "no Grade card without a Grade screen",
+      "ok": true,
+      "detail": "{'btn-open-grade': False}"
+    },
+    {
+      "name": "Tools Sequence Player card loads real PNG folder",
+      "ok": true,
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "frames folder and pattern detected",
+      "ok": true,
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "Sequence Player steps to frame 2",
+      "ok": true,
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 2, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "Sequence Player steps back to frame 1",
+      "ok": true,
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "Sequence Player plays through frames",
+      "ok": true,
+      "detail": "frames seen=[1, 2, 3, 4, 5, 6, 7, 8]"
+    },
+    {
+      "name": "Sequence Player pauses",
+      "ok": true,
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 2, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "Sequence Player closes back to the app",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Preview dock opens Sequence Player",
+      "ok": true,
+      "detail": "{'cached': 8, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames', 'end': 8, 'fps': 24.0, 'frame': 1, 'frame_height': 90, 'frame_width': 160, 'has_frame': True, 'open': True, 'pattern': 'shot_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "job added over socket",
+      "ok": true,
+      "detail": "jobs=1"
+    },
+    {
+      "name": "start queue via real click",
+      "ok": true,
+      "detail": "status=Running"
+    },
+    {
+      "name": "stop control appears while running",
+      "ok": true,
+      "detail": "{'btn-start-queue': False, 'btn-pause-queue': True, 'btn-resume-queue': False, 'btn-stop-queue': True, 'btn-add-blend': True, 'btn-browse-blend': False, 'btn-toggle-dock': True, 'nav-queue': True, 'nav-history': True, 'nav-tools': True, 'nav-settings': True}"
+    },
+    {
+      "name": "queue finished",
+      "ok": true,
+      "detail": "status=Idle"
+    },
+    {
+      "name": "post-action disarmed",
+      "ok": true,
+      "detail": "None"
+    },
+    {
+      "name": "job completed",
+      "ok": true,
+      "detail": "[{'blend_path': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend', 'end': 250, 'id': 'job_1_1', 'name': 'eevee-basic.blend', 'start': 1, 'status': 'Done'}]"
+    },
+    {
+      "name": "completion toast shows Open Folder / View Frames / Convert",
+      "ok": true,
+      "detail": "{'btn-toast-open-folder-0': True, 'btn-toast-view-frames-1': True, 'btn-toast-convert-2': True}"
+    },
+    {
+      "name": "toast View Frames opens the rendered sequence",
+      "ok": true,
+      "detail": "{'cached': 50, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'fps': 24.0, 'frame': 250, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "finished job is in History",
+      "ok": true,
+      "detail": "[{'file_name': 'eevee-basic.blend', 'id': '18f3f2e289d25df2', 'output_path': '//render/', 'result': 'Completed'}]"
+    },
+    {
+      "name": "History row shows Open Folder / View Frames / Convert",
+      "ok": true,
+      "detail": "{'btn-history-open-folder-18f3f2e289d25df2': True, 'btn-history-view-frames-18f3f2e289d25df2': True, 'btn-history-convert-18f3f2e289d25df2': True}"
+    },
+    {
+      "name": "History View Frames opens Sequence Player",
+      "ok": true,
+      "detail": "{'cached': 49, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'fps': 24.0, 'frame': 1, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "finished job row shows Folder / Frames / Convert",
+      "ok": true,
+      "detail": "{'btn-job-open-folder-job_1_1': True, 'btn-job-view-frames-job_1_1': True, 'btn-job-convert-job_1_1': True}"
+    },
+    {
+      "name": "job row Frames opens Sequence Player",
+      "ok": true,
+      "detail": "{'cached': 49, 'dir': '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render', 'end': 250, 'fps': 24.0, 'frame': 1, 'frame_height': 1, 'frame_width': 1, 'has_frame': True, 'open': True, 'pattern': 'Scene_Camera_####.png', 'playing': False, 'start': 1}"
+    },
+    {
+      "name": "queue restarts after completion",
+      "ok": true,
+      "detail": "done=2"
+    },
+    {
+      "name": "resize 1100x700",
+      "ok": true,
+      "detail": "reported=1100.0x700.0"
+    },
+    {
+      "name": "resize 1280x800",
+      "ok": true,
+      "detail": "reported=1280.0x800.0"
+    },
+    {
+      "name": "resize 1920x1080",
+      "ok": true,
+      "detail": "reported=1920.0x1080.0"
+    },
+    {
+      "name": "window close exits 0",
+      "ok": true,
+      "detail": "code=0"
+    }
+  ]
+}

@@ -60,11 +60,17 @@ impl Tone {
     ];
 
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.iter().find(|(_, name)| *name == s).map(|(t, _)| *t)
+        Self::ALL
+            .iter()
+            .find(|(_, name)| *name == s)
+            .map(|(t, _)| *t)
     }
 
     pub fn name(self) -> &'static str {
-        Self::ALL.iter().find(|(t, _)| *t == self).map_or("linear", |(_, name)| name)
+        Self::ALL
+            .iter()
+            .find(|(t, _)| *t == self)
+            .map_or("linear", |(_, name)| name)
     }
 
     /// The profile's mid-tone gamma (> 1 darkens), applied with brightness by the converter.
@@ -73,7 +79,13 @@ impl Tone {
     }
 
     fn profile(self) -> Profile {
-        let p = |k_lo, k_hi, lift, ceiling, gamma| Profile { k_lo, k_hi, lift, ceiling, gamma };
+        let p = |k_lo, k_hi, lift, ceiling, gamma| Profile {
+            k_lo,
+            k_hi,
+            lift,
+            ceiling,
+            gamma,
+        };
         match self {
             Self::Linear => p(0.0, 0.0, 0.0, 1.0, 1.0),
             Self::LinearDeep => p(0.0, 0.0, 0.0, 1.0, 1.15),
@@ -241,7 +253,10 @@ mod tests {
     }
 
     fn linear() -> Params {
-        Params { tone: Tone::Linear, ..Params::default() }
+        Params {
+            tone: Tone::Linear,
+            ..Params::default()
+        }
     }
 
     #[test]
@@ -263,16 +278,25 @@ mod tests {
             assert!((c.apply(x) - x).abs() < 1e-6);
         }
         for (tone, name) in Tone::ALL {
-            let c = curve(Params { tone, ..Params::default() });
+            let c = curve(Params {
+                tone,
+                ..Params::default()
+            });
             let mut last = -1.0;
             for i in 0..=200 {
                 let y = c.apply(i as f32 / 200.0);
-                assert!(y >= last - 1e-5, "{name} not monotonic at {i}: {y} < {last}");
+                assert!(
+                    y >= last - 1e-5,
+                    "{name} not monotonic at {i}: {y} < {last}"
+                );
                 last = y;
             }
             let lo = c.apply(0.0);
             let hi = c.apply(1.0);
-            assert!((0.0..=0.07).contains(&lo) && (0.96..=1.0).contains(&hi), "{name}: ends {lo} {hi}");
+            assert!(
+                (0.0..=0.07).contains(&lo) && (0.96..=1.0).contains(&hi),
+                "{name}: ends {lo} {hi}"
+            );
             if tone != Tone::Linear && tone != Tone::LinearDeep {
                 assert!(!c.is_identity(), "{name}");
             }
@@ -281,51 +305,140 @@ mod tests {
 
     #[test]
     fn lab_profiles_order_by_steepness_on_each_side() {
-        let at = |tone, x: f32| curve(Params { tone, ..Params::default() }).apply(x);
-        assert!(at(Tone::LabHard, 0.25) < at(Tone::LabStandard, 0.25) && at(Tone::LabStandard, 0.25) < at(Tone::LabSoft, 0.25));
-        assert!(at(Tone::LabHard, 0.75) > at(Tone::LabStandard, 0.75) && at(Tone::LabStandard, 0.75) > at(Tone::LabSoft, 0.75));
+        let at = |tone, x: f32| {
+            curve(Params {
+                tone,
+                ..Params::default()
+            })
+            .apply(x)
+        };
+        assert!(
+            at(Tone::LabHard, 0.25) < at(Tone::LabStandard, 0.25)
+                && at(Tone::LabStandard, 0.25) < at(Tone::LabSoft, 0.25)
+        );
+        assert!(
+            at(Tone::LabHard, 0.75) > at(Tone::LabStandard, 0.75)
+                && at(Tone::LabStandard, 0.75) > at(Tone::LabSoft, 0.75)
+        );
         // Highlight-side variants leave the shadows where Standard has them, and mid-grey stays put.
         assert!((at(Tone::LabHighlightHard, 0.15) - at(Tone::LabStandard, 0.15)).abs() < 1e-5);
-        assert!((at(Tone::LabHighlightSoft, 0.5) - 0.5).abs() < 1e-5 && (at(Tone::LabShadowHard, 0.5) - 0.5).abs() < 1e-5);
+        assert!(
+            (at(Tone::LabHighlightSoft, 0.5) - 0.5).abs() < 1e-5
+                && (at(Tone::LabShadowHard, 0.5) - 0.5).abs() < 1e-5
+        );
         assert!(at(Tone::LabHighlightHard, 0.85) > at(Tone::LabStandard, 0.85));
         assert!(at(Tone::LabHighlightSoft, 0.85) < at(Tone::LabStandard, 0.85));
         assert!(at(Tone::LabShadowHard, 0.15) < at(Tone::LabStandard, 0.15));
         assert!(at(Tone::LabShadowSoft, 0.15) > at(Tone::LabStandard, 0.15));
         // Cinematic: flatter shadows than Lab Standard, a lifted toe, separated highlights.
-        assert!(at(Tone::Cinematic, 0.0) > 0.0 && at(Tone::Cinematic, 0.2) > at(Tone::LabStandard, 0.2));
-        assert!(Tone::LinearDeep.gamma() > 1.0 && Tone::Cinematic.gamma() < 1.0 && Tone::LabStandard.gamma() == 1.0);
+        assert!(
+            at(Tone::Cinematic, 0.0) > 0.0 && at(Tone::Cinematic, 0.2) > at(Tone::LabStandard, 0.2)
+        );
+        assert!(
+            Tone::LinearDeep.gamma() > 1.0
+                && Tone::Cinematic.gamma() < 1.0
+                && Tone::LabStandard.gamma() == 1.0
+        );
         assert!(at(Tone::LinearFlat, 0.0) > 0.0 && at(Tone::LinearFlat, 1.0) < 1.0);
     }
 
     #[test]
     fn contrast_slider_adds_and_removes_steepness() {
-        let more = curve(Params { contrast: 30.0, ..Params::default() }).apply(0.25);
+        let more = curve(Params {
+            contrast: 30.0,
+            ..Params::default()
+        })
+        .apply(0.25);
         let standard = curve(Params::default()).apply(0.25);
-        let less = curve(Params { contrast: -50.0, ..linear() }).apply(0.25);
+        let less = curve(Params {
+            contrast: -50.0,
+            ..linear()
+        })
+        .apply(0.25);
         assert!(more < standard, "{more} {standard}");
-        assert!(less > 0.25, "negative contrast on a straight line flattens: {less}");
-        assert!(curve(Params { contrast: -50.0, ..linear() }).apply(0.0) > 0.0);
+        assert!(
+            less > 0.25,
+            "negative contrast on a straight line flattens: {less}"
+        );
+        assert!(
+            curve(Params {
+                contrast: -50.0,
+                ..linear()
+            })
+            .apply(0.0)
+                > 0.0
+        );
     }
 
     #[test]
     fn lights_darks_fade_glow_and_soft_ends_act_where_they_should() {
         let lin = linear();
         let darks = curve(Params { darks: 50.0, ..lin });
-        assert!(darks.apply(0.3) > 0.3 && (darks.apply(0.3) - 0.3) > (darks.apply(0.9) - 0.9), "darks lift the low end most");
-        let lights = curve(Params { lights: -50.0, ..lin });
-        assert!(lights.apply(0.7) < 0.7 && (0.7 - lights.apply(0.7)) > (0.1 - lights.apply(0.1)), "lights act on the high end");
+        assert!(
+            darks.apply(0.3) > 0.3 && (darks.apply(0.3) - 0.3) > (darks.apply(0.9) - 0.9),
+            "darks lift the low end most"
+        );
+        let lights = curve(Params {
+            lights: -50.0,
+            ..lin
+        });
+        assert!(
+            lights.apply(0.7) < 0.7 && (0.7 - lights.apply(0.7)) > (0.1 - lights.apply(0.1)),
+            "lights act on the high end"
+        );
         let fade = curve(Params { fade: 100.0, ..lin });
         assert!((fade.apply(0.0) - 0.2).abs() < 1e-6 && (fade.apply(1.0) - 1.0).abs() < 1e-6);
-        let unfade = curve(Params { fade: -100.0, ..lin });
-        assert!(unfade.apply(0.1) > 0.1 && unfade.apply(0.0) == 0.0 && (unfade.apply(0.5) - 0.5).abs() < 1e-6, "negative fade steepens the shadows");
+        let unfade = curve(Params {
+            fade: -100.0,
+            ..lin
+        });
+        assert!(
+            unfade.apply(0.1) > 0.1
+                && unfade.apply(0.0) == 0.0
+                && (unfade.apply(0.5) - 0.5).abs() < 1e-6,
+            "negative fade steepens the shadows"
+        );
         let glow = curve(Params { glow: 100.0, ..lin });
-        assert!(glow.apply(0.75) > 0.75 && (glow.apply(1.0) - 1.0).abs() < 1e-6 && (glow.apply(0.5) - 0.5).abs() < 1e-6);
-        assert!(glow.apply(0.99) - glow.apply(0.9) < 0.09, "the shoulder compresses the top");
-        let unglow = curve(Params { glow: -100.0, ..lin });
-        assert!(unglow.apply(0.75) < 0.75 && (unglow.apply(1.0) - 1.0).abs() < 1e-6, "negative glow expands the highlights");
-        let soft = curve(Params { soft_highs: 100.0, soft_lows: 100.0, ..lin });
-        assert!((soft.apply(0.5) - 0.5).abs() < 1e-6 && soft.apply(0.85) > 0.85 && soft.apply(0.15) < 0.15);
-        assert!(soft.apply(0.02) < 0.02 * 0.6 && (1.0 - soft.apply(0.98)) < 0.02 * 0.6, "flatter at both ends");
-        assert!(curve(Params { fade: f32::NAN, glow: f32::INFINITY, darks: -1e9, ..lin }).apply(f32::NAN).is_finite());
+        assert!(
+            glow.apply(0.75) > 0.75
+                && (glow.apply(1.0) - 1.0).abs() < 1e-6
+                && (glow.apply(0.5) - 0.5).abs() < 1e-6
+        );
+        assert!(
+            glow.apply(0.99) - glow.apply(0.9) < 0.09,
+            "the shoulder compresses the top"
+        );
+        let unglow = curve(Params {
+            glow: -100.0,
+            ..lin
+        });
+        assert!(
+            unglow.apply(0.75) < 0.75 && (unglow.apply(1.0) - 1.0).abs() < 1e-6,
+            "negative glow expands the highlights"
+        );
+        let soft = curve(Params {
+            soft_highs: 100.0,
+            soft_lows: 100.0,
+            ..lin
+        });
+        assert!(
+            (soft.apply(0.5) - 0.5).abs() < 1e-6
+                && soft.apply(0.85) > 0.85
+                && soft.apply(0.15) < 0.15
+        );
+        assert!(
+            soft.apply(0.02) < 0.02 * 0.6 && (1.0 - soft.apply(0.98)) < 0.02 * 0.6,
+            "flatter at both ends"
+        );
+        assert!(
+            curve(Params {
+                fade: f32::NAN,
+                glow: f32::INFINITY,
+                darks: -1e9,
+                ..lin
+            })
+            .apply(f32::NAN)
+            .is_finite()
+        );
     }
 }

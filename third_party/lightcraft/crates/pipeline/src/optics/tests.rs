@@ -3,8 +3,14 @@ use super::*;
 // An empty image (no pixel to sample) has a fingerprint, its dimensions' (indexing its first pixel panicked)
 #[test]
 fn an_empty_image_has_a_fingerprint() {
-    assert_eq!(fingerprint(&Rgb32f::new(0, 0)), fingerprint(&Rgb32f::new(0, 0)));
-    assert_ne!(fingerprint(&Rgb32f::new(0, 3)), fingerprint(&Rgb32f::new(3, 0)));
+    assert_eq!(
+        fingerprint(&Rgb32f::new(0, 0)),
+        fingerprint(&Rgb32f::new(0, 0))
+    );
+    assert_ne!(
+        fingerprint(&Rgb32f::new(0, 3)),
+        fingerprint(&Rgb32f::new(3, 0))
+    );
 }
 
 /// splitmix64: deterministic pseudo-random numbers for the warp tests.
@@ -24,14 +30,25 @@ impl Rng {
     }
     /// `range(lo, hi)` or, one time in four, exactly 0 (to take the "no correction" branches).
     fn maybe(&mut self, lo: f64, hi: f64) -> f64 {
-        if self.next().is_multiple_of(4) { 0.0 } else { self.range(lo, hi) }
+        if self.next().is_multiple_of(4) {
+            0.0
+        } else {
+            self.range(lo, hi)
+        }
     }
 }
 
 /// A pseudo-random warp: perspective, manual distortion, CA and an embedded lens warp, each sometimes off.
 /// Sizes are Pythagorean (exact `hypot`), so results don't depend on the platform's libm.
 fn random_warp(r: &mut Rng) -> Warp {
-    const SIZES: [(f64, f64); 6] = [(4000.0, 3000.0), (3000.0, 4000.0), (1200.0, 900.0), (1200.0, 500.0), (56.0, 33.0), (6000.0, 4500.0)];
+    const SIZES: [(f64, f64); 6] = [
+        (4000.0, 3000.0),
+        (3000.0, 4000.0),
+        (1200.0, 900.0),
+        (1200.0, 500.0),
+        (56.0, 33.0),
+        (6000.0, 4500.0),
+    ];
     let (w, h) = SIZES[(r.next() % SIZES.len() as u64) as usize];
     let mut wp = Warp::identity(w, h);
     if !r.next().is_multiple_of(4) {
@@ -50,7 +67,11 @@ fn random_warp(r: &mut Rng) -> Warp {
         wp.persp = wp.persp_inv.inverse().unwrap_or(Homography::IDENTITY);
     }
     wp.k1 = r.maybe(-0.2, 0.2);
-    wp.ca = [r.maybe(-0.003, 0.003), r.maybe(-0.003, 0.003), r.maybe(-0.003, 0.003)];
+    wp.ca = [
+        r.maybe(-0.003, 0.003),
+        r.maybe(-0.003, 0.003),
+        r.maybe(-0.003, 0.003),
+    ];
     if !r.next().is_multiple_of(4) {
         let mut plane = || {
             [
@@ -63,8 +84,16 @@ fn random_warp(r: &mut Rng) -> Warp {
             ]
         };
         let planes = [plane(), plane(), plane()];
-        let warp = EmbeddedWarp { planes, center: Point::new(r.range(0.4, 0.6), r.range(0.4, 0.6)), radius: r.range(0.5, 0.8) };
-        wp.lens = Some(EmbeddedLens { warp: Some(warp), vignette: None, ..Default::default() });
+        let warp = EmbeddedWarp {
+            planes,
+            center: Point::new(r.range(0.4, 0.6), r.range(0.4, 0.6)),
+            radius: r.range(0.5, 0.8),
+        };
+        wp.lens = Some(EmbeddedLens {
+            warp: Some(warp),
+            vignette: None,
+            ..Default::default()
+        });
         wp.lens_dist = r.maybe(0.0, 2.0);
     }
     wp
@@ -99,7 +128,9 @@ fn warp_f64_results_are_bit_identical_to_the_pre_generic_formulas() {
         for _ in 0..40 {
             let p = Point::new(r.range(-0.2, 1.2) * wp.w, r.range(-0.2, 1.2) * wp.h);
             eat(a.apply(p));
-            eat(wp.persp_inv.apply(Point::new(p.x / wp.w - 0.5, p.y / wp.h - 0.5)));
+            eat(wp
+                .persp_inv
+                .apply(Point::new(p.x / wp.w - 0.5, p.y / wp.h - 0.5)));
             eat(wp.to_corrected(p));
             eat(wp.from_corrected(p));
             for ch in 0..3 {
@@ -116,7 +147,9 @@ fn warp_f64_results_are_bit_identical_to_the_pre_generic_formulas() {
     // `Homography::apply`'s near-zero denominator clamp, including subnormal and signed-zero denominators and
     // ±1e-300 exactly (not clamped: `<`, not `<=`)
     let hz = Homography([1.0, 0.5, 0.25, -0.5, 1.0, 0.125, 1.0, 0.0, 0.0]);
-    for x in [0.0, -0.0, 1e-310, -1e-310, 1e-300, -1e-300, 1e-299, -1e-299, 0.5] {
+    for x in [
+        0.0, -0.0, 1e-310, -1e-310, 1e-300, -1e-300, 1e-299, -1e-299, 0.5,
+    ] {
         eat(hz.apply(Point::new(x, 0.75)));
     }
     assert_eq!(hash, 0x3FA5_7473_D795_9E32, "f64 warp results changed");
@@ -156,7 +189,10 @@ fn interval_framing_encloses_every_f64_result() {
                     };
                     let (x, y) = (x.clamp(ix.lo(), ix.hi()), y.clamp(iy.lo(), iy.hi()));
                     let (_, (fx, fy)) = wp.framing(&a, x, y);
-                    assert!(sx.lo() <= fx && fx <= sx.hi() && sy.lo() <= fy && fy <= sy.hi(), "({x}, {y}) → ({fx}, {fy}) outside {sx:?} × {sy:?}");
+                    assert!(
+                        sx.lo() <= fx && fx <= sx.hi() && sy.lo() <= fy && fy <= sy.hi(),
+                        "({x}, {y}) → ({fx}, {fy}) outside {sx:?} × {sy:?}"
+                    );
                 }
             }
         }
@@ -168,7 +204,11 @@ fn interval_framing_encloses_every_f64_result() {
 fn block_coverage_agrees_with_every_pixel() {
     let lens = EmbeddedLens {
         warp: Some(EmbeddedWarp {
-            planes: [[1.0, -0.03, 0.01, 0.0, 0.001, -0.002], [1.0, -0.028, 0.01, 0.0, 0.001, -0.002], [1.0, -0.026, 0.01, 0.0, 0.001, -0.002]],
+            planes: [
+                [1.0, -0.03, 0.01, 0.0, 0.001, -0.002],
+                [1.0, -0.028, 0.01, 0.0, 0.001, -0.002],
+                [1.0, -0.026, 0.01, 0.0, 0.001, -0.002],
+            ],
             center: Point::new(0.52, 0.48),
             radius: 0.6,
         }),
@@ -204,11 +244,17 @@ fn block_coverage_agrees_with_every_pixel() {
                 for x0 in (0..w).step_by(tw) {
                     let (x1, y1) = ((x0 + tw).min(w), (y0 + th).min(h));
                     tiles += 1;
-                    let Some(all) = wp.block_coverage(&o2t, x0, x1, y0, y1) else { continue };
+                    let Some(all) = wp.block_coverage(&o2t, x0, x1, y0, y1) else {
+                        continue;
+                    };
                     decided += 1;
                     for y in y0..y1 {
                         for x in x0..x1 {
-                            assert_eq!(wp.covers(&o2t, x, y), all, "case {i}: pixel {x},{y} in block {x0}..{x1} × {y0}..{y1}");
+                            assert_eq!(
+                                wp.covers(&o2t, x, y),
+                                all,
+                                "case {i}: pixel {x},{y} in block {x0}..{x1} × {y0}..{y1}"
+                            );
                             blank += !all as usize;
                         }
                     }
@@ -216,7 +262,10 @@ fn block_coverage_agrees_with_every_pixel() {
             }
         }
         // most blocks are decided wholesale, including blank ones away from the edge
-        assert!(decided * 10 > tiles * 8, "case {i}: {decided}/{tiles} blocks decided");
+        assert!(
+            decided * 10 > tiles * 8,
+            "case {i}: {decided}/{tiles} blocks decided"
+        );
         // strong distortion leaves blank margins wide enough for whole blocks
         assert!(blank > 0 || i < 2, "case {i}: no blank block decided");
         assert_eq!(wp.block_coverage(&o2t, 5, 5, 0, 1), None, "empty block");
@@ -277,14 +326,25 @@ fn manual_vignette_brightens_corners() {
 #[test]
 fn reorient_keeps_centre_mapping() {
     let lens = EmbeddedLens {
-        warp: Some(EmbeddedWarp { planes: [[1.0, 0.01, 0.0, 0.0, 0.001, 0.002]; 3], center: Point::new(0.4, 0.5), radius: 0.6 }),
-        vignette: Some(EmbeddedVignette { k: [0.2, 0.0, 0.0, 0.0, 0.0].into(), center: Point::new(0.4, 0.5), radius: 0.6 }),
+        warp: Some(EmbeddedWarp {
+            planes: [[1.0, 0.01, 0.0, 0.0, 0.001, 0.002]; 3],
+            center: Point::new(0.4, 0.5),
+            radius: 0.6,
+        }),
+        vignette: Some(EmbeddedVignette {
+            k: [0.2, 0.0, 0.0, 0.0, 0.0].into(),
+            center: Point::new(0.4, 0.5),
+            radius: 0.6,
+        }),
         ..Default::default()
     };
     let r = reorient_lens(&lens, Orientation::Rotate90, 300.0, 200.0);
     // rotate 90° cw: (x, y) → (h − y, x)
     let c = r.warp.unwrap().center;
-    assert!((c.x - 0.5).abs() < 1e-9 && (c.y - 0.4).abs() < 1e-9, "{c:?}");
+    assert!(
+        (c.x - 0.5).abs() < 1e-9 && (c.y - 0.4).abs() < 1e-9,
+        "{c:?}"
+    );
     // a point's warped position transforms like the point itself
     let p = Point::new(50.0, 30.0);
     let s0 = embedded_warp(&lens.warp.unwrap(), p, 0, 300.0, 200.0);
@@ -303,7 +363,12 @@ fn stage(kr: &[(usize, f64)], center: Point, radius: f64, reciprocal: bool) -> E
         k[i] = v;
     }
     k[18] = 1.0;
-    EmbeddedWarpStage { planes: [k; 3], center, radius, reciprocal }
+    EmbeddedWarpStage {
+        planes: [k; 3],
+        center,
+        radius,
+        reciprocal,
+    }
 }
 
 fn chain(stages: &[EmbeddedWarpStage]) -> Warp {
@@ -341,7 +406,12 @@ fn warp_rectilinear2_stages_identity_chain_order_and_reciprocal() {
     let ab = chain(&[a, b]);
     let by_hand = chain(&[a]).corrected_to_source(chain(&[b]).corrected_to_source(p, 1), 1);
     assert!(ab.corrected_to_source(p, 1).dist(by_hand) < 1e-9);
-    assert!(ab.corrected_to_source(p, 1).dist(chain(&[b, a]).corrected_to_source(p, 1)) > 1e-3, "order matters");
+    assert!(
+        ab.corrected_to_source(p, 1)
+            .dist(chain(&[b, a]).corrected_to_source(p, 1))
+            > 1e-3,
+        "order matters"
+    );
     // strength scales the correction; a lens without a chain or warp does not move pixels
     let mut half = ab.clone();
     half.lens_dist = 0.5;
@@ -358,7 +428,9 @@ fn warp_rectilinear2_stages_identity_chain_order_and_reciprocal() {
 fn warp_rectilinear2_valid_radius_clamps_the_polynomial() {
     let c = Point::new(0.5, 0.5);
     let mut st = stage(&[(0, 1.0), (1, 1.0)], c, 0.5, false);
-    st.planes.iter_mut().for_each(|k| (k[17], k[18]) = (0.2, 0.4));
+    st.planes
+        .iter_mut()
+        .for_each(|k| (k[17], k[18]) = (0.2, 0.4));
     let wp = chain(&[st]);
     let m = 0.5 * 300.0;
     // far out (r > 0.4): f stays f(0.4) = 1.4
@@ -377,7 +449,12 @@ fn warp_rectilinear2_interval_framing_encloses_every_f64_result() {
     for _ in 0..200 {
         let mut stages = Vec::new();
         for _ in 0..2 {
-            let mut st = stage(&[], Point::new(r.range(0.4, 0.6), r.range(0.4, 0.6)), r.range(0.5, 0.8), r.next().is_multiple_of(3));
+            let mut st = stage(
+                &[],
+                Point::new(r.range(0.4, 0.6), r.range(0.4, 0.6)),
+                r.range(0.5, 0.8),
+                r.next().is_multiple_of(3),
+            );
             for k in st.planes.iter_mut() {
                 k[0] = 1.0 + r.range(-0.05, 0.05);
                 for v in k[1..15].iter_mut() {
@@ -400,9 +477,15 @@ fn warp_rectilinear2_interval_framing_encloses_every_f64_result() {
             }
             for i in 0..=4 {
                 for j in 0..=4 {
-                    let (x, y) = ((x0 + bw * i as f64 / 4.0).clamp(ix.lo(), ix.hi()), (y0 + bh * j as f64 / 4.0).clamp(iy.lo(), iy.hi()));
+                    let (x, y) = (
+                        (x0 + bw * i as f64 / 4.0).clamp(ix.lo(), ix.hi()),
+                        (y0 + bh * j as f64 / 4.0).clamp(iy.lo(), iy.hi()),
+                    );
                     let (_, (fx, fy)) = wp.framing(&a, x, y);
-                    assert!(sx.lo() <= fx && fx <= sx.hi() && sy.lo() <= fy && fy <= sy.hi(), "({x}, {y}) → ({fx}, {fy}) outside {sx:?} × {sy:?}");
+                    assert!(
+                        sx.lo() <= fx && fx <= sx.hi() && sy.lo() <= fy && fy <= sy.hi(),
+                        "({x}, {y}) → ({fx}, {fy}) outside {sx:?} × {sy:?}"
+                    );
                 }
             }
         }
@@ -411,8 +494,15 @@ fn warp_rectilinear2_interval_framing_encloses_every_f64_result() {
 
 #[test]
 fn reorient_rotates_a_warp_rectilinear2_stage_like_the_point() {
-    let mut st = stage(&[(0, 1.0), (1, 0.05), (2, -0.1)], Point::new(0.4, 0.5), 0.6, false);
-    st.planes.iter_mut().for_each(|k| (k[15], k[16]) = (0.001, 0.002));
+    let mut st = stage(
+        &[(0, 1.0), (1, 0.05), (2, -0.1)],
+        Point::new(0.4, 0.5),
+        0.6,
+        false,
+    );
+    st.planes
+        .iter_mut()
+        .for_each(|k| (k[15], k[16]) = (0.001, 0.002));
     let mut lens = EmbeddedLens::default();
     lens.stages[0] = Some(st);
     let p = Point::new(50.0, 30.0);
@@ -424,7 +514,10 @@ fn reorient_rotates_a_warp_rectilinear2_stage_like_the_point() {
     let s0 = embedded_stage(&st, p, 0, 300.0, 200.0);
     let s1 = embedded_stage(&r.stages[0].unwrap(), m(p), 0, 200.0, 300.0);
     assert!(s1.dist(m(s0)) < 1e-6, "{s1:?} vs {:?}", m(s0));
-    assert_eq!(reorient_lens(&lens, Orientation::Normal, 300.0, 200.0), lens);
+    assert_eq!(
+        reorient_lens(&lens, Orientation::Normal, 300.0, 200.0),
+        lens
+    );
 }
 
 #[test]

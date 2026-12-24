@@ -23,7 +23,14 @@
 //! [`render_cached`] each stage's output is reused while its inputs are unchanged ([`StageCache`]):
 //! dragging a tone, colour or exposure slider re-runs only the per-pixel stage.
 #![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unimplemented,
+    clippy::todo,
+    clippy::unreachable
+)]
 
 pub mod auto;
 pub mod blemish;
@@ -77,7 +84,10 @@ pub mod visualize;
 
 pub use curve::{PARAM_AMOUNTS, PARAM_LUT, ParametricCurve};
 pub use curve_stage::ParametricGraph;
-pub use output::{DeepImage, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, OutputTrc, Proof, ProofLut, proof_profile, register_proof_profile};
+pub use output::{
+    DeepImage, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, OutputTrc, Proof, ProofLut,
+    proof_profile, register_proof_profile,
+};
 pub use visualize::{MaskView, Overlay};
 
 use lightcraft_develop::DevelopSettings;
@@ -110,11 +120,25 @@ impl CameraColor {
             .iter()
             .flatten()
             .chain(p.look_table.iter())
-            .fold(0_usize, |n, t| n.saturating_add(t.data.capacity().saturating_mul(std::mem::size_of::<[f32; 3]>())));
+            .fold(0_usize, |n, t| {
+                n.saturating_add(
+                    t.data
+                        .capacity()
+                        .saturating_mul(std::mem::size_of::<[f32; 3]>()),
+                )
+            });
         std::mem::size_of::<Self>()
             .saturating_add(tables)
-            .saturating_add(p.tone_curve.as_ref().map_or(0, |t| t.points.capacity().saturating_mul(std::mem::size_of::<[f32; 2]>())))
-            .saturating_add(p.gain_table_map.as_ref().map_or(0, |m| m.gains.capacity().saturating_mul(std::mem::size_of::<f32>())))
+            .saturating_add(p.tone_curve.as_ref().map_or(0, |t| {
+                t.points
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<[f32; 2]>())
+            }))
+            .saturating_add(p.gain_table_map.as_ref().map_or(0, |m| {
+                m.gains
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<f32>())
+            }))
             .saturating_add(self.tags.kelvin_presets.as_ref().map_or(0, |p| p.bytes()))
     }
 }
@@ -269,7 +293,12 @@ impl PixelWindow {
         let (fw, fh) = (full_w.max(1), full_h.max(1));
         let x = self.x.min(fw - 1);
         let y = self.y.min(fh - 1);
-        PixelWindow { x, y, w: self.w.clamp(1, fw - x), h: self.h.clamp(1, fh - y) }
+        PixelWindow {
+            x,
+            y,
+            w: self.w.clamp(1, fw - x),
+            h: self.h.clamp(1, fh - y),
+        }
     }
 }
 
@@ -282,17 +311,31 @@ pub const MAX_OUTPUT_PIXELS: usize = 1 << 30;
 /// sized from it.
 pub fn check_output_size(max_w: usize, max_h: usize) -> Result<(), String> {
     let pixels = max_w.checked_mul(max_h);
-    if max_w > MAX_OUTPUT_SIDE || max_h > MAX_OUTPUT_SIDE || pixels.is_none_or(|n| n > MAX_OUTPUT_PIXELS) {
-        return Err(format!("output size {max_w}×{max_h} is too large (at most {MAX_OUTPUT_SIDE} px per side and {MAX_OUTPUT_PIXELS} pixels)"));
+    if max_w > MAX_OUTPUT_SIDE
+        || max_h > MAX_OUTPUT_SIDE
+        || pixels.is_none_or(|n| n > MAX_OUTPUT_PIXELS)
+    {
+        return Err(format!(
+            "output size {max_w}×{max_h} is too large (at most {MAX_OUTPUT_SIDE} px per side and {MAX_OUTPUT_PIXELS} pixels)"
+        ));
     }
     Ok(())
 }
 
 /// Fails when a visible brush mask holds more dabs than its budget ([`masks::MAX_STROKE_DABS`]) at this render's
 /// output size: the render would otherwise skip its later strokes and show a wrong mask.
-pub fn check_brush_budget(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest) -> Result<(), String> {
-    let brush =
-        |m: &lightcraft_develop::Mask| m.visible && m.components.iter().any(|c| matches!(c.shape, lightcraft_develop::MaskShape::Brush { .. }));
+pub fn check_brush_budget(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+) -> Result<(), String> {
+    let brush = |m: &lightcraft_develop::Mask| {
+        m.visible
+            && m.components
+                .iter()
+                .any(|c| matches!(c.shape, lightcraft_develop::MaskShape::Brush { .. }))
+    };
     if !s.masks.iter().any(brush) {
         return Ok(());
     }
@@ -302,7 +345,11 @@ pub fn check_brush_budget(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, 
             if let lightcraft_develop::MaskShape::Brush { strokes } = &c.shape
                 && masks::brush_over_budget(strokes, &p.frame.for_mask(m.on_photo), p.w, p.h)
             {
-                return Err(format!("mask \"{}\": the brush strokes hold more than {} dabs at this size", m.name, masks::MAX_STROKE_DABS));
+                return Err(format!(
+                    "mask \"{}\": the brush strokes hold more than {} dabs at this size",
+                    m.name,
+                    masks::MAX_STROKE_DABS
+                ));
             }
         }
     }
@@ -329,7 +376,10 @@ impl RenderRequest {
 
     /// Render to a final size calculated from the original photo, even from a rounded proxy.
     pub fn exact(width: usize, height: usize) -> Self {
-        Self { exact_size: true, ..Self::fit(width, height) }
+        Self {
+            exact_size: true,
+            ..Self::fit(width, height)
+        }
     }
 
     /// The output size for `frame`. An exact box stands against a proxy that only rounds the photo's
@@ -338,7 +388,11 @@ impl RenderRequest {
         let fitted = frame.fit(self.max_w, self.max_h);
         let exact = (self.max_w.max(1), self.max_h.max(1));
         let near = |a: usize, b: usize| a.abs_diff(b) <= b / 64 + 1;
-        if self.exact_size && near(fitted.0, exact.0) && near(fitted.1, exact.1) { exact } else { fitted }
+        if self.exact_size && near(fitted.0, exact.0) && near(fitted.1, exact.1) {
+            exact
+        } else {
+            fitted
+        }
     }
 }
 
@@ -378,7 +432,12 @@ pub struct Prepared {
 }
 
 /// Output size for a source of `src_w × src_h` under `s`, fitting `max_w × max_h`.
-pub fn output_size(src_w: usize, src_h: usize, s: &DevelopSettings, req: &RenderRequest) -> (usize, usize) {
+pub fn output_size(
+    src_w: usize,
+    src_h: usize,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+) -> (usize, usize) {
     req.size(&geometry::Frame::new(src_w, src_h, s, req.apply_crop))
 }
 
@@ -389,13 +448,22 @@ pub fn native_output_size(src_w: usize, src_h: usize, s: &DevelopSettings) -> (f
 }
 
 /// The geometric frame `render` uses for `src` (lens data, automatic CA estimate included).
-pub fn frame_for(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, apply_crop: bool) -> geometry::Frame {
-    let mut frame = geometry::Frame::with_lens(src.width, src.height, s, apply_crop, info.lens.as_ref());
+pub fn frame_for(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    apply_crop: bool,
+) -> geometry::Frame {
+    let mut frame =
+        geometry::Frame::with_lens(src.width, src.height, s, apply_crop, info.lens.as_ref());
     frame.native_size = info.native_size.or_else(|| {
         let src_long = src.width.max(src.height);
         let nl = info.native_long.filter(|&n| n > src_long && src_long > 0)?;
         let scale = nl as f64 / src_long as f64;
-        Some((((src.width as f64 * scale).round() as usize).max(1), ((src.height as f64 * scale).round() as usize).max(1)))
+        Some((
+            ((src.width as f64 * scale).round() as usize).max(1),
+            ((src.height as f64 * scale).round() as usize).max(1),
+        ))
     });
     if s.optics.remove_ca && s.section_enabled("optics") {
         frame.add_lateral_ca(optics::estimate_lateral_ca(src));
@@ -428,7 +496,12 @@ pub struct StageCache {
 
 impl Default for StageCache {
     fn default() -> Self {
-        StageCache { entries: Mutex::new(Vec::new()), capacity: 2, ext: Mutex::new(None), kept: Mutex::new(None) }
+        StageCache {
+            entries: Mutex::new(Vec::new()),
+            capacity: 2,
+            ext: Mutex::new(None),
+            kept: Mutex::new(None),
+        }
     }
 }
 
@@ -462,7 +535,11 @@ impl StageCache {
 
     /// The per-view state of type `T` if there is one (unlike [`Self::extension`], never creates it).
     pub fn peek_extension<T: Any + Send + Sync>(&self) -> Option<Arc<T>> {
-        self.ext.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|e| e.clone().downcast::<T>().ok())
+        self.ext
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|e| e.clone().downcast::<T>().ok())
     }
 
     /// Bytes of the intermediate images held (each buffer counted once). The sources they were
@@ -488,8 +565,16 @@ impl StageCache {
                 add(Arc::as_ptr(l) as usize, size(l));
             }
             let pl = &e.planes;
-            let planes = pl.log_l.iter().chain(pl.base.iter().map(|x| &x.1)).chain(pl.clarity.iter().map(|x| &x.1));
-            for p in planes.chain(pl.texture.iter().map(|x| &x.1)).chain(pl.sharpen.iter().map(|x| &x.1)).chain(pl.dark.iter().map(|x| &x.1)) {
+            let planes = pl
+                .log_l
+                .iter()
+                .chain(pl.base.iter().map(|x| &x.1))
+                .chain(pl.clarity.iter().map(|x| &x.1));
+            for p in planes
+                .chain(pl.texture.iter().map(|x| &x.1))
+                .chain(pl.sharpen.iter().map(|x| &x.1))
+                .chain(pl.dark.iter().map(|x| &x.1))
+            {
                 add(Arc::as_ptr(p) as usize, size(p));
             }
             // the chroma plane of a Moiré or Noise mask is a whole colour image (#6007)
@@ -516,7 +601,10 @@ impl StageCache {
     }
 
     fn get(&self, src: &Arc<Rgb32f>, geo: u64) -> Option<CacheEntry> {
-        self.lock().iter().find(|e| e.geo == geo && std::ptr::eq(e.src.as_ptr(), Arc::as_ptr(src))).cloned()
+        self.lock()
+            .iter()
+            .find(|e| e.geo == geo && std::ptr::eq(e.src.as_ptr(), Arc::as_ptr(src)))
+            .cloned()
     }
 
     fn put(&self, e: CacheEntry) {
@@ -616,7 +704,12 @@ const AIRLIGHT_PROXY_EDGE: usize = 384;
 const CONTEXT_PROXY_EDGE: usize = 512;
 
 /// Resolve `s` against `src` for `req` (see [`Plan`]).
-pub fn plan<'a>(src: &Rgb32f, info: &SourceInfo, s: &'a DevelopSettings, req: &RenderRequest) -> Plan<'a> {
+pub fn plan<'a>(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &'a DevelopSettings,
+    req: &RenderRequest,
+) -> Plan<'a> {
     let (resolved, profile_look_applied) = profiles::resolve(s, info);
     let mut settings: Cow<'a, DevelopSettings> = match resolved {
         Cow::Borrowed(b) => upright::resolve(src, info, b),
@@ -627,8 +720,11 @@ pub fn plan<'a>(src: &Rgb32f, info: &SourceInfo, s: &'a DevelopSettings, req: &R
     // from a fixed-size render of the whole frame first
     if req.window.is_some() && settings.spots.iter().any(|sp| sp.source_offset.is_none()) {
         let proxy = spots::SourceProxy::new(src, info, &settings);
-        let picked: Vec<Option<lightcraft_geom::Point>> =
-            settings.spots.iter().map(|sp| sp.source_offset.or_else(|| proxy.as_ref()?.pick(sp, None))).collect();
+        let picked: Vec<Option<lightcraft_geom::Point>> = settings
+            .spots
+            .iter()
+            .map(|sp| sp.source_offset.or_else(|| proxy.as_ref()?.pick(sp, None)))
+            .collect();
         for (sp, o) in settings.to_mut().spots.iter_mut().zip(picked) {
             sp.source_offset = o;
         }
@@ -659,34 +755,76 @@ pub fn plan<'a>(src: &Rgb32f, info: &SourceInfo, s: &'a DevelopSettings, req: &R
             let win = win.clamped(full_w, full_h);
             let proxy = |edge: usize| {
                 let k = (edge as f64 / full_w.max(full_h) as f64).min(1.0);
-                (((full_w as f64 * k).round() as usize).max(1), ((full_h as f64 * k).round() as usize).max(1))
+                (
+                    ((full_w as f64 * k).round() as usize).max(1),
+                    ((full_h as f64 * k).round() as usize).max(1),
+                )
             };
-            if s.section_enabled("effects") && (s.effects.dehaze != 0.0 || s.masks.iter().any(|m| m.adjust.dehaze != 0.0)) {
+            if s.section_enabled("effects")
+                && (s.effects.dehaze != 0.0 || s.masks.iter().any(|m| m.adjust.dehaze != 0.0))
+            {
                 let (pw, ph) = proxy(AIRLIGHT_PROXY_EDGE);
                 fixed_air = Some(local::frame_airlight(src, info, s, &frame, pw, ph));
             }
-            if lr_tone && local::plane_sigmas(s, px_per_long, native_long as f64, req.quality, true).base.is_some() {
+            if lr_tone
+                && local::plane_sigmas(s, px_per_long, native_long as f64, req.quality, true)
+                    .base
+                    .is_some()
+            {
                 let (pw, ph) = proxy(CONTEXT_PROXY_EDGE);
                 frame_context = Some(local::frame_context(src, info, s, &frame, pw, ph));
             }
             // (spots grow the rendered window of 8-bit renders, the lens blur that of every
             // render; a grown window is cut back to the request)
-            let work = if req.depth == OutputDepth::U8 { spots::window_for_reads(s, &frame, full_w, full_h, px_per_long, win) } else { win };
-            let mut work = lens_blur::window_for_reads(s, masks::max_masks(&frame, full_w, full_h), full_w, full_h, px_per_long, work);
+            let work = if req.depth == OutputDepth::U8 {
+                spots::window_for_reads(s, &frame, full_w, full_h, px_per_long, win)
+            } else {
+                win
+            };
+            let mut work = lens_blur::window_for_reads(
+                s,
+                masks::max_masks(&frame, full_w, full_h),
+                full_w,
+                full_h,
+                px_per_long,
+                work,
+            );
             if local::joint_colour_nr(s)
                 && let Some(params) = local::nrc_params(s, detail_scale)
             {
                 // The joint diffusion reads a chain of neighbours across its scales. Keep
                 // those reads outside the requested zoom window, just as spot reads are, at every depth.
-                let halo = params.passes.last().map_or(0, |p| (6.0 * p.sigma).ceil() as usize).saturating_add(4);
+                let halo = params
+                    .passes
+                    .last()
+                    .map_or(0, |p| (6.0 * p.sigma).ceil() as usize)
+                    .saturating_add(4);
                 let x = work.x.saturating_sub(halo);
                 let y = work.y.saturating_sub(halo);
-                let right = work.x.saturating_add(work.w).saturating_add(halo).min(full_w);
-                let bottom = work.y.saturating_add(work.h).saturating_add(halo).min(full_h);
-                work = PixelWindow { x, y, w: right.saturating_sub(x), h: bottom.saturating_sub(y) }.clamped(full_w, full_h);
+                let right = work
+                    .x
+                    .saturating_add(work.w)
+                    .saturating_add(halo)
+                    .min(full_w);
+                let bottom = work
+                    .y
+                    .saturating_add(work.h)
+                    .saturating_add(halo)
+                    .min(full_h);
+                work = PixelWindow {
+                    x,
+                    y,
+                    w: right.saturating_sub(x),
+                    h: bottom.saturating_sub(y),
+                }
+                .clamped(full_w, full_h);
             }
             if work != win {
-                keep = Some(PixelWindow { x: win.x - work.x, y: win.y - work.y, ..win });
+                keep = Some(PixelWindow {
+                    x: win.x - work.x,
+                    y: win.y - work.y,
+                    ..win
+                });
             }
             (frame.window(full_w, full_h, work), work.w, work.h)
         }
@@ -722,13 +860,25 @@ pub fn plan<'a>(src: &Rgb32f, info: &SourceInfo, s: &'a DevelopSettings, req: &R
     ));
     let lin_key = hash_of((
         pre_nr_key,
-        [d.nr_luminance, d.nr_detail, d.nr_contrast, d.nr_color, d.nr_color_detail, d.nr_color_smoothness].map(f64::to_bits),
+        [
+            d.nr_luminance,
+            d.nr_detail,
+            d.nr_contrast,
+            d.nr_color,
+            d.nr_color_detail,
+            d.nr_color_smoothness,
+        ]
+        .map(f64::to_bits),
         detail_scale.to_bits(),
         // the process picks the colour filter (Update to Current Process, undo)
         local::joint_colour_nr(s),
     ));
     let lens_subject = lens_blur::subject_estimate(src, s, info.mattes.as_deref()).map(Arc::new);
-    let noise_key = hash_of((pre_nr_key, [d.nr_luminance, d.nr_detail, d.nr_contrast].map(f64::to_bits), detail_scale.to_bits()));
+    let noise_key = hash_of((
+        pre_nr_key,
+        [d.nr_luminance, d.nr_detail, d.nr_contrast].map(f64::to_bits),
+        detail_scale.to_bits(),
+    ));
     let black_key = hash_of((pre_nr_key, detail_scale.to_bits()));
     Plan {
         settings,
@@ -763,7 +913,11 @@ pub fn plan<'a>(src: &Rgb32f, info: &SourceInfo, s: &'a DevelopSettings, req: &R
 /// tone-mapped, white-balanced and luminance-denoised like the frame; the retouching and defringing
 /// are left out. `None` when the joint colour NR is off, or when the render is the whole frame and
 /// that is a single tile: the noise is then measured on the image itself, as the CPU and the GPU do.
-pub fn colour_noise(src: &Rgb32f, info: &SourceInfo, p: &Plan<'_>) -> Option<nrc_joint::JointNoise> {
+pub fn colour_noise(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    p: &Plan<'_>,
+) -> Option<nrc_joint::JointNoise> {
     let s = &*p.settings;
     if !local::joint_colour_nr(s) || local::nrc_params(s, p.detail_scale).is_none() {
         return None;
@@ -776,13 +930,19 @@ pub fn colour_noise(src: &Rgb32f, info: &SourceInfo, p: &Plan<'_>) -> Option<nrc
     let t = profiling().then(std::time::Instant::now);
     let (lum, _) = local::nr_params(s, p.detail_scale);
     // the source oriented and prefiltered once for all tiles
-    let mut tiles = timed("noise tile sampling", || full.sample_windows(src, *fw, *fh, &windows));
+    let mut tiles = timed("noise tile sampling", || {
+        full.sample_windows(src, *fw, *fh, &windows)
+    });
     // Each batch writes disjoint tiles in place. The fit still sees frame order.
     const BATCH: usize = 4;
     timed("noise tile preparation", || {
         for_rows(&mut tiles, BATCH, |batch, chunk| {
             for (img, t) in chunk.iter_mut().zip(&windows[batch * BATCH..]) {
-                let frame = if (t.w, t.h) == (*fw, *fh) { full.clone() } else { full.window(*fw, *fh, *t) };
+                let frame = if (t.w, t.h) == (*fw, *fh) {
+                    full.clone()
+                } else {
+                    full.window(*fw, *fh, *t)
+                };
                 let tile = Plan {
                     settings: Cow::Borrowed(s),
                     frame,
@@ -807,7 +967,11 @@ pub fn colour_noise(src: &Rgb32f, info: &SourceInfo, p: &Plan<'_>) -> Option<nrc
     });
     let noise = timed("noise tile fit", || nrc_joint::noise_of_owned_tiles(tiles));
     if let Some(t) = t {
-        eprintln!("    nr colour noise model ({} tiles): {:.0} ms", windows.len(), t.elapsed().as_secs_f64() * 1e3);
+        eprintln!(
+            "    nr colour noise model ({} tiles): {:.0} ms",
+            windows.len(),
+            t.elapsed().as_secs_f64() * 1e3
+        );
     }
     Some(noise)
 }
@@ -834,7 +998,11 @@ pub fn black_noise(src: &Rgb32f, info: &SourceInfo, p: &Plan<'_>) -> Option<f32>
         .into_iter()
         .zip(sampled)
         .map(|(t, mut img)| {
-            let frame = if (t.w, t.h) == (*fw, *fh) { full.clone() } else { full.window(*fw, *fh, t) };
+            let frame = if (t.w, t.h) == (*fw, *fh) {
+                full.clone()
+            } else {
+                full.window(*fw, *fh, t)
+            };
             let tile = Plan {
                 settings: Cow::Borrowed(s),
                 frame,
@@ -868,7 +1036,8 @@ pub fn black_noise(src: &Rgb32f, info: &SourceInfo, p: &Plan<'_>) -> Option<f32>
 /// Whether the scene-linear stage needs work only the CPU does (defringe, spot removal, Convert Negative).
 pub fn lin_needs_cpu(s: &DevelopSettings, info: &SourceInfo) -> bool {
     let o = &s.optics;
-    let defringe = s.section_enabled("optics") && (o.defringe_purple_amount > 0.0 || o.defringe_green_amount > 0.0);
+    let defringe = s.section_enabled("optics")
+        && (o.defringe_purple_amount > 0.0 || o.defringe_green_amount > 0.0);
     defringe || !s.spots.is_empty() || lin_needs_cpu_stage(info, s)
 }
 
@@ -892,7 +1061,14 @@ pub fn lin_cpu(img: &mut Rgb32f, info: &SourceInfo, p: &Plan<'_>, black: Option<
     // (a plan that keeps signed samples heals them signed at its measured noise at black; without a
     // measurement, as before V19)
     let black = black.filter(|_| p.signed_nr);
-    spots::apply_signed(img, &s.spots, &p.frame, p.px_per_long, spots::HealMethod::of(s), black);
+    spots::apply_signed(
+        img,
+        &s.spots,
+        &p.frame,
+        p.px_per_long,
+        spots::HealMethod::of(s),
+        black,
+    );
     redeye::apply(img, &p.eyes);
 }
 
@@ -900,7 +1076,12 @@ pub fn lin_cpu(img: &mut Rgb32f, info: &SourceInfo, p: &Plan<'_>, black: Option<
 /// `req` up to the Defringe stage (resampled, white balance, exposure, lateral chromatic aberration corrected), with
 /// the Defringe sliders left out; and the frame it was sampled through, whose [`geometry::Frame::source_map`] says which
 /// source pixel each plane of each of its pixels came from.
-pub fn defringe_tap(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest) -> (Rgb32f, geometry::Frame) {
+pub fn defringe_tap(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+) -> (Rgb32f, geometry::Frame) {
     let effective = s.effective();
     let mut rendition = settings_for(&effective, req).into_owned();
     rendition.optics.defringe_purple_amount = 0.0;
@@ -918,8 +1099,15 @@ pub fn defringe_tap(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, req: &
 /// The settings a render of `s` for `req` uses: the HDR edit for an [`OutputDepth::F32Hdr`]
 /// render, otherwise its SDR rendition (see [`DevelopSettings::sdr_rendition`]). Every renderer
 /// (CPU and GPU) goes through this, so an SDR render of an HDR edit looks the same everywhere.
-pub fn settings_for<'a>(s: &'a DevelopSettings, req: &RenderRequest) -> std::borrow::Cow<'a, DevelopSettings> {
-    if req.depth == OutputDepth::F32Hdr { std::borrow::Cow::Borrowed(s) } else { s.sdr_rendition() }
+pub fn settings_for<'a>(
+    s: &'a DevelopSettings,
+    req: &RenderRequest,
+) -> std::borrow::Cow<'a, DevelopSettings> {
+    if req.depth == OutputDepth::F32Hdr {
+        std::borrow::Cow::Borrowed(s)
+    } else {
+        s.sdr_rendition()
+    }
 }
 
 /// Long edge (pixels) of the small HDR render [`hdr_histogram`] measures.
@@ -935,9 +1123,19 @@ pub const HDR_HISTOGRAM_DRAG_EDGE: usize = 192;
 /// white, whatever the headroom limit, so the scale stays put) on the right ([`Histogram::of_hdr`]). A preview of
 /// an HDR edit shows its SDR rendition; this says how far its highlights go. `None` for SDR edits,
 /// high-bit-depth, windowed and proofed requests (their histogram stays the image's).
-pub fn hdr_histogram(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest) -> Option<Histogram> {
+pub fn hdr_histogram(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+) -> Option<Histogram> {
     // a drag's drafts keep their own histogram: a second render per tick would slow them down
-    if !s.hdr.enabled || req.depth != OutputDepth::U8 || req.window.is_some() || req.proof.is_some() || req.quality == Quality::Draft {
+    if !s.hdr.enabled
+        || req.depth != OutputDepth::U8
+        || req.window.is_some()
+        || req.proof.is_some()
+        || req.quality == Quality::Draft
+    {
         return None;
     }
     let k = (HDR_HISTOGRAM_EDGE as f64 / req.max_w.max(req.max_h).max(1) as f64).min(1.0);
@@ -953,18 +1151,34 @@ pub fn hdr_histogram(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, req: 
         ..*req
     };
     let deep = render(src, info, s, &hreq).deep?;
-    let DeepSamples::F32(v) = &deep.samples else { return None };
-    Some(Histogram::of_hdr(v.as_chunks::<3>().0, lightcraft_develop::Hdr::MAX_EV_LIMIT as f32))
+    let DeepSamples::F32(v) = &deep.samples else {
+        return None;
+    };
+    Some(Histogram::of_hdr(
+        v.as_chunks::<3>().0,
+        lightcraft_develop::Hdr::MAX_EV_LIMIT as f32,
+    ))
 }
 
 /// Render `src` with settings `s`.
-pub fn render(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest) -> Rendered {
+pub fn render(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+) -> Rendered {
     render_impl(Src::Borrowed(src), info, s, req, None, None)
 }
 
 /// [`render`], reusing (and refreshing) the intermediate results in `cache`. The output is
 /// identical to [`render`]'s.
-pub fn render_cached(src: &Arc<Rgb32f>, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest, cache: &StageCache) -> Rendered {
+pub fn render_cached(
+    src: &Arc<Rgb32f>,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+    cache: &StageCache,
+) -> Rendered {
     render_impl(Src::Shared(src), info, s, req, Some(cache), None)
 }
 
@@ -992,7 +1206,12 @@ fn lap(what: &str, t: &mut Option<std::time::Instant>) {
 
 /// Run the whole-frame CPU stages of an existing render plan, including mask
 /// evaluation. A GPU finish can then consume arbitrary rows without halos.
-pub fn prepare_for_finish(src_img: &Rgb32f, info: &SourceInfo, plan: &Plan<'_>, req: &RenderRequest) -> Prepared {
+pub fn prepare_for_finish(
+    src_img: &Rgb32f,
+    info: &SourceInfo,
+    plan: &Plan<'_>,
+    req: &RenderRequest,
+) -> Prepared {
     prepare_cpu(&Src::Borrowed(src_img), info, plan, req, None, &mut None)
 }
 
@@ -1005,7 +1224,16 @@ fn prepare_cpu(
     t: &mut Option<std::time::Instant>,
 ) -> Prepared {
     let src_img = src.image();
-    let Plan { ref frame, w, h, px_per_long, detail_scale, geo, lin_key, .. } = *plan;
+    let Plan {
+        ref frame,
+        w,
+        h,
+        px_per_long,
+        detail_scale,
+        geo,
+        lin_key,
+        ..
+    } = *plan;
     let s = &*plan.settings;
 
     let shared = match (src, cache) {
@@ -1020,23 +1248,46 @@ fn prepare_cpu(
     let cache_target = shared.map(|(source, cache)| (source, cache, Arc::clone(&sampled)));
     lap("sample", t);
 
-    let mut colour_noise = cached.as_ref().and_then(|e| e.colour_noise).filter(|(k, _)| *k == plan.noise_key);
-    let mut black = cached.as_ref().and_then(|e| e.black_noise).filter(|(k, _)| *k == plan.black_key);
-    let lin = match cached.as_ref().and_then(|e| e.lin.clone()).filter(|(k, _)| *k == lin_key) {
+    let mut colour_noise = cached
+        .as_ref()
+        .and_then(|e| e.colour_noise)
+        .filter(|(k, _)| *k == plan.noise_key);
+    let mut black = cached
+        .as_ref()
+        .and_then(|e| e.black_noise)
+        .filter(|(k, _)| *k == plan.black_key);
+    let lin = match cached
+        .as_ref()
+        .and_then(|e| e.lin.clone())
+        .filter(|(k, _)| *k == lin_key)
+    {
         Some((_, img)) => img,
         None => {
             // Without a cache the resampled buffer is ours: work on it in place.
             let mut img = Arc::unwrap_or_clone(sampled);
-            let (_, b) = *black.get_or_insert_with(|| (plan.black_key, black_noise(src_img, info, plan)));
+            let (_, b) =
+                *black.get_or_insert_with(|| (plan.black_key, black_noise(src_img, info, plan)));
             lin_cpu(&mut img, info, plan, b);
             if colour_noise.is_none() {
                 colour_noise = self::colour_noise(src_img, info, plan).map(|n| (plan.noise_key, n));
             }
-            local::denoise(&mut img, s, detail_scale, colour_noise.as_ref().map(|c| &c.1));
+            local::denoise(
+                &mut img,
+                s,
+                detail_scale,
+                colour_noise.as_ref().map(|c| &c.1),
+            );
             if plan.signed_nr {
                 local::clamp_after_nr(&mut img);
             }
-            lens_blur::apply_with(&mut img, s, frame, px_per_long, plan.mattes.as_deref(), plan.lens_subject.as_deref());
+            lens_blur::apply_with(
+                &mut img,
+                s,
+                frame,
+                px_per_long,
+                plan.mattes.as_deref(),
+                plan.lens_subject.as_deref(),
+            );
             Arc::new(img)
         }
     };
@@ -1048,7 +1299,11 @@ fn prepare_cpu(
         // per-pixel log luminance and the fine texture band are redone. Keyed so a full-quality
         // render never takes them.
         Some(p) if req.quality == Quality::Draft && p.pre_nr == plan.pre_nr_key => p.for_other_nr(),
-        _ => local::Planes { key: lin_key, pre_nr: plan.pre_nr_key, ..Default::default() },
+        _ => local::Planes {
+            key: lin_key,
+            pre_nr: plan.pre_nr_key,
+            ..Default::default()
+        },
     };
     let mut prep = local::prepare(lin.clone(), plan, req.quality, &mut planes);
     if let Some(a) = plan.fixed_air {
@@ -1057,7 +1312,15 @@ fn prepare_cpu(
     prep.hs_range = plan.hs_range;
     lap("prepare", t);
     if let Some((a, c, sampled)) = cache_target {
-        c.put(CacheEntry { src: Arc::downgrade(a), geo, sampled, lin: Some((lin_key, lin)), colour_noise, black_noise: black, planes });
+        c.put(CacheEntry {
+            src: Arc::downgrade(a),
+            geo,
+            sampled,
+            lin: Some((lin_key, lin)),
+            colour_noise,
+            black_noise: black,
+            planes,
+        });
     }
     prep
 }
@@ -1091,7 +1354,11 @@ fn render_impl(
         let image = deep.to_rgba8();
         let histogram = Histogram::of_srgb8(&image);
         lap("finish (deep)", &mut t);
-        return Rendered { image, histogram, deep: Some(deep) };
+        return Rendered {
+            image,
+            histogram,
+            deep: Some(deep),
+        };
     }
     let image = finish::finish(&prep, &plan, info, req);
     lap("finish", &mut t);
@@ -1107,24 +1374,51 @@ fn render_impl(
     let mut image = image;
     let mask = overlay_alpha(req.overlay, &plan, &prep);
     let masks = overlay_alphas_all(req.overlay, &plan, &prep);
-    let refs: Option<Vec<&Plane>> = masks.as_ref().map(|m| m.iter().map(|c| c.as_ref()).collect());
-    visualize::apply_borrowed(&mut image, req.overlay, &plan, mask.as_ref(), refs.as_deref());
-    let mut image = if plan.keep.is_some() { cut(&image) } else { image };
+    let refs: Option<Vec<&Plane>> = masks
+        .as_ref()
+        .map(|m| m.iter().map(|c| c.as_ref()).collect());
+    visualize::apply_borrowed(
+        &mut image,
+        req.overlay,
+        &plan,
+        mask.as_ref(),
+        refs.as_deref(),
+    );
+    let mut image = if plan.keep.is_some() {
+        cut(&image)
+    } else {
+        image
+    };
     if req.overlay == Overlay::HdrRange && edit.hdr.enabled {
         // the HDR rendition of the same request says how far above SDR white each pixel goes
-        let hreq = RenderRequest { depth: OutputDepth::F32Hdr, overlay: Overlay::None, proof: None, ..*req };
+        let hreq = RenderRequest {
+            depth: OutputDepth::F32Hdr,
+            overlay: Overlay::None,
+            proof: None,
+            ..*req
+        };
         if let Some(hdr) = render(src_img, info, edit, &hreq).deep {
             visualize::hdr_range(&mut image, &hdr, req.space.luma());
         }
         lap("visualize hdr", &mut t);
     }
-    Rendered { image, histogram, deep: None }
+    Rendered {
+        image,
+        histogram,
+        deep: None,
+    }
 }
 
 /// The colour a colour-range mask would sample at normalized image point `p` (OkLab of the
 /// exposed scene colours, as [`MaskShape::ColorRange`](lightcraft_develop::MaskShape) compares
 /// them), averaged over 3 × 3 pixels of a render fitting `req`. `None` outside the image.
-pub fn color_range_sample(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, req: &RenderRequest, p: lightcraft_geom::Point) -> Option<[f64; 3]> {
+pub fn color_range_sample(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    req: &RenderRequest,
+    p: lightcraft_geom::Point,
+) -> Option<[f64; 3]> {
     // Pick from the same settings as the render: disabled panels contribute nothing, and an
     // SDR preview of an HDR edit includes the SDR rendition's exposure offset.
     let effective = s.effective();
@@ -1135,7 +1429,12 @@ pub fn color_range_sample(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, 
     if plan.signed_nr {
         // Signed samples are clamped to black only after noise reduction, as the render does: clamped first, the
         // noise of a dark area no longer averages out and tints the picked colour (#5639).
-        local::denoise(&mut img, &plan.settings, plan.detail_scale, colour_noise(src, info, &plan).as_ref());
+        local::denoise(
+            &mut img,
+            &plan.settings,
+            plan.detail_scale,
+            colour_noise(src, info, &plan).as_ref(),
+        );
         local::clamp_after_nr(&mut img);
     }
     let o = plan.frame.norm_to_out(plan.w, plan.h).apply(p);
@@ -1163,31 +1462,69 @@ pub fn color_range_sample(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, 
 /// (the one the render evaluated, or for a hidden mask a fresh evaluation).
 fn overlay_alpha(o: Overlay, plan: &Plan<'_>, prep: &Prepared) -> Option<Plane> {
     if o.reads_detail() {
-        let band = if local::pixel_sharpen(&plan.settings) { &prep.sharpen_blur } else { &prep.texture_blur };
-        return visualize::sharpen_plane(o, &plan.settings, &prep.log_l, band.as_deref(), plan.px_per_long, plan.native_long as f64);
+        let band = if local::pixel_sharpen(&plan.settings) {
+            &prep.sharpen_blur
+        } else {
+            &prep.texture_blur
+        };
+        return visualize::sharpen_plane(
+            o,
+            &plan.settings,
+            &prep.log_l,
+            band.as_deref(),
+            plan.px_per_long,
+            plan.native_long as f64,
+        );
     }
     let m = o.mask(&plan.settings)?;
     if let Some(e) = prep.masks.iter().find(|e| e.id == m.id) {
         return Some(e.alpha.clone());
     }
     let ev = plan.settings.light.exposure as f32;
-    Some(masks::evaluate_one(m, &plan.frame, plan.w, plan.h, &prep.img, &prep.log_l, ev, plan.mattes.as_deref()))
+    Some(masks::evaluate_one(
+        m,
+        &plan.frame,
+        plan.w,
+        plan.h,
+        &prep.img,
+        &prep.log_l,
+        ev,
+        plan.mattes.as_deref(),
+    ))
 }
 
 /// The alpha planes an `Overlay::AllMasks` shows: one per visible mask that has components,
 /// borrowing the render's own evaluation where available (a fresh evaluation otherwise), so no plane is copied twice.
-fn overlay_alphas_all<'a>(o: Overlay, plan: &Plan<'_>, prep: &'a Prepared) -> Option<Vec<Cow<'a, Plane>>> {
+fn overlay_alphas_all<'a>(
+    o: Overlay,
+    plan: &Plan<'_>,
+    prep: &'a Prepared,
+) -> Option<Vec<Cow<'a, Plane>>> {
     if !matches!(o, Overlay::AllMasks { .. }) {
         return None;
     }
     let ev = plan.settings.light.exposure as f32;
     let mut out = Vec::new();
     // the same first `max_masks` the render evaluates, so an over-cap document shows the same masks on every backend
-    for m in masks::evaluated(&plan.settings.masks, &plan.frame, prep.img.width, prep.img.height) {
+    for m in masks::evaluated(
+        &plan.settings.masks,
+        &plan.frame,
+        prep.img.width,
+        prep.img.height,
+    ) {
         if let Some(e) = prep.masks.iter().find(|e| e.id == m.id) {
             out.push(Cow::Borrowed(&e.alpha));
         } else {
-            out.push(Cow::Owned(masks::evaluate_one(m, &plan.frame, plan.w, plan.h, &prep.img, &prep.log_l, ev, plan.mattes.as_deref())));
+            out.push(Cow::Owned(masks::evaluate_one(
+                m,
+                &plan.frame,
+                plan.w,
+                plan.h,
+                &prep.img,
+                &prep.log_l,
+                ev,
+                plan.mattes.as_deref(),
+            )));
         }
     }
     Some(out)
@@ -1196,8 +1533,16 @@ fn overlay_alphas_all<'a>(o: Overlay, plan: &Plan<'_>, prep: &'a Prepared) -> Op
 /// Convenience: render a before/after pair side by side is up to the UI; this renders "before"
 /// (default look, keeping the crop so framing matches, under the photo's own rendering process).
 pub fn before_settings(s: &DevelopSettings) -> DevelopSettings {
-    let mut b = DevelopSettings { crop: s.crop, orientation: s.orientation, process: s.process, ..DevelopSettings::default() };
-    b.wb = lightcraft_develop::WhiteBalance { mode: lightcraft_develop::WbMode::AsShot, ..b.wb };
+    let mut b = DevelopSettings {
+        crop: s.crop,
+        orientation: s.orientation,
+        process: s.process,
+        ..DevelopSettings::default()
+    };
+    b.wb = lightcraft_develop::WhiteBalance {
+        mode: lightcraft_develop::WbMode::AsShot,
+        ..b.wb
+    };
     b
 }
 
@@ -1218,7 +1563,11 @@ pub(crate) fn timed<R>(what: &str, f: impl FnOnce() -> R) -> R {
     r
 }
 
-pub(crate) fn for_rows<T: Send>(data: &mut [T], w: usize, f: impl Fn(usize, &mut [T]) + Sync + Send) {
+pub(crate) fn for_rows<T: Send>(
+    data: &mut [T],
+    w: usize,
+    f: impl Fn(usize, &mut [T]) + Sync + Send,
+) {
     par_rows(data, w, f)
 }
 
@@ -1231,7 +1580,10 @@ pub(crate) fn for_rows<T: Send>(data: &mut [T], w: usize, f: impl Fn(usize, &mut
 #[test]
 fn plan_preserves_matching_box_size() {
     let src = Rgb32f::from_fn(149, 100, |_, _| [0.5; 3]);
-    let info = SourceInfo { native_long: Some(240), ..SourceInfo::default() };
+    let info = SourceInfo {
+        native_long: Some(240),
+        ..SourceInfo::default()
+    };
     let s = DevelopSettings::default();
     let fitted = plan(&src, &info, &s, &RenderRequest::fit(240, 160));
     assert_eq!((fitted.w, fitted.h), (238, 160));

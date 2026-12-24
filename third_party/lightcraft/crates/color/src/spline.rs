@@ -18,7 +18,11 @@ pub struct MonotoneCurve {
 impl MonotoneCurve {
     /// Build from points; sorts by x, merges duplicates. Fewer than two points → identity.
     pub fn new(points: &[(f64, f64)]) -> MonotoneCurve {
-        let mut p: Vec<(f64, f64)> = points.iter().copied().filter(|(x, y)| x.is_finite() && y.is_finite()).collect();
+        let mut p: Vec<(f64, f64)> = points
+            .iter()
+            .copied()
+            .filter(|(x, y)| x.is_finite() && y.is_finite())
+            .collect();
         p.sort_by(|a, b| a.0.total_cmp(&b.0));
         p.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-9);
         if p.len() < 2 {
@@ -27,12 +31,18 @@ impl MonotoneCurve {
         let n = p.len();
         let xs: Vec<f64> = p.iter().map(|q| q.0).collect();
         let ys: Vec<f64> = p.iter().map(|q| q.1).collect();
-        let d: Vec<f64> = (0..n - 1).map(|i| (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i])).collect();
+        let d: Vec<f64> = (0..n - 1)
+            .map(|i| (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]))
+            .collect();
         let mut ms = vec![0.0; n];
         ms[0] = d[0];
         ms[n - 1] = d[n - 2];
         for i in 1..n - 1 {
-            ms[i] = if d[i - 1] * d[i] <= 0.0 { 0.0 } else { (d[i - 1] + d[i]) / 2.0 };
+            ms[i] = if d[i - 1] * d[i] <= 0.0 {
+                0.0
+            } else {
+                (d[i - 1] + d[i]) / 2.0
+            };
         }
         // Fritsch–Carlson limiter where the data is monotone within a segment.
         for i in 0..n - 1 {
@@ -85,11 +95,19 @@ impl MonotoneCurve {
     /// Sample into a LUT of `n` entries (2 to [`MAX_LUT`]) over `0..1`.
     pub fn to_lut(&self, n: usize) -> Lut1 {
         let n = n.clamp(2, MAX_LUT);
-        Lut1 { v: (0..n).map(|i| self.eval(i as f64 / (n - 1) as f64) as f32).collect() }
+        Lut1 {
+            v: (0..n)
+                .map(|i| self.eval(i as f64 / (n - 1) as f64) as f32)
+                .collect(),
+        }
     }
 
     pub fn points(&self) -> Vec<(f64, f64)> {
-        self.xs.iter().copied().zip(self.ys.iter().copied()).collect()
+        self.xs
+            .iter()
+            .copied()
+            .zip(self.ys.iter().copied())
+            .collect()
     }
 }
 
@@ -109,7 +127,13 @@ mod tests {
 
     #[test]
     fn passes_through_points_and_is_monotone() {
-        let pts = [(0.0, 0.0), (0.25, 0.15), (0.5, 0.5), (0.75, 0.88), (1.0, 1.0)];
+        let pts = [
+            (0.0, 0.0),
+            (0.25, 0.15),
+            (0.5, 0.5),
+            (0.75, 0.88),
+            (1.0, 1.0),
+        ];
         let c = MonotoneCurve::new(&pts);
         for (x, y) in pts {
             assert!((c.eval(x) - y).abs() < 1e-12);
@@ -145,7 +169,9 @@ mod tests {
     fn preserves_control_points_past_1024_before_sorting() {
         // 1,028 interior points followed by the curve's endpoints after index 1,024:
         // truncating to the first 1,024 points before sorting would drop (1.0, 0.25).
-        let mut pts: Vec<(f64, f64)> = (1..=1028).map(|i| (i as f64 / 2000.0, 0.8 * (i as f64 / 2000.0))).collect();
+        let mut pts: Vec<(f64, f64)> = (1..=1028)
+            .map(|i| (i as f64 / 2000.0, 0.8 * (i as f64 / 2000.0)))
+            .collect();
         pts.push((0.0, 0.0));
         pts.push((1.0, 0.25));
         let c = MonotoneCurve::new(&pts);
@@ -167,7 +193,11 @@ mod tests {
             assert_eq!(Lut1::from_fn(n, |x| x).v.len(), 2, "{n}");
         }
         assert_eq!(Lut1 { v: vec![] }.eval(0.3), 0.3);
-        assert_eq!(Lut1 { v: vec![] }.eval(-1.0), 0.0, "inputs outside 0..1 clamp, as for any table");
+        assert_eq!(
+            Lut1 { v: vec![] }.eval(-1.0),
+            0.0,
+            "inputs outside 0..1 clamp, as for any table"
+        );
         assert_eq!(Lut1 { v: vec![] }.eval(2.0), 1.0);
         assert_eq!(Lut1 { v: vec![0.7] }.eval(0.3), 0.7);
     }

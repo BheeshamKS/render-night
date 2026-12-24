@@ -105,8 +105,10 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
 
     div()
         .styled()
+        .flex_none()
         .w(px(380.0))
         .h_full()
+        .min_h(px(0.0))
         .bg(theme::BG_PANEL)
         .border_l_1()
         .border_color(theme::BORDER)
@@ -116,15 +118,19 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
         .child(
             div()
                 .w_full()
-                .h(px(40.0))
+                .min_h(px(40.0))
+                .flex_none()
                 .bg(theme::BG_HEADER)
                 .border_b_1()
                 .border_color(theme::BORDER)
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
+                .gap(px(6.0))
                 .px(px(12.0))
+                .py(px(4.0))
                 .child(
                     div().flex().flex_row().items_center().gap(px(6.0)).child(
                         span()
@@ -164,14 +170,20 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                         .bg(theme::BG_INPUT)
                         .border_1()
                         .border_color(theme::BORDER)
-                        .child(
-                            span()
+                        .child({
+                            let mut target = span()
+                                .flex()
+                                .flex_col()
+                                .justify_center()
                                 .text_xs()
                                 .font_semibold()
                                 .text_color(theme::TEXT_PRIMARY)
-                                .truncate()
-                                .child(format!("Target: {}", job.name)),
-                        ),
+                                .truncate();
+                            if job.name.chars().any(|c| (c as u32) > 0x0590) {
+                                target = target.font_family("arabic");
+                            }
+                            target.child(format!("Target: {}", job.name))
+                        }),
                 )
                 // SECTION 1: ESSENTIALS
                 .child(
@@ -522,6 +534,7 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                             div()
                                 .flex()
                                 .flex_row()
+                                .flex_wrap()
                                 .items_center()
                                 .gap(px(6.0))
                                 .py(px(4.0))
@@ -538,6 +551,9 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                                 .child(
                                     div()
                                         .text_xs()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .style("overflow-wrap: anywhere;")
                                         .text_color(if output_preview.contains("Unknown token") {
                                             theme::STATUS_FAILED_TEXT
                                         } else {
@@ -569,7 +585,34 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                                         },
                                     ))
                             },
-                        )),
+                        ))
+                        // Optional post-step: stitch the rendered frames to MP4.
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .justify_between()
+                                .gap(px(8.0))
+                                .child(
+                                    span()
+                                        .text_xs()
+                                        .font_medium()
+                                        .text_color(theme::TEXT_SECONDARY)
+                                        .child("Stitch to MP4 when finished"),
+                                )
+                                .child({
+                                    let j = job_id.clone();
+                                    let next = !job.stitch_to_mp4;
+                                    Button()
+                                        .id("btn-toggle-stitch-mp4")
+                                        .child(if job.stitch_to_mp4 { "On" } else { "Off" })
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.state.set_job_stitch_to_mp4(&j, next);
+                                            cx.notify();
+                                        }))
+                                }),
+                        ),
                 )
                 // SECTION 2: ALL SETTINGS (SCHEMA-DRIVEN RNA METADATA - COLLAPSED)
                 .child(
@@ -610,19 +653,24 @@ fn render_setting_row(
             div()
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
+                .gap(px(4.0))
                 .child(
                     span()
                         .text_xs()
                         .font_medium()
                         .text_color(theme::TEXT_SECONDARY)
+                        .flex_1()
+                        .min_w(px(0.0))
                         .child(label.to_string()),
                 )
                 .child(
                     div()
                         .flex()
                         .flex_row()
+                        .flex_none()
                         .items_center()
                         .gap(px(4.0))
                         .child(if is_modified {

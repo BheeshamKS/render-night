@@ -12,7 +12,11 @@ pub const MAX_SIGMA: f32 = 65_536.0;
 /// Box radii approximating a Gaussian of `sigma` with 3 passes (Kovesi / Wells). A sigma that is
 /// not a number counts as 0 (no blur); one above [`MAX_SIGMA`] (infinity too) as `MAX_SIGMA`.
 pub fn box_radii(sigma: f32) -> [usize; 3] {
-    let sigma = if sigma.is_nan() { 0.0 } else { sigma.clamp(0.0, MAX_SIGMA) };
+    let sigma = if sigma.is_nan() {
+        0.0
+    } else {
+        sigma.clamp(0.0, MAX_SIGMA)
+    };
     let n = 3.0f32;
     let w_ideal = (12.0 * sigma * sigma / n + 1.0).sqrt();
     let mut wl = w_ideal.floor() as i32;
@@ -21,7 +25,11 @@ pub fn box_radii(sigma: f32) -> [usize; 3] {
     }
     let wu = wl + 2;
     // (the square in i64: it passes i32 from a box 46 341 px wide)
-    let m_ideal = (12.0 * sigma * sigma - n * (i64::from(wl) * i64::from(wl)) as f32 - 4.0 * n * wl as f32 - 3.0 * n) / (-4.0 * wl as f32 - 4.0);
+    let m_ideal = (12.0 * sigma * sigma
+        - n * (i64::from(wl) * i64::from(wl)) as f32
+        - 4.0 * n * wl as f32
+        - 3.0 * n)
+        / (-4.0 * wl as f32 - 4.0);
     let m = m_ideal.round() as i32;
     std::array::from_fn(|i| (((if (i as i32) < m { wl } else { wu }) - 1) / 2).max(0) as usize)
 }
@@ -33,7 +41,11 @@ pub fn box_sigma(sigma: f32) -> f32 {
     if sigma.is_nan() || sigma <= 0.3 {
         return 0.0;
     }
-    box_radii(sigma).iter().map(|&r| (((2 * r + 1) * (2 * r + 1) - 1) as f32) / 12.0).sum::<f32>().sqrt()
+    box_radii(sigma)
+        .iter()
+        .map(|&r| (((2 * r + 1) * (2 * r + 1) - 1) as f32) / 12.0)
+        .sum::<f32>()
+        .sqrt()
 }
 
 /// One horizontal box pass over `row` (clamped edges), using `tmp` as scratch.
@@ -61,7 +73,9 @@ fn box_row<T: Pixel>(row: &mut [T], tmp: &mut Vec<T>, r: usize) {
     }
     for x in 0..w {
         row[x] = T::zero().madd(acc, inv);
-        acc = acc.madd(s[(x + r + 1).min(last)], 1.0).madd(s[x.saturating_sub(r)], -1.0);
+        acc = acc
+            .madd(s[(x + r + 1).min(last)], 1.0)
+            .madd(s[x.saturating_sub(r)], -1.0);
     }
 }
 
@@ -142,7 +156,11 @@ pub const GAUSS_SIGMA_MAX: f32 = 64.0;
 /// An exact kernel, unlike the three-box approximation of [`gaussian`], which cannot represent
 /// a sigma under about 0.8 px (its boxes collapse to the identity): sharpening needs those.
 pub fn gauss_taps(sigma: f32) -> Vec<f32> {
-    let sigma = if sigma.is_nan() { 0.05 } else { sigma.clamp(0.05, GAUSS_SIGMA_MAX) };
+    let sigma = if sigma.is_nan() {
+        0.05
+    } else {
+        sigma.clamp(0.05, GAUSS_SIGMA_MAX)
+    };
     let r = (3.0 * sigma).ceil() as i32;
     let k = -0.5 / (sigma * sigma);
     let mut t: Vec<f32> = (-r..=r).map(|i| ((i * i) as f32 * k).exp()).collect();
@@ -194,7 +212,16 @@ mod tests {
 
     #[test]
     fn fir_gaussian_has_bounded_finite_taps_for_hostile_sigmas() {
-        for sigma in [f32::NAN, f32::NEG_INFINITY, f32::INFINITY, f32::MAX, -5.0, 0.0, 0.1, 4.0] {
+        for sigma in [
+            f32::NAN,
+            f32::NEG_INFINITY,
+            f32::INFINITY,
+            f32::MAX,
+            -5.0,
+            0.0,
+            0.1,
+            4.0,
+        ] {
             let taps = super::gauss_taps(sigma);
             assert!(taps.len() <= 385 && taps.len() % 2 == 1);
             assert!(taps.iter().all(|v| v.is_finite() && *v >= 0.0));
@@ -211,7 +238,8 @@ mod tests {
             wl -= 1;
         }
         let wu = wl + 2;
-        let m_ideal = (12.0 * sigma * sigma - n * (wl * wl) as f32 - 4.0 * n * wl as f32 - 3.0 * n) / (-4.0 * wl as f32 - 4.0);
+        let m_ideal = (12.0 * sigma * sigma - n * (wl * wl) as f32 - 4.0 * n * wl as f32 - 3.0 * n)
+            / (-4.0 * wl as f32 - 4.0);
         let m = m_ideal.round() as i32;
         std::array::from_fn(|i| (((if (i as i32) < m { wl } else { wu }) - 1) / 2).max(0) as usize)
     }
@@ -223,9 +251,22 @@ mod tests {
     /// worked before keeps exactly its radii.
     #[test]
     fn huge_and_non_finite_sigmas_give_bounded_radii() {
-        for sigma in [26_800.0, 46_341.0, 1e5, 1e9, f32::MAX, f32::INFINITY, f32::NEG_INFINITY, f32::NAN, -5.0] {
+        for sigma in [
+            26_800.0,
+            46_341.0,
+            1e5,
+            1e9,
+            f32::MAX,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+            -5.0,
+        ] {
             let r = box_radii(sigma);
-            assert!(r.iter().all(|&r| r <= MAX_SIGMA as usize * 2), "{sigma}: {r:?}");
+            assert!(
+                r.iter().all(|&r| r <= MAX_SIGMA as usize * 2),
+                "{sigma}: {r:?}"
+            );
         }
         assert_eq!(box_radii(f32::NAN), [0, 0, 0]);
         assert_eq!(box_radii(f32::NEG_INFINITY), [0, 0, 0]);
@@ -234,17 +275,28 @@ mod tests {
         // on an image, the blur is at most twice its long side; NaN and tiny sigmas don't blur
         assert_eq!(radii_for(3.1e7, 1400, 900), Some(box_radii(2800.0)));
         assert_eq!(radii_for(f32::INFINITY, 1400, 900), Some(box_radii(2800.0)));
-        assert_eq!(radii_for(40.0, 1400, 900), Some(box_radii(40.0)), "an ordinary sigma is as asked");
+        assert_eq!(
+            radii_for(40.0, 1400, 900),
+            Some(box_radii(40.0)),
+            "an ordinary sigma is as asked"
+        );
         assert_eq!(radii_for(f32::NAN, 1400, 900), None);
         assert_eq!(radii_for(0.2, 1400, 900), None);
         assert_eq!(radii_for(5.0, 0, 900), None);
-        let p = crate::Plane { width: 4, height: 3, data: (0..12).map(|i| i as f32).collect() };
+        let p = crate::Plane {
+            width: 4,
+            height: 3,
+            data: (0..12).map(|i| i as f32).collect(),
+        };
         let t = std::time::Instant::now();
         for sigma in [1e9, f32::INFINITY, f32::NAN] {
             let b = gaussian(&p, sigma);
             assert!(b.data.iter().all(|v| v.is_finite()), "{sigma}");
         }
-        assert!(t.elapsed().as_secs_f64() < 30.0, "a huge sigma's blur is bounded");
+        assert!(
+            t.elapsed().as_secs_f64() < 30.0,
+            "a huge sigma's blur is bounded"
+        );
         let mut s = 0.0f32;
         while s < 23_000.0 {
             assert_eq!(box_radii(s), box_radii_before(s), "sigma {s}");
@@ -278,8 +330,18 @@ mod tests {
             let mut imp = Image::<f32>::new(201, 1);
             imp.set(100, 0, 1.0);
             let b = gaussian(&imp, sigma);
-            let var: f32 = b.data.iter().enumerate().map(|(i, v)| v * ((i as f32 - 100.0).powi(2))).sum();
-            assert!((var.sqrt() - box_sigma(sigma)).abs() < 1e-3, "{sigma}: {} vs {}", var.sqrt(), box_sigma(sigma));
+            let var: f32 = b
+                .data
+                .iter()
+                .enumerate()
+                .map(|(i, v)| v * ((i as f32 - 100.0).powi(2)))
+                .sum();
+            assert!(
+                (var.sqrt() - box_sigma(sigma)).abs() < 1e-3,
+                "{sigma}: {} vs {}",
+                var.sqrt(),
+                box_sigma(sigma)
+            );
         }
     }
 
@@ -289,7 +351,12 @@ mod tests {
         imp.set(100, 0, 1.0);
         let sigma = 8.0;
         let b = gaussian(&imp, sigma);
-        let var: f32 = b.data.iter().enumerate().map(|(i, v)| v * ((i as f32 - 100.0).powi(2))).sum();
+        let var: f32 = b
+            .data
+            .iter()
+            .enumerate()
+            .map(|(i, v)| v * ((i as f32 - 100.0).powi(2)))
+            .sum();
         assert!((var.sqrt() - sigma).abs() / sigma < 0.1, "{}", var.sqrt());
     }
 
@@ -298,7 +365,12 @@ mod tests {
         for (w, r) in [(1usize, 1usize), (5, 1), (5, 4), (5, 5), (5, 9), (7, 3)] {
             let mut row: Vec<f32> = (0..w).map(|i| (i * i + 1) as f32).collect();
             let want: Vec<f32> = (0..w as isize)
-                .map(|x| (-(r as isize)..=r as isize).map(|j| row[(x + j).clamp(0, w as isize - 1) as usize]).sum::<f32>() / (2 * r + 1) as f32)
+                .map(|x| {
+                    (-(r as isize)..=r as isize)
+                        .map(|j| row[(x + j).clamp(0, w as isize - 1) as usize])
+                        .sum::<f32>()
+                        / (2 * r + 1) as f32
+                })
                 .collect();
             box_row(&mut row, &mut Vec::new(), r);
             for (a, b) in row.iter().zip(&want) {

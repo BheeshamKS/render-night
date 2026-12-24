@@ -4,10 +4,32 @@
 use rodio::buffer::SamplesBuffer;
 use rodio::{OutputStream, Sink};
 use std::f32::consts::PI;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
 use tracing::{debug, error, info};
+
+/// Counts every attempt to open an audio output device (test hook for
+/// `RN_AUDIO=off`: no device may be opened).
+static AUDIO_DEVICE_OPEN_ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
+
+/// Number of audio output device open attempts in this process.
+pub fn audio_device_open_attempts() -> usize {
+    AUDIO_DEVICE_OPEN_ATTEMPTS.load(Ordering::SeqCst)
+}
+
+/// True when `RN_AUDIO=off` (also `0` / `false`) is set.
+pub fn audio_disabled_by_env() -> bool {
+    audio_disabled_value(std::env::var("RN_AUDIO").ok().as_deref())
+}
+
+/// Pure form of [`audio_disabled_by_env`] for tests.
+pub fn audio_disabled_value(value: Option<&str>) -> bool {
+    matches!(
+        value.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+        Some("off") | Some("0") | Some("false")
+    )
+}
 
 pub const SAMPLE_RATE: u32 = 44100;
 pub const DURATION_SECS: f32 = 1.2;
@@ -107,6 +129,11 @@ impl SoundPlayer {
 
     /// Plays the finish sound asynchronously (works in background / headless window).
     pub fn play_finish_sound(&self) {
+        if audio_disabled_by_env() {
+            // Quiet mode: log it and never open an audio device.
+            info!("audio disabled (RN_AUDIO=off); finish sound skipped");
+            return;
+        }
         if !self.enabled.load(Ordering::SeqCst) {
             debug!("Sound playback skipped: sound is disabled");
             return;
@@ -123,6 +150,7 @@ impl SoundPlayer {
         thread::Builder::new()
             .name("rn-sound-player".to_string())
             .spawn(move || {
+                AUDIO_DEVICE_OPEN_ATTEMPTS.fetch_add(1, Ordering::SeqCst);
                 match OutputStream::try_default() {
                     Ok((_stream, stream_handle)) => match Sink::try_new(&stream_handle) {
                         Ok(sink) => {
@@ -164,6 +192,35 @@ mod tests {
             "Peak {} != target {}",
             peak,
             target_amp
+        );
+    }
+
+    #[test]
+    fn test_audio_disabled_value() {
+        assert!(audio_disabled_value(Some("off")));
+        assert!(audio_disabled_value(Some("OFF")));
+        assert!(audio_disabled_value(Some("0")));
+        assert!(audio_disabled_value(Some("false")));
+        assert!(!audio_disabled_value(Some("on")));
+        assert!(!audio_disabled_value(None));
+    }
+
+    /// RN_AUDIO=off must skip playback before any audio device is opened.
+    #[test]
+    fn test_rn_audio_off_opens_no_audio_device() {
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let before = audio_device_open_attempts();
+        std::env::set_var("RN_AUDIO", "off");
+        let player = SoundPlayer::new(true, 100);
+        player.play_finish_sound();
+        std::env::remove_var("RN_AUDIO");
+        // Give a (wrongly) spawned thread time to reach the open call.
+        thread::sleep(std::time::Duration::from_millis(80));
+        assert_eq!(
+            audio_device_open_attempts(),
+            before,
+            "RN_AUDIO=off must not open an audio device"
         );
     }
 

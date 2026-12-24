@@ -54,12 +54,29 @@ fn info_of(p: &Profile) -> IccInfo {
     let has_lut = p.a2b[0].is_some() || p.a2b[1].is_some();
     let kind = if model == IccColorModel::Rgb && p.is_matrix_shaper() && p.pcs == Pcs::Xyz {
         let to_xyz_d50 = Mat3(p.matrix.unwrap_or([[0.0; 3]; 3]));
-        let trc =
-            p.trc.as_ref().map(|ts| [trc_from_icc(&ts[0]), trc_from_icc(&ts[1]), trc_from_icc(&ts[2])]).unwrap_or([Trc::Srgb, Trc::Srgb, Trc::Srgb]);
-        if to_xyz_d50.determinant().abs() > 1e-6 && trc.iter().all(valid_trc) { IccKind::MatrixTrc { to_xyz_d50, trc } } else { IccKind::NeedsCms }
+        let trc = p
+            .trc
+            .as_ref()
+            .map(|ts| {
+                [
+                    trc_from_icc(&ts[0]),
+                    trc_from_icc(&ts[1]),
+                    trc_from_icc(&ts[2]),
+                ]
+            })
+            .unwrap_or([Trc::Srgb, Trc::Srgb, Trc::Srgb]);
+        if to_xyz_d50.determinant().abs() > 1e-6 && trc.iter().all(valid_trc) {
+            IccKind::MatrixTrc { to_xyz_d50, trc }
+        } else {
+            IccKind::NeedsCms
+        }
     } else if model == IccColorModel::Gray && p.gray_trc.is_some() && !has_lut {
         let trc = p.gray_trc.as_ref().map(trc_from_icc).unwrap_or(Trc::Srgb);
-        if valid_trc(&trc) { IccKind::Gray { trc } } else { IccKind::NeedsCms }
+        if valid_trc(&trc) {
+            IccKind::Gray { trc }
+        } else {
+            IccKind::NeedsCms
+        }
     } else {
         IccKind::NeedsCms
     };
@@ -67,12 +84,19 @@ fn info_of(p: &Profile) -> IccInfo {
         IccKind::MatrixTrc { to_xyz_d50, .. } => NamedSpace::recognize(to_xyz_d50),
         _ => None,
     };
-    IccInfo { model, kind, named, description }
+    IccInfo {
+        model,
+        kind,
+        named,
+        description,
+    }
 }
 
 fn valid_trc(t: &Trc) -> bool {
     match t {
-        Trc::Parametric(p) => matches!(p.len(), 1 | 3 | 4 | 5 | 7) && p.iter().all(|v| v.is_finite()),
+        Trc::Parametric(p) => {
+            matches!(p.len(), 1 | 3 | 4 | 5 | 7) && p.iter().all(|v| v.is_finite())
+        }
         Trc::Gamma(g) => g.is_finite() && *g > 0.0,
         _ => true,
     }
@@ -82,19 +106,50 @@ fn trc_from_icc(t: &Curve) -> Trc {
     match t {
         Curve::Identity => Trc::Linear,
         Curve::Gamma(g) => Trc::Gamma(*g as f32),
-        Curve::Parametric { kind, p } => Trc::Parametric(p[..Curve::param_count(*kind)].iter().map(|&v| v as f32).collect()),
+        Curve::Parametric { kind, p } => Trc::Parametric(
+            p[..Curve::param_count(*kind)]
+                .iter()
+                .map(|&v| v as f32)
+                .collect(),
+        ),
         Curve::Table(v) if v.is_empty() => Trc::Linear,
         Curve::Table(v) if v.len() == 1 => Trc::Gamma(v[0]),
-        Curve::Table(v) => Trc::Table(v.iter().map(|&x| (x.clamp(0.0, 1.0) * 65535.0).round() as u16).collect()),
+        Curve::Table(v) => Trc::Table(
+            v.iter()
+                .map(|&x| (x.clamp(0.0, 1.0) * 65535.0).round() as u16)
+                .collect(),
+        ),
     }
 }
 
 fn trc_to_icc(t: &Trc) -> Curve {
     match t {
         Trc::Linear => Curve::Identity,
-        Trc::Srgb => Curve::Parametric { kind: 3, p: [2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045, 0.0, 0.0] },
+        Trc::Srgb => Curve::Parametric {
+            kind: 3,
+            p: [
+                2.4,
+                1.0 / 1.055,
+                0.055 / 1.055,
+                1.0 / 12.92,
+                0.04045,
+                0.0,
+                0.0,
+            ],
+        },
         Trc::Gamma(g) => Curve::Gamma(*g as f64),
-        Trc::Rec709 => Curve::Parametric { kind: 3, p: [1.0 / 0.45, 1.0 / 1.099, 0.099 / 1.099, 1.0 / 4.5, 0.081, 0.0, 0.0] },
+        Trc::Rec709 => Curve::Parametric {
+            kind: 3,
+            p: [
+                1.0 / 0.45,
+                1.0 / 1.099,
+                0.099 / 1.099,
+                1.0 / 4.5,
+                0.081,
+                0.0,
+                0.0,
+            ],
+        },
         Trc::Parametric(p) => {
             let kind = match p.len() {
                 1 => 0,
@@ -148,7 +203,11 @@ pub(crate) fn linear_rec2020_profile() -> Profile {
 
 /// Convert device samples (0..1, interleaved, `channels` = 1, 3 or 4 matching the profile's colour
 /// model) to linear Rec.2020 through a full CMS transform. `None` if the profile cannot be applied.
-pub(crate) fn cms_to_linear_rec2020(icc: &[u8], samples: &[f32], channels: usize) -> Option<Vec<[f32; 3]>> {
+pub(crate) fn cms_to_linear_rec2020(
+    icc: &[u8],
+    samples: &[f32],
+    channels: usize,
+) -> Option<Vec<[f32; 3]>> {
     let src = Profile::parse(icc).ok()?;
     let expected = match src.color_space {
         ColorSpace::Rgb => 3,
@@ -160,7 +219,11 @@ pub(crate) fn cms_to_linear_rec2020(icc: &[u8], samples: &[f32], channels: usize
         return None;
     }
     let dst = linear_rec2020_profile();
-    let opts = TransformOptions { intent: Intent::RelativeColorimetric, bpc: false, precise_float: true };
+    let opts = TransformOptions {
+        intent: Intent::RelativeColorimetric,
+        bpc: false,
+        precise_float: true,
+    };
     let t = Transform::with_options(&src, &dst, opts).ok()?;
     let n = samples.len() / channels;
     let mut out = vec![0f32; n * 3];
@@ -171,7 +234,9 @@ pub(crate) fn cms_to_linear_rec2020(icc: &[u8], samples: &[f32], channels: usize
     {
         use rayon::prelude::*;
         let pairs: Vec<_> = src_chunks.zip(dst_chunks).collect();
-        let ok = pairs.into_par_iter().all(|(s, d)| t.convert_f32(s, channels, d, 3, false).is_ok());
+        let ok = pairs
+            .into_par_iter()
+            .all(|(s, d)| t.convert_f32(s, channels, d, 3, false).is_ok());
         if !ok {
             return None;
         }
@@ -180,7 +245,13 @@ pub(crate) fn cms_to_linear_rec2020(icc: &[u8], samples: &[f32], channels: usize
     for (s, d) in src_chunks.zip(dst_chunks) {
         t.convert_f32(s, channels, d, 3, false).ok()?;
     }
-    Some(out.as_chunks::<3>().0.iter().map(|c| [c[0], c[1], c[2]]).collect())
+    Some(
+        out.as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -196,7 +267,9 @@ mod tests {
             let info = parse(&bytes).expect("parses");
             assert_eq!(info.named, Some(n), "{n:?}");
             match info.kind {
-                IccKind::MatrixTrc { trc, .. } => assert!(trc[0].approx_eq(&n.trc(), 2e-4), "{n:?} {:?}", trc[0]),
+                IccKind::MatrixTrc { trc, .. } => {
+                    assert!(trc[0].approx_eq(&n.trc(), 2e-4), "{n:?} {:?}", trc[0])
+                }
                 k => panic!("{k:?}"),
             }
         }
@@ -208,10 +281,15 @@ mod tests {
             for trc in [n.trc(), Trc::Linear] {
                 let b = write_matrix_trc(&n.rgb_space(), &trc);
                 assert_eq!(b.len() % 4, 0, "{n:?}");
-                assert_eq!(u32::from_be_bytes(b[0..4].try_into().unwrap()) as usize, b.len());
+                assert_eq!(
+                    u32::from_be_bytes(b[0..4].try_into().unwrap()) as usize,
+                    b.len()
+                );
                 let count = u32::from_be_bytes(b[128..132].try_into().unwrap()) as usize;
                 for t in 0..count {
-                    let off = u32::from_be_bytes(b[132 + 12 * t + 4..132 + 12 * t + 8].try_into().unwrap());
+                    let off = u32::from_be_bytes(
+                        b[132 + 12 * t + 4..132 + 12 * t + 8].try_into().unwrap(),
+                    );
                     assert_eq!(off % 4, 0, "{n:?} tag {t}");
                 }
                 assert!(parse(&b).is_some_and(|i| i.named == Some(n)), "{n:?}");
@@ -224,7 +302,9 @@ mod tests {
         let bytes = write_matrix_trc(&PROPHOTO, &Trc::Linear);
         let info = parse(&bytes).unwrap();
         assert_eq!(info.named, Some(NamedSpace::ProPhoto));
-        let IccKind::MatrixTrc { trc, .. } = info.kind else { panic!() };
+        let IccKind::MatrixTrc { trc, .. } = info.kind else {
+            panic!()
+        };
         assert!(trc[1].is_linear());
     }
 

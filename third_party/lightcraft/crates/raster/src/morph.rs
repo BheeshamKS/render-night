@@ -43,12 +43,16 @@ fn rows(p: &mut Plane, r: usize, pick: fn(f32, f32) -> f32) {
     #[cfg(feature = "parallel")]
     {
         use rayon::prelude::*;
-        p.data.par_chunks_mut(w).for_each_init(Scratch::default, |s, row| line(row, r, pick, s));
+        p.data
+            .par_chunks_mut(w)
+            .for_each_init(Scratch::default, |s, row| line(row, r, pick, s));
     }
     #[cfg(not(feature = "parallel"))]
     {
         let mut s = Scratch::default();
-        p.data.chunks_mut(w).for_each(|row| line(row, r, pick, &mut s));
+        p.data
+            .chunks_mut(w)
+            .for_each(|row| line(row, r, pick, &mut s));
     }
 }
 
@@ -86,7 +90,11 @@ fn line(row: &mut [f32], r: usize, pick: fn(f32, f32) -> f32, s: &mut Scratch) {
     }
     for i in (0..m).rev() {
         let v = s.ext[i];
-        s.suf[i] = if i + 1 == m || (i + 1) % k == 0 { v } else { pick(s.suf[i + 1], v) };
+        s.suf[i] = if i + 1 == m || (i + 1) % k == 0 {
+            v
+        } else {
+            pick(s.suf[i + 1], v)
+        };
     }
     // window [x, x + 2r] of `ext` is output x
     for (x, o) in row.iter_mut().enumerate() {
@@ -116,7 +124,9 @@ mod tests {
     /// splitmix64-ish deterministic noise.
     fn noise(w: usize, h: usize, seed: u64) -> Plane {
         Plane::from_fn(w, h, |x, y| {
-            let mut z = seed.wrapping_add((y * w + x) as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            let mut z = seed
+                .wrapping_add((y * w + x) as u64)
+                .wrapping_mul(0x9e37_79b9_7f4a_7c15);
             z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
             z ^= z >> 31;
             (z % 10_000) as f32 / 10_000.0
@@ -181,7 +191,11 @@ mod tests {
     #[test]
     fn a_short_buffer_is_returned_unchanged() {
         // a plane whose data doesn't fill its size must not panic
-        let p = Plane { width: 4, height: 4, data: vec![1.0; 3] };
+        let p = Plane {
+            width: 4,
+            height: 4,
+            data: vec![1.0; 3],
+        };
         assert_eq!(min_filter(&p, 2), p);
     }
 }

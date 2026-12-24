@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "jobs": [],
+  "settings": {
+    "concurrentJobs": 1,
+    "stopOnFailure": false,
+    "closeAppOnCompletion": false,
+    "closeAppOnCompletionMode": "last",
+    "soundOnCompletion": true,
+    "soundOnFailure": true,
+    "powerMode": "none",
+    "pauseOnBattery": false,
+    "resumeOnAc": false,
+    "maxConcurrentFrames": 1,
+    "postAction": "none",
+    "sound": {
+      "enabled": true,
+      "volume": 100,
+      "playOnFailure": false
+    },
+    "preflightMode": "never_block",
+    "preflightCountdownSeconds": 30
+  }
+}

@@ -32,8 +32,12 @@ impl<'de> Deserialize<'de> for ProcessVersion {
             Other(serde::de::IgnoredAny),
         }
         Ok(match Wire::deserialize(d)? {
-            Wire::Whole(n) => u32::try_from(n).map_or_else(|_| ProcessVersion::legacy(), ProcessVersion),
-            Wire::Number(x) if x.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&x) => ProcessVersion(x as u32),
+            Wire::Whole(n) => {
+                u32::try_from(n).map_or_else(|_| ProcessVersion::legacy(), ProcessVersion)
+            }
+            Wire::Number(x) if x.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&x) => {
+                ProcessVersion(x as u32)
+            }
             Wire::Number(_) | Wire::Other(_) => ProcessVersion::legacy(),
         })
     }
@@ -61,7 +65,11 @@ impl ProcessVersion {
     /// number (a number from a newer LightCraft renders with [`Process::LATEST`]; one below V1,
     /// which no LightCraft writes, with V1).
     pub fn process(self) -> Process {
-        Process::ALL.into_iter().rev().find(|p| p.version() <= self).unwrap_or(Process::V1)
+        Process::ALL
+            .into_iter()
+            .rev()
+            .find(|p| p.version() <= self)
+            .unwrap_or(Process::V1)
     }
 
     /// A process this build implements.
@@ -221,7 +229,10 @@ pub struct DevelopSettings {
     /// The rendering process ([`ProcessVersion`]): the latest for new settings, V1 for settings
     /// saved without the field (the field-level default: not the struct's `Default`) or with a
     /// value that isn't a process number.
-    #[serde(default = "ProcessVersion::legacy", skip_serializing_if = "ProcessVersion::is_legacy")]
+    #[serde(
+        default = "ProcessVersion::legacy",
+        skip_serializing_if = "ProcessVersion::is_legacy"
+    )]
     pub process: ProcessVersion,
     /// Convert Negative: a scanned film negative rendered as a positive, first in the scene-linear
     /// stage (after the geometry stage).
@@ -359,7 +370,10 @@ pub struct Negative {
     pub gray: Option<[f64; 3]>,
     /// The whole-scan measurement; `None` converts from the film base alone (the picked one in
     /// Advanced, else the preset's typical mask colour).
-    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "complete_measurement")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "complete_measurement"
+    )]
     pub measured: Option<NegativeMeasurement>,
     /// How the measurement balances colour: on (the default), it brings each channel's median to
     /// the common one, which makes a grey scene average and over-corrects a scene dominated by one
@@ -432,7 +446,9 @@ fn is_true(b: &bool) -> bool {
 /// A measurement that states all of `base`, `black` and `white` (the balance defaults to none);
 /// one that leaves a level out is no measurement, as a missing level would read as an extreme
 /// point nobody measured.
-fn complete_measurement<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<NegativeMeasurement>, D::Error> {
+fn complete_measurement<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<NegativeMeasurement>, D::Error> {
     #[derive(Deserialize)]
     struct Stated {
         base: Option<[f64; 3]>,
@@ -441,7 +457,14 @@ fn complete_measurement<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option
         balance: Option<[f64; 3]>,
     }
     let stated = Option::<Stated>::deserialize(d)?;
-    Ok(stated.and_then(|m| Some(NegativeMeasurement { base: m.base?, black: m.black?, white: m.white?, balance: m.balance.unwrap_or([1.0; 3]) })))
+    Ok(stated.and_then(|m| {
+        Some(NegativeMeasurement {
+            base: m.base?,
+            black: m.black?,
+            white: m.white?,
+            balance: m.balance.unwrap_or([1.0; 3]),
+        })
+    }))
 }
 
 /// Whether `v` reads as a stored measurement, as [`complete_measurement`] reads it: an object with all its levels. One
@@ -495,7 +518,12 @@ impl Default for Negative {
 impl Default for NegativeMeasurement {
     /// No measurement: the levels at 0 and the balance neutral (1 = none).
     fn default() -> Self {
-        Self { base: [0.0; 3], black: [0.0; 3], white: [0.0; 3], balance: [1.0; 3] }
+        Self {
+            base: [0.0; 3],
+            black: [0.0; 3],
+            white: [0.0; 3],
+            balance: [1.0; 3],
+        }
     }
 }
 
@@ -520,7 +548,8 @@ impl Negative {
     /// 0..1 (a value that is not a number becomes the default, as [`controls::ControlSpec::clamp`]
     /// does). Settings read from a file or a client are untrusted until they pass here.
     pub fn sanitized(&self) -> Negative {
-        let fit = |v: f64, lo: f64, hi: f64, d: f64| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        let fit =
+            |v: f64, lo: f64, hi: f64, d: f64| if v.is_finite() { v.clamp(lo, hi) } else { d };
         let unit = |c: [f64; 3]| c.map(|v| fit(v, 0.0, 1.0, 0.0));
         let mut n = self.clone();
         n.exposure = fit(n.exposure, -5.0, 5.0, 0.0);
@@ -601,7 +630,11 @@ pub struct Profile {
 
 impl Default for Profile {
     fn default() -> Self {
-        Self { id: "lc.color".into(), amount: 100.0, camera_local_tone: false }
+        Self {
+            id: "lc.color".into(),
+            amount: 100.0,
+            camera_local_tone: false,
+        }
     }
 }
 
@@ -711,7 +744,12 @@ impl Default for WhiteBalance {
     fn default() -> Self {
         // (`Legacy`, like an absent field: a default photo's settings JSON stays what it was; the engine marks the
         // scale when white balance is written on a raw that has one, `lightcraft_pipeline::local::normalize_wb`)
-        Self { mode: WbMode::AsShot, temp: 6500.0, tint: 0.0, scale: WbScale::Legacy }
+        Self {
+            mode: WbMode::AsShot,
+            temp: 6500.0,
+            tint: 0.0,
+            scale: WbScale::Legacy,
+        }
     }
 }
 
@@ -788,7 +826,9 @@ pub struct Hsl {
 }
 
 /// The 8 colour-mixer bands in Lightroom order.
-pub const MIXER_BANDS: [&str; 8] = ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta"];
+pub const MIXER_BANDS: [&str; 8] = [
+    "red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta",
+];
 /// Centre hue of each band in degrees (sRGB-ish HSV hue).
 pub const MIXER_HUES: [f64; 8] = [0.0, 30.0, 60.0, 120.0, 180.0, 225.0, 270.0, 315.0];
 
@@ -807,7 +847,16 @@ pub struct Mixer {
 
 impl Mixer {
     pub fn bands(&self) -> [Hsl; 8] {
-        [self.red, self.orange, self.yellow, self.green, self.aqua, self.blue, self.purple, self.magenta]
+        [
+            self.red,
+            self.orange,
+            self.yellow,
+            self.green,
+            self.aqua,
+            self.blue,
+            self.purple,
+            self.magenta,
+        ]
     }
     pub fn is_neutral(&self) -> bool {
         self.bands().iter().all(|b| *b == Hsl::default())
@@ -867,7 +916,10 @@ impl Default for PointColor {
 impl PointColor {
     /// True when the sample changes nothing.
     pub fn is_neutral(&self) -> bool {
-        self.hue_shift == 0.0 && self.sat_shift == 0.0 && self.lum_shift == 0.0 && self.variance == 0.0
+        self.hue_shift == 0.0
+            && self.sat_shift == 0.0
+            && self.lum_shift == 0.0
+            && self.variance == 0.0
     }
 }
 
@@ -887,7 +939,16 @@ pub struct BwMix {
 
 impl BwMix {
     pub fn bands(&self) -> [f64; 8] {
-        [self.red, self.orange, self.yellow, self.green, self.aqua, self.blue, self.purple, self.magenta]
+        [
+            self.red,
+            self.orange,
+            self.yellow,
+            self.green,
+            self.aqua,
+            self.blue,
+            self.purple,
+            self.magenta,
+        ]
     }
 }
 
@@ -930,7 +991,9 @@ impl Default for ColorGrading {
 
 impl ColorGrading {
     pub fn is_neutral(&self) -> bool {
-        [self.shadows, self.midtones, self.highlights, self.global].iter().all(|w| w.sat == 0.0 && w.lum == 0.0)
+        [self.shadows, self.midtones, self.highlights, self.global]
+            .iter()
+            .all(|w| w.sat == 0.0 && w.lum == 0.0)
     }
 }
 
@@ -952,7 +1015,11 @@ pub struct Calibration {
 impl Calibration {
     /// (hue, saturation) of the red, green and blue primaries.
     pub fn primaries(&self) -> [(f64, f64); 3] {
-        [(self.red_hue, self.red_sat), (self.green_hue, self.green_sat), (self.blue_hue, self.blue_sat)]
+        [
+            (self.red_hue, self.red_sat),
+            (self.green_hue, self.green_sat),
+            (self.blue_hue, self.blue_sat),
+        ]
     }
     pub fn is_neutral(&self) -> bool {
         *self == Calibration::default()
@@ -975,7 +1042,11 @@ pub struct MixRow {
 
 impl Default for MixRow {
     fn default() -> Self {
-        MixRow { red: 0.0, green: 0.0, blue: 0.0 }
+        MixRow {
+            red: 0.0,
+            green: 0.0,
+            blue: 0.0,
+        }
     }
 }
 
@@ -1002,9 +1073,18 @@ pub struct ChannelMixer {
 impl Default for ChannelMixer {
     fn default() -> Self {
         ChannelMixer {
-            red: MixRow { red: 100.0, ..MixRow::default() },
-            green: MixRow { green: 100.0, ..MixRow::default() },
-            blue: MixRow { blue: 100.0, ..MixRow::default() },
+            red: MixRow {
+                red: 100.0,
+                ..MixRow::default()
+            },
+            green: MixRow {
+                green: 100.0,
+                ..MixRow::default()
+            },
+            blue: MixRow {
+                blue: 100.0,
+                ..MixRow::default()
+            },
         }
     }
 }
@@ -1052,7 +1132,14 @@ pub struct Vignette {
 
 impl Default for Vignette {
     fn default() -> Self {
-        Self { amount: 0.0, midpoint: 50.0, roundness: 0.0, feather: 50.0, highlights: 0.0, style: VignetteStyle::HighlightPriority }
+        Self {
+            amount: 0.0,
+            midpoint: 50.0,
+            roundness: 0.0,
+            feather: 50.0,
+            highlights: 0.0,
+            style: VignetteStyle::HighlightPriority,
+        }
     }
 }
 
@@ -1068,7 +1155,12 @@ pub struct Grain {
 
 impl Default for Grain {
     fn default() -> Self {
-        Self { amount: 0.0, size: 25.0, roughness: 50.0, seed: 0 }
+        Self {
+            amount: 0.0,
+            size: 25.0,
+            roughness: 50.0,
+            seed: 0,
+        }
     }
 }
 
@@ -1267,7 +1359,10 @@ impl std::fmt::Debug for VignettePolynomial {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Gain(k) => std::fmt::Debug::fmt(k, f),
-            Self::Attenuation { attenuation } => f.debug_struct("Attenuation").field("attenuation", attenuation).finish(),
+            Self::Attenuation { attenuation } => f
+                .debug_struct("Attenuation")
+                .field("attenuation", attenuation)
+                .finish(),
         }
     }
 }
@@ -1288,7 +1383,9 @@ impl VignettePolynomial {
     pub fn coefficients(self) -> [f64; 5] {
         match self {
             Self::Gain(k) => k,
-            Self::Attenuation { attenuation: [a, b, c] } => [a, b, c, 0.0, 0.0],
+            Self::Attenuation {
+                attenuation: [a, b, c],
+            } => [a, b, c, 0.0, 0.0],
         }
     }
 }
@@ -1508,14 +1605,28 @@ pub struct BrushStroke {
 impl BrushStroke {
     /// The pressure at point `i` (0..1; 1 without pressure data, a hostile value clamped, NaN as 1).
     pub fn pressure_at(&self, i: usize) -> f32 {
-        let p = self.pressure.get(i).or(self.pressure.last()).copied().unwrap_or(1.0);
+        let p = self
+            .pressure
+            .get(i)
+            .or(self.pressure.last())
+            .copied()
+            .unwrap_or(1.0);
         if p.is_nan() { 1.0 } else { p.clamp(0.0, 1.0) }
     }
 }
 
 impl Default for BrushStroke {
     fn default() -> Self {
-        Self { points: Vec::new(), size: 0.03, feather: 50.0, flow: 100.0, density: 100.0, erase: false, auto_mask: false, pressure: Vec::new() }
+        Self {
+            points: Vec::new(),
+            size: 0.03,
+            feather: 50.0,
+            flow: 100.0,
+            density: 100.0,
+            erase: false,
+            auto_mask: false,
+            pressure: Vec::new(),
+        }
     }
 }
 
@@ -1526,14 +1637,19 @@ pub const MAX_COLOR_RANGE_SAMPLES: usize = 64;
 
 /// Deserialize a colour range's samples, keeping the first [`MAX_COLOR_RANGE_SAMPLES`] (the rest are skipped without
 /// being stored), however the settings arrive: sidecar, catalog, history, preset or merge.
-fn de_color_range_samples<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<[f64; 3]>, D::Error> {
+fn de_color_range_samples<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Vec<[f64; 3]>, D::Error> {
     struct Capped;
     impl<'de> serde::de::Visitor<'de> for Capped {
         type Value = Vec<[f64; 3]>;
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
             f.write_str("a list of OkLab colours")
         }
-        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<[f64; 3]>, A::Error> {
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Vec<[f64; 3]>, A::Error> {
             let mut out = Vec::new();
             while out.len() < MAX_COLOR_RANGE_SAMPLES {
                 match seq.next_element::<[f64; 3]>()? {
@@ -1600,7 +1716,11 @@ pub enum MaskShape {
         seg: Option<crate::SegMask>,
         /// Zoomed-in passes over parts of the image (higher resolution than `seg`), used
         /// inside their rectangles.
-        #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::segmask::de_detail")]
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "crate::segmask::de_detail"
+        )]
         detail: Vec<crate::SegMask>,
         /// Edge −100..100: below 0 harder (a steeper transition), above 0 softer (feathered).
         #[serde(default, skip_serializing_if = "is_zero")]
@@ -1612,7 +1732,11 @@ pub enum MaskShape {
         text: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seg: Option<crate::SegMask>,
-        #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::segmask::de_detail")]
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "crate::segmask::de_detail"
+        )]
         detail: Vec<crate::SegMask>,
         /// Edge −100..100, as for `Object`.
         #[serde(default, skip_serializing_if = "is_zero")]
@@ -1779,7 +1903,14 @@ pub struct Spot {
 
 impl Default for Spot {
     fn default() -> Self {
-        Self { mode: SpotMode::Remove, points: Vec::new(), size: 0.02, feather: 50.0, opacity: 100.0, source_offset: None }
+        Self {
+            mode: SpotMode::Remove,
+            points: Vec::new(),
+            size: 0.02,
+            feather: 50.0,
+            opacity: 100.0,
+            source_offset: None,
+        }
     }
 }
 
@@ -1806,7 +1937,15 @@ pub struct RedEye {
 
 impl Default for RedEye {
     fn default() -> Self {
-        Self { center: Point::new(0.5, 0.5), rx: 0.02, ry: 0.015, pupil_size: 50.0, darken: 50.0, pet: false, catchlight: None }
+        Self {
+            center: Point::new(0.5, 0.5),
+            rx: 0.02,
+            ry: 0.015,
+            pupil_size: 50.0,
+            darken: 50.0,
+            pet: false,
+            catchlight: None,
+        }
     }
 }
 
@@ -1872,9 +2011,25 @@ impl FocusArea {
     /// Usable values: finite, the radii within range, the centre no farther than a photo's width
     /// outside it. A hostile value falls back to the middle and the default size.
     pub fn sanitized(self) -> FocusArea {
-        let r = |v: f64, d: f64| if v.is_finite() { v.clamp(Self::MIN_RADIUS, Self::MAX_RADIUS) } else { d };
-        let c = |v: f64| if v.is_finite() { v.clamp(-1.0, 2.0) } else { 0.5 };
-        FocusArea { center: Point::new(c(self.center.x), c(self.center.y)), rx: r(self.rx, 0.22), ry: r(self.ry, 0.22) }
+        let r = |v: f64, d: f64| {
+            if v.is_finite() {
+                v.clamp(Self::MIN_RADIUS, Self::MAX_RADIUS)
+            } else {
+                d
+            }
+        };
+        let c = |v: f64| {
+            if v.is_finite() {
+                v.clamp(-1.0, 2.0)
+            } else {
+                0.5
+            }
+        };
+        FocusArea {
+            center: Point::new(c(self.center.x), c(self.center.y)),
+            rx: r(self.rx, 0.22),
+            ry: r(self.ry, 0.22),
+        }
     }
 }
 
@@ -1883,7 +2038,15 @@ impl LensBlur {
     /// shape's preset centred on `crop_center`. `None` for [`FocusShape::Auto`].
     pub fn focus_area(&self, crop_center: Point) -> Option<FocusArea> {
         let (rx, ry) = self.shape.radii()?;
-        Some(self.area.unwrap_or(FocusArea { center: crop_center, rx, ry }).sanitized())
+        Some(
+            self.area
+                .unwrap_or(FocusArea {
+                    center: crop_center,
+                    rx,
+                    ry,
+                })
+                .sanitized(),
+        )
     }
 }
 
@@ -1905,7 +2068,12 @@ pub enum FocusShape {
 }
 
 impl FocusShape {
-    pub const ALL: [FocusShape; 4] = [FocusShape::Auto, FocusShape::Round, FocusShape::Wide, FocusShape::Tall];
+    pub const ALL: [FocusShape; 4] = [
+        FocusShape::Auto,
+        FocusShape::Round,
+        FocusShape::Wide,
+        FocusShape::Tall,
+    ];
 
     /// Whether this is the default (Auto: no fixed shape), for skipping it in the JSON.
     fn is_auto(&self) -> bool {
@@ -2044,7 +2212,11 @@ impl Hdr {
         if !self.enabled {
             return 1.0;
         }
-        let ev = if self.max_ev.is_finite() { self.max_ev } else { Hdr::DEFAULT_MAX_EV };
+        let ev = if self.max_ev.is_finite() {
+            self.max_ev
+        } else {
+            Hdr::DEFAULT_MAX_EV
+        };
         (ev.clamp(0.0, Hdr::MAX_EV_LIMIT) as f32).exp2()
     }
 }

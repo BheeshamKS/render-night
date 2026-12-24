@@ -17,7 +17,8 @@ use super::{ColorTable, Gamut, TablePrimaries, TableTransfer};
 use crate::lut::Lut3d;
 
 /// The base-85 alphabet, digit 0 first.
-pub const ALPHABET: &[u8; 85] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?`'|()[]{}@%$#";
+pub const ALPHABET: &[u8; 85] =
+    b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?`'|()[]{}@%$#";
 
 /// Grid sizes accepted (points per axis).
 pub const GRID: std::ops::RangeInclusive<usize> = 2..=64;
@@ -42,14 +43,18 @@ pub fn base85(text: &str) -> Result<Vec<u8>, String> {
         if c.is_whitespace() {
             continue;
         }
-        let d = u8::try_from(c).ok().and_then(digit).ok_or_else(|| format!("character {c:?} at {at} is not part of its encoding"))?;
+        let d = u8::try_from(c)
+            .ok()
+            .and_then(digit)
+            .ok_or_else(|| format!("character {c:?} at {at} is not part of its encoding"))?;
         if let Some(slot) = group.get_mut(k) {
             *slot = d;
         }
         k += 1;
         if k == 5 {
             let v = value(&group);
-            let v = u32::try_from(v).map_err(|_| format!("group ending at {at} is out of range"))?;
+            let v =
+                u32::try_from(v).map_err(|_| format!("group ending at {at} is out of range"))?;
             out.extend_from_slice(&v.to_le_bytes());
             group = [0; 5];
             k = 0;
@@ -67,7 +72,10 @@ pub fn base85(text: &str) -> Result<Vec<u8>, String> {
 }
 
 fn value(digits: &[u64]) -> u64 {
-    digits.iter().rev().fold(0u64, |acc, &d| acc.saturating_mul(85).saturating_add(d))
+    digits
+        .iter()
+        .rev()
+        .fold(0u64, |acc, &d| acc.saturating_mul(85).saturating_add(d))
 }
 
 fn u32_at(b: &[u8], at: usize) -> Option<u32> {
@@ -101,25 +109,41 @@ fn unpack(text: &str) -> Result<(Vec<u8>, usize), String> {
     let bytes = base85(text)?;
     let len = u32_at(&bytes, 0).ok_or("it is too short to hold its length")? as usize;
     if len > MAX_BYTES {
-        return Err(format!("its stated size ({len} bytes) is larger than any table"));
+        return Err(format!(
+            "its stated size ({len} bytes) is larger than any table"
+        ));
     }
-    let data = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(bytes.get(4..).unwrap_or(&[]), MAX_BYTES)
-        .map_err(|e| format!("its compressed data is damaged ({:?})", e.status))?;
+    let data = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(
+        bytes.get(4..).unwrap_or(&[]),
+        MAX_BYTES,
+    )
+    .map_err(|e| format!("its compressed data is damaged ({:?})", e.status))?;
     if data.len() != len {
         return Err(format!("it holds {} bytes where it says {len}", data.len()));
     }
     let header: Vec<u32> = (0..4).filter_map(|i| u32_at(&data, i * 4)).collect();
-    let [a, b, c, n] = header[..] else { return Err("it is too short to hold its header".into()) };
+    let [a, b, c, n] = header[..] else {
+        return Err("it is too short to hold its header".into());
+    };
     if (a, b, c) != (1, 1, 3) {
-        return Err(format!("its header ({a}, {b}, {c}) is of a kind LightCraft doesn't know"));
+        return Err(format!(
+            "its header ({a}, {b}, {c}) is of a kind LightCraft doesn't know"
+        ));
     }
     let n = n as usize;
     if !GRID.contains(&n) {
-        return Err(format!("its grid of {n} points per axis is outside {}–{}", GRID.start(), GRID.end()));
+        return Err(format!(
+            "its grid of {n} points per axis is outside {}–{}",
+            GRID.start(),
+            GRID.end()
+        ));
     }
     let need = HEADER + n * n * n * 6 + TAIL;
     if data.len() < need {
-        return Err(format!("it ends early: {} bytes for a grid of {n} needing {need}", data.len()));
+        return Err(format!(
+            "it ends early: {} bytes for a grid of {n} needing {need}",
+            data.len()
+        ));
     }
     Ok((data, n))
 }
@@ -128,14 +152,39 @@ fn unpack(text: &str) -> Result<(Vec<u8>, usize), String> {
 fn facts(text: &str, data: &[u8], n: usize) -> Result<ColorTable, String> {
     let tail_at = HEADER + n * n * n * 6;
     let field = |i: usize| u32_at(data, tail_at + i * 4).unwrap_or(u32::MAX);
-    let primaries = TablePrimaries::from_code(field(0)).ok_or_else(|| format!("its colour space ({}) is one LightCraft doesn't know", field(0)))?;
-    let transfer = TableTransfer::from_code(field(1)).ok_or_else(|| format!("its tone curve ({}) is one LightCraft doesn't know", field(1)))?;
-    let gamut = Gamut::from_code(field(2)).ok_or_else(|| format!("its gamut handling ({}) is one LightCraft doesn't know", field(2)))?;
-    let (lo, hi) = (f64_at(data, tail_at + 12).unwrap_or(f64::NAN), f64_at(data, tail_at + 20).unwrap_or(f64::NAN));
+    let primaries = TablePrimaries::from_code(field(0)).ok_or_else(|| {
+        format!(
+            "its colour space ({}) is one LightCraft doesn't know",
+            field(0)
+        )
+    })?;
+    let transfer = TableTransfer::from_code(field(1)).ok_or_else(|| {
+        format!(
+            "its tone curve ({}) is one LightCraft doesn't know",
+            field(1)
+        )
+    })?;
+    let gamut = Gamut::from_code(field(2)).ok_or_else(|| {
+        format!(
+            "its gamut handling ({}) is one LightCraft doesn't know",
+            field(2)
+        )
+    })?;
+    let (lo, hi) = (
+        f64_at(data, tail_at + 12).unwrap_or(f64::NAN),
+        f64_at(data, tail_at + 20).unwrap_or(f64::NAN),
+    );
     if !(lo.is_finite() && hi.is_finite() && 0.0 <= lo && lo <= hi) {
         return Err(format!("its Amount range ({lo} to {hi}) isn't a range"));
     }
-    Ok(ColorTable::from_parts(text, n, primaries, transfer, gamut, [lo, hi]))
+    Ok(ColorTable::from_parts(
+        text,
+        n,
+        primaries,
+        transfer,
+        gamut,
+        [lo, hi],
+    ))
 }
 
 /// The table's values (encoded → encoded in its space; red fastest, domain 0–1).
@@ -151,19 +200,31 @@ pub(crate) fn decode_values(text: &str) -> Result<Lut3d, String> {
                 let k = (r * n + g) * n + bl;
                 let at = HEADER + k * 6;
                 let ch = |i: usize| {
-                    let s: Option<[u8; 2]> = data.get(at + i * 2..at + i * 2 + 2).and_then(|s| s.try_into().ok());
+                    let s: Option<[u8; 2]> = data
+                        .get(at + i * 2..at + i * 2 + 2)
+                        .and_then(|s| s.try_into().ok());
                     s.map_or(0, u16::from_le_bytes)
                 };
-                let (Some(&ir), Some(&ig), Some(&ib)) = (ids.get(r), ids.get(g), ids.get(bl)) else { continue };
+                let (Some(&ir), Some(&ig), Some(&ib)) = (ids.get(r), ids.get(g), ids.get(bl))
+                else {
+                    continue;
+                };
                 let base = [ir, ig, ib];
-                let v: [f32; 3] = std::array::from_fn(|i| f32::from(ch(i).wrapping_add(base[i])) / 65535.0);
+                let v: [f32; 3] =
+                    std::array::from_fn(|i| f32::from(ch(i).wrapping_add(base[i])) / 65535.0);
                 if let Some(slot) = lut.get_mut(r + n * (g + n * bl)) {
                     *slot = v;
                 }
             }
         }
     }
-    Ok(Lut3d { size: n, data: lut, domain_min: [0.0; 3], domain_max: [1.0; 3], title: None })
+    Ok(Lut3d {
+        size: n,
+        data: lut,
+        domain_min: [0.0; 3],
+        domain_max: [1.0; 3],
+        title: None,
+    })
 }
 
 /// Encoding, the inverse of [`decode`]: what tests here and in other crates build their tables with.
@@ -188,7 +249,11 @@ pub mod encode {
     }
 
     /// The text of a table of `n` points per axis whose output at encoded `(r, g, b)` is `f`.
-    pub fn table(n: usize, f: impl Fn([f64; 3]) -> [f64; 3], tail: (u32, u32, u32, f64, f64)) -> String {
+    pub fn table(
+        n: usize,
+        f: impl Fn([f64; 3]) -> [f64; 3],
+        tail: (u32, u32, u32, f64, f64),
+    ) -> String {
         let mut raw = Vec::new();
         for v in [1u32, 1, 3, n as u32] {
             raw.extend_from_slice(&v.to_le_bytes());
@@ -231,8 +296,15 @@ mod tests {
     #[test]
     fn the_alphabet_has_85_distinct_characters() {
         let mut seen = std::collections::HashSet::new();
-        assert!(ALPHABET.iter().all(|c| seen.insert(*c) && c.is_ascii_graphic()));
-        assert_eq!((ALPHABET[0], ALPHABET[10], ALPHABET[36], ALPHABET[84]), (b'0', b'a', b'A', b'#'));
+        assert!(
+            ALPHABET
+                .iter()
+                .all(|c| seen.insert(*c) && c.is_ascii_graphic())
+        );
+        assert_eq!(
+            (ALPHABET[0], ALPHABET[10], ALPHABET[36], ALPHABET[84]),
+            (b'0', b'a', b'A', b'#')
+        );
     }
 
     #[test]
@@ -240,7 +312,10 @@ mod tests {
         // value 1 → "10000" (first character the units), bytes 01 00 00 00
         assert_eq!(base85("10000").unwrap(), vec![1, 0, 0, 0]);
         assert_eq!(base85("01000").unwrap(), 85u32.to_le_bytes().to_vec());
-        assert_eq!(base85("#####").unwrap_err(), "group ending at 4 is out of range");
+        assert_eq!(
+            base85("#####").unwrap_err(),
+            "group ending at 4 is out of range"
+        );
         // short groups: k characters → k − 1 bytes
         for len in 0..12usize {
             let bytes: Vec<u8> = (0..len).map(|i| (i * 37 + 200) as u8).collect();
@@ -266,7 +341,15 @@ mod tests {
                 let want = [r, g, b].map(|k| f32::from(identity(k, n)) / 65535.0);
                 assert_eq!(*v, want, "n {n} at {i}");
             }
-            assert_eq!((t.primaries, t.transfer, t.gamut, t.amount), (TablePrimaries::Srgb, TableTransfer::Srgb, Gamut::Clip, [0.0, 2.0]));
+            assert_eq!(
+                (t.primaries, t.transfer, t.gamut, t.amount),
+                (
+                    TablePrimaries::Srgb,
+                    TableTransfer::Srgb,
+                    Gamut::Clip,
+                    [0.0, 2.0]
+                )
+            );
         }
     }
 
@@ -283,13 +366,19 @@ mod tests {
                     let want = f([r as f64 / d, g as f64 / d, b as f64 / d]);
                     let got = lut.data[r + n * (g + n * b)];
                     for k in 0..3 {
-                        assert!((got[k] as f64 - want[k]).abs() < 7.7e-6, "{r} {g} {b}: {got:?} {want:?}");
+                        assert!(
+                            (got[k] as f64 - want[k]).abs() < 7.7e-6,
+                            "{r} {g} {b}: {got:?} {want:?}"
+                        );
                     }
                 }
             }
         }
         // by hand: N = 2, every stored value 0 is the identity, and a delta wraps modulo 2^16
-        let mut raw: Vec<u8> = [1u32, 1, 3, 2].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let mut raw: Vec<u8> = [1u32, 1, 3, 2]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         for k in 0..8 {
             // entry 7 is (r, g, b) = (1, 1, 1): store red as 1 - 65535 = 2 (mod 2^16) → output 1
             let red: u16 = if k == 7 { 2 } else { 0 };
@@ -300,22 +389,54 @@ mod tests {
         raw.extend(0f64.to_le_bytes());
         raw.extend(2f64.to_le_bytes());
         let t = decode(&packed(&raw, raw.len() as u32)).unwrap();
-        assert_eq!(t.lut().unwrap().data[1], [1.0, 0.0, 0.0], "r=1 g=0 b=0 (red fastest in the LUT)");
+        assert_eq!(
+            t.lut().unwrap().data[1],
+            [1.0, 0.0, 0.0],
+            "r=1 g=0 b=0 (red fastest in the LUT)"
+        );
         assert_eq!(t.lut().unwrap().data[4], [0.0, 0.0, 1.0], "r=0 g=0 b=1");
-        assert_eq!(t.lut().unwrap().data[7], [1.0 / 65535.0, 1.0, 1.0], "the wrapped delta");
+        assert_eq!(
+            t.lut().unwrap().data[7],
+            [1.0 / 65535.0, 1.0, 1.0],
+            "the wrapped delta"
+        );
     }
 
     #[test]
     fn each_tail_field_is_read() {
         let cases = [
-            ((1, 3, 0, 0.0, 2.0), TablePrimaries::AdobeRgb1998, TableTransfer::Gamma22, Gamut::Clip),
-            ((2, 2, 1, 0.5, 1.5), TablePrimaries::ProPhoto, TableTransfer::Gamma18, Gamut::Extend),
-            ((3, 1, 0, 1.0, 1.0), TablePrimaries::DisplayP3, TableTransfer::Srgb, Gamut::Clip),
-            ((4, 4, 1, 0.0, 2.0), TablePrimaries::Rec2020, TableTransfer::Rec2020, Gamut::Extend),
+            (
+                (1, 3, 0, 0.0, 2.0),
+                TablePrimaries::AdobeRgb1998,
+                TableTransfer::Gamma22,
+                Gamut::Clip,
+            ),
+            (
+                (2, 2, 1, 0.5, 1.5),
+                TablePrimaries::ProPhoto,
+                TableTransfer::Gamma18,
+                Gamut::Extend,
+            ),
+            (
+                (3, 1, 0, 1.0, 1.0),
+                TablePrimaries::DisplayP3,
+                TableTransfer::Srgb,
+                Gamut::Clip,
+            ),
+            (
+                (4, 4, 1, 0.0, 2.0),
+                TablePrimaries::Rec2020,
+                TableTransfer::Rec2020,
+                Gamut::Extend,
+            ),
         ];
         for (tail, p, tr, g) in cases {
             let t = decode(&table(2, |c| c, tail)).unwrap();
-            assert_eq!((t.primaries, t.transfer, t.gamut, t.amount), (p, tr, g, [tail.3, tail.4]), "{tail:?}");
+            assert_eq!(
+                (t.primaries, t.transfer, t.gamut, t.amount),
+                (p, tr, g, [tail.3, tail.4]),
+                "{tail:?}"
+            );
         }
         for (tail, word) in [
             ((5, 1, 0, 0.0, 2.0), "colour space (5)"),
@@ -332,7 +453,10 @@ mod tests {
     }
 
     fn raw_table(n: u32, header: [u32; 3]) -> Vec<u8> {
-        let mut raw: Vec<u8> = [header[0], header[1], header[2], n].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let mut raw: Vec<u8> = [header[0], header[1], header[2], n]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         raw.resize(raw.len() + (n as usize).pow(3) * 6, 0);
         raw.extend([0u32, 1, 0].iter().flat_map(|v| v.to_le_bytes()));
         raw.extend(0f64.to_le_bytes());
@@ -344,9 +468,12 @@ mod tests {
     fn bad_headers_lengths_and_data_are_errors() {
         let ok = raw_table(3, [1, 1, 3]);
         assert!(decode(&packed(&ok, ok.len() as u32)).is_ok());
-        for (n, h, word) in
-            [(1, [1, 1, 3], "grid of 1"), (65, [1, 1, 3], "larger than any table"), (3, [2, 1, 3], "header (2, 1, 3)"), (3, [1, 1, 4], "header")]
-        {
+        for (n, h, word) in [
+            (1, [1, 1, 3], "grid of 1"),
+            (65, [1, 1, 3], "larger than any table"),
+            (3, [2, 1, 3], "header (2, 1, 3)"),
+            (3, [1, 1, 4], "header"),
+        ] {
             let raw = raw_table(n, h);
             let e = decode(&packed(&raw, raw.len() as u32)).unwrap_err();
             assert!(e.contains(word), "{n} {h:?}: {e}");
@@ -354,15 +481,26 @@ mod tests {
         // the stated length doesn't match
         let e = decode(&packed(&ok, ok.len() as u32 + 1)).unwrap_err();
         assert!(e.contains("where it says"), "{e}");
-        assert!(decode(&packed(&ok, u32::MAX)).unwrap_err().contains("larger than any table"));
+        assert!(
+            decode(&packed(&ok, u32::MAX))
+                .unwrap_err()
+                .contains("larger than any table")
+        );
         // a grid past 64 whose size alone would pass: the header check refuses it
         let mut big = raw_table(2, [1, 1, 3]);
         big[12..16].copy_from_slice(&100u32.to_le_bytes());
-        assert!(decode(&packed(&big, big.len() as u32)).unwrap_err().contains("grid of 100"));
+        assert!(
+            decode(&packed(&big, big.len() as u32))
+                .unwrap_err()
+                .contains("grid of 100")
+        );
         // truncated: the grid or the tail cut short
         for cut in [10, 20, ok.len() - 1] {
             let e = decode(&packed(&ok[..cut], cut as u32)).unwrap_err();
-            assert!(e.contains("too short") || e.contains("ends early"), "{cut}: {e}");
+            assert!(
+                e.contains("too short") || e.contains("ends early"),
+                "{cut}: {e}"
+            );
         }
         // the text cut short, damaged, or nothing at all
         let text = packed(&ok, ok.len() as u32);

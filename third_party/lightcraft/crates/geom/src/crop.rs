@@ -19,7 +19,10 @@ pub struct CropGeometry {
 
 impl Default for CropGeometry {
     fn default() -> Self {
-        Self { rect: Rect::UNIT, angle: 0.0 }
+        Self {
+            rect: Rect::UNIT,
+            angle: 0.0,
+        }
     }
 }
 
@@ -38,7 +41,8 @@ impl CropGeometry {
     pub fn output_to_source(&self, w: f64, h: f64, out_w: f64, out_h: f64) -> Affine {
         let r = self.rect_px(w, h);
         // output -> crop rect in rotated frame
-        let to_rot = Affine::translate(Vec2::new(r.x0, r.y0)) * Affine::scale(r.width() / out_w, r.height() / out_h);
+        let to_rot = Affine::translate(Vec2::new(r.x0, r.y0))
+            * Affine::scale(r.width() / out_w, r.height() / out_h);
         // rotated frame -> source: inverse rotation about the image centre
         let c = Point::new(w / 2.0, h / 2.0);
         Affine::rotate_about(-self.angle.to_radians(), c) * to_rot
@@ -51,7 +55,11 @@ impl CropGeometry {
     /// a full-size output of billions of pixels. A rect with nothing left (reversed, or not finite)
     /// is the whole frame.
     pub fn bounded(&self, w: f64, h: f64) -> CropGeometry {
-        let angle = if self.angle.is_finite() { self.angle.clamp(-45.0, 45.0) } else { 0.0 };
+        let angle = if self.angle.is_finite() {
+            self.angle.clamp(-45.0, 45.0)
+        } else {
+            0.0
+        };
         let (sin, cos) = angle.to_radians().sin_cos();
         let (bw, bh) = (w * cos.abs() + h * sin.abs(), w * sin.abs() + h * cos.abs());
         let bbox = Rect::from_center(Point::new(w / 2.0, h / 2.0), bw, bh);
@@ -62,10 +70,21 @@ impl CropGeometry {
         let ordered = r.x0 <= r.x1 && r.y0 <= r.y1;
         if finite && inside && ordered {
             // left exactly as stored: a round trip through pixels would change its last bits
-            return CropGeometry { rect: self.rect, angle };
+            return CropGeometry {
+                rect: self.rect,
+                angle,
+            };
         }
-        let rect = if finite { r.intersect(&bbox) } else { Rect::new(0.0, 0.0, 0.0, 0.0) };
-        let rect = if rect.is_empty() || w <= 0.0 || h <= 0.0 { Rect::UNIT } else { rect.scale(1.0 / w, 1.0 / h) };
+        let rect = if finite {
+            r.intersect(&bbox)
+        } else {
+            Rect::new(0.0, 0.0, 0.0, 0.0)
+        };
+        let rect = if rect.is_empty() || w <= 0.0 || h <= 0.0 {
+            Rect::UNIT
+        } else {
+            rect.scale(1.0 / w, 1.0 / h)
+        };
         CropGeometry { rect, angle }
     }
 
@@ -75,7 +94,10 @@ impl CropGeometry {
         let back = Affine::rotate_about(-self.angle.to_radians(), Point::new(w / 2.0, h / 2.0));
         r.corners().iter().all(|p| {
             let q = back.apply(*p);
-            q.x >= -1e-6 * w && q.y >= -1e-6 * h && q.x <= w * (1.0 + 1e-6) && q.y <= h * (1.0 + 1e-6)
+            q.x >= -1e-6 * w
+                && q.y >= -1e-6 * h
+                && q.x <= w * (1.0 + 1e-6)
+                && q.y <= h * (1.0 + 1e-6)
         })
     }
 
@@ -92,7 +114,10 @@ impl CropGeometry {
         for i in 1..=32 {
             let t = i as f64 / 32.0;
             let nc = r.center().lerp(c, t);
-            let cand = CropGeometry { rect: Rect::from_center(nc, r.width(), r.height()).scale(1.0 / w, 1.0 / h), angle: self.angle };
+            let cand = CropGeometry {
+                rect: Rect::from_center(nc, r.width(), r.height()).scale(1.0 / w, 1.0 / h),
+                angle: self.angle,
+            };
             if cand.is_within_image(w, h) {
                 return cand;
             }
@@ -102,13 +127,20 @@ impl CropGeometry {
         let s = max_inscribed_scale(w, h, self.angle, r.width(), r.height());
         let nr = Rect::from_center(c, r.width() * s, r.height() * s);
         let _ = best;
-        let out = CropGeometry { rect: nr.scale(1.0 / w, 1.0 / h), angle: self.angle };
-        if [out.rect.x0, out.rect.y0, out.rect.x1, out.rect.y1].iter().all(|v| v.is_finite()) {
+        let out = CropGeometry {
+            rect: nr.scale(1.0 / w, 1.0 / h),
+            angle: self.angle,
+        };
+        if [out.rect.x0, out.rect.y0, out.rect.x1, out.rect.y1]
+            .iter()
+            .all(|v| v.is_finite())
+        {
             return out;
         }
         // A rect too large for pixel maths (`inf * 0` above): the largest crop of its aspect that
         // fits, else of the image's own.
-        let aspect = Some(self.rect.width() / self.rect.height() * (w / h)).filter(|a| a.is_finite() && *a > 0.0);
+        let aspect = Some(self.rect.width() / self.rect.height() * (w / h))
+            .filter(|a| a.is_finite() && *a > 0.0);
         crop_fit_angle(w, h, self.angle, aspect)
     }
 
@@ -145,14 +177,30 @@ impl CropGeometry {
     /// asked once, at that angle. Asking it at the running `self.angle` re-classified the crop
     /// mid-drag: a drag that began on the largest crop at a turned angle was declared "not the
     /// largest" on its second step and stopped growing back as the angle returned.
-    pub fn with_angle_from(&self, from: Rect, from_angle: f64, angle_deg: f64, w: f64, h: f64) -> CropGeometry {
+    pub fn with_angle_from(
+        &self,
+        from: Rect,
+        from_angle: f64,
+        angle_deg: f64,
+        w: f64,
+        h: f64,
+    ) -> CropGeometry {
         let r = from.scale(w, h);
         // a degenerate rect has no aspect to keep: fall back to the image's own
         let aspect = Some(r.width() / r.height()).filter(|a| a.is_finite() && *a > 0.0);
         let largest = crop_fit_angle(w, h, from_angle, aspect).rect;
-        let is_largest =
-            [(from.x0, largest.x0), (from.y0, largest.y0), (from.x1, largest.x1), (from.y1, largest.y1)].iter().all(|(a, b)| (a - b).abs() < 1e-9);
-        let cand = CropGeometry { rect: from, angle: angle_deg };
+        let is_largest = [
+            (from.x0, largest.x0),
+            (from.y0, largest.y0),
+            (from.x1, largest.x1),
+            (from.y1, largest.y1),
+        ]
+        .iter()
+        .all(|(a, b)| (a - b).abs() < 1e-9);
+        let cand = CropGeometry {
+            rect: from,
+            angle: angle_deg,
+        };
         if !is_largest && cand.is_within_image(w, h) {
             return cand;
         }
@@ -162,15 +210,26 @@ impl CropGeometry {
         }
         // shrunk in place, as long as that leaves a crop the drag model would allow
         let min_side = MIN_CROP_FRACTION * w.min(h);
-        if let Some(s) = cand.fit_scale_about_centre(w, h).filter(|s| r.width().min(r.height()) * s >= min_side) {
-            return CropGeometry { rect: Rect::from_center(r.center(), r.width() * s, r.height() * s).scale(1.0 / w, 1.0 / h), angle: angle_deg };
+        if let Some(s) = cand
+            .fit_scale_about_centre(w, h)
+            .filter(|s| r.width().min(r.height()) * s >= min_side)
+        {
+            return CropGeometry {
+                rect: Rect::from_center(r.center(), r.width() * s, r.height() * s)
+                    .scale(1.0 / w, 1.0 / h),
+                angle: angle_deg,
+            };
         }
         // its centre is off the turned photo (a sliver in a corner): centred, at its own size at most
         let f = fitted.rect_px(w, h);
         let Some(s) = Some(r.width() / f.width()).filter(|s| s.is_finite() && *s < 1.0) else {
             return fitted;
         };
-        CropGeometry { rect: Rect::from_center(f.center(), f.width() * s, f.height() * s).scale(1.0 / w, 1.0 / h), angle: angle_deg }
+        CropGeometry {
+            rect: Rect::from_center(f.center(), f.width() * s, f.height() * s)
+                .scale(1.0 / w, 1.0 / h),
+            angle: angle_deg,
+        }
     }
 
     /// The largest scale, at most 1, at which this crop shrunk about its own centre lies inside the
@@ -216,8 +275,15 @@ pub fn crop_fit_angle(w: f64, h: f64, angle_deg: f64, aspect: Option<f64>) -> Cr
     let a = aspect.unwrap_or(w / h);
     let base = Rect::new(0.0, 0.0, w, h).fit_aspect(a);
     let s = max_inscribed_scale(w, h, angle_deg, base.width(), base.height()).min(1.0);
-    let r = Rect::from_center(Point::new(w / 2.0, h / 2.0), base.width() * s, base.height() * s);
-    CropGeometry { rect: r.scale(1.0 / w, 1.0 / h), angle: angle_deg }
+    let r = Rect::from_center(
+        Point::new(w / 2.0, h / 2.0),
+        base.width() * s,
+        base.height() * s,
+    );
+    CropGeometry {
+        rect: r.scale(1.0 / w, 1.0 / h),
+        angle: angle_deg,
+    }
 }
 
 #[cfg(test)]
@@ -235,27 +301,68 @@ mod tests {
                     assert_eq!(real.bounded(w, h), real, "{w}x{h} {angle} {aspect:?}");
                 }
             }
-            assert_eq!(CropGeometry::default().bounded(w, h), CropGeometry::default());
+            assert_eq!(
+                CropGeometry::default().bounded(w, h),
+                CropGeometry::default()
+            );
         }
         let (w, h) = (6000.0, 4000.0);
-        let wild = CropGeometry { rect: Rect::new(0.0, 0.0, 1000.0, 1000.0), angle: 5.0 };
+        let wild = CropGeometry {
+            rect: Rect::new(0.0, 0.0, 1000.0, 1000.0),
+            angle: 5.0,
+        };
         let b = wild.bounded(w, h).rect_px(w, h);
         assert!(b.width() <= w * 1.5 && b.height() <= h * 1.5, "{b:?}");
         // angle beyond the tools' range, or not a number; a rect that is not a number
-        assert_eq!(CropGeometry { rect: Rect::UNIT, angle: 400.0 }.bounded(w, h).angle, 45.0);
-        assert_eq!(CropGeometry { rect: Rect::UNIT, angle: f64::NAN }.bounded(w, h).angle, 0.0);
-        let nan = CropGeometry { rect: Rect::new(f64::NAN, 0.0, 1.0, 1.0), angle: 3.0 }.bounded(w, h);
+        assert_eq!(
+            CropGeometry {
+                rect: Rect::UNIT,
+                angle: 400.0
+            }
+            .bounded(w, h)
+            .angle,
+            45.0
+        );
+        assert_eq!(
+            CropGeometry {
+                rect: Rect::UNIT,
+                angle: f64::NAN
+            }
+            .bounded(w, h)
+            .angle,
+            0.0
+        );
+        let nan = CropGeometry {
+            rect: Rect::new(f64::NAN, 0.0, 1.0, 1.0),
+            angle: 3.0,
+        }
+        .bounded(w, h);
         assert_eq!(nan.rect, Rect::UNIT);
         // a crop entirely off the turned photo has nothing left: the whole frame
-        let off = CropGeometry { rect: Rect::new(50.0, 50.0, 60.0, 60.0), angle: 10.0 }.bounded(w, h);
+        let off = CropGeometry {
+            rect: Rect::new(50.0, 50.0, 60.0, 60.0),
+            angle: 10.0,
+        }
+        .bounded(w, h);
         assert_eq!(off.rect, Rect::UNIT);
         // a reversed rect inside the photo is the whole frame, never a negative size
-        let reversed = CropGeometry { rect: Rect::new(0.8, 0.2, 0.2, 0.8), angle: 0.0 }.bounded(w, h);
+        let reversed = CropGeometry {
+            rect: Rect::new(0.8, 0.2, 0.2, 0.8),
+            angle: 0.0,
+        }
+        .bounded(w, h);
         assert_eq!(reversed.rect, Rect::UNIT);
-        let flipped = CropGeometry { rect: Rect::new(0.2, 0.8, 0.8, 0.2), angle: 3.0 }.bounded(w, h);
+        let flipped = CropGeometry {
+            rect: Rect::new(0.2, 0.8, 0.8, 0.2),
+            angle: 3.0,
+        }
+        .bounded(w, h);
         assert_eq!(flipped.rect, Rect::UNIT);
         // a zero-size crop is left as it was
-        let line = CropGeometry { rect: Rect::new(0.5, 0.2, 0.5, 0.8), angle: 0.0 };
+        let line = CropGeometry {
+            rect: Rect::new(0.5, 0.2, 0.5, 0.8),
+            angle: 0.0,
+        };
         assert_eq!(line.bounded(w, h), line);
     }
 
@@ -273,14 +380,24 @@ mod tests {
             let c = crop_fit_angle(600.0, 400.0, ang, None);
             assert!(c.is_within_image(600.0, 400.0), "{ang}");
             // and maximal: 1% bigger does not fit (except angle 0 where it equals the image)
-            let big = CropGeometry { rect: Rect::from_center(c.rect.center(), c.rect.width() * 1.01, c.rect.height() * 1.01), angle: ang };
+            let big = CropGeometry {
+                rect: Rect::from_center(
+                    c.rect.center(),
+                    c.rect.width() * 1.01,
+                    c.rect.height() * 1.01,
+                ),
+                angle: ang,
+            };
             assert!(!big.is_within_image(600.0, 400.0), "{ang}");
         }
     }
 
     #[test]
     fn constrain_pulls_crop_inside() {
-        let c = CropGeometry { rect: Rect::new(0.5, 0.5, 1.4, 1.2), angle: 12.0 };
+        let c = CropGeometry {
+            rect: Rect::new(0.5, 0.5, 1.4, 1.2),
+            angle: 12.0,
+        };
         let k = c.constrained(300.0, 200.0);
         assert!(k.is_within_image(300.0, 200.0));
     }
@@ -288,7 +405,10 @@ mod tests {
     #[test]
     fn with_angle_keeps_a_crop_that_still_fits() {
         // a small centred crop fits at a few degrees: the angle changes, the rect does not
-        let c = CropGeometry { rect: Rect::new(0.3, 0.3, 0.7, 0.7), angle: 0.0 };
+        let c = CropGeometry {
+            rect: Rect::new(0.3, 0.3, 0.7, 0.7),
+            angle: 0.0,
+        };
         for ang in [-3.0, 0.5, 2.0, 5.0] {
             let t = c.with_angle(ang, 600.0, 400.0);
             assert_eq!(t.rect, c.rect, "{ang}°");
@@ -298,12 +418,21 @@ mod tests {
 
     #[test]
     fn with_angle_shrinks_a_crop_that_no_longer_fits_keeping_its_aspect() {
-        for (rect, ang) in [(Rect::UNIT, 15.0), (Rect::new(0.0, 0.1, 0.8, 0.9), -20.0), (Rect::new(0.2, 0.0, 0.8, 1.0), 45.0)] {
+        for (rect, ang) in [
+            (Rect::UNIT, 15.0),
+            (Rect::new(0.0, 0.1, 0.8, 0.9), -20.0),
+            (Rect::new(0.2, 0.0, 0.8, 1.0), 45.0),
+        ] {
             let c = CropGeometry { rect, angle: 0.0 };
             let t = c.with_angle(ang, 600.0, 400.0);
             assert!(t.is_within_image(600.0, 400.0), "{rect:?} at {ang}°");
             let (a, b) = (c.rect_px(600.0, 400.0), t.rect_px(600.0, 400.0));
-            assert!((a.aspect() - b.aspect()).abs() < 1e-9, "aspect kept: {} vs {}", a.aspect(), b.aspect());
+            assert!(
+                (a.aspect() - b.aspect()).abs() < 1e-9,
+                "aspect kept: {} vs {}",
+                a.aspect(),
+                b.aspect()
+            );
             assert_eq!(t.angle, ang);
         }
     }
@@ -318,7 +447,8 @@ mod tests {
                 c = c.with_angle(ang, 600.0, 400.0);
                 let want = crop_fit_angle(600.0, 400.0, ang, aspect);
                 assert!(
-                    (c.rect.width() - want.rect.width()).abs() < 1e-9 && (c.rect.height() - want.rect.height()).abs() < 1e-9,
+                    (c.rect.width() - want.rect.width()).abs() < 1e-9
+                        && (c.rect.height() - want.rect.height()).abs() < 1e-9,
                     "{aspect:?} at {ang}°: {c:?} vs {want:?}"
                 );
             }
@@ -334,23 +464,39 @@ mod tests {
         let (w, h) = (1000.0_f64, 667.0_f64);
         let drawn = Rect::new(0.1, 0.1, 0.9, 0.9);
         let width_of = |r: Rect| r.scale(w, h).width();
-        let mut c = CropGeometry { rect: drawn, angle: 0.0 };
+        let mut c = CropGeometry {
+            rect: drawn,
+            angle: 0.0,
+        };
         for ang in [10.0, 20.0, 25.0, 30.0, 20.0, 10.0, 5.0, 0.0] {
             c = c.with_angle_from(drawn, 0.0, ang, w, h);
             assert!(c.is_within_image(w, h), "{ang}°: {c:?}");
         }
         let end = width_of(c.rect);
-        assert!((end - width_of(drawn)).abs() < 1e-6, "the drawn crop must come home whole: {} -> {end}", width_of(drawn));
+        assert!(
+            (end - width_of(drawn)).abs() < 1e-6,
+            "the drawn crop must come home whole: {} -> {end}",
+            width_of(drawn)
+        );
         // and the path is symmetric: reaching 10° directly or by way of 30° gives the same crop,
         // because every step is measured against the same drawn rect
-        let mut direct = CropGeometry { rect: drawn, angle: 0.0 };
+        let mut direct = CropGeometry {
+            rect: drawn,
+            angle: 0.0,
+        };
         direct = direct.with_angle_from(drawn, 0.0, 10.0, w, h);
-        let mut via = CropGeometry { rect: drawn, angle: 0.0 };
+        let mut via = CropGeometry {
+            rect: drawn,
+            angle: 0.0,
+        };
         for ang in [30.0, 20.0] {
             via = via.with_angle_from(drawn, 0.0, ang, w, h);
         }
         via = via.with_angle_from(drawn, 0.0, 10.0, w, h);
-        assert!((direct.rect.width() - via.rect.width()).abs() < 1e-9, "{direct:?} vs {via:?}");
+        assert!(
+            (direct.rect.width() - via.rect.width()).abs() < 1e-9,
+            "{direct:?} vs {via:?}"
+        );
     }
 
     #[test]
@@ -360,11 +506,17 @@ mod tests {
         let (w, h) = (600.0_f64, 400.0_f64);
         for aspect in [None, Some(1.0)] {
             let start = crop_fit_angle(w, h, 0.0, aspect).rect;
-            let mut c = CropGeometry { rect: start, angle: 0.0 };
+            let mut c = CropGeometry {
+                rect: start,
+                angle: 0.0,
+            };
             for ang in [10.0, 25.0, -25.0, 0.0] {
                 c = c.with_angle_from(start, 0.0, ang, w, h);
                 let want = crop_fit_angle(w, h, ang, aspect).rect;
-                assert!((c.rect.width() - want.width()).abs() < 1e-9, "{aspect:?} at {ang}°: {c:?} vs {want:?}");
+                assert!(
+                    (c.rect.width() - want.width()).abs() < 1e-9,
+                    "{aspect:?} at {ang}°: {c:?} vs {want:?}"
+                );
             }
         }
     }
@@ -380,14 +532,24 @@ mod tests {
         let (w, h) = (600.0_f64, 400.0_f64);
         for aspect in [None, Some(1.0)] {
             let start = crop_fit_angle(w, h, 30.0, aspect).rect;
-            let mut c = CropGeometry { rect: start, angle: 30.0 };
+            let mut c = CropGeometry {
+                rect: start,
+                angle: 30.0,
+            };
             for ang in [20.0, 10.0, 0.0] {
                 c = c.with_angle_from(start, 30.0, ang, w, h);
                 let want = crop_fit_angle(w, h, ang, aspect).rect;
                 // the whole rect, not just its width: a larger crop with a moved centre is not the fit
-                let moved =
-                    (c.rect.x0 - want.x0).abs().max((c.rect.y0 - want.y0).abs()).max((c.rect.x1 - want.x1).abs()).max((c.rect.y1 - want.y1).abs());
-                assert!(moved < 1e-9, "{aspect:?} at {ang}°: {:?} vs {want:?}", c.rect);
+                let moved = (c.rect.x0 - want.x0)
+                    .abs()
+                    .max((c.rect.y0 - want.y0).abs())
+                    .max((c.rect.x1 - want.x1).abs())
+                    .max((c.rect.y1 - want.y1).abs());
+                assert!(
+                    moved < 1e-9,
+                    "{aspect:?} at {ang}°: {:?} vs {want:?}",
+                    c.rect
+                );
                 assert!(c.is_within_image(w, h), "{aspect:?} at {ang}°: {c:?}");
             }
         }
@@ -399,23 +561,52 @@ mod tests {
         // so it stops fitting at the first fraction of a degree; it used to become the largest crop
         // of its aspect, nearly the whole photo
         let (w, h) = (600.0, 400.0);
-        let c = CropGeometry { rect: Rect::new(0.0, 0.0, 0.6, 0.6), angle: 0.0 };
+        let c = CropGeometry {
+            rect: Rect::new(0.0, 0.0, 0.6, 0.6),
+            angle: 0.0,
+        };
         let a = c.rect_px(w, h);
         for ang in [-10.0, -1.0, 0.5, 3.0, 20.0] {
             let t = c.with_angle(ang, w, h);
             let b = t.rect_px(w, h);
             assert!(t.is_within_image(w, h), "{ang}°");
             assert_eq!(t.angle, ang);
-            assert!(b.width() <= a.width() + 1e-9, "{ang}°: never larger than the crop made, {} vs {}", b.width(), a.width());
-            assert!((a.aspect() - b.aspect()).abs() < 1e-9, "{ang}°: aspect kept");
-            assert!(b.center().dist(a.center()) < 1e-9, "{ang}°: shrunk about its own centre");
+            assert!(
+                b.width() <= a.width() + 1e-9,
+                "{ang}°: never larger than the crop made, {} vs {}",
+                b.width(),
+                a.width()
+            );
+            assert!(
+                (a.aspect() - b.aspect()).abs() < 1e-9,
+                "{ang}°: aspect kept"
+            );
+            assert!(
+                b.center().dist(a.center()) < 1e-9,
+                "{ang}°: shrunk about its own centre"
+            );
             // as large as fits there: 1 % bigger about the same centre does not
-            let big = CropGeometry { rect: Rect::from_center(t.rect.center(), t.rect.width() * 1.01, t.rect.height() * 1.01), angle: ang };
-            assert!(!big.is_within_image(w, h), "{ang}°: the largest about its centre");
+            let big = CropGeometry {
+                rect: Rect::from_center(
+                    t.rect.center(),
+                    t.rect.width() * 1.01,
+                    t.rect.height() * 1.01,
+                ),
+                angle: ang,
+            };
+            assert!(
+                !big.is_within_image(w, h),
+                "{ang}°: the largest about its centre"
+            );
         }
         // a small turn is a small change, not a jump
         let t = c.with_angle(0.5, w, h).rect_px(w, h);
-        assert!(t.width() > 0.97 * a.width(), "0.5° keeps nearly all of the crop: {} of {}", t.width(), a.width());
+        assert!(
+            t.width() > 0.97 * a.width(),
+            "0.5° keeps nearly all of the crop: {} of {}",
+            t.width(),
+            a.width()
+        );
     }
 
     #[test]
@@ -423,27 +614,46 @@ mod tests {
         // a sliver in the corner: at 45° its centre is outside the turned photo, so it can't shrink
         // in place; it moves to the centre at its own size, not at the largest of its aspect
         let (w, h) = (600.0, 400.0);
-        let c = CropGeometry { rect: Rect::new(0.0, 0.0, 0.05, 0.05), angle: 0.0 };
+        let c = CropGeometry {
+            rect: Rect::new(0.0, 0.0, 0.05, 0.05),
+            angle: 0.0,
+        };
         let a = c.rect_px(w, h);
         let t = c.with_angle(45.0, w, h);
         let b = t.rect_px(w, h);
         assert!(t.is_within_image(w, h));
-        assert!(b.width() <= a.width() + 1e-9 && (a.aspect() - b.aspect()).abs() < 1e-9, "{b:?} from {a:?}");
-        assert!(b.center().dist(Point::new(w / 2.0, h / 2.0)) < 1e-9, "centred: {b:?}");
+        assert!(
+            b.width() <= a.width() + 1e-9 && (a.aspect() - b.aspect()).abs() < 1e-9,
+            "{b:?} from {a:?}"
+        );
+        assert!(
+            b.center().dist(Point::new(w / 2.0, h / 2.0)) < 1e-9,
+            "centred: {b:?}"
+        );
     }
 
     #[test]
     fn with_angle_survives_a_degenerate_crop() {
         // zero height: no aspect to keep (width / height = ∞)
-        let c = CropGeometry { rect: Rect::new(0.0, 0.5, 1.0, 0.5), angle: 0.0 };
+        let c = CropGeometry {
+            rect: Rect::new(0.0, 0.5, 1.0, 0.5),
+            angle: 0.0,
+        };
         let t = c.with_angle(30.0, 600.0, 400.0);
         assert!(t.is_within_image(600.0, 400.0));
-        assert!([t.rect.x0, t.rect.y0, t.rect.x1, t.rect.y1].iter().all(|v| v.is_finite()));
+        assert!(
+            [t.rect.x0, t.rect.y0, t.rect.x1, t.rect.y1]
+                .iter()
+                .all(|v| v.is_finite())
+        );
     }
 
     #[test]
     fn half_crop_maps_to_centre_quadrant() {
-        let c = CropGeometry { rect: Rect::new(0.25, 0.25, 0.75, 0.75), angle: 0.0 };
+        let c = CropGeometry {
+            rect: Rect::new(0.25, 0.25, 0.75, 0.75),
+            angle: 0.0,
+        };
         let t = c.output_to_source(100.0, 100.0, 50.0, 50.0);
         let p = t.apply(Point::new(0.0, 0.0));
         assert!((p.x - 25.0).abs() < 1e-9 && (p.y - 25.0).abs() < 1e-9);
@@ -451,11 +661,18 @@ mod tests {
 
     #[test]
     fn constrained_huge_rect_is_finite_and_inside() {
-        for rect in [Rect::new(0.0, 0.0, 1e308, 1e308), Rect::new(-1e308, -1e308, 1e308, 1e308), Rect::new(0.0, 0.0, 1e308, 0.5)] {
+        for rect in [
+            Rect::new(0.0, 0.0, 1e308, 1e308),
+            Rect::new(-1e308, -1e308, 1e308, 1e308),
+            Rect::new(0.0, 0.0, 1e308, 0.5),
+        ] {
             for angle in [0.0, 30.0] {
                 let c = CropGeometry { rect, angle }.constrained(400.0, 300.0);
                 let r = c.rect;
-                assert!([r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite()), "{rect:?} {angle}: {r:?}");
+                assert!(
+                    [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite()),
+                    "{rect:?} {angle}: {r:?}"
+                );
                 assert!(c.is_within_image(400.0, 300.0), "{rect:?} {angle}: {r:?}");
             }
         }

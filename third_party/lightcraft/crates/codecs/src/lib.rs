@@ -16,7 +16,14 @@
 //!
 //! No decoder panics on malformed input (property-tested).
 #![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unimplemented,
+    clippy::todo,
+    clippy::unreachable
+)]
 
 mod avif_decode;
 mod convert;
@@ -42,9 +49,10 @@ pub mod video;
 mod webp;
 
 pub use encode::{
-    ChromaSubsampling, EncodeImage, EncodeMeta, HDR_REFERENCE_WHITE_NITS, HLG_REFERENCE_PEAK_NITS, HdrTransfer, PngCompression, Samples,
-    TiffCompression, encode_avif, encode_avif_hdr, encode_avif_pq, encode_jpeg, encode_png, encode_png_pq, encode_png_with, encode_psd, encode_tiff,
-    encode_webp_lossless, hlg_signal,
+    ChromaSubsampling, EncodeImage, EncodeMeta, HDR_REFERENCE_WHITE_NITS, HLG_REFERENCE_PEAK_NITS,
+    HdrTransfer, PngCompression, Samples, TiffCompression, encode_avif, encode_avif_hdr,
+    encode_avif_pq, encode_jpeg, encode_png, encode_png_pq, encode_png_with, encode_psd,
+    encode_tiff, encode_webp_lossless, hlg_signal,
 };
 pub use jxl_encode::{JxlColour, JxlEffort, JxlOptions, encode_jxl};
 pub use sniff::{Format, sniff};
@@ -82,13 +90,19 @@ pub struct DecodeOptions {
 
 impl Default for DecodeOptions {
     fn default() -> Self {
-        DecodeOptions { max_size: None, max_pixels: 1 << 30 }
+        DecodeOptions {
+            max_size: None,
+            max_pixels: 1 << 30,
+        }
     }
 }
 
 impl DecodeOptions {
     pub fn fit(w: u32, h: u32) -> Self {
-        DecodeOptions { max_size: Some((w, h)), ..Default::default() }
+        DecodeOptions {
+            max_size: Some((w, h)),
+            ..Default::default()
+        }
     }
 }
 
@@ -149,7 +163,9 @@ impl Decoded {
             let a = alpha.map(|a| a.row(y));
             for (x, (o, p)) in row.iter_mut().zip(src).enumerate() {
                 let q = if ident { *p } else { mat_apply(&m, *p) };
-                let al = a.map(|a| (a[x].clamp(0.0, 1.0) * 255.0 + 0.5) as u8).unwrap_or(255);
+                let al = a
+                    .map(|a| (a[x].clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+                    .unwrap_or(255);
                 *o = [enc(q[0]), enc(q[1]), enc(q[2]), al];
             }
         });
@@ -172,7 +188,8 @@ pub(crate) fn mat_apply(m: &[[f32; 3]; 3], p: [f32; 3]) -> [f32; 3] {
 /// decoder is caught and reported as [`Error::Malformed`].
 pub fn decode(bytes: &[u8], opts: DecodeOptions) -> Result<Decoded> {
     let format = sniff(bytes).ok_or(Error::UnknownFormat)?;
-    std::panic::catch_unwind(|| decode_unguarded(bytes, format, &opts)).unwrap_or_else(|_| Err(Error::Malformed(format, "decoder panicked".into())))
+    std::panic::catch_unwind(|| decode_unguarded(bytes, format, &opts))
+        .unwrap_or_else(|_| Err(Error::Malformed(format, "decoder panicked".into())))
 }
 
 /// A JPEG for display, fast: fitted within `max_w × max_h` (never enlarged) as 8-bit sRGB with its
@@ -182,7 +199,11 @@ pub fn decode(bytes: &[u8], opts: DecodeOptions) -> Result<Decoded> {
 /// hint, CMYK, 12-bit, lossless or arithmetic coding) or its headers can't be read: use
 /// [`decode`], which reports a malformed header as an error. Bad scan data is an error here, and
 /// nothing is ever a panic.
-pub fn decode_jpeg_srgb8_fit(bytes: &[u8], max_w: u32, max_h: u32) -> Result<Option<(lightcraft_raster::Rgba8, u16)>> {
+pub fn decode_jpeg_srgb8_fit(
+    bytes: &[u8],
+    max_w: u32,
+    max_h: u32,
+) -> Result<Option<(lightcraft_raster::Rgba8, u16)>> {
     if sniff(bytes) != Some(Format::Jpeg) {
         return Ok(None);
     }
@@ -236,13 +257,22 @@ pub fn read_header_unguarded(bytes: &[u8], format: Format) -> Result<Header> {
             (d.source_width, d.source_height, d.orientation)
         }
     };
-    Ok(Header { format, width, height, orientation })
+    Ok(Header {
+        format,
+        width,
+        height,
+        orientation,
+    })
 }
 
 /// Decode a JPEG preview with its enclosing container's colour space as a fallback.
 /// A JPEG carrying ICC or EXIF metadata keeps its own interpretation. The fallback is applied
 /// before transfer decoding and linear-light resizing, never to already-resampled pixels.
-pub fn decode_jpeg_with_fallback(bytes: &[u8], opts: DecodeOptions, fallback: NamedSpace) -> Result<Decoded> {
+pub fn decode_jpeg_with_fallback(
+    bytes: &[u8],
+    opts: DecodeOptions,
+    fallback: NamedSpace,
+) -> Result<Decoded> {
     std::panic::catch_unwind(|| jpeg::decode_with_fallback(bytes, &opts, Some(fallback)))
         .unwrap_or_else(|_| Err(Error::Malformed(Format::Jpeg, "decoder panicked".into())))
 }
@@ -252,7 +282,14 @@ pub fn decode_jpeg_with_fallback(bytes: &[u8], opts: DecodeOptions, fallback: Na
 pub fn decode_unguarded(bytes: &[u8], format: Format, opts: &DecodeOptions) -> Result<Decoded> {
     let opts = *opts;
     // The reason a format can't be decoded lives in one place, `Format::not_decodable`.
-    let unsupported = || Err(Error::Unsupported(format, format.not_decodable().unwrap_or("not decodable in this build")));
+    let unsupported = || {
+        Err(Error::Unsupported(
+            format,
+            format
+                .not_decodable()
+                .unwrap_or("not decodable in this build"),
+        ))
+    };
     let d = match format {
         Format::Jpeg => jpeg::decode(bytes, &opts),
         Format::Png => png_codec::decode(bytes, &opts),
@@ -349,7 +386,11 @@ fn thumbnail_max_pixels() -> u64 {
 
 impl ThumbnailOptions {
     pub fn new(max_edge: u32) -> Self {
-        ThumbnailOptions { max_edge, min_embedded_edge: max_edge, max_pixels: thumbnail_max_pixels() }
+        ThumbnailOptions {
+            max_edge,
+            min_embedded_edge: max_edge,
+            max_pixels: thumbnail_max_pixels(),
+        }
     }
 }
 
@@ -364,11 +405,18 @@ pub fn decode_thumbnail_with(bytes: &[u8], opts: &ThumbnailOptions) -> Result<Th
     let max_edge = opts.max_edge.max(1);
     let min_edge = opts.min_embedded_edge.clamp(1, max_edge);
     if sniff(bytes) == Some(Format::Jpeg)
-        && let Ok(Some(t)) = std::panic::catch_unwind(|| jpeg::embedded_thumbnail(bytes, max_edge, min_edge))
+        && let Ok(Some(t)) =
+            std::panic::catch_unwind(|| jpeg::embedded_thumbnail(bytes, max_edge, min_edge))
     {
         return Ok(t);
     }
-    let d = decode(bytes, DecodeOptions { max_size: Some((max_edge, max_edge)), max_pixels: opts.max_pixels })?;
+    let d = decode(
+        bytes,
+        DecodeOptions {
+            max_size: Some((max_edge, max_edge)),
+            max_pixels: opts.max_pixels,
+        },
+    )?;
     Ok(Thumbnail {
         image: d.to_srgb8(),
         orientation: d.orientation,
@@ -382,7 +430,10 @@ pub fn decode_thumbnail_with(bytes: &[u8], opts: &ThumbnailOptions) -> Result<Th
 /// dimension. Image size is capped by `DecodeOptions::max_pixels` alone; once the buffer is known to
 /// hold this many samples, every later `usize` product is bounded by an allocation that exists.
 pub(crate) fn checked_sample_buf_len(width: usize, height: usize, ch: usize) -> Option<u64> {
-    (width as u64).checked_mul(height as u64).and_then(|n| n.checked_mul(ch as u64)).filter(|&n| n > 0)
+    (width as u64)
+        .checked_mul(height as u64)
+        .and_then(|n| n.checked_mul(ch as u64))
+        .filter(|&n| n > 0)
 }
 
 #[cfg(test)]
@@ -400,25 +451,38 @@ mod checked_arithmetic_tests {
         assert_eq!(checked_sample_buf_len(100, 1, 3), Some(300));
         assert_eq!(checked_sample_buf_len(1, 1, 1), Some(1));
         // 300 Mpx RGBA is within the default pixel limit, so it must not be refused by sample count.
-        assert_eq!(checked_sample_buf_len(20_000, 15_000, 4), Some(1_200_000_000));
+        assert_eq!(
+            checked_sample_buf_len(20_000, 15_000, 4),
+            Some(1_200_000_000)
+        );
     }
 
     #[test]
     fn checked_sample_buf_len_does_not_wrap_like_32_bit_usize() {
         // 65535 × 21846 × 3 = 4_295_032_830, which a 32-bit `usize` product wraps to 65_534
-        assert_eq!(checked_sample_buf_len(65_535, 21_846, 3), Some(4_295_032_830));
+        assert_eq!(
+            checked_sample_buf_len(65_535, 21_846, 3),
+            Some(4_295_032_830)
+        );
         assert!(checked_sample_buf_len(65_535, 21_846, 3).is_some_and(|n| n > 65_534));
     }
 
     fn image(width: usize, height: usize, len: usize) -> Rgb32f {
-        Rgb32f { width, height, data: vec![[0.0; 3]; len] }
+        Rgb32f {
+            width,
+            height,
+            data: vec![[0.0; 3]; len],
+        }
     }
 
     #[test]
     fn decoded_image_without_pixels_is_refused() {
         for (w, h, len) in [(0, 4, 0), (4, 0, 0), (usize::MAX, 2, 1), (4, 4, 15)] {
             let r = check_has_pixels(Format::Png, &image(w, h, len));
-            assert!(matches!(r, Err(Error::Malformed(Format::Png, _))), "{w}x{h} with {len} pixels");
+            assert!(
+                matches!(r, Err(Error::Malformed(Format::Png, _))),
+                "{w}x{h} with {len} pixels"
+            );
         }
     }
 

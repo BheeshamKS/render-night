@@ -17,9 +17,18 @@ pub(crate) fn proraw_info() -> SourceInfo {
     let f = |x: f32| (x.powf(0.6) * 0.98).min(0.9995);
     let at = |i: usize, n: usize| 2f32.powf(-12.0 + 12.0 * i as f32 / (n - 1) as f32);
     let camera = CameraTone::new(std::array::from_fn(|i| [at(i, 32), f(at(i, 32))])).unwrap();
-    let knots = (0..PRORAW_TONE_KNOTS).map(|i| [at(i, PRORAW_TONE_KNOTS), f(at(i, PRORAW_TONE_KNOTS))]).collect();
+    let knots = (0..PRORAW_TONE_KNOTS)
+        .map(|i| [at(i, PRORAW_TONE_KNOTS), f(at(i, PRORAW_TONE_KNOTS))])
+        .collect();
     let lr = ProRawTone::new(knots, -0.3, Some(-4.0)).unwrap();
-    SourceInfo { raw: true, as_shot_temp: 5200.0, as_shot_tint: 4.0, camera_tone: Some(camera), proraw: Some(Arc::new(lr)), ..Default::default() }
+    SourceInfo {
+        raw: true,
+        as_shot_temp: 5200.0,
+        as_shot_tint: 4.0,
+        camera_tone: Some(camera),
+        proraw: Some(Arc::new(lr)),
+        ..Default::default()
+    }
 }
 
 fn scene() -> Rgb32f {
@@ -39,13 +48,21 @@ fn edited(process: Process) -> DevelopSettings {
     ] {
         controls::set(&mut s, id, v);
     }
-    DevelopSettings { process: process.version(), ..s }
+    DevelopSettings {
+        process: process.version(),
+        ..s
+    }
 }
 
 fn deep(info: &SourceInfo, s: &DevelopSettings) -> Vec<u16> {
-    let req = RenderRequest { depth: OutputDepth::U16, ..RenderRequest::fit(240, 240) };
+    let req = RenderRequest {
+        depth: OutputDepth::U16,
+        ..RenderRequest::fit(240, 240)
+    };
     let deep = render(&scene(), info, s, &req).deep.unwrap();
-    let DeepSamples::U16(v) = deep.samples else { panic!("16-bit samples") };
+    let DeepSamples::U16(v) = deep.samples else {
+        panic!("16-bit samples")
+    };
     v
 }
 
@@ -54,24 +71,54 @@ fn deep(info: &SourceInfo, s: &DevelopSettings) -> Vec<u16> {
 #[test]
 fn proraw_renders_as_before_until_v17() {
     let info = proraw_info();
-    let before = SourceInfo { proraw: None, ..info.clone() };
+    let before = SourceInfo {
+        proraw: None,
+        ..info.clone()
+    };
     for p in Process::ALL.into_iter().filter(|p| *p < Process::V17) {
-        for s in [DevelopSettings { process: p.version(), ..DevelopSettings::for_raw(5200.0, 4.0) }, edited(p)] {
-            assert!(deep(&info, &s) == deep(&before, &s), "{p:?} renders ProRAW as before");
+        for s in [
+            DevelopSettings {
+                process: p.version(),
+                ..DevelopSettings::for_raw(5200.0, 4.0)
+            },
+            edited(p),
+        ] {
+            assert!(
+                deep(&info, &s) == deep(&before, &s),
+                "{p:?} renders ProRAW as before"
+            );
         }
     }
-    for s in [DevelopSettings { process: Process::V17.version(), ..DevelopSettings::for_raw(5200.0, 4.0) }, edited(Process::V17)] {
-        assert!(deep(&info, &s) != deep(&before, &s), "V17 renders ProRAW in Lightroom's chain");
+    for s in [
+        DevelopSettings {
+            process: Process::V17.version(),
+            ..DevelopSettings::for_raw(5200.0, 4.0)
+        },
+        edited(Process::V17),
+    ] {
+        assert!(
+            deep(&info, &s) != deep(&before, &s),
+            "V17 renders ProRAW in Lightroom's chain"
+        );
     }
 }
 
 /// With no ProRAW curve, V17 keeps all V16 behavior.
 #[test]
 fn v17_renders_everything_else_as_v16() {
-    let camera = SourceInfo { proraw: None, ..proraw_info() };
-    let raw = SourceInfo { camera_tone: None, ..camera.clone() };
+    let camera = SourceInfo {
+        proraw: None,
+        ..proraw_info()
+    };
+    let raw = SourceInfo {
+        camera_tone: None,
+        ..camera.clone()
+    };
     for info in [SourceInfo::default(), raw, camera] {
-        assert!(deep(&info, &edited(Process::V16)) == deep(&info, &edited(Process::V17)), "{info:?}");
+        assert!(
+            deep(&info, &edited(Process::V16)) == deep(&info, &edited(Process::V17)),
+            "{info:?}"
+        );
     }
 }
 
@@ -82,14 +129,36 @@ fn v18_leaves_proraw_whites_to_the_chain() {
     let info = proraw_info();
     let mut s = DevelopSettings::for_raw(5200.0, 4.0);
     controls::set(&mut s, "light.whites", 40.0);
-    let at = |p: Process| deep(&info, &DevelopSettings { process: p.version(), ..s.clone() });
+    let at = |p: Process| {
+        deep(
+            &info,
+            &DevelopSettings {
+                process: p.version(),
+                ..s.clone()
+            },
+        )
+    };
     assert!(at(Process::V18) == at(Process::V17), "Whites applies once");
-    assert!(at(Process::V17) != deep(&info, &DevelopSettings { process: Process::V17.version(), ..DevelopSettings::for_raw(5200.0, 4.0) }));
+    assert!(
+        at(Process::V17)
+            != deep(
+                &info,
+                &DevelopSettings {
+                    process: Process::V17.version(),
+                    ..DevelopSettings::for_raw(5200.0, 4.0)
+                }
+            )
+    );
 }
 
 #[test]
 fn v17_keeps_checked_white_balance_and_v9_fallback() {
-    let info = SourceInfo { as_shot_temp: 5500.0, as_shot_tint: 0.0, proraw: None, ..proraw_info() };
+    let info = SourceInfo {
+        as_shot_temp: 5500.0,
+        as_shot_tint: 0.0,
+        proraw: None,
+        ..proraw_info()
+    };
     let mut warm = edited(Process::V16);
     (warm.wb.mode, warm.wb.temp, warm.wb.tint) = (WbMode::Custom, 2000.0, 30.0);
     let v16 = deep(&info, &warm);
@@ -97,7 +166,10 @@ fn v17_keeps_checked_white_balance_and_v9_fallback() {
     assert_eq!(deep(&info, &warm), v16);
     warm.process = ProcessVersion(8);
     let v8 = deep(&info, &warm);
-    assert_ne!(v8, v16, "the warm-green fixture must distinguish the old and checked white balance");
+    assert_ne!(
+        v8, v16,
+        "the warm-green fixture must distinguish the old and checked white balance"
+    );
     warm.process = ProcessVersion(9);
     assert_eq!(deep(&info, &warm), v8);
 }
@@ -107,19 +179,33 @@ fn v17_keeps_checked_white_balance_and_v9_fallback() {
 #[test]
 fn proraw_hdr_midtones_match_the_sdr_render() {
     let info = proraw_info();
-    let src =
-        lightcraft_scenes::demo_library().iter().find(|s| s.kind == lightcraft_scenes::Kind::OceanSunset).map_or_else(scene, |s| s.render(240, 160));
+    let src = lightcraft_scenes::demo_library()
+        .iter()
+        .find(|s| s.kind == lightcraft_scenes::Kind::OceanSunset)
+        .map_or_else(scene, |s| s.render(240, 160));
     let render_at = |s: &DevelopSettings, depth| {
-        let req = RenderRequest { depth, ..RenderRequest::fit(240, 240) };
+        let req = RenderRequest {
+            depth,
+            ..RenderRequest::fit(240, 240)
+        };
         match render(&src, &info, s, &req).deep.map(|d| d.samples) {
             Some(DeepSamples::F32(v)) => v,
             other => panic!("expected float samples, got {other:?}"),
         }
     };
-    let mut on = DevelopSettings { process: Process::V17.version(), ..DevelopSettings::default() };
+    let mut on = DevelopSettings {
+        process: Process::V17.version(),
+        ..DevelopSettings::default()
+    };
     (on.hdr.enabled, on.hdr.max_ev) = (true, 3.0);
     let hdr = render_at(&on, OutputDepth::F32Hdr);
-    let sdr = render_at(&DevelopSettings { process: Process::V17.version(), ..DevelopSettings::default() }, OutputDepth::F32Linear);
+    let sdr = render_at(
+        &DevelopSettings {
+            process: Process::V17.version(),
+            ..DevelopSettings::default()
+        },
+        OutputDepth::F32Linear,
+    );
     let mut n = 0;
     for (h, s) in hdr.as_chunks::<3>().0.iter().zip(sdr.as_chunks::<3>().0) {
         if s.iter().all(|v| *v < 0.4) {
@@ -158,8 +244,14 @@ fn proraw_window_neighbourhood_has_the_camera_local_tone() {
         gamma: 1.0,
         gains: vec![8.0, 8.0],
     };
-    let placement = SourcePlacement { rect: [0.0, 0.0, 1.0, 1.0], orientation: lightcraft_geom::Orientation::Normal };
-    let info = SourceInfo { local_tone: Some(Arc::new(crate::local_tone::LocalTone { map, placement })), ..proraw_info() };
+    let placement = SourcePlacement {
+        rect: [0.0, 0.0, 1.0, 1.0],
+        orientation: lightcraft_geom::Orientation::Normal,
+    };
+    let info = SourceInfo {
+        local_tone: Some(Arc::new(crate::local_tone::LocalTone { map, placement })),
+        ..proraw_info()
+    };
     let mut s = DevelopSettings::default();
     s.profile.camera_local_tone = true;
     window_matches_the_whole_render(&info, s);
@@ -179,8 +271,22 @@ fn window_matches_the_whole_render(info: &SourceInfo, mut s: DevelopSettings) {
     let req = RenderRequest::fit(7680, 5120);
     let f = render(&src, &info, &s, &req).image;
     // (the bright half starts at x 3840)
-    let win = PixelWindow { x: 3200, y: 2400, w: 512, h: 384 };
-    let w = render(&src, &info, &s, &RenderRequest { window: Some(win), ..req }).image;
+    let win = PixelWindow {
+        x: 3200,
+        y: 2400,
+        w: 512,
+        h: 384,
+    };
+    let w = render(
+        &src,
+        &info,
+        &s,
+        &RenderRequest {
+            window: Some(win),
+            ..req
+        },
+    )
+    .image;
     let (mut max, mut sum, mut n) = (0u8, 0f64, 0f64);
     for y in 64..win.h - 64 {
         for x in 64..win.w - 64 {

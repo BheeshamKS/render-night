@@ -59,7 +59,11 @@ pub const PROOF_GRID: usize = 33;
 
 /// Build the proof table for an output profile. Errors say what's wrong with the file; nothing here
 /// panics on a hostile profile.
-pub fn proof_table(bytes: &[u8], intent: ProofIntent, paper_ink: bool) -> Result<ProofTable, String> {
+pub fn proof_table(
+    bytes: &[u8],
+    intent: ProofIntent,
+    paper_ink: bool,
+) -> Result<ProofTable, String> {
     if bytes.len() > MAX_PROFILE_BYTES {
         return Err("the profile is too large".into());
     }
@@ -71,19 +75,29 @@ pub fn proof_table(bytes: &[u8], intent: ProofIntent, paper_ink: bool) -> Result
         _ => return Err("only RGB, CMYK and grey output profiles can be proofed".into()),
     };
     let lin = crate::icc::linear_rec2020_profile();
-    let opts = |intent| TransformOptions { intent, bpc: false, precise_float: false };
+    let opts = |intent| TransformOptions {
+        intent,
+        bpc: false,
+        precise_float: false,
+    };
     let fwd_i = match intent {
         ProofIntent::Perceptual => Intent::Perceptual,
         ProofIntent::Relative => Intent::RelativeColorimetric,
     };
     let rel = Intent::RelativeColorimetric;
-    let fwd = Transform::with_options(&lin, &dev, opts(fwd_i)).map_err(|_| "can't convert to this profile")?;
-    let fwd_rel = Transform::with_options(&lin, &dev, opts(rel)).map_err(|_| "can't convert to this profile")?;
-    let back = Transform::with_options(&dev, &lin, opts(rel)).map_err(|_| "can't convert from this profile")?;
+    let fwd = Transform::with_options(&lin, &dev, opts(fwd_i))
+        .map_err(|_| "can't convert to this profile")?;
+    let fwd_rel = Transform::with_options(&lin, &dev, opts(rel))
+        .map_err(|_| "can't convert to this profile")?;
+    let back = Transform::with_options(&dev, &lin, opts(rel))
+        .map_err(|_| "can't convert from this profile")?;
 
     let n = PROOF_GRID;
     let grid: Vec<f32> = (0..n * n * n)
-        .flat_map(|i| [i / (n * n), (i / n) % n, i % n].map(|k| lightcraft_color::transfer::srgb_to_linear(k as f32 / (n - 1) as f32)))
+        .flat_map(|i| {
+            [i / (n * n), (i / n) % n, i % n]
+                .map(|k| lightcraft_color::transfer::srgb_to_linear(k as f32 / (n - 1) as f32))
+        })
         .collect();
     let round_trip = |there: &Transform| -> Option<Vec<f32>> {
         let mut device = vec![0f32; n * n * n * ch];
@@ -94,29 +108,55 @@ pub fn proof_table(bytes: &[u8], intent: ProofIntent, paper_ink: bool) -> Result
     };
     let sim = round_trip(&fwd).ok_or("the profile's tables can't be applied")?;
     let colorimetric = round_trip(&fwd_rel).ok_or("the profile's tables can't be applied")?;
-    let paper = if paper_ink { paper_white(&dev) } else { [1.0; 3] };
+    let paper = if paper_ink {
+        paper_white(&dev)
+    } else {
+        [1.0; 3]
+    };
     let enc = |v: f32| lightcraft_color::transfer::linear_to_srgb(v.clamp(0.0, 1.0));
     let data = (0..n * n * n)
         .map(|i| {
-            let c = |v: &[f32], k: usize| v.get(i * 3 + k).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
-            let dist = (0..3).map(|k| (enc(c(&colorimetric, k)) - enc(c(&grid, k))).abs()).fold(0.0f32, f32::max);
-            [c(&sim, 0) * paper[0], c(&sim, 1) * paper[1], c(&sim, 2) * paper[2], dist]
+            let c = |v: &[f32], k: usize| {
+                v.get(i * 3 + k)
+                    .copied()
+                    .filter(|x| x.is_finite())
+                    .unwrap_or(0.0)
+            };
+            let dist = (0..3)
+                .map(|k| (enc(c(&colorimetric, k)) - enc(c(&grid, k))).abs())
+                .fold(0.0f32, f32::max);
+            [
+                c(&sim, 0) * paper[0],
+                c(&sim, 1) * paper[1],
+                c(&sim, 2) * paper[2],
+                dist,
+            ]
         })
         .collect();
     let description = crate::icc::parse(bytes).and_then(|i| i.description);
-    Ok(ProofTable { n, data, description })
+    Ok(ProofTable {
+        n,
+        data,
+        description,
+    })
 }
 
 /// The paper's white in linear Rec.2020 (screen white = (1, 1, 1)), from the media white point.
 fn paper_white(p: &Profile) -> [f32; 3] {
     let w = p.white_point;
     let to_xyz = bradford(D65, D50).mul(&REC2020.to_xyz());
-    let Some(from_xyz) = to_xyz.inverse() else { return [1.0; 3] };
+    let Some(from_xyz) = to_xyz.inverse() else {
+        return [1.0; 3];
+    };
     // the PCS white is D50 = Rec.2020 (1, 1, 1) after adaptation; the paper is relative to it
     let d50 = to_xyz.apply([1.0; 3]);
     let s = [w[0] / d50[0], w[1] / d50[1], w[2] / d50[2]];
     let rgb = from_xyz.apply([d50[0] * s[0], d50[1] * s[1], d50[2] * s[2]]);
-    if rgb.iter().all(|v| v.is_finite() && *v > 0.05 && *v <= 1.5) { rgb.map(|v| (v as f32).min(1.0)) } else { [1.0; 3] }
+    if rgb.iter().all(|v| v.is_finite() && *v > 0.05 && *v <= 1.5) {
+        rgb.map(|v| (v as f32).min(1.0))
+    } else {
+        [1.0; 3]
+    }
 }
 
 #[cfg(test)]
@@ -130,7 +170,12 @@ mod tests {
 
     #[test]
     fn srgb_proof_flags_wide_colours_and_keeps_grey() {
-        let t = proof_table(&crate::icc::write_named(NamedSpace::Srgb), ProofIntent::Relative, false).unwrap();
+        let t = proof_table(
+            &crate::icc::write_named(NamedSpace::Srgb),
+            ProofIntent::Relative,
+            false,
+        )
+        .unwrap();
         let top = t.n - 1;
         // Rec.2020 pure green is far outside sRGB; mid grey and white are inside and unchanged
         assert!(at(&t, [0, top, 0])[3] > 0.05, "{:?}", at(&t, [0, top, 0]));
@@ -153,7 +198,10 @@ mod tests {
         let paper = proof_table(&bytes, ProofIntent::Perceptual, true).unwrap();
         let (w0, w1) = (at(&plain, [top; 3]), at(&paper, [top; 3]));
         assert!((0..3).all(|k| (w0[k] - 1.0).abs() < 0.01), "{w0:?}");
-        assert!(w1[1] < 0.95 && w1[2] < w1[0], "paper white is dimmer and warmer: {w1:?}");
+        assert!(
+            w1[1] < 0.95 && w1[2] < w1[0],
+            "paper white is dimmer and warmer: {w1:?}"
+        );
     }
 
     #[test]

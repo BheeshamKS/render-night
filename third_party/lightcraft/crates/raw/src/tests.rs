@@ -19,7 +19,9 @@ fn cfa_helpers() {
     // every 3×3 block of the X-Trans layout has 5 greens
     for by in 0..2 {
         for bx in 0..2 {
-            let g = (0..9).filter(|i| x.color_at(bx * 3 + i % 3, by * 3 + i / 3) == 1).count();
+            let g = (0..9)
+                .filter(|i| x.color_at(bx * 3 + i % 3, by * 3 + i / 3) == 1)
+                .count();
             assert_eq!(g, 5);
         }
     }
@@ -102,15 +104,27 @@ fn an_active_area_that_wraps_past_the_image_is_corrupt() {
         lens_metadata: Default::default(),
         pixel_aspect: 1.0,
     };
-    assert!(raw.validate().is_err(), "`x + width` wrapped: the area is outside the image");
+    assert!(
+        raw.validate().is_err(),
+        "`x + width` wrapped: the area is outside the image"
+    );
     assert!(raw.normalized().is_err());
     raw.active_area = Rect::new(0, 0, w + 1, h);
-    assert!(raw.validate().is_err(), "one past the last column is outside too");
+    assert!(
+        raw.validate().is_err(),
+        "one past the last column is outside too"
+    );
 }
 
 #[test]
 fn black_levels() {
-    let b = BlackLevel { repeat_rows: 2, repeat_cols: 2, values: vec![1.0, 2.0, 3.0, 4.0], delta_h: vec![0.5, 0.0], delta_v: vec![0.0, 10.0] };
+    let b = BlackLevel {
+        repeat_rows: 2,
+        repeat_cols: 2,
+        values: vec![1.0, 2.0, 3.0, 4.0],
+        delta_h: vec![0.5, 0.0],
+        delta_v: vec![0.0, 10.0],
+    };
     assert_eq!(b.at(0, 0, 0, 1), 1.5);
     assert_eq!(b.at(1, 1, 0, 1), 14.0);
     assert_eq!(b.at(3, 2, 0, 1), 2.0);
@@ -131,12 +145,17 @@ fn rgb_ifd(w: u32, h: u32) -> IfdBuilder {
     ifd.set(t::SAMPLES_PER_PIXEL, Value::Short(vec![3]));
     ifd.set(t::PHOTOMETRIC, Value::Short(vec![2]));
     ifd.set(t::COMPRESSION, Value::Short(vec![1]));
-    ifd.set_image(ImageData::Strips { rows_per_strip: h, strips: vec![vec![90u8; (w * h * 3) as usize]] });
+    ifd.set_image(ImageData::Strips {
+        rows_per_strip: h,
+        strips: vec![vec![90u8; (w * h * 3) as usize]],
+    });
     ifd
 }
 
 fn exif_size(w: u32, h: u32) -> IfdBuilder {
-    IfdBuilder::new().with(t::PIXEL_X_DIMENSION, Value::Long(vec![w])).with(t::PIXEL_Y_DIMENSION, Value::Long(vec![h]))
+    IfdBuilder::new()
+        .with(t::PIXEL_X_DIMENSION, Value::Long(vec![w]))
+        .with(t::PIXEL_Y_DIMENSION, Value::Long(vec![h]))
 }
 
 fn write(chain: &[IfdBuilder]) -> Vec<u8> {
@@ -152,8 +171,13 @@ fn thumbnail_with_a_bigger_sub_ifd_is_an_undecodable_raw() {
     ifd0.add_sub_ifd(rgb_ifd(64, 48));
     let bytes = write(&[ifd0]);
     assert_eq!(probe(&bytes), Some(RawFormat::OtherTiff));
-    let Err(RawError::Unsupported(why)) = decode(&bytes) else { panic!("expected Unsupported") };
-    assert!(why.contains("64x48") && why.contains("16x12") && why.contains(SHELL_REASON), "{why}");
+    let Err(RawError::Unsupported(why)) = decode(&bytes) else {
+        panic!("expected Unsupported")
+    };
+    assert!(
+        why.contains("64x48") && why.contains("16x12") && why.contains(SHELL_REASON),
+        "{why}"
+    );
     // a sub-IFD that is not much bigger (a pyramid level) does not count
     let mut ifd0 = rgb_ifd(16, 12);
     ifd0.add_sub_ifd(rgb_ifd(32, 24));
@@ -173,8 +197,13 @@ fn thumbnail_with_a_private_block_behind_the_exif_size_is_an_undecodable_raw() {
     assert_eq!(probe(&bytes), None);
     bytes.extend(std::iter::repeat_n(7u8, 2_000));
     assert_eq!(probe(&bytes), Some(RawFormat::OtherTiff));
-    let Err(RawError::Unsupported(why)) = decode(&bytes) else { panic!("expected Unsupported") };
-    assert!(why.contains("400x300") && why.contains("16x12") && why.contains(SHELL_REASON), "{why}");
+    let Err(RawError::Unsupported(why)) = decode(&bytes) else {
+        panic!("expected Unsupported")
+    };
+    assert!(
+        why.contains("400x300") && why.contains("16x12") && why.contains(SHELL_REASON),
+        "{why}"
+    );
     // truncating it never panics
     for n in (0..bytes.len()).step_by(37) {
         let _ = probe(&bytes[..n]);
@@ -200,7 +229,12 @@ fn ordinary_tiffs_are_not_shells() {
     // a multi-page TIFF whose first page is small
     assert_eq!(probe(&padded(&[rgb_ifd(16, 12), rgb_ifd(400, 300)])), None);
     // no dimensions at all
-    assert_eq!(probe(&padded(&[IfdBuilder::new().with(t::MAKE, Value::Ascii("X".into()))])), None);
+    assert_eq!(
+        probe(&padded(&[
+            IfdBuilder::new().with(t::MAKE, Value::Ascii("X".into()))
+        ])),
+        None
+    );
     // raw evidence without a CFA photometric: Pentax's Exif `CFAPattern` (uncompressed / PackBits PEFs) and
     // Samsung's private compressions (here 32773, PackBits elsewhere: NX1, NX500)
     let mut pef = rgb_ifd(400, 300);
@@ -218,7 +252,11 @@ fn ordinary_tiffs_are_not_shells() {
         let mut cam = rgb_ifd(400, 300);
         cam.set(t::MAKE, Value::Ascii(make.into()));
         cam.set_child(t::EXIF_IFD, exif_size(400, 300));
-        assert_eq!(probe(&padded(&[cam])), None, "{make} TIFF should not be probed as raw");
+        assert_eq!(
+            probe(&padded(&[cam])),
+            None,
+            "{make} TIFF should not be probed as raw"
+        );
     }
 }
 
@@ -241,14 +279,34 @@ fn sony_raws_without_a_cfa_ifd_are_still_raws() {
     };
     let raw_block = || Some(rgb_ifd(64, 48)); // stands in for the A100's raw-data pointer
     assert_eq!(sony("DSC-F828", 14, 1, None), Some(RawFormat::Arw), "SRF");
-    assert_eq!(sony("DSC-F828", 12, 1, None), Some(RawFormat::Arw), "12-bit samples count too");
-    assert_eq!(sony("DSLR-A100", 8, 6, raw_block()), Some(RawFormat::Arw), "A100: old-JPEG IFD0 and SubIFDs");
+    assert_eq!(
+        sony("DSC-F828", 12, 1, None),
+        Some(RawFormat::Arw),
+        "12-bit samples count too"
+    );
+    assert_eq!(
+        sony("DSLR-A100", 8, 6, raw_block()),
+        Some(RawFormat::Arw),
+        "A100: old-JPEG IFD0 and SubIFDs"
+    );
     assert_eq!(sony("DSC-F828", 8, 1, None), None, "an 8-bit TIFF");
     assert_eq!(sony("DSC-F828", 16, 1, None), None, "a 16-bit TIFF");
     // TIFFs exported from A100 photos, with a thumbnail in SubIFDs (Codex review of #702)
-    assert_eq!(sony("DSLR-A100", 8, 1, Some(rgb_ifd(64, 48))), None, "an 8-bit A100 TIFF with a SubIFDs thumbnail");
-    assert_eq!(sony("DSLR-A100", 16, 8, Some(rgb_ifd(64, 48))), None, "a 16-bit A100 TIFF with a SubIFDs thumbnail");
-    assert_eq!(sony("ILCE-7M4", 8, 6, raw_block()), None, "the A100's layout under another model");
+    assert_eq!(
+        sony("DSLR-A100", 8, 1, Some(rgb_ifd(64, 48))),
+        None,
+        "an 8-bit A100 TIFF with a SubIFDs thumbnail"
+    );
+    assert_eq!(
+        sony("DSLR-A100", 16, 8, Some(rgb_ifd(64, 48))),
+        None,
+        "a 16-bit A100 TIFF with a SubIFDs thumbnail"
+    );
+    assert_eq!(
+        sony("ILCE-7M4", 8, 6, raw_block()),
+        None,
+        "the A100's layout under another model"
+    );
 }
 
 // --- containers that are recognised but not decoded, with a preview ---
@@ -263,8 +321,13 @@ fn private_containers_are_recognised_by_their_magic() {
     }
     assert!(!crate::is_supported(RawFormat::X3f));
     // a CRW signature with no heap behind it is corrupt, not a panic
-    assert!(matches!(decode(b"II\x1a\0\0\0HEAPCCDR\0\0"), Err(RawError::Corrupt(_))));
-    assert!(matches!(decode(b"FOVb\x02\0\x02\0"), Err(RawError::Unsupported(w)) if w.contains("X3f")));
+    assert!(matches!(
+        decode(b"II\x1a\0\0\0HEAPCCDR\0\0"),
+        Err(RawError::Corrupt(_))
+    ));
+    assert!(
+        matches!(decode(b"FOVb\x02\0\x02\0"), Err(RawError::Unsupported(w)) if w.contains("X3f"))
+    );
     // too short for the CIFF signature
     assert_eq!(probe(b"II\x1a\0\0\0HEAP"), None);
 }
@@ -273,7 +336,14 @@ fn private_containers_are_recognised_by_their_magic() {
 /// container with a preview; a TIFF reader would call it malformed.
 #[test]
 fn ifd0_without_dimensions_but_with_a_jpeg_is_a_preview_container() {
-    let jpeg: Vec<u8> = [&[0xffu8, 0xd8, 0xff, 0xc0, 0, 0x0b, 8, 0, 1, 0, 1, 1, 1, 0x11, 0][..], &[0x55; 40], &[0xff, 0xd9]].concat();
+    let jpeg: Vec<u8> = [
+        &[
+            0xffu8, 0xd8, 0xff, 0xc0, 0, 0x0b, 8, 0, 1, 0, 1, 1, 1, 0x11, 0,
+        ][..],
+        &[0x55; 40],
+        &[0xff, 0xd9],
+    ]
+    .concat();
     let off = 8 + 2 + 24 + 4;
     let mut f = b"II*\0\x08\0\0\0\x02\0".to_vec();
     for (tag, v) in [(513u16, off as u32), (514, jpeg.len() as u32)] {
@@ -307,11 +377,17 @@ fn gopro_vc5_dng_is_unsupported_with_a_clear_reason() {
     ifd.set(t::DNG_VERSION, Value::Byte(vec![1, 4, 0, 0]));
     ifd.set(t::CFA_REPEAT_PATTERN_DIM, Value::Short(vec![2, 2]));
     ifd.set(t::CFA_PATTERN_EP, Value::Byte(vec![0, 1, 1, 2]));
-    ifd.set_image(ImageData::Tiles { tile_width: 32, tile_height: 16, tiles: vec![vec![0x5au8; 400]] });
+    ifd.set_image(ImageData::Tiles {
+        tile_width: 32,
+        tile_height: 16,
+        tiles: vec![vec![0x5au8; 400]],
+    });
     let bytes = write(&[ifd]);
     assert_eq!(probe(&bytes), Some(RawFormat::Dng));
     let want = "DNG compression 9 (GoPro VC-5) is not decoded yet";
-    let Err(RawError::Unsupported(why)) = decode(&bytes) else { panic!("expected Unsupported from decode") };
+    let Err(RawError::Unsupported(why)) = decode(&bytes) else {
+        panic!("expected Unsupported from decode")
+    };
     assert_eq!(why, want);
     let info = probe_info(&bytes).expect("header probe describes the file");
     assert_eq!((info.width, info.height), (32, 16));
@@ -319,7 +395,12 @@ fn gopro_vc5_dng_is_unsupported_with_a_clear_reason() {
 
 /// A LinearRaw DNG in the layout of Lightroom's merges: a `w` × `h` main image (samples 1000) with a default
 /// crop, and reduced copies (samples 2000 + their width) of the given sizes beside it.
-fn linear_dng_with_copies(w: u32, h: u32, copies: &[(u32, u32)], main_tags: &[(u16, Value)]) -> Vec<u8> {
+fn linear_dng_with_copies(
+    w: u32,
+    h: u32,
+    copies: &[(u32, u32)],
+    main_tags: &[(u16, Value)],
+) -> Vec<u8> {
     let linear = |subfile: u32, w: u32, h: u32, sample: u16| {
         let mut ifd = IfdBuilder::new();
         ifd.set(t::NEW_SUBFILE_TYPE, Value::Long(vec![subfile]));
@@ -327,11 +408,19 @@ fn linear_dng_with_copies(w: u32, h: u32, copies: &[(u32, u32)], main_tags: &[(u
         ifd.set(t::IMAGE_LENGTH, Value::Long(vec![h]));
         ifd.set(t::BITS_PER_SAMPLE, Value::Short(vec![16, 16, 16]));
         ifd.set(t::SAMPLES_PER_PIXEL, Value::Short(vec![3]));
-        ifd.set(t::PHOTOMETRIC, Value::Short(vec![t::photometric::LINEAR_RAW]));
+        ifd.set(
+            t::PHOTOMETRIC,
+            Value::Short(vec![t::photometric::LINEAR_RAW]),
+        );
         ifd.set(t::COMPRESSION, Value::Short(vec![1]));
         ifd.set(t::WHITE_LEVEL, Value::Long(vec![32768]));
-        let samples: Vec<u8> = std::iter::repeat_n(sample.to_le_bytes(), (w * h * 3) as usize).flatten().collect();
-        ifd.set_image(ImageData::Strips { rows_per_strip: h, strips: vec![samples] });
+        let samples: Vec<u8> = std::iter::repeat_n(sample.to_le_bytes(), (w * h * 3) as usize)
+            .flatten()
+            .collect();
+        ifd.set_image(ImageData::Strips {
+            rows_per_strip: h,
+            strips: vec![samples],
+        });
         ifd
     };
     let mut main = linear(0, w, h, 1000);
@@ -345,7 +434,20 @@ fn linear_dng_with_copies(w: u32, h: u32, copies: &[(u32, u32)], main_tags: &[(u
     ifd0.set(t::NEW_SUBFILE_TYPE, Value::Long(vec![1]));
     ifd0.set(t::DNG_VERSION, Value::Byte(vec![1, 7, 0, 0]));
     ifd0.set(t::MAKE, Value::Ascii("DJI".into()));
-    ifd0.set(t::COLOR_MATRIX_1, Value::SRational(vec![(1, 1), (0, 1), (0, 1), (0, 1), (1, 1), (0, 1), (0, 1), (0, 1), (1, 1)]));
+    ifd0.set(
+        t::COLOR_MATRIX_1,
+        Value::SRational(vec![
+            (1, 1),
+            (0, 1),
+            (0, 1),
+            (0, 1),
+            (1, 1),
+            (0, 1),
+            (0, 1),
+            (0, 1),
+            (1, 1),
+        ]),
+    );
     ifd0.add_sub_ifd(main);
     for &(cw, ch) in copies {
         ifd0.add_sub_ifd(linear(1, cw, ch, 2000 + cw as u16));
@@ -359,25 +461,56 @@ fn linear_dng_with_copies(w: u32, h: u32, copies: &[(u32, u32)], main_tags: &[(u
 fn reduced_copies_of_a_linear_raw_dng_decode_at_their_size() {
     let file = linear_dng_with_copies(64, 32, &[(32, 16), (16, 8)], &[]);
     let full = decode(&file).unwrap();
-    assert_eq!((full.width, full.height, full.crop), (64, 32, Rect::new(4, 2, 56, 28)));
+    assert_eq!(
+        (full.width, full.height, full.crop),
+        (64, 32, Rect::new(4, 2, 56, 28))
+    );
     // a 12 px picture: the 16 px copy (its crop is 14 px long)
-    let small = decode_reduced(&file, 12).unwrap().expect("a copy covers 12 px");
+    let small = decode_reduced(&file, 12)
+        .unwrap()
+        .expect("a copy covers 12 px");
     assert_eq!((small.width, small.height), (16, 8));
     assert_eq!(small.crop, Rect::new(1, 1, 14, 7));
-    let RawData::U16(v) = &small.data else { panic!("16-bit samples") };
+    let RawData::U16(v) = &small.data else {
+        panic!("16-bit samples")
+    };
     assert!(v.iter().all(|&s| s == 2016), "the 16 px copy's samples");
-    assert_eq!((small.white.clone(), small.black.values.clone()), (vec![32768.0], vec![100.0]), "its own white, the main black");
-    assert_eq!((small.metadata.width, small.metadata.height), (Some(56), Some(28)), "the developed size is the photo's");
+    assert_eq!(
+        (small.white.clone(), small.black.values.clone()),
+        (vec![32768.0], vec![100.0]),
+        "its own white, the main black"
+    );
+    assert_eq!(
+        (small.metadata.width, small.metadata.height),
+        (Some(56), Some(28)),
+        "the developed size is the photo's"
+    );
     // 20 px: the 32 px copy (28 px); 40 px: none covers it
-    assert_eq!(decode_reduced(&file, 20).unwrap().map(|r| r.width), Some(32));
+    assert_eq!(
+        decode_reduced(&file, 20).unwrap().map(|r| r.width),
+        Some(32)
+    );
     assert!(decode_reduced(&file, 40).unwrap().is_none());
     // a different aspect ratio is not a copy of the image
-    assert!(decode_reduced(&linear_dng_with_copies(64, 32, &[(16, 16)], &[]), 8).unwrap().is_none());
+    assert!(
+        decode_reduced(&linear_dng_with_copies(64, 32, &[(16, 16)], &[]), 8)
+            .unwrap()
+            .is_none()
+    );
     // opcodes are in full-size pixels
-    let opcodes = linear_dng_with_copies(64, 32, &[(16, 8)], &[(t::OPCODE_LIST_3, Value::Undefined(vec![0, 0, 0, 0]))]);
+    let opcodes = linear_dng_with_copies(
+        64,
+        32,
+        &[(16, 8)],
+        &[(t::OPCODE_LIST_3, Value::Undefined(vec![0, 0, 0, 0]))],
+    );
     assert!(decode_reduced(&opcodes, 8).unwrap().is_none());
     // not a DNG
-    assert!(decode_reduced(&write(&[rgb_ifd(16, 8)]), 8).unwrap().is_none());
+    assert!(
+        decode_reduced(&write(&[rgb_ifd(16, 8)]), 8)
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// Compression 99 (not a registered TIFF value; Leaf MOS tiles) marks a raw even without a CFA tag.
@@ -401,22 +534,35 @@ fn uncompressed_leaf_mos_is_a_raw() {
         ifd.set(t::IMAGE_LENGTH, Value::Long(vec![12]));
         ifd.set(t::BITS_PER_SAMPLE, Value::Short(vec![16]));
         ifd.set(t::SAMPLES_PER_PIXEL, Value::Short(vec![1]));
-        ifd.set(t::PHOTOMETRIC, Value::Short(vec![t::photometric::BLACK_IS_ZERO]));
+        ifd.set(
+            t::PHOTOMETRIC,
+            Value::Short(vec![t::photometric::BLACK_IS_ZERO]),
+        );
         ifd.set(t::COMPRESSION, Value::Short(vec![1]));
-        ifd.set_image(ImageData::Tiles { tile_width: 16, tile_height: 12, tiles: vec![vec![0x40; 16 * 12 * 2]] });
+        ifd.set_image(ImageData::Tiles {
+            tile_width: 16,
+            tile_height: 12,
+            tiles: vec![vec![0x40; 16 * 12 * 2]],
+        });
         if leaf_data {
             ifd.set(LEAF_DATA, Value::Undefined(b"PKTS\0\0\0\x01".to_vec()));
         }
         ifd
     };
-    let bytes = TiffWriter::new(craft_tiff::ByteOrder::Big, false).write(&[mosaic(true)]).unwrap();
+    let bytes = TiffWriter::new(craft_tiff::ByteOrder::Big, false)
+        .write(&[mosaic(true)])
+        .unwrap();
     assert_eq!(probe(&bytes), Some(RawFormat::OtherTiff));
     assert!(matches!(decode(&bytes), Err(RawError::Unsupported(_))));
     assert!(matches!(probe_info(&bytes), Err(RawError::Unsupported(_))));
     assert_eq!(probe(&write(&[mosaic(false)])), None, "a 16-bit grey TIFF");
     let mut rgb = rgb_ifd(16, 12);
     rgb.set(LEAF_DATA, Value::Undefined(b"PKTS\0\0\0\x01".to_vec()));
-    assert_eq!(probe(&write(&[rgb])), None, "a rendered RGB image that kept the block");
+    assert_eq!(
+        probe(&write(&[rgb])),
+        None,
+        "a rendered RGB image that kept the block"
+    );
 }
 
 /// Issue #1275: a Hasselblad Lunar is a Sony NEX-7 ARW under Make HASSELBLAD. Sony's raw coding (compression 32767
@@ -433,17 +579,26 @@ fn hasselblad_make_with_sony_raw_coding_is_arw() {
         if tone_curve {
             raw.set(0x7010, Value::Short(vec![8000, 10400, 12900, 14100]));
         }
-        raw.set_image(ImageData::Strips { rows_per_strip: 2, strips: vec![vec![0; 128]] });
+        raw.set_image(ImageData::Strips {
+            rows_per_strip: 2,
+            strips: vec![vec![0; 128]],
+        });
         let mut ifd0 = rgb_ifd(4, 3);
         ifd0.set(t::MAKE, Value::Ascii(make.into()));
         ifd0.set(t::MODEL, Value::Ascii("Lunar".into()));
         ifd0.add_sub_ifd(raw);
         write(&[ifd0])
     };
-    assert_eq!(probe(&file("HASSELBLAD", 32767, false)), Some(RawFormat::Arw));
+    assert_eq!(
+        probe(&file("HASSELBLAD", 32767, false)),
+        Some(RawFormat::Arw)
+    );
     assert_eq!(probe(&file("Hasselblad", 1, true)), Some(RawFormat::Arw));
     let lunar = decode(&file("HASSELBLAD", 32767, true)).unwrap();
-    assert_eq!((lunar.format, lunar.width, lunar.height, lunar.bits), (RawFormat::Arw, 64, 2, 14));
+    assert_eq!(
+        (lunar.format, lunar.width, lunar.height, lunar.bits),
+        (RawFormat::Arw, 64, 2, 14)
+    );
     // a Hasselblad CFA image in another coding is not an ARW
     assert_ne!(probe(&file("HASSELBLAD", 1, false)), Some(RawFormat::Arw));
     assert_ne!(probe(&file("HASSELBLAD", 7, false)), Some(RawFormat::Arw));
@@ -476,11 +631,30 @@ fn plain_cfa_tiff(compression: u16, strip: Vec<u8>, pattern: Option<[u8; 4]>) ->
         raw.set(t::CFA_REPEAT_PATTERN_DIM, Value::Short(vec![2, 2]));
         raw.set(t::CFA_PATTERN_EP, Value::Byte(p.to_vec()));
     }
-    raw.set_image(ImageData::Strips { rows_per_strip: 6, strips: vec![strip] });
+    raw.set_image(ImageData::Strips {
+        rows_per_strip: 6,
+        strips: vec![strip],
+    });
     let mut ifd0 = rgb_ifd(4, 3);
     ifd0.set(t::MAKE, Value::Ascii("Hasselblad".into()));
-    ifd0.set(t::COLOR_MATRIX_1, Value::SRational(vec![(5, 10), (-1, 10), (0, 10), (-5, 10), (12, 10), (3, 10), (-1, 10), (2, 10), (6, 10)]));
-    ifd0.set(t::AS_SHOT_NEUTRAL, Value::Rational(vec![(2, 5), (1, 1), (3, 5)]));
+    ifd0.set(
+        t::COLOR_MATRIX_1,
+        Value::SRational(vec![
+            (5, 10),
+            (-1, 10),
+            (0, 10),
+            (-5, 10),
+            (12, 10),
+            (3, 10),
+            (-1, 10),
+            (2, 10),
+            (6, 10),
+        ]),
+    );
+    ifd0.set(
+        t::AS_SHOT_NEUTRAL,
+        Value::Rational(vec![(2, 5), (1, 1), (3, 5)]),
+    );
     ifd0.add_sub_ifd(raw);
     write(&[ifd0])
 }
@@ -496,7 +670,10 @@ fn uncompressed_cfa_tiff_without_a_dng_version_decodes() {
     let bytes = plain_cfa_tiff(1, le_words(&cfa_samples()), None);
     assert_eq!(probe(&bytes), Some(RawFormat::CfaTiff));
     let r = decode(&bytes).unwrap();
-    assert_eq!((r.format, r.width, r.height, r.bits), (RawFormat::CfaTiff, 8, 6, 16));
+    assert_eq!(
+        (r.format, r.width, r.height, r.bits),
+        (RawFormat::CfaTiff, 8, 6, 16)
+    );
     assert_eq!(r.data, RawData::U16(cfa_samples()));
     assert_eq!(r.cfa.as_ref().unwrap().name(), "RGGB");
     assert_eq!((r.black.mean(), r.white.clone()), (256.0, vec![60000.0]));
@@ -505,7 +682,14 @@ fn uncompressed_cfa_tiff_without_a_dng_version_decodes() {
     assert_eq!(r.color.as_shot_neutral, Some([0.4, 1.0, 0.6]));
     // headers only: the same description without samples
     let i = probe_info(&bytes).unwrap();
-    assert_eq!((i.format, i.cfa.as_ref().map(Cfa::name), i.crop), (RawFormat::CfaTiff, Some("RGGB".to_string()), Rect::new(2, 2, 4, 2)));
+    assert_eq!(
+        (i.format, i.cfa.as_ref().map(Cfa::name), i.crop),
+        (
+            RawFormat::CfaTiff,
+            Some("RGGB".to_string()),
+            Rect::new(2, 2, 4, 2)
+        )
+    );
 }
 
 /// Without DNG's white-balance tag the file is left alone (a Kodak or Sinar TIFF with a CFA IFD, say).
@@ -518,7 +702,10 @@ fn cfa_tiff_without_a_white_balance_tag_is_not_claimed() {
     raw.set(t::SAMPLES_PER_PIXEL, Value::Short(vec![1]));
     raw.set(t::PHOTOMETRIC, Value::Short(vec![t::photometric::CFA]));
     raw.set(t::COMPRESSION, Value::Short(vec![1]));
-    raw.set_image(ImageData::Strips { rows_per_strip: 6, strips: vec![le_words(&cfa_samples())] });
+    raw.set_image(ImageData::Strips {
+        rows_per_strip: 6,
+        strips: vec![le_words(&cfa_samples())],
+    });
     let mut ifd0 = rgb_ifd(4, 3);
     ifd0.add_sub_ifd(raw);
     assert_eq!(probe(&write(&[ifd0])), Some(RawFormat::OtherTiff));
@@ -553,12 +740,19 @@ fn cfa_tiff_with_an_unknown_predictor_stays_undecodable() {
     let ss = sos + 2 + 2 + 1 + 2;
     assert_eq!(strip[ss], 1, "selection value byte");
     strip[ss] = 9;
-    assert!(matches!(ljpeg::decode(&strip, 1 << 20), Err(RawError::Unsupported(w)) if w.contains("selection value 9")));
+    assert!(
+        matches!(ljpeg::decode(&strip, 1 << 20), Err(RawError::Unsupported(w)) if w.contains("selection value 9"))
+    );
     let bytes = plain_cfa_tiff(7, strip, None);
     assert_eq!(probe(&bytes), Some(RawFormat::OtherTiff));
     assert!(!crate::is_supported(RawFormat::OtherTiff));
-    let Err(RawError::Unsupported(why)) = decode(&bytes) else { panic!("expected Unsupported") };
-    assert!(why.contains("lossless JPEG") && why.contains("selection value 9"), "{why}");
+    let Err(RawError::Unsupported(why)) = decode(&bytes) else {
+        panic!("expected Unsupported")
+    };
+    assert!(
+        why.contains("lossless JPEG") && why.contains("selection value 9"),
+        "{why}"
+    );
 }
 
 /// Other codings of a CFA IFD (here Deflate) are not claimed by the plain reader.
@@ -583,9 +777,18 @@ fn samsung_make_with_a_pentax_maker_note_is_pef() {
         ifd.set_child(t::EXIF_IFD, exif);
         write(&[ifd])
     };
-    assert_eq!(probe(&with_note(b"AOC\0MM\0\x01\0\0\0\0\0\0", true)), Some(RawFormat::Pef));
-    assert_eq!(probe(&with_note(b"PENTAX \0MM\0\0\0\0\0\0\0", true)), Some(RawFormat::Pef));
-    assert_eq!(probe(&with_note(b"STMN100\0\0\0\0\0\0\0\0\0", true)), Some(RawFormat::Srw));
+    assert_eq!(
+        probe(&with_note(b"AOC\0MM\0\x01\0\0\0\0\0\0", true)),
+        Some(RawFormat::Pef)
+    );
+    assert_eq!(
+        probe(&with_note(b"PENTAX \0MM\0\0\0\0\0\0\0", true)),
+        Some(RawFormat::Pef)
+    );
+    assert_eq!(
+        probe(&with_note(b"STMN100\0\0\0\0\0\0\0\0\0", true)),
+        Some(RawFormat::Srw)
+    );
     // without raw evidence (an RGB image from such a body) neither reader claims it (#281)
     assert_eq!(probe(&with_note(b"AOC\0MM\0\x01\0\0\0\0\0\0", false)), None);
     assert_eq!(probe(&with_note(b"STMN100\0\0\0\0\0\0\0\0\0", false)), None);

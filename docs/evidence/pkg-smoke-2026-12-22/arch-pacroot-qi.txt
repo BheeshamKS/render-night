@@ -1,0 +1,38 @@
+warning: database file for 'cachyos-v3' does not exist (use '-Sy' to download)
+warning: database file for 'cachyos-extra-v3' does not exist (use '-Sy' to download)
+warning: database file for 'cachyos-core-v3' does not exist (use '-Sy' to download)
+warning: database file for 'cachyos' does not exist (use '-Sy' to download)
+warning: database file for 'core' does not exist (use '-Sy' to download)
+warning: database file for 'extra' does not exist (use '-Sy' to download)
+warning: database file for 'multilib' does not exist (use '-Sy' to download)
+Installed From  : None
+Name            : render-night
+Version         : 0.1.0_alpha.7-1
+Description     : Fast local render queue desktop app for Blender with a Blender-native look
+Architecture    : x86_64
+URL             : https://github.com/BheeshamKS/render-night
+Licenses        : GPL-3.0-or-later
+Groups          : None
+Provides        : None
+Depends On      : glibc  gcc-libs  libx11  libgl  alsa-lib
+Optional Deps   : blender: the renderer Render Night drives [installed]
+                  zenity: native file picker on GTK desktops [installed]
+                  kdialog: native file picker on KDE Plasma [installed]
+                  xdg-desktop-portal: native file picker through the desktop portal [installed]
+                  xdg-desktop-portal-gtk: portal backend on GTK desktops [installed]
+                  xdg-desktop-portal-kde: portal backend on KDE Plasma [installed]
+                  ffmpeg: H.264 proxy for the sequence player [installed]
+                  pipewire-alsa: audio output on a PipeWire session [installed]
+                  xorg-xwayland: run the GUI on a Wayland session [installed]
+Required By     : None
+Optional For    : None
+Conflicts With  : None
+Replaces        : None
+Installed Size  : 20.96 MiB
+Packager        : Unknown Packager
+Build Date      : Tue 22 Dec 2026 06:40:00 AM PKT
+Install Date    : Tue 22 Dec 2026 07:12:14 AM PKT
+Install Reason  : Explicitly installed
+Install Script  : No
+Validated By    : None
+

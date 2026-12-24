@@ -16,7 +16,9 @@
 
 use std::io::{Seek, Write};
 
-use craft_media::isobmff::{Av1Config, Brand, ColorInfo, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use craft_media::isobmff::{
+    Av1Config, Brand, ColorInfo, SampleEntry, TrackConfig, WriteSample, WriterOptions,
+};
 use craft_media::matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
 
 use crate::{Error, Result};
@@ -102,7 +104,9 @@ pub fn obus(data: &[u8]) -> Result<Vec<(u8, std::ops::Range<usize>)>> {
             let (size, n) = leb128(data, p)?;
             p += n;
             let size = usize::try_from(size).map_err(|_| bad("OBU too large"))?;
-            p.checked_add(size).filter(|e| *e <= data.len()).ok_or_else(|| bad("OBU runs past the end of the packet"))?
+            p.checked_add(size)
+                .filter(|e| *e <= data.len())
+                .ok_or_else(|| bad("OBU runs past the end of the packet"))?
         } else {
             data.len()
         };
@@ -158,7 +162,12 @@ fn av1_sample_entry(cfg: Av1Config, width: u16, height: u16) -> SampleEntry {
     let mut entry = SampleEntry::av1(cfg, width, height);
     if let Some(v) = entry.video.as_mut() {
         v.compressor_name = "AOM Coding".into();
-        v.color = Some(ColorInfo::Nclx { primaries: 1, transfer: 1, matrix: 1, full_range: false });
+        v.color = Some(ColorInfo::Nclx {
+            primaries: 1,
+            transfer: 1,
+            matrix: 1,
+            full_range: false,
+        });
         v.pixel_aspect = Some((1, 1));
     }
     entry
@@ -190,7 +199,10 @@ fn validate_sample(s: &Sample, first: bool) -> Result<()> {
 
 impl<W: Write + Seek> Mp4Writer<W> {
     pub fn new(w: W, width: u32, height: u32, fps: u32) -> Result<Self> {
-        let (width, height) = (u16::try_from(width).map_err(|_| bad("too wide"))?, u16::try_from(height).map_err(|_| bad("too tall"))?);
+        let (width, height) = (
+            u16::try_from(width).map_err(|_| bad("too wide"))?,
+            u16::try_from(height).map_err(|_| bad("too tall"))?,
+        );
         if width == 0 || height == 0 || !(1..=240).contains(&fps) {
             return Err(bad("bad size or frame rate"));
         }
@@ -198,10 +210,20 @@ impl<W: Write + Seek> Mp4Writer<W> {
         let mut opts = WriterOptions::new(Brand::Mp4);
         opts.compatible_brands.push(*b"av01");
         let mut inner = craft_media::isobmff::Mp4Writer::new(w, opts).map_err(media_err)?;
-        let mut cfg = TrackConfig::new(av1_sample_entry(Av1Config::default(), width, height), timescale);
+        let mut cfg = TrackConfig::new(
+            av1_sample_entry(Av1Config::default(), width, height),
+            timescale,
+        );
         cfg.handler_name = Some("LightCraft video".into());
         let track = inner.add_track(cfg).map_err(media_err)?;
-        Ok(Mp4Writer { inner, track, width, height, periods: 0, config: None })
+        Ok(Mp4Writer {
+            inner,
+            track,
+            width,
+            height,
+            periods: 0,
+            config: None,
+        })
     }
 
     /// The `av1C` record ([`av1_config`]); needed before [`Self::finish`].
@@ -212,9 +234,20 @@ impl<W: Write + Seek> Mp4Writer<W> {
     pub fn add(&mut self, s: &Sample) -> Result<()> {
         let _ = u32::try_from(s.data.len()).map_err(|_| bad("sample too large"))?;
         validate_sample(s, self.periods == 0)?;
-        let duration = s.duration.checked_mul(TICKS).and_then(|d| u32::try_from(d).ok()).ok_or_else(|| bad("video too long"))?;
-        let sample = WriteSample { data: &s.data, duration, composition_offset: 0, is_sync: s.key };
-        self.inner.write_sample(self.track, sample).map_err(media_err)?;
+        let duration = s
+            .duration
+            .checked_mul(TICKS)
+            .and_then(|d| u32::try_from(d).ok())
+            .ok_or_else(|| bad("video too long"))?;
+        let sample = WriteSample {
+            data: &s.data,
+            duration,
+            composition_offset: 0,
+            is_sync: s.key,
+        };
+        self.inner
+            .write_sample(self.track, sample)
+            .map_err(media_err)?;
         self.periods = self.periods.saturating_add(s.duration);
         Ok(())
     }
@@ -228,12 +261,17 @@ impl<W: Write + Seek> Mp4Writer<W> {
         if self.periods == 0 {
             return Err(bad("no frames"));
         }
-        let config = self.config.take().ok_or_else(|| bad("no AV1 configuration"))?;
+        let config = self
+            .config
+            .take()
+            .ok_or_else(|| bad("no AV1 configuration"))?;
         if self.periods > MAX_PERIODS {
             return Err(bad("video too long"));
         }
         let av1c = Av1Config::parse(&config).map_err(media_err)?;
-        self.inner.set_sample_entry(self.track, av1_sample_entry(av1c, self.width, self.height)).map_err(media_err)?;
+        self.inner
+            .set_sample_entry(self.track, av1_sample_entry(av1c, self.width, self.height))
+            .map_err(media_err)?;
         self.inner.finish().map_err(media_err)
     }
 }
@@ -259,10 +297,22 @@ pub struct WebmWriter<W: Write + Seek> {
 
 impl<W: Write + Seek> WebmWriter<W> {
     pub fn new(w: W, width: u32, height: u32, fps: u32) -> Result<Self> {
-        if width == 0 || height == 0 || width > 65_535 || height > 65_535 || !(1..=240).contains(&fps) {
+        if width == 0
+            || height == 0
+            || width > 65_535
+            || height > 65_535
+            || !(1..=240).contains(&fps)
+        {
             return Err(bad("bad size or frame rate"));
         }
-        Ok(WebmWriter { state: Some(WebmState::Pending { w, config: None }), width, height, fps, periods: 0, pending: None })
+        Ok(WebmWriter {
+            state: Some(WebmState::Pending { w, config: None }),
+            width,
+            height,
+            fps,
+            periods: 0,
+            pending: None,
+        })
     }
 
     /// The `CodecPrivate` (the `av1C` record, [`av1_config`]); needed before the first sample.
@@ -284,14 +334,23 @@ impl<W: Write + Seek> WebmWriter<W> {
             if matches!(self.state, Some(WebmState::Pending { config: None, .. })) {
                 return Err(bad("no AV1 configuration"));
             }
-            let Some(WebmState::Pending { w, config: Some(config) }) = self.state.take() else {
+            let Some(WebmState::Pending {
+                w,
+                config: Some(config),
+            }) = self.state.take()
+            else {
                 return Err(bad("writer already finished"));
             };
             let mut spec = TrackSpec::new(TrackKind::Video, "V_AV1");
             spec.codec_private = config;
             spec.default_duration_ns = Some(1_000_000_000 / u64::from(self.fps));
             spec.video_size = Some((self.width, self.height));
-            let opts = MuxOptions { doc_type: "webm".into(), cluster_duration_ns: 0, writing_app: "LightCraft".into(), ..Default::default() };
+            let opts = MuxOptions {
+                doc_type: "webm".into(),
+                cluster_duration_ns: 0,
+                writing_app: "LightCraft".into(),
+                ..Default::default()
+            };
             let mkv = MkvWriter::new(w, vec![spec], opts).map_err(media_err)?;
             self.state = Some(WebmState::Active(Box::new(mkv)));
         }
@@ -305,11 +364,13 @@ impl<W: Write + Seek> WebmWriter<W> {
         validate_sample(s, matches!(self.state, Some(WebmState::Pending { .. })))?;
         self.ensure_active(s.key)?;
         if let Some((p, start)) = self.pending.take() {
-            let pts_ns = i64::try_from(self.ms(start).saturating_mul(1_000_000)).map_err(|_| bad("timestamp overflow"))?;
+            let pts_ns = i64::try_from(self.ms(start).saturating_mul(1_000_000))
+                .map_err(|_| bad("timestamp overflow"))?;
             let Some(WebmState::Active(mkv)) = self.state.as_mut() else {
                 return Err(bad("writer already finished"));
             };
-            mkv.write_frame(0, pts_ns, p.key, &p.data, None).map_err(media_err)?;
+            mkv.write_frame(0, pts_ns, p.key, &p.data, None)
+                .map_err(media_err)?;
         }
         let start = self.periods;
         self.periods = self.periods.saturating_add(s.duration);
@@ -327,13 +388,15 @@ impl<W: Write + Seek> WebmWriter<W> {
     pub fn finish(mut self) -> Result<W> {
         let (last, start) = self.pending.take().ok_or_else(|| bad("no frames"))?;
         let pts_ms = self.ms(start);
-        let pts_ns = i64::try_from(pts_ms.saturating_mul(1_000_000)).map_err(|_| bad("timestamp overflow"))?;
+        let pts_ns = i64::try_from(pts_ms.saturating_mul(1_000_000))
+            .map_err(|_| bad("timestamp overflow"))?;
         let dur_ms = self.ms(self.periods).saturating_sub(pts_ms).max(1);
         let dur_ns = dur_ms.saturating_mul(1_000_000);
         let Some(WebmState::Active(mut mkv)) = self.state.take() else {
             return Err(bad("no tracks"));
         };
-        mkv.write_frame(0, pts_ns, last.key, &last.data, Some(dur_ns)).map_err(media_err)?;
+        mkv.write_frame(0, pts_ns, last.key, &last.data, Some(dur_ns))
+            .map_err(media_err)?;
         mkv.finish().map_err(media_err)
     }
 }
@@ -401,7 +464,12 @@ pub const AV1_AVAILABLE: bool = cfg!(all(feature = "avif", not(target_arch = "wa
 
 /// BT.709 limited-range 4:2:0 planes of an sRGB RGBA image (alpha ignored), `w × h` (even).
 pub fn yuv420(rgba: &[[u8; 4]], w: usize, h: usize) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>)> {
-    if w == 0 || h == 0 || !w.is_multiple_of(2) || !h.is_multiple_of(2) || w.checked_mul(h).is_none_or(|n| rgba.len() < n) {
+    if w == 0
+        || h == 0
+        || !w.is_multiple_of(2)
+        || !h.is_multiple_of(2)
+        || w.checked_mul(h).is_none_or(|n| rgba.len() < n)
+    {
         return Err(bad("frame size"));
     }
     const KR: f32 = 0.2126;
@@ -420,7 +488,10 @@ pub fn yuv420(rgba: &[[u8; 4]], w: usize, h: usize) -> Result<(Vec<u8>, Vec<u8>,
         for cx in 0..cw {
             let mut acc = [0f32; 3];
             for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                let p = rgba.get((cy * 2 + dy) * w + cx * 2 + dx).copied().unwrap_or([0; 4]);
+                let p = rgba
+                    .get((cy * 2 + dy) * w + cx * 2 + dx)
+                    .copied()
+                    .unwrap_or([0; 4]);
                 for (a, c) in acc.iter_mut().zip(p) {
                     *a += f32::from(c) / 4.0;
                 }
@@ -480,8 +551,16 @@ impl Av1Encoder {
             let mut ec = EncoderConfig::new(w as u32, h as u32, c.fps, 1);
             ec.rate = RateControl::ConstantQ(quantizer(c.quality) as u8);
             ec.keyint = 120;
-            let enc = craft_video::av1::LargeEncoder::with_exact_quantizer(&ec, c.speed).map_err(|e| bad(format!("AV1: {e}")))?;
-            Ok(Av1Encoder { enc, durations: Vec::new(), returned: 0, failed: false, width: w, height: h })
+            let enc = craft_video::av1::LargeEncoder::with_exact_quantizer(&ec, c.speed)
+                .map_err(|e| bad(format!("AV1: {e}")))?;
+            Ok(Av1Encoder {
+                enc,
+                durations: Vec::new(),
+                returned: 0,
+                failed: false,
+                width: w,
+                height: h,
+            })
         }
         #[cfg(not(all(feature = "avif", not(target_arch = "wasm32"))))]
         {
@@ -520,7 +599,13 @@ impl Av1Encoder {
             let y16: Vec<u16> = y.into_iter().map(u16::from).collect();
             let u16_: Vec<u16> = u.into_iter().map(u16::from).collect();
             let v16: Vec<u16> = v.into_iter().map(u16::from).collect();
-            let frame = craft_video::av1::Frame { y: &y16, u: &u16_, v: &v16, y_stride: self.width, uv_stride: self.width / 2 };
+            let frame = craft_video::av1::Frame {
+                y: &y16,
+                u: &u16_,
+                v: &v16,
+                y_stride: self.width,
+                uv_stride: self.width / 2,
+            };
             self.durations.push(periods.max(1));
             let packets = self.enc.push(&frame, key).map_err(|e| {
                 self.failed = true;
@@ -562,13 +647,20 @@ impl Av1Encoder {
         let mut samples = Vec::with_capacity(packets.len());
         for packet in packets {
             let index = usize::try_from(packet.input_frame_number).ok();
-            let duration = index.filter(|&i| i == self.returned).and_then(|i| self.durations.get(i)).copied();
+            let duration = index
+                .filter(|&i| i == self.returned)
+                .and_then(|i| self.durations.get(i))
+                .copied();
             let Some(duration) = duration else {
                 self.failed = true;
                 return Err(bad("AV1 encoder returned an unknown or out-of-order frame"));
             };
             self.returned += 1;
-            samples.push(Sample { data: packet.packet.data, key: packet.packet.keyframe, duration });
+            samples.push(Sample {
+                data: packet.packet.data,
+                key: packet.packet.keyframe,
+                duration,
+            });
         }
         Ok(samples)
     }
@@ -580,14 +672,28 @@ mod tests {
     use std::io::Cursor;
 
     /// The boxes of an MP4 byte range: (type, body range).
-    pub fn boxes(d: &[u8], range: std::ops::Range<usize>) -> Vec<([u8; 4], std::ops::Range<usize>)> {
+    pub fn boxes(
+        d: &[u8],
+        range: std::ops::Range<usize>,
+    ) -> Vec<([u8; 4], std::ops::Range<usize>)> {
         let mut out = Vec::new();
         let mut p = range.start;
         while p + 8 <= range.end {
             let size32 = u32::from_be_bytes(d[p..p + 4].try_into().unwrap()) as usize;
             let kind: [u8; 4] = d[p + 4..p + 8].try_into().unwrap();
-            let (hdr, size) = if size32 == 1 { (16, u64::from_be_bytes(d[p + 8..p + 16].try_into().unwrap()) as usize) } else { (8, size32) };
-            assert!(size >= hdr && p + size <= range.end, "box {} overruns", String::from_utf8_lossy(&kind));
+            let (hdr, size) = if size32 == 1 {
+                (
+                    16,
+                    u64::from_be_bytes(d[p + 8..p + 16].try_into().unwrap()) as usize,
+                )
+            } else {
+                (8, size32)
+            };
+            assert!(
+                size >= hdr && p + size <= range.end,
+                "box {} overruns",
+                String::from_utf8_lossy(&kind)
+            );
             out.push((kind, p + hdr..p + size));
             p += size;
         }
@@ -598,7 +704,11 @@ mod tests {
     fn find(d: &[u8], r: std::ops::Range<usize>, path: &[&[u8; 4]]) -> std::ops::Range<usize> {
         let mut r = r;
         for k in path {
-            r = boxes(d, r).into_iter().find(|(t, _)| t == *k).unwrap_or_else(|| panic!("no {}", String::from_utf8_lossy(*k))).1;
+            r = boxes(d, r)
+                .into_iter()
+                .find(|(t, _)| t == *k)
+                .unwrap_or_else(|| panic!("no {}", String::from_utf8_lossy(*k)))
+                .1;
         }
         r
     }
@@ -607,10 +717,26 @@ mod tests {
         // fake AV1 data: an OBU_FRAME (type 6) with a size field
         let frame = |b: u8| vec![0x32, 2, b, b];
         vec![
-            Sample { data: frame(1), key: true, duration: 30 },
-            Sample { data: frame(2), key: false, duration: 1 },
-            Sample { data: frame(3), key: false, duration: 1 },
-            Sample { data: frame(4), key: true, duration: 58 },
+            Sample {
+                data: frame(1),
+                key: true,
+                duration: 30,
+            },
+            Sample {
+                data: frame(2),
+                key: false,
+                duration: 1,
+            },
+            Sample {
+                data: frame(3),
+                key: false,
+                duration: 1,
+            },
+            Sample {
+                data: frame(4),
+                key: true,
+                duration: 58,
+            },
         ]
     }
 
@@ -634,42 +760,93 @@ mod tests {
     #[test]
     fn mp4_box_tree_samples_and_durations() {
         let mut m = Mp4Writer::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
-        assert!(m.add(&Sample { data: vec![1], key: false, duration: 1 }).is_err(), "must start on a key frame");
+        assert!(
+            m.add(&Sample {
+                data: vec![1],
+                key: false,
+                duration: 1
+            })
+            .is_err(),
+            "must start on a key frame"
+        );
         for s in samples() {
             m.add(&s).unwrap();
         }
-        assert!(Mp4Writer::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap().finish().is_err(), "no frames");
+        assert!(
+            Mp4Writer::new(Cursor::new(Vec::new()), 64, 36, 30)
+                .unwrap()
+                .finish()
+                .is_err(),
+            "no frames"
+        );
         m.set_config(av1_config(&[0x0a, 1, 0]));
         let d = m.finish().unwrap().into_inner();
         let top = boxes(&d, 0..d.len());
-        assert_eq!(top.iter().map(|(k, _)| *k).collect::<Vec<_>>(), vec![*b"ftyp", *b"free", *b"mdat", *b"moov"]);
+        assert_eq!(
+            top.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+            vec![*b"ftyp", *b"free", *b"mdat", *b"moov"]
+        );
         let (ftyp_brands, ftyp_rest) = d[top[0].1.start + 8..top[0].1.end].as_chunks::<4>();
         assert!(ftyp_rest.is_empty());
-        assert!(ftyp_brands.contains(b"av01"), "ftyp missing av01 compatible brand: {ftyp_brands:?}");
-        assert_eq!(&d[top[2].1.clone()], &[0x32, 2, 1, 1, 0x32, 2, 2, 2, 0x32, 2, 3, 3, 0x32, 2, 4, 4]);
-        let stbl = find(&d, 0..d.len(), &[b"moov", b"trak", b"mdia", b"minf", b"stbl"]);
-        let kinds: Vec<_> = boxes(&d, stbl.clone()).into_iter().map(|(k, _)| k).collect();
-        assert_eq!(kinds, vec![*b"stsd", *b"stts", *b"stss", *b"stsc", *b"stsz", *b"stco"]);
+        assert!(
+            ftyp_brands.contains(b"av01"),
+            "ftyp missing av01 compatible brand: {ftyp_brands:?}"
+        );
+        assert_eq!(
+            &d[top[2].1.clone()],
+            &[0x32, 2, 1, 1, 0x32, 2, 2, 2, 0x32, 2, 3, 3, 0x32, 2, 4, 4]
+        );
+        let stbl = find(
+            &d,
+            0..d.len(),
+            &[b"moov", b"trak", b"mdia", b"minf", b"stbl"],
+        );
+        let kinds: Vec<_> = boxes(&d, stbl.clone())
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![*b"stsd", *b"stts", *b"stss", *b"stsc", *b"stsz", *b"stco"]
+        );
         let be = |r: usize| u32::from_be_bytes(d[r..r + 4].try_into().unwrap());
         let stsz = find(&d, stbl.clone(), &[b"stsz"]);
         assert_eq!(be(stsz.start + 8), 4, "sample count");
         let stts = find(&d, stbl.clone(), &[b"stts"]);
         assert_eq!(be(stts.start + 4), 3, "runs: 30, 1×2, 58");
-        let total: u32 = (0..3).map(|i| be(stts.start + 8 + i * 8) * be(stts.start + 12 + i * 8)).sum();
+        let total: u32 = (0..3)
+            .map(|i| be(stts.start + 8 + i * 8) * be(stts.start + 12 + i * 8))
+            .sum();
         assert_eq!(total, 90 * 512);
         let stss = find(&d, stbl.clone(), &[b"stss"]);
-        assert_eq!((be(stss.start + 4), be(stss.start + 8), be(stss.start + 12)), (2, 1, 4));
+        assert_eq!(
+            (be(stss.start + 4), be(stss.start + 8), be(stss.start + 12)),
+            (2, 1, 4)
+        );
         let stco = find(&d, stbl.clone(), &[b"stco"]);
-        assert_eq!(be(stco.start + 8) as usize, top[2].1.start, "chunk offset = mdat data");
+        assert_eq!(
+            be(stco.start + 8) as usize,
+            top[2].1.start,
+            "chunk offset = mdat data"
+        );
         let stsd = find(&d, stbl, &[b"stsd"]);
         let av01 = boxes(&d, stsd.start + 8..stsd.end);
         assert_eq!(av01[0].0, *b"av01");
         let entry = av01[0].1.clone();
-        assert_eq!(u16::from_be_bytes([d[entry.start + 24], d[entry.start + 25]]), 64);
-        let inner: Vec<_> = boxes(&d, entry.start + 78..entry.end).into_iter().map(|(k, _)| k).collect();
+        assert_eq!(
+            u16::from_be_bytes([d[entry.start + 24], d[entry.start + 25]]),
+            64
+        );
+        let inner: Vec<_> = boxes(&d, entry.start + 78..entry.end)
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect();
         assert_eq!(inner, vec![*b"av1C", *b"colr", *b"pasp"]);
         let mdhd = find(&d, 0..d.len(), &[b"moov", b"trak", b"mdia", b"mdhd"]);
-        assert_eq!((be(mdhd.start + 12), be(mdhd.start + 16)), (30 * 512, 90 * 512));
+        assert_eq!(
+            (be(mdhd.start + 12), be(mdhd.start + 16)),
+            (30 * 512, 90 * 512)
+        );
         let mvhd = find(&d, 0..d.len(), &[b"moov", b"mvhd"]);
         assert_eq!(be(mvhd.start + 16), 3000, "3 s in ms");
     }
@@ -688,7 +865,9 @@ mod tests {
         let mut p = range.start;
         while p < range.end {
             let idlen = d[p].leading_zeros() as usize + 1;
-            let id = d[p..p + idlen].iter().fold(0u32, |a, b| (a << 8) | u32::from(*b));
+            let id = d[p..p + idlen]
+                .iter()
+                .fold(0u32, |a, b| (a << 8) | u32::from(*b));
             let (size, n) = vint(p + idlen);
             let start = p + idlen + n;
             let end = start + size as usize;
@@ -702,10 +881,19 @@ mod tests {
     #[test]
     fn webm_element_tree_blocks_and_duration() {
         use craft_media::matroska::element_ids::{
-            BLOCK, BLOCK_DURATION, CLUSTER, CUES, DURATION, EBML, INFO, SEEK_HEAD, SEGMENT, SIMPLE_BLOCK, TIMESTAMP, TRACKS, VOID,
+            BLOCK, BLOCK_DURATION, CLUSTER, CUES, DURATION, EBML, INFO, SEEK_HEAD, SEGMENT,
+            SIMPLE_BLOCK, TIMESTAMP, TRACKS, VOID,
         };
         let mut m = WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
-        assert!(m.add(&Sample { data: vec![0x32, 0], key: true, duration: 1 }).is_err(), "configuration first");
+        assert!(
+            m.add(&Sample {
+                data: vec![0x32, 0],
+                key: true,
+                duration: 1
+            })
+            .is_err(),
+            "configuration first"
+        );
         let mut m = WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
         m.set_config(av1_config(&[0x0a, 1, 0]));
         for s in samples() {
@@ -713,48 +901,105 @@ mod tests {
         }
         let d = m.finish().unwrap().into_inner();
         let top = elements(&d, 0..d.len());
-        assert_eq!(top.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![EBML, SEGMENT]);
+        assert_eq!(
+            top.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
+            vec![EBML, SEGMENT]
+        );
         let seg = elements(&d, top[1].1.clone());
         let ids: Vec<_> = seg.iter().map(|(i, _)| *i).collect();
-        assert_eq!(ids, vec![SEEK_HEAD, VOID, INFO, TRACKS, CLUSTER, CLUSTER, CUES]);
+        assert_eq!(
+            ids,
+            vec![SEEK_HEAD, VOID, INFO, TRACKS, CLUSTER, CLUSTER, CUES]
+        );
         let info = elements(&d, seg[2].1.clone());
         let dur = info.iter().find(|(i, _)| *i == DURATION).unwrap().1.clone();
         assert_eq!(f64::from_be_bytes(d[dur].try_into().unwrap()), 3000.0);
         let track = elements(&d, elements(&d, seg[3].1.clone())[0].1.clone());
         let codec = track.iter().find(|(i, _)| *i == 0x86).unwrap().1.clone();
         assert_eq!(&d[codec], b"V_AV1");
-        let first: Vec<_> = elements(&d, seg[4].1.clone()).into_iter().map(|(i, _)| i).collect();
-        assert_eq!(first, vec![TIMESTAMP, SIMPLE_BLOCK, SIMPLE_BLOCK, SIMPLE_BLOCK]);
+        let first: Vec<_> = elements(&d, seg[4].1.clone())
+            .into_iter()
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(
+            first,
+            vec![TIMESTAMP, SIMPLE_BLOCK, SIMPLE_BLOCK, SIMPLE_BLOCK]
+        );
         let second = elements(&d, seg[5].1.clone());
-        assert_eq!(d[second[0].1.clone()], [0x04, 0x2a], "the second cluster starts at 1066 ms (32 periods)");
+        assert_eq!(
+            d[second[0].1.clone()],
+            [0x04, 0x2a],
+            "the second cluster starts at 1066 ms (32 periods)"
+        );
         let group = elements(&d, second[1].1.clone());
-        assert_eq!(group.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![BLOCK, BLOCK_DURATION]);
+        assert_eq!(
+            group.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
+            vec![BLOCK, BLOCK_DURATION]
+        );
         // the SeekHead points at Info, Tracks and Cues
         let seg_start = top[1].1.start;
         for seek in elements(&d, seg[0].1.clone()) {
             let e = elements(&d, seek.1);
-            let pos = d[e[1].1.clone()].iter().fold(0usize, |a, b| (a << 8) | usize::from(*b));
-            let id = d[e[0].1.clone()].iter().fold(0u32, |a, b| (a << 8) | u32::from(*b));
-            assert!(seg.iter().any(|(i, r)| *i == id && r.start > seg_start + pos), "{id:x}");
+            let pos = d[e[1].1.clone()]
+                .iter()
+                .fold(0usize, |a, b| (a << 8) | usize::from(*b));
+            let id = d[e[0].1.clone()]
+                .iter()
+                .fold(0u32, |a, b| (a << 8) | u32::from(*b));
+            assert!(
+                seg.iter()
+                    .any(|(i, r)| *i == id && r.start > seg_start + pos),
+                "{id:x}"
+            );
         }
     }
 
     #[test]
     fn webm_final_dependent_frame_writes_actual_reference_block_delta() {
-        use craft_media::matroska::element_ids::{BLOCK, BLOCK_DURATION, CLUSTER, REFERENCE_BLOCK, SEGMENT};
+        use craft_media::matroska::element_ids::{
+            BLOCK, BLOCK_DURATION, CLUSTER, REFERENCE_BLOCK, SEGMENT,
+        };
         let mut m = WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
         m.set_config(av1_config(&[0x0a, 1, 0]));
-        m.add(&Sample { data: vec![0x32, 1], key: true, duration: 1 }).unwrap();
-        m.add(&Sample { data: vec![0x32, 2], key: true, duration: 1 }).unwrap();
-        m.add(&Sample { data: vec![0x32, 3], key: false, duration: 2 }).unwrap();
+        m.add(&Sample {
+            data: vec![0x32, 1],
+            key: true,
+            duration: 1,
+        })
+        .unwrap();
+        m.add(&Sample {
+            data: vec![0x32, 2],
+            key: true,
+            duration: 1,
+        })
+        .unwrap();
+        m.add(&Sample {
+            data: vec![0x32, 3],
+            key: false,
+            duration: 2,
+        })
+        .unwrap();
         let d = m.finish().unwrap().into_inner();
         let top = elements(&d, 0..d.len());
-        let seg = elements(&d, top.iter().find(|(i, _)| *i == SEGMENT).unwrap().1.clone());
-        let cluster = elements(&d, seg.iter().rfind(|(i, _)| *i == CLUSTER).unwrap().1.clone());
+        let seg = elements(
+            &d,
+            top.iter().find(|(i, _)| *i == SEGMENT).unwrap().1.clone(),
+        );
+        let cluster = elements(
+            &d,
+            seg.iter().rfind(|(i, _)| *i == CLUSTER).unwrap().1.clone(),
+        );
         let group = elements(&d, cluster.last().unwrap().1.clone());
-        assert_eq!(group.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![BLOCK, BLOCK_DURATION, REFERENCE_BLOCK]);
+        assert_eq!(
+            group.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
+            vec![BLOCK, BLOCK_DURATION, REFERENCE_BLOCK]
+        );
         let ref_body = &d[group[2].1.clone()];
-        assert_eq!(ref_body, &[(-33i8) as u8], "expected -33ms delta to preceding 33ms frame");
+        assert_eq!(
+            ref_body,
+            &[(-33i8) as u8],
+            "expected -33ms delta to preceding 33ms frame"
+        );
     }
 
     #[test]
@@ -767,13 +1012,28 @@ mod tests {
         let (y, u, v) = yuv420(&[[255; 4]; 4], 2, 2).unwrap();
         assert_eq!((y, u, v), (vec![235; 4], vec![128], vec![128]));
         assert!(quantizer(100) < quantizer(50) && quantizer(50) < quantizer(1));
-        assert!(Av1Encoder::new(&VideoConfig { width: 8, height: 8, fps: 30, quality: 50, speed: 10 }).is_err());
+        assert!(
+            Av1Encoder::new(&VideoConfig {
+                width: 8,
+                height: 8,
+                fps: 30,
+                quality: 50,
+                speed: 10
+            })
+            .is_err()
+        );
     }
 
     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
     #[test]
     fn encodes_av1_into_a_playable_mp4() {
-        let c = VideoConfig { width: 64, height: 48, fps: 24, quality: 60, speed: 10 };
+        let c = VideoConfig {
+            width: 64,
+            height: 48,
+            fps: 24,
+            quality: 60,
+            speed: 10,
+        };
         let mut e = Av1Encoder::new(&c).unwrap();
         let mut out = Vec::new();
         for (i, periods) in [(0u8, 24u64), (80, 1), (160, 1), (240, 30)] {
@@ -784,9 +1044,17 @@ mod tests {
         assert_eq!(out.len(), 4, "one sample per frame sent");
         assert!(out[0].key);
         assert!(out[3].key, "requested key frame");
-        assert_eq!(out.iter().map(|s| s.duration).collect::<Vec<_>>(), [24, 1, 1, 30]);
+        assert_eq!(
+            out.iter().map(|s| s.duration).collect::<Vec<_>>(),
+            [24, 1, 1, 30]
+        );
         for s in &out {
-            assert!(obus(&s.data).unwrap().iter().all(|(k, _)| *k != OBU_TEMPORAL_DELIMITER));
+            assert!(
+                obus(&s.data)
+                    .unwrap()
+                    .iter()
+                    .all(|(k, _)| *k != OBU_TEMPORAL_DELIMITER)
+            );
         }
         let config = e.config_record().unwrap();
         assert_eq!(obus(&config[4..]).unwrap()[0].0, OBU_SEQUENCE_HEADER);
@@ -796,15 +1064,29 @@ mod tests {
             m.add(s).unwrap();
         }
         let d = m.finish().unwrap().into_inner();
-        assert_eq!(boxes(&d, 0..d.len()).iter().map(|(k, _)| *k).collect::<Vec<_>>(), vec![*b"ftyp", *b"free", *b"mdat", *b"moov"]);
+        assert_eq!(
+            boxes(&d, 0..d.len())
+                .iter()
+                .map(|(k, _)| *k)
+                .collect::<Vec<_>>(),
+            vec![*b"ftyp", *b"free", *b"mdat", *b"moov"]
+        );
     }
 
     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
     #[test]
     fn av1_buffers_a_large_frame_and_preserves_its_duration() {
-        let c = VideoConfig { width: 4112, height: 16, fps: 30, quality: 60, speed: 10 };
+        let c = VideoConfig {
+            width: 4112,
+            height: 16,
+            fps: 30,
+            quality: 60,
+            speed: 10,
+        };
         let mut encoder = Av1Encoder::new(&c).unwrap();
-        let mut samples = encoder.push(&vec![[80, 120, 180, 255]; 4112 * 16], 7, true).unwrap();
+        let mut samples = encoder
+            .push(&vec![[80, 120, 180, 255]; 4112 * 16], 7, true)
+            .unwrap();
         samples.extend(encoder.finish().unwrap());
         assert_eq!(samples.len(), 1);
         assert_eq!(samples[0].duration, 7);
@@ -816,9 +1098,21 @@ mod tests {
     #[test]
     fn av1_preserves_frame_sizes_above_the_old_area_limit() {
         for (width, height) in [(5120, 2160), (4096, 4096)] {
-            let cfg = VideoConfig { width, height, fps: 30, quality: 60, speed: 10 };
+            let cfg = VideoConfig {
+                width,
+                height,
+                fps: 30,
+                quality: 60,
+                speed: 10,
+            };
             let mut encoder = Av1Encoder::new(&cfg).unwrap();
-            let mut samples = encoder.push(&vec![[80, 120, 180, 255]; width as usize * height as usize], 7, true).unwrap();
+            let mut samples = encoder
+                .push(
+                    &vec![[80, 120, 180, 255]; width as usize * height as usize],
+                    7,
+                    true,
+                )
+                .unwrap();
             samples.extend(encoder.finish().unwrap());
             assert_eq!(samples.len(), 1, "{width}x{height}");
             assert!(!samples[0].data.is_empty());
@@ -832,8 +1126,16 @@ mod tests {
     #[test]
     fn av1_quality_100_preserves_the_exact_zero_quantizer() {
         assert_eq!(quantizer(100), 0);
-        let image: Vec<[u8; 4]> = (0..64 * 48).map(|i| [(i * 13) as u8, (i * 41) as u8, (i * 73) as u8, 255]).collect();
-        let cfg = VideoConfig { width: 64, height: 48, fps: 24, quality: 100, speed: 10 };
+        let image: Vec<[u8; 4]> = (0..64 * 48)
+            .map(|i| [(i * 13) as u8, (i * 41) as u8, (i * 73) as u8, 255])
+            .collect();
+        let cfg = VideoConfig {
+            width: 64,
+            height: 48,
+            fps: 24,
+            quality: 100,
+            speed: 10,
+        };
         let mut actual = Av1Encoder::new(&cfg).unwrap();
         let mut samples = actual.push(&image, 7, true).unwrap();
         samples.extend(actual.finish().unwrap());
@@ -842,7 +1144,13 @@ mod tests {
         let y: Vec<u16> = y.into_iter().map(u16::from).collect();
         let u: Vec<u16> = u.into_iter().map(u16::from).collect();
         let v: Vec<u16> = v.into_iter().map(u16::from).collect();
-        let frame = craft_video::av1::Frame { y: &y, u: &u, v: &v, y_stride: 64, uv_stride: 32 };
+        let frame = craft_video::av1::Frame {
+            y: &y,
+            u: &u,
+            v: &v,
+            y_stride: 64,
+            uv_stride: 32,
+        };
         let mut ec = craft_video::av1::EncoderConfig::new(64, 48, 24, 1);
         ec.rate = craft_video::av1::RateControl::ConstantQ(0);
         ec.keyint = 120;
@@ -858,52 +1166,125 @@ mod tests {
     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
     #[test]
     fn av1_speed_affects_normal_sized_frames() {
-        let image: Vec<[u8; 4]> = (0..64 * 48).map(|i| [(i * 13) as u8, (i * 41) as u8, (i * 73) as u8, 255]).collect();
+        let image: Vec<[u8; 4]> = (0..64 * 48)
+            .map(|i| [(i * 13) as u8, (i * 41) as u8, (i * 73) as u8, 255])
+            .collect();
         let encode = |speed| {
-            let c = VideoConfig { width: 64, height: 48, fps: 24, quality: 60, speed };
+            let c = VideoConfig {
+                width: 64,
+                height: 48,
+                fps: 24,
+                quality: 60,
+                speed,
+            };
             let mut encoder = Av1Encoder::new(&c).unwrap();
             let mut samples = encoder.push(&image, 1, true).unwrap();
             samples.extend(encoder.finish().unwrap());
             samples.remove(0).data
         };
-        assert_ne!(encode(1), encode(10), "AV1 speed must reach the shared encoder");
+        assert_ne!(
+            encode(1),
+            encode(10),
+            "AV1 speed must reach the shared encoder"
+        );
     }
 
     #[test]
     fn mp4_and_webm_writer_error_and_limit_parity() {
         let mut mp4_no_cfg = Mp4Writer::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
-        mp4_no_cfg.add(&Sample { data: vec![0x32, 1], key: true, duration: 1 }).unwrap();
-        assert!(mp4_no_cfg.finish().unwrap_err().to_string().contains("no AV1 configuration"));
+        mp4_no_cfg
+            .add(&Sample {
+                data: vec![0x32, 1],
+                key: true,
+                duration: 1,
+            })
+            .unwrap();
+        assert!(
+            mp4_no_cfg
+                .finish()
+                .unwrap_err()
+                .to_string()
+                .contains("no AV1 configuration")
+        );
 
         let mut mp4_bad_cfg = Mp4Writer::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
-        mp4_bad_cfg.add(&Sample { data: vec![0x32, 1], key: true, duration: 1 }).unwrap();
+        mp4_bad_cfg
+            .add(&Sample {
+                data: vec![0x32, 1],
+                key: true,
+                duration: 1,
+            })
+            .unwrap();
         mp4_bad_cfg.set_config(vec![0]);
         assert!(mp4_bad_cfg.finish().is_err());
 
         let mut mp4_too_long = Mp4Writer::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
         mp4_too_long.set_config(av1_config(&[0x0a, 1, 0]));
         assert!(
-            mp4_too_long.add(&Sample { data: vec![0x32, 1], key: true, duration: MAX_PERIODS }).unwrap_err().to_string().contains("video too long")
+            mp4_too_long
+                .add(&Sample {
+                    data: vec![0x32, 1],
+                    key: true,
+                    duration: MAX_PERIODS
+                })
+                .unwrap_err()
+                .to_string()
+                .contains("video too long")
         );
         let half = MAX_PERIODS / 2 + 1;
-        mp4_too_long.add(&Sample { data: vec![0x32, 1], key: true, duration: half }).unwrap();
-        mp4_too_long.add(&Sample { data: vec![0x32, 2], key: true, duration: half }).unwrap();
-        assert!(mp4_too_long.finish().unwrap_err().to_string().contains("video too long"));
-
-        assert!(WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap().finish().unwrap_err().to_string().contains("no frames"));
-        let mut webm_too_long = WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
-        webm_too_long.set_config(av1_config(&[0x0a, 1, 0]));
+        mp4_too_long
+            .add(&Sample {
+                data: vec![0x32, 1],
+                key: true,
+                duration: half,
+            })
+            .unwrap();
+        mp4_too_long
+            .add(&Sample {
+                data: vec![0x32, 2],
+                key: true,
+                duration: half,
+            })
+            .unwrap();
         assert!(
-            webm_too_long
-                .add(&Sample { data: vec![0x32, 1], key: true, duration: MAX_PERIODS + 1 })
+            mp4_too_long
+                .finish()
                 .unwrap_err()
                 .to_string()
                 .contains("video too long")
         );
 
-        let mut vw = VideoWriter::new(Cursor::new(Vec::new()), Container::WebM, 64, 36, 30).unwrap();
+        assert!(
+            WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30)
+                .unwrap()
+                .finish()
+                .unwrap_err()
+                .to_string()
+                .contains("no frames")
+        );
+        let mut webm_too_long = WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
+        webm_too_long.set_config(av1_config(&[0x0a, 1, 0]));
+        assert!(
+            webm_too_long
+                .add(&Sample {
+                    data: vec![0x32, 1],
+                    key: true,
+                    duration: MAX_PERIODS + 1
+                })
+                .unwrap_err()
+                .to_string()
+                .contains("video too long")
+        );
+
+        let mut vw =
+            VideoWriter::new(Cursor::new(Vec::new()), Container::WebM, 64, 36, 30).unwrap();
         vw.set_config(av1_config(&[0x0a, 1, 0]));
-        vw.add(&Sample { data: vec![0x32, 1], key: true, duration: 2 }).unwrap();
+        vw.add(&Sample {
+            data: vec![0x32, 1],
+            key: true,
+            duration: 2,
+        })
+        .unwrap();
         assert_eq!(vw.periods(), 2);
         let bytes = vw.finish().unwrap().into_inner();
         assert!(bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]));
@@ -914,14 +1295,18 @@ mod tests {
         let input = samples();
         let cfg = av1_config(&[0x0a, 1, 0]);
 
-        let mut mp4_writer = VideoWriter::new(Cursor::new(Vec::new()), Container::Mp4, 64, 36, 30).unwrap();
+        let mut mp4_writer =
+            VideoWriter::new(Cursor::new(Vec::new()), Container::Mp4, 64, 36, 30).unwrap();
         mp4_writer.set_config(cfg.clone());
         for s in &input {
             mp4_writer.add(s).unwrap();
         }
         let mp4_bytes = mp4_writer.finish().unwrap().into_inner();
         let mp4 = craft_media::isobmff::open(mp4_bytes.as_slice()).unwrap();
-        assert!(mp4.compatible_brands.contains(&craft_media::isobmff::FourCc(*b"av01")));
+        assert!(
+            mp4.compatible_brands
+                .contains(&craft_media::isobmff::FourCc(*b"av01"))
+        );
         assert_eq!((mp4.timescale, mp4.duration), (1000, 3000));
         assert_eq!(mp4.tracks.len(), 1);
         let track = &mp4.tracks[0];
@@ -931,13 +1316,22 @@ mod tests {
         for (i, s) in input.iter().enumerate() {
             let demuxed = &track.samples[i];
             assert_eq!(demuxed.pts, expected_pts, "mp4 sample {i} pts");
-            assert_eq!(u64::from(demuxed.duration), s.duration * TICKS, "mp4 sample {i} duration");
+            assert_eq!(
+                u64::from(demuxed.duration),
+                s.duration * TICKS,
+                "mp4 sample {i} duration"
+            );
             assert_eq!(demuxed.is_sync, s.key, "mp4 sample {i} key");
-            assert_eq!(mp4.read_sample(mp4_bytes.as_slice(), 0, i).unwrap(), s.data, "mp4 sample {i} data");
+            assert_eq!(
+                mp4.read_sample(mp4_bytes.as_slice(), 0, i).unwrap(),
+                s.data,
+                "mp4 sample {i} data"
+            );
             expected_pts += i64::from(demuxed.duration);
         }
 
-        let mut webm_writer = VideoWriter::new(Cursor::new(Vec::new()), Container::WebM, 64, 36, 30).unwrap();
+        let mut webm_writer =
+            VideoWriter::new(Cursor::new(Vec::new()), Container::WebM, 64, 36, 30).unwrap();
         webm_writer.set_config(cfg);
         for s in &input {
             webm_writer.add(s).unwrap();
@@ -955,15 +1349,28 @@ mod tests {
         for (i, (pkt, s)) in packets.iter().zip(&input).enumerate() {
             assert_eq!(pkt.data, s.data, "webm packet {i} data");
             assert_eq!(pkt.keyframe, s.key, "webm packet {i} key");
-            assert_eq!(pkt.pts_ns, expected_pts_ms[i] * 1_000_000, "webm packet {i} pts_ns");
+            assert_eq!(
+                pkt.pts_ns,
+                expected_pts_ms[i] * 1_000_000,
+                "webm packet {i} pts_ns"
+            );
         }
-        assert_eq!(packets.last().unwrap().duration_ns, (3000 - 1066) * 1_000_000);
+        assert_eq!(
+            packets.last().unwrap().duration_ns,
+            (3000 - 1066) * 1_000_000
+        );
     }
 
     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
     #[test]
     fn av1_encode_framing_and_shared_round_trip_match_pre_post_samples() {
-        let c = VideoConfig { width: 64, height: 48, fps: 24, quality: 60, speed: 10 };
+        let c = VideoConfig {
+            width: 64,
+            height: 48,
+            fps: 24,
+            quality: 60,
+            speed: 10,
+        };
         let mut e = Av1Encoder::new(&c).unwrap();
         let mut encoded = Vec::new();
         for (i, periods) in [(0u8, 24u64), (80, 1), (160, 1), (240, 30)] {
@@ -978,7 +1385,10 @@ mod tests {
             framed.extend_from_slice(&s.data);
             framed.extend_from_slice(&[0x7a, 0x01, 0x00]);
             let (stripped, _) = to_sample_data(&framed).unwrap();
-            assert_eq!(stripped, s.data, "framing strips TD and padding without altering sample bytes");
+            assert_eq!(
+                stripped, s.data,
+                "framing strips TD and padding without altering sample bytes"
+            );
         }
 
         for container in [Container::Mp4, Container::WebM] {
@@ -991,12 +1401,18 @@ mod tests {
             match container {
                 Container::Mp4 => {
                     let mp4 = craft_media::isobmff::open(bytes.as_slice()).unwrap();
-                    assert!(mp4.compatible_brands.contains(&craft_media::isobmff::FourCc(*b"av01")));
+                    assert!(
+                        mp4.compatible_brands
+                            .contains(&craft_media::isobmff::FourCc(*b"av01"))
+                    );
                     assert_eq!(mp4.tracks[0].samples.len(), encoded.len());
                     for (i, s) in encoded.iter().enumerate() {
                         assert_eq!(mp4.read_sample(bytes.as_slice(), 0, i).unwrap(), s.data);
                         assert_eq!(mp4.tracks[0].samples[i].is_sync, s.key);
-                        assert_eq!(u64::from(mp4.tracks[0].samples[i].duration), s.duration * TICKS);
+                        assert_eq!(
+                            u64::from(mp4.tracks[0].samples[i].duration),
+                            s.duration * TICKS
+                        );
                     }
                 }
                 Container::WebM => {
@@ -1024,7 +1440,10 @@ mod tests {
         impl Write for FailAfter {
             fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
                 if self.written + buf.len() > self.limit {
-                    return Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "disk full"));
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::BrokenPipe,
+                        "disk full",
+                    ));
                 }
                 self.written += buf.len();
                 Ok(buf.len())
@@ -1039,37 +1458,121 @@ mod tests {
             }
         }
 
-        let empty = Sample { data: vec![], key: true, duration: 1 };
-        let zero_dur = Sample { data: vec![0x32, 0], key: true, duration: 0 };
-        let non_key = Sample { data: vec![0x32, 0], key: false, duration: 1 };
+        let empty = Sample {
+            data: vec![],
+            key: true,
+            duration: 1,
+        };
+        let zero_dur = Sample {
+            data: vec![0x32, 0],
+            key: true,
+            duration: 0,
+        };
+        let non_key = Sample {
+            data: vec![0x32, 0],
+            key: false,
+            duration: 1,
+        };
 
         let mut mp4 = Mp4Writer::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
-        assert!(mp4.add(&empty).unwrap_err().to_string().contains("empty sample"));
-        assert!(mp4.add(&zero_dur).unwrap_err().to_string().contains("at least one frame"));
-        assert!(mp4.add(&non_key).unwrap_err().to_string().contains("key frame"));
+        assert!(
+            mp4.add(&empty)
+                .unwrap_err()
+                .to_string()
+                .contains("empty sample")
+        );
+        assert!(
+            mp4.add(&zero_dur)
+                .unwrap_err()
+                .to_string()
+                .contains("at least one frame")
+        );
+        assert!(
+            mp4.add(&non_key)
+                .unwrap_err()
+                .to_string()
+                .contains("key frame")
+        );
 
         let mut webm = WebmWriter::new(Cursor::new(Vec::new()), 64, 36, 30).unwrap();
         webm.set_config(av1_config(&[0x0a, 1, 0]));
-        assert!(webm.add(&empty).unwrap_err().to_string().contains("empty sample"));
-        assert!(webm.add(&zero_dur).unwrap_err().to_string().contains("at least one frame"));
-        assert!(webm.add(&non_key).unwrap_err().to_string().contains("key frame"));
+        assert!(
+            webm.add(&empty)
+                .unwrap_err()
+                .to_string()
+                .contains("empty sample")
+        );
+        assert!(
+            webm.add(&zero_dur)
+                .unwrap_err()
+                .to_string()
+                .contains("at least one frame")
+        );
+        assert!(
+            webm.add(&non_key)
+                .unwrap_err()
+                .to_string()
+                .contains("key frame")
+        );
 
         let (td_only, seq) = to_sample_data(&[0x12, 0, 0x7a, 1, 0]).unwrap();
         assert!(td_only.is_empty() && seq.is_none());
-        assert!(mp4.add(&Sample { data: td_only, key: true, duration: 1 }).is_err());
+        assert!(
+            mp4.add(&Sample {
+                data: td_only,
+                key: true,
+                duration: 1
+            })
+            .is_err()
+        );
 
-        let mut io_mp4 = Mp4Writer::new(FailAfter { limit: 64, written: 0 }, 64, 36, 30).unwrap();
+        let mut io_mp4 = Mp4Writer::new(
+            FailAfter {
+                limit: 64,
+                written: 0,
+            },
+            64,
+            36,
+            30,
+        )
+        .unwrap();
         io_mp4.set_config(av1_config(&[0x0a, 1, 0]));
         assert!(
             io_mp4
-                .add(&Sample { data: [0x32, 16].into_iter().chain(std::iter::repeat_n(0, 16)).collect(), key: true, duration: 1 })
+                .add(&Sample {
+                    data: [0x32, 16]
+                        .into_iter()
+                        .chain(std::iter::repeat_n(0, 16))
+                        .collect(),
+                    key: true,
+                    duration: 1
+                })
                 .unwrap_err()
                 .to_string()
                 .contains("disk full")
         );
 
-        let mut io_webm = WebmWriter::new(FailAfter { limit: 40, written: 0 }, 64, 36, 30).unwrap();
+        let mut io_webm = WebmWriter::new(
+            FailAfter {
+                limit: 40,
+                written: 0,
+            },
+            64,
+            36,
+            30,
+        )
+        .unwrap();
         io_webm.set_config(av1_config(&[0x0a, 1, 0]));
-        assert!(io_webm.add(&Sample { data: vec![0x32, 2, 1, 1], key: true, duration: 1 }).unwrap_err().to_string().contains("disk full"));
+        assert!(
+            io_webm
+                .add(&Sample {
+                    data: vec![0x32, 2, 1, 1],
+                    key: true,
+                    duration: 1
+                })
+                .unwrap_err()
+                .to_string()
+                .contains("disk full")
+        );
     }
 }

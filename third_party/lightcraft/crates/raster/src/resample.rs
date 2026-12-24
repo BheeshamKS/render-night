@@ -34,9 +34,16 @@ impl Filter {
             Filter::Mitchell => {
                 let (b, c) = (1.0 / 3.0, 1.0 / 3.0);
                 if x < 1.0 {
-                    ((12.0 - 9.0 * b - 6.0 * c) * x * x * x + (-18.0 + 12.0 * b + 6.0 * c) * x * x + (6.0 - 2.0 * b)) / 6.0
+                    ((12.0 - 9.0 * b - 6.0 * c) * x * x * x
+                        + (-18.0 + 12.0 * b + 6.0 * c) * x * x
+                        + (6.0 - 2.0 * b))
+                        / 6.0
                 } else if x < 2.0 {
-                    ((-b - 6.0 * c) * x * x * x + (6.0 * b + 30.0 * c) * x * x + (-12.0 * b - 48.0 * c) * x + (8.0 * b + 24.0 * c)) / 6.0
+                    ((-b - 6.0 * c) * x * x * x
+                        + (6.0 * b + 30.0 * c) * x * x
+                        + (-12.0 * b - 48.0 * c) * x
+                        + (8.0 * b + 24.0 * c))
+                        / 6.0
                 } else {
                     0.0
                 }
@@ -68,7 +75,9 @@ pub fn weights(src: usize, dst: usize, filter: Filter) -> Vec<(usize, Vec<f32>)>
             let center = (i as f32 + 0.5) * scale;
             let lo = ((center - support).floor() as isize).max(0) as usize;
             let hi = ((center + support).ceil() as usize).min(src);
-            let mut w: Vec<f32> = (lo..hi).map(|j| filter.eval((j as f32 + 0.5 - center) / fscale)).collect();
+            let mut w: Vec<f32> = (lo..hi)
+                .map(|j| filter.eval((j as f32 + 0.5 - center) / fscale))
+                .collect();
             let sum: f32 = w.iter().sum();
             if sum.abs() > 1e-8 {
                 w.iter_mut().for_each(|v| *v /= sum);
@@ -113,7 +122,12 @@ impl Pixel for [f32; 4] {
     }
     #[inline]
     fn madd(self, o: Self, w: f32) -> Self {
-        [self[0] + o[0] * w, self[1] + o[1] * w, self[2] + o[2] * w, self[3] + o[3] * w]
+        [
+            self[0] + o[0] * w,
+            self[1] + o[1] * w,
+            self[2] + o[2] * w,
+            self[3] + o[3] * w,
+        ]
     }
 }
 
@@ -135,7 +149,9 @@ pub fn resize<T: Pixel>(img: &Image<T>, w: usize, h: usize, filter: Filter) -> I
 fn horizontal<T: Pixel>(img: &Image<T>, w: usize, filter: Filter) -> Image<T> {
     let wx = weights(img.width, w, filter);
     let mut tmp = Image::<T>::new(w, img.height);
-    par_rows(&mut tmp.data, w, |y, row| horizontal_row(img.row(y), row, &wx));
+    par_rows(&mut tmp.data, w, |y, row| {
+        horizontal_row(img.row(y), row, &wx)
+    });
     tmp
 }
 
@@ -205,7 +221,9 @@ pub fn fit<T: Pixel>(img: &Image<T>, max_w: usize, max_h: usize, filter: Filter)
 /// Dimensions [`fit`] would produce, even when a decoder works at reduced
 /// resolution and rounds partial blocks up.
 pub fn fit_size(width: usize, height: usize, max_w: usize, max_h: usize) -> (usize, usize) {
-    let s = (max_w as f64 / width as f64).min(max_h as f64 / height as f64).min(1.0);
+    let s = (max_w as f64 / width as f64)
+        .min(max_h as f64 / height as f64)
+        .min(1.0);
     let w = ((width as f64 * s).round() as usize).max(1);
     let h = ((height as f64 * s).round() as usize).max(1);
     (w, h)
@@ -237,10 +255,16 @@ mod tests {
     fn widening_a_tall_strip_resamples_its_columns_first() {
         // 1 × 400 000 to 4000 × 8: horizontal-first kept 400 000 rows of 4000 (25 GB of RGBA f32)
         let mut strip = Image::<[f32; 4]>::new(1, 400_000);
-        strip.data.iter_mut().for_each(|p| *p = [0.25, 0.5, 0.75, 1.0]);
+        strip
+            .data
+            .iter_mut()
+            .for_each(|p| *p = [0.25, 0.5, 0.75, 1.0]);
         let out = resize(&strip, 4000, 8, Filter::Mitchell);
         assert_eq!((out.width, out.height), (4000, 8));
-        assert!(out.data.iter().all(|p| (p[1] - 0.5).abs() < 1e-3), "a flat strip stays flat");
+        assert!(
+            out.data.iter().all(|p| (p[1] - 0.5).abs() < 1e-3),
+            "a flat strip stays flat"
+        );
     }
 
     #[derive(Clone, Copy, Debug, PartialEq)]
@@ -263,7 +287,11 @@ mod tests {
 
     #[test]
     fn vertical_accumulator_uses_pixel_zero_not_default() {
-        let img = Image { width: 1, height: 2, data: vec![OffsetPixel(3.0), OffsetPixel(7.0)] };
+        let img = Image {
+            width: 1,
+            height: 2,
+            data: vec![OffsetPixel(3.0), OffsetPixel(7.0)],
+        };
         let out = vertical(&img, 1, Filter::Box);
         assert_eq!(out.data, vec![OffsetPixel(5.0)]);
     }
@@ -273,16 +301,28 @@ mod tests {
         assert_eq!(Filter::Lanczos3.eval(1.0), 0.0);
         assert_eq!(Filter::Lanczos3.eval(2.0), 0.0);
         let weights = weights(5, 5, Filter::Lanczos3);
-        assert!(weights.iter().all(|(_, ws)| ws.iter().filter(|w| **w != 0.0).count() == 1));
+        assert!(
+            weights
+                .iter()
+                .all(|(_, ws)| ws.iter().filter(|w| **w != 0.0).count() == 1)
+        );
     }
 
     #[test]
     fn constant_image_stays_constant() {
         let img = Image::<f32>::filled(37, 21, 0.42);
-        for f in [Filter::Box, Filter::Bilinear, Filter::Mitchell, Filter::Lanczos3] {
+        for f in [
+            Filter::Box,
+            Filter::Bilinear,
+            Filter::Mitchell,
+            Filter::Lanczos3,
+        ] {
             for (w, h) in [(10, 7), (80, 40), (37, 21), (1, 1)] {
                 let r = resize(&img, w, h, f);
-                assert!(r.data.iter().all(|v| (v - 0.42).abs() < 1e-5), "{f:?} {w}x{h}");
+                assert!(
+                    r.data.iter().all(|v| (v - 0.42).abs() < 1e-5),
+                    "{f:?} {w}x{h}"
+                );
             }
         }
     }

@@ -50,10 +50,24 @@ pub(super) fn kernels(dev: &'static Dev) -> Result<&'static Kernels, String> {
         .get_or_init(|| {
             let validation = dev.device.push_error_scope(wgpu::ErrorFilter::Validation);
             let source = attention_source(super::attention_keys(dev.info.backend));
-            let pipe = |entry: &str| pipeline(&dev.device, &dev.pipeline_layout, "sam3 detr", &source, entry);
-            let k = Kernels { attention: pipe("attention"), add: pipe("add") };
+            let pipe = |entry: &str| {
+                pipeline(
+                    &dev.device,
+                    &dev.pipeline_layout,
+                    "sam3 detr",
+                    &source,
+                    entry,
+                )
+            };
+            let k = Kernels {
+                attention: pipe("attention"),
+                add: pipe("add"),
+            };
             match pollster::block_on(validation.pop()) {
-                Some(e) => Err(format!("{}: the SAM 3 DETR kernels did not compile ({e})", dev.info.name)),
+                Some(e) => Err(format!(
+                    "{}: the SAM 3 DETR kernels did not compile ({e})",
+                    dev.info.name
+                )),
                 None => Ok(k),
             }
         })
@@ -65,23 +79,41 @@ pub(super) fn kernels(dev: &'static Dev) -> Result<&'static Kernels, String> {
 fn attention_source(keys: u32) -> String {
     use std::fmt::Write;
     let d4 = (HEAD_DIM / 4) as u32;
-    let (mut decl, mut scores, mut rescale, mut acc, mut store) = (String::new(), String::new(), String::new(), String::new(), String::new());
+    let (mut decl, mut scores, mut rescale, mut acc, mut store) = (
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+    );
     // writing into a String cannot fail
     for c in 0..d4 {
-        let _ = writeln!(decl, "    let q{c} = qs[qa + {c}u];\n    var o{c} = vec4<f32>(0.0);");
+        let _ = writeln!(
+            decl,
+            "    let q{c} = qs[qa + {c}u];\n    var o{c} = vec4<f32>(0.0);"
+        );
         let _ = writeln!(rescale, "        o{c} *= fix;");
         let _ = writeln!(store, "        out[oa + {c}u] = o{c} * r;");
     }
     for j in 0..keys {
-        let terms: Vec<String> = (0..d4).map(|c| format!("q{c} * Ks[{}u]", j * d4 + c)).collect();
+        let terms: Vec<String> = (0..d4)
+            .map(|c| format!("q{c} * Ks[{}u]", j * d4 + c))
+            .collect();
         let _ = writeln!(
             scores,
             "        let d{j} = {};\n        let s{j} = (d{j}.x + d{j}.y + d{j}.z + d{j}.w) * SCALE + Bs[{j}u];\n        top = max(top, s{j});",
             terms.join(" + ")
         );
-        let _ = writeln!(acc, "        {{\n            let w = exp(s{j} - top);\n            l += w;");
+        let _ = writeln!(
+            acc,
+            "        {{\n            let w = exp(s{j} - top);\n            l += w;"
+        );
         for c in 0..d4 {
-            let _ = writeln!(acc, "            o{c} = fma(vec4<f32>(w), Vs[{}u], o{c});", j * d4 + c);
+            let _ = writeln!(
+                acc,
+                "            o{c} = fma(vec4<f32>(w), Vs[{}u], o{c});",
+                j * d4 + c
+            );
         }
         let _ = writeln!(acc, "        }}");
     }
@@ -103,14 +135,37 @@ pub(super) struct Operand<'a> {
 
 impl Graph {
     /// Layer norm with PyTorch's eps (the backbone's is 1e-6).
-    pub(super) fn layernorm_torch(&mut self, [x, gamma, beta, y]: [&wgpu::Buffer; 4], rows: usize, c: usize) -> Result<(), String> {
+    pub(super) fn layernorm_torch(
+        &mut self,
+        [x, gamma, beta, y]: [&wgpu::Buffer; 4],
+        rows: usize,
+        c: usize,
+    ) -> Result<(), String> {
         let (g, row) = self.flat(rows)?;
-        self.push(&self.dev.k.layernorm, [u32_of(rows)?, u32_of(c)?, 0, 0, EPS.to_bits(), 0, u32_of(rows)?, row], [x, gamma, beta, y], g);
+        self.push(
+            &self.dev.k.layernorm,
+            [
+                u32_of(rows)?,
+                u32_of(c)?,
+                0,
+                0,
+                EPS.to_bits(),
+                0,
+                u32_of(rows)?,
+                row,
+            ],
+            [x, gamma, beta, y],
+            g,
+        );
         Ok(())
     }
 
     /// `y = relu(x · wᵀ + bias)`.
-    fn matmul_relu(&mut self, buffers: [&wgpu::Buffer; 4], dims: (usize, usize, usize)) -> Result<(), String> {
+    fn matmul_relu(
+        &mut self,
+        buffers: [&wgpu::Buffer; 4],
+        dims: (usize, usize, usize),
+    ) -> Result<(), String> {
         self.matmul(buffers, dims, 1, false, false, Precision::F32)?;
         if let Some(step) = self.steps.last_mut() {
             step.params[4] = RELU;
@@ -119,12 +174,22 @@ impl Graph {
     }
 
     /// `out = a + b`, `len` floats (a multiple of 4).
-    fn add(&mut self, k: &'static Kernels, [a, b, out]: [&wgpu::Buffer; 3], len: usize) -> Result<(), String> {
+    fn add(
+        &mut self,
+        k: &'static Kernels,
+        [a, b, out]: [&wgpu::Buffer; 3],
+        len: usize,
+    ) -> Result<(), String> {
         if !len.is_multiple_of(4) {
             return Err("a sum the SAM 3 kernel cannot do".into());
         }
         let (g, row) = self.flat((len / 4).div_ceil(256))?;
-        self.push(&k.add, [u32_of(len / 4)?, row, 0, 0, 0, 0, 0, 0], [a, b, &self.dev.dummy, out], g);
+        self.push(
+            &k.add,
+            [u32_of(len / 4)?, row, 0, 0, 0, 0, 0, 0],
+            [a, b, &self.dev.dummy, out],
+            g,
+        );
         Ok(())
     }
 
@@ -139,7 +204,9 @@ impl Graph {
         out: &wgpu::Buffer,
         (queries, keys, heads): (usize, usize, usize),
     ) -> Result<(), String> {
-        let aligned = [q.stride, q.offset, k.stride, k.offset, v.stride, v.offset].iter().all(|n| n.is_multiple_of(4));
+        let aligned = [q.stride, q.offset, k.stride, k.offset, v.stride, v.offset]
+            .iter()
+            .all(|n| n.is_multiple_of(4));
         if keys == 0 || !keys.is_multiple_of(KEYS as usize) || !aligned || q.offset != 0 {
             return Err("an attention the SAM 3 DETR kernel cannot do".into());
         }
@@ -147,13 +214,26 @@ impl Graph {
             Some(b) => u32_of(b)?,
             None => NONE,
         };
-        let params =
-            [u32_of(queries)?, u32_of(keys)?, u32_of(q.stride)?, u32_of(k.stride)?, u32_of(v.stride)?, u32_of(k.offset)?, u32_of(v.offset)?, bias];
+        let params = [
+            u32_of(queries)?,
+            u32_of(keys)?,
+            u32_of(q.stride)?,
+            u32_of(k.stride)?,
+            u32_of(v.stride)?,
+            u32_of(k.offset)?,
+            u32_of(v.offset)?,
+            bias,
+        ];
         let groups = [u32_of(queries.div_ceil(64))?, u32_of(heads)?, 1];
         if groups[0] > self.dev.limits.max_compute_workgroups_per_dimension {
             return Err("too many queries for the SAM 3 DETR attention kernel".into());
         }
-        self.push(&kernels.attention, params, [q.buffer, k.buffer, v.buffer, out], groups);
+        self.push(
+            &kernels.attention,
+            params,
+            [q.buffer, k.buffer, v.buffer, out],
+            groups,
+        );
         Ok(())
     }
 }
@@ -186,31 +266,48 @@ impl Loader<'_> {
         let mut all = Vec::with_capacity(names.len() * shape.iter().product::<usize>());
         for name in names {
             let full = format!("{PREFIX}.{name}");
-            let (got, data) = self.weights.read(&full).map_err(|e| format!("{full}: {e}"))?;
+            let (got, data) = self
+                .weights
+                .read(&full)
+                .map_err(|e| format!("{full}: {e}"))?;
             if got != shape {
                 return Err(format!("{full}: shape {got:?}, expected {shape:?}"));
             }
             all.extend(data);
         }
         self.bytes += all.len() as u64 * 4;
-        Ok(upload(self.dev, names.first().map_or("weight", String::as_str), &all))
+        Ok(upload(
+            self.dev,
+            names.first().map_or("weight", String::as_str),
+            &all,
+        ))
     }
 
     /// A linear layer (or several along n): `[n, k]` weights and their bias.
-    fn linear(&mut self, names: &[String], n: usize, k: usize) -> Result<[wgpu::Buffer; 2], String> {
+    fn linear(
+        &mut self,
+        names: &[String],
+        n: usize,
+        k: usize,
+    ) -> Result<[wgpu::Buffer; 2], String> {
         let w: Vec<String> = names.iter().map(|n| format!("{n}.weight")).collect();
         let b: Vec<String> = names.iter().map(|n| format!("{n}.bias")).collect();
         Ok([self.upload(&w, &[n, k])?, self.upload(&b, &[n])?])
     }
 
     fn norm(&mut self, name: &str) -> Result<[wgpu::Buffer; 2], String> {
-        Ok([self.upload(&[format!("{name}.weight")], &[WIDTH])?, self.upload(&[format!("{name}.bias")], &[WIDTH])?])
+        Ok([
+            self.upload(&[format!("{name}.weight")], &[WIDTH])?,
+            self.upload(&[format!("{name}.bias")], &[WIDTH])?,
+        ])
     }
 
     fn layer(&mut self, i: usize) -> Result<Layer, String> {
         let l = format!("layers.{i}");
         let (s, c) = (format!("{l}.self_attn"), format!("{l}.cross_attn"));
-        let proj = |a: &str, ps: &[&str]| -> Vec<String> { ps.iter().map(|p| format!("{a}.{p}_proj")).collect() };
+        let proj = |a: &str, ps: &[&str]| -> Vec<String> {
+            ps.iter().map(|p| format!("{a}.{p}_proj")).collect()
+        };
         Ok(Layer {
             ln1: self.norm(&format!("{l}.layer_norm1"))?,
             self_qk: self.linear(&proj(&s, &["q", "k"]), WIDTH, WIDTH)?,
@@ -256,18 +353,35 @@ pub(super) struct Encoder {
 
 impl Encoder {
     pub(super) fn new(weights: WeightReader) -> Self {
-        Self { weights, built: OnceLock::new() }
+        Self {
+            weights,
+            built: OnceLock::new(),
+        }
     }
 
     /// Bytes of device memory the weights and the work buffers take, once built.
     pub(super) fn bytes(&self) -> Option<(u64, u64)> {
-        self.built.get().and_then(|b| b.as_ref().ok()).map(|b| (b.weight_bytes, b.work_bytes))
+        self.built
+            .get()
+            .and_then(|b| b.as_ref().ok())
+            .map(|b| (b.weight_bytes, b.work_bytes))
     }
 
     /// The memory `[5184, 256]` for the image tokens and their position encoding (`[5184, 256]` each) and the prompt's
     /// tokens `[32, 256]` (`valid`: its real ones).
-    pub(super) fn run(&self, dev: &'static Dev, image: &[f32], pos: &[f32], text: &[f32], valid: &[bool]) -> Result<Vec<f32>, String> {
-        if image.len() != TOKENS * WIDTH || pos.len() != TOKENS * WIDTH || text.len() != TEXT * WIDTH || valid.len() != TEXT {
+    pub(super) fn run(
+        &self,
+        dev: &'static Dev,
+        image: &[f32],
+        pos: &[f32],
+        text: &[f32],
+        valid: &[bool],
+    ) -> Result<Vec<f32>, String> {
+        if image.len() != TOKENS * WIDTH
+            || pos.len() != TOKENS * WIDTH
+            || text.len() != TEXT * WIDTH
+            || valid.len() != TEXT
+        {
             return Err(format!(
                 "{} image, {} position, {} prompt values and {} prompt tokens, expected {TOKENS} × {WIDTH}, {TOKENS} × {WIDTH}, {TEXT} × {WIDTH} and {TEXT}",
                 image.len(),
@@ -276,14 +390,34 @@ impl Encoder {
                 valid.len()
             ));
         }
-        let b = self.built.get_or_init(|| build(dev, &self.weights)).as_ref().map_err(Clone::clone)?;
-        let bias: Vec<f32> = valid.iter().map(|&ok| if ok { 0.0 } else { f32::MIN }).collect();
+        let b = self
+            .built
+            .get_or_init(|| build(dev, &self.weights))
+            .as_ref()
+            .map_err(Clone::clone)?;
+        let bias: Vec<f32> = valid
+            .iter()
+            .map(|&ok| if ok { 0.0 } else { f32::MIN })
+            .collect();
         let work = b.work.lock().unwrap_or_else(PoisonError::into_inner);
-        dev.queue.write_buffer(&work.x, 0, bytemuck::cast_slice(image));
-        dev.queue.write_buffer(&work.pos, 0, bytemuck::cast_slice(pos));
-        dev.queue.write_buffer(&work.text, 0, bytemuck::cast_slice(text));
-        dev.queue.write_buffer(&work.text_kv, (TEXT * 2 * WIDTH * 4) as u64, bytemuck::cast_slice(&bias));
-        let out = b.recorded.run("the SAM 3 DETR encoder", dev, &work.x, &work.staging, TOKENS * WIDTH)?;
+        dev.queue
+            .write_buffer(&work.x, 0, bytemuck::cast_slice(image));
+        dev.queue
+            .write_buffer(&work.pos, 0, bytemuck::cast_slice(pos));
+        dev.queue
+            .write_buffer(&work.text, 0, bytemuck::cast_slice(text));
+        dev.queue.write_buffer(
+            &work.text_kv,
+            (TEXT * 2 * WIDTH * 4) as u64,
+            bytemuck::cast_slice(&bias),
+        );
+        let out = b.recorded.run(
+            "the SAM 3 DETR encoder",
+            dev,
+            &work.x,
+            &work.staging,
+            TOKENS * WIDTH,
+        )?;
         if out.iter().any(|v| !v.is_finite()) {
             return Err("the GPU DETR encoder produced non-finite values".into());
         }
@@ -297,10 +431,18 @@ fn build(dev: &'static Dev, weights: &WeightReader) -> Result<Built, String> {
     let validation = dev.device.push_error_scope(wgpu::ErrorFilter::Validation);
     let made = build_inner(dev, k, weights);
     // let the uploads land before the scopes close
-    let _ = dev.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: Some(TIMEOUT) });
-    let (validation, oom) = (pollster::block_on(validation.pop()), pollster::block_on(oom.pop()));
+    let _ = dev.device.poll(wgpu::PollType::Wait {
+        submission_index: None,
+        timeout: Some(TIMEOUT),
+    });
+    let (validation, oom) = (
+        pollster::block_on(validation.pop()),
+        pollster::block_on(oom.pop()),
+    );
     if let Some(e) = oom {
-        return Err(format!("not enough GPU memory for the SAM 3 DETR encoder: {e}"));
+        return Err(format!(
+            "not enough GPU memory for the SAM 3 DETR encoder: {e}"
+        ));
     }
     if let Some(e) = validation {
         return Err(format!("the GPU rejected the SAM 3 DETR encoder: {e}"));
@@ -308,13 +450,29 @@ fn build(dev: &'static Dev, weights: &WeightReader) -> Result<Built, String> {
     made
 }
 
-fn build_inner(dev: &'static Dev, k: &'static Kernels, weights: &WeightReader) -> Result<Built, String> {
-    let mut ld = Loader { weights, dev, bytes: 0 };
-    let layers = (0..LAYERS).map(|i| ld.layer(i)).collect::<Result<Vec<_>, _>>()?;
+fn build_inner(
+    dev: &'static Dev,
+    k: &'static Kernels,
+    weights: &WeightReader,
+) -> Result<Built, String> {
+    let mut ld = Loader {
+        weights,
+        dev,
+        bytes: 0,
+    };
+    let layers = (0..LAYERS)
+        .map(|i| ld.layer(i))
+        .collect::<Result<Vec<_>, _>>()?;
 
     let tokens = |label: &str| buffer(dev, label, TOKENS * WIDTH);
-    let (x, y, hp, v, att, pos) =
-        (tokens("detr hidden"), tokens("detr normed"), tokens("detr normed + pos"), tokens("detr v"), tokens("detr attention"), tokens("detr pos"));
+    let (x, y, hp, v, att, pos) = (
+        tokens("detr hidden"),
+        tokens("detr normed"),
+        tokens("detr normed + pos"),
+        tokens("detr v"),
+        tokens("detr attention"),
+        tokens("detr pos"),
+    );
     // the self-attention's q | k, then the MLP's hidden activations
     let wide = buffer(dev, "detr wide", TOKENS * MLP.max(2 * WIDTH));
     let text = buffer(dev, "detr prompt", TEXT * WIDTH);
@@ -333,24 +491,134 @@ fn build_inner(dev: &'static Dev, k: &'static Kernels, weights: &WeightReader) -
         // self-attention: q and k from the normed tokens plus their position, v from the normed tokens
         g.layernorm_torch([&x, &l.ln1[0], &l.ln1[1], &y], TOKENS, WIDTH)?;
         g.add(k, [&y, &pos, &hp], TOKENS * WIDTH)?;
-        g.matmul([&hp, &l.self_qk[0], &l.self_qk[1], &wide], (TOKENS, 2 * WIDTH, WIDTH), 1, false, false, Precision::F32)?;
-        g.matmul([&y, &l.self_v[0], &l.self_v[1], &v], (TOKENS, WIDTH, WIDTH), 1, false, false, Precision::F32)?;
-        let (q, kk) = (Operand { buffer: &wide, stride: 2 * WIDTH, offset: 0 }, Operand { buffer: &wide, stride: 2 * WIDTH, offset: WIDTH });
-        g.attention_detr(k, [q, kk, Operand { buffer: &v, stride: WIDTH, offset: 0 }], None, &att, (TOKENS, TOKENS, heads))?;
-        g.matmul([&att, &l.self_o[0], &l.self_o[1], &x], (TOKENS, WIDTH, WIDTH), 1, false, true, Precision::F32)?;
+        g.matmul(
+            [&hp, &l.self_qk[0], &l.self_qk[1], &wide],
+            (TOKENS, 2 * WIDTH, WIDTH),
+            1,
+            false,
+            false,
+            Precision::F32,
+        )?;
+        g.matmul(
+            [&y, &l.self_v[0], &l.self_v[1], &v],
+            (TOKENS, WIDTH, WIDTH),
+            1,
+            false,
+            false,
+            Precision::F32,
+        )?;
+        let (q, kk) = (
+            Operand {
+                buffer: &wide,
+                stride: 2 * WIDTH,
+                offset: 0,
+            },
+            Operand {
+                buffer: &wide,
+                stride: 2 * WIDTH,
+                offset: WIDTH,
+            },
+        );
+        g.attention_detr(
+            k,
+            [
+                q,
+                kk,
+                Operand {
+                    buffer: &v,
+                    stride: WIDTH,
+                    offset: 0,
+                },
+            ],
+            None,
+            &att,
+            (TOKENS, TOKENS, heads),
+        )?;
+        g.matmul(
+            [&att, &l.self_o[0], &l.self_o[1], &x],
+            (TOKENS, WIDTH, WIDTH),
+            1,
+            false,
+            true,
+            Precision::F32,
+        )?;
         // cross-attention to the prompt, its padding masked
         g.layernorm_torch([&x, &l.ln2[0], &l.ln2[1], &y], TOKENS, WIDTH)?;
-        g.matmul([&y, &l.cross_q[0], &l.cross_q[1], &v], (TOKENS, WIDTH, WIDTH), 1, false, false, Precision::F32)?;
-        g.matmul([&text, &l.cross_kv[0], &l.cross_kv[1], &text_kv], (TEXT, 2 * WIDTH, WIDTH), 1, false, false, Precision::F32)?;
-        let (tk, tv) = (Operand { buffer: &text_kv, stride: 2 * WIDTH, offset: 0 }, Operand { buffer: &text_kv, stride: 2 * WIDTH, offset: WIDTH });
-        g.attention_detr(k, [Operand { buffer: &v, stride: WIDTH, offset: 0 }, tk, tv], Some(TEXT * 2 * WIDTH), &att, (TOKENS, TEXT, heads))?;
-        g.matmul([&att, &l.cross_o[0], &l.cross_o[1], &x], (TOKENS, WIDTH, WIDTH), 1, false, true, Precision::F32)?;
+        g.matmul(
+            [&y, &l.cross_q[0], &l.cross_q[1], &v],
+            (TOKENS, WIDTH, WIDTH),
+            1,
+            false,
+            false,
+            Precision::F32,
+        )?;
+        g.matmul(
+            [&text, &l.cross_kv[0], &l.cross_kv[1], &text_kv],
+            (TEXT, 2 * WIDTH, WIDTH),
+            1,
+            false,
+            false,
+            Precision::F32,
+        )?;
+        let (tk, tv) = (
+            Operand {
+                buffer: &text_kv,
+                stride: 2 * WIDTH,
+                offset: 0,
+            },
+            Operand {
+                buffer: &text_kv,
+                stride: 2 * WIDTH,
+                offset: WIDTH,
+            },
+        );
+        g.attention_detr(
+            k,
+            [
+                Operand {
+                    buffer: &v,
+                    stride: WIDTH,
+                    offset: 0,
+                },
+                tk,
+                tv,
+            ],
+            Some(TEXT * 2 * WIDTH),
+            &att,
+            (TOKENS, TEXT, heads),
+        )?;
+        g.matmul(
+            [&att, &l.cross_o[0], &l.cross_o[1], &x],
+            (TOKENS, WIDTH, WIDTH),
+            1,
+            false,
+            true,
+            Precision::F32,
+        )?;
         // MLP
         g.layernorm_torch([&x, &l.ln3[0], &l.ln3[1], &y], TOKENS, WIDTH)?;
         g.matmul_relu([&y, &l.fc1[0], &l.fc1[1], &wide], (TOKENS, MLP, WIDTH))?;
-        g.matmul([&wide, &l.fc2[0], &l.fc2[1], &x], (TOKENS, WIDTH, MLP), 1, false, true, Precision::F32)?;
+        g.matmul(
+            [&wide, &l.fc2[0], &l.fc2[1], &x],
+            (TOKENS, WIDTH, MLP),
+            1,
+            false,
+            true,
+            Precision::F32,
+        )?;
         g.cut();
     }
     let recorded = g.record();
-    Ok(Built { recorded, work: Mutex::new(Work { x, pos, text, text_kv, staging }), weight_bytes: ld.bytes, work_bytes })
+    Ok(Built {
+        recorded,
+        work: Mutex::new(Work {
+            x,
+            pos,
+            text,
+            text_kv,
+            staging,
+        }),
+        weight_bytes: ld.bytes,
+        work_bytes,
+    })
 }

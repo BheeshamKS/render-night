@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use lightcraft_develop::Grain;
 
-pub use craft_develop::crystal::{CrystalLook, CrystalTile, FILLING, PITCH, REF_LONG, TILE_PER_LONG, TORI, lift, strength_levels};
+pub use craft_develop::crystal::{
+    CrystalLook, CrystalTile, FILLING, PITCH, REF_LONG, TILE_PER_LONG, TORI, lift, strength_levels,
+};
 
 /// The crystal grain of one render.
 #[derive(Clone, Debug)]
@@ -18,19 +20,29 @@ pub struct CrystalGrain {
 
 impl CrystalGrain {
     fn from_craft(g: craft_develop::crystal::CrystalGrain) -> CrystalGrain {
-        CrystalGrain { tile: g.tile, k: g.k, foot: g.foot }
+        CrystalGrain {
+            tile: g.tile,
+            k: g.k,
+            foot: g.foot,
+        }
     }
 
     fn as_craft(&self) -> craft_develop::crystal::CrystalGrain {
-        craft_develop::crystal::CrystalGrain { tile: self.tile.clone(), k: self.k, foot: self.foot }
+        craft_develop::crystal::CrystalGrain {
+            tile: self.tile.clone(),
+            k: self.k,
+            foot: self.foot,
+        }
     }
 
     pub fn new(g: &Grain, px_per_long: f64) -> Option<CrystalGrain> {
-        craft_develop::crystal::CrystalGrain::new(&crate::bridge::to_craft_grain(g), px_per_long).map(Self::from_craft)
+        craft_develop::crystal::CrystalGrain::new(&crate::bridge::to_craft_grain(g), px_per_long)
+            .map(Self::from_craft)
     }
 
     pub fn draft(g: &Grain, px_per_long: f64) -> Option<CrystalGrain> {
-        craft_develop::crystal::CrystalGrain::draft(&crate::bridge::to_craft_grain(g), px_per_long).map(Self::from_craft)
+        craft_develop::crystal::CrystalGrain::draft(&crate::bridge::to_craft_grain(g), px_per_long)
+            .map(Self::from_craft)
     }
 
     #[inline]

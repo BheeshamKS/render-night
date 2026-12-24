@@ -1,0 +1,36 @@
+[2026-12-23T17:41:44.426639789+00:00] [SYSTEM] Render Night GUI starting - version 0.1.0 (sha e934f24)
+[2026-12-23T17:41:44.437037978+00:00] [WATCHDOG] UI heartbeat watchdog monitor started
+[2026-12-23T17:41:44.443591517+00:00] [CORE_EVENT] queue engine attached
+[2026-12-23T17:41:44.444866335+00:00] [AUTOMATION] Automation IPC server listening on /home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/automation.sock
+[2026-12-23T17:41:50.596695476+00:00] [UI_EVENT] click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]
+[2026-12-23T17:41:50.597054558+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
+[2026-12-23T17:41:50.597606235+00:00] [FILE_PICKER] folder override returned '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames'
+[2026-12-23T17:41:50.635021028+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
+[2026-12-23T17:42:01.516255043+00:00] [FILE_PICKER] opening native picker on rn-frame-folder-picker
+[2026-12-23T17:42:01.516731008+00:00] [FILE_PICKER] folder override returned '/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames'
+[2026-12-23T17:42:01.537794749+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/scratch/frames' pattern='shot_####.png' frames 1..8 (8)
+[2026-12-23T17:42:05.953843799+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend"]
+[2026-12-23T17:42:05.953977326+00:00] [STATE_MUTATION] add_job: id=job_1_1 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend'
+[2026-12-23T17:42:05.954105543+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_1_1 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
+[2026-12-23T17:42:05.954407740+00:00] [INSPECT_PIPELINE] inspect worker start job=job_1_1
+[2026-12-23T17:42:06.021054430+00:00] [INSPECT_PIPELINE] inspect worker done job=job_1_1 ok=true
+[2026-12-23T17:42:06.021381002+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_1_1: Ok("Ok(InspectOutput)")
+[2026-12-23T17:42:08.003834807+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-23T17:42:08.003951277+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=1
+[2026-12-23T17:42:08.004039042+00:00] [CORE_EVENT] start_queue: dispatching 1 job(s) to the engine (handle=true)
+[2026-12-23T17:42:08.004856178+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
+[2026-12-23T17:42:18.267738369+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render' pattern='Scene_Camera_####.png' frames 1..250 (250)
+[2026-12-23T17:42:21.748455880+00:00] [UI_EVENT] Sequence Player loaded dir='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/render/render' pattern='Scene_Camera_####.png' frames 1..250 (250)
+[2026-12-23T17:42:24.746197445+00:00] [STATE_MUTATION] add_blend_files with 1 path(s): ["/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend"]
+[2026-12-23T17:42:24.746318426+00:00] [STATE_MUTATION] add_job: id=job_2_2 name='eevee-basic.blend' path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend'
+[2026-12-23T17:42:24.746429628+00:00] [INSPECT_PIPELINE] triggering background inspect for job=job_2_2 path='/home/bheeshamks/rn-worktrees/f4-tools/docs/evidence/f4-tools/e2e/fixtures/eevee-basic.blend' blender=["/tmp/rn-f4-tools-bin/rn-mock-blender"]
+[2026-12-23T17:42:24.746843907+00:00] [INSPECT_PIPELINE] inspect worker start job=job_2_2
+[2026-12-23T17:42:24.754868674+00:00] [INSPECT_PIPELINE] inspect worker done job=job_2_2 ok=true
+[2026-12-23T17:42:24.802083760+00:00] [INSPECT_PIPELINE] apply_inspect_result for job=job_2_2: Ok("Ok(InspectOutput)")
+[2026-12-23T17:42:25.035866113+00:00] [UI_EVENT] click -> node: btn-start-queue -> handler: start_queue [HANDLED]
+[2026-12-23T17:42:25.035985713+00:00] [CORE_EVENT] start_queue: current_status=Idle job_count=2
+[2026-12-23T17:42:25.036075731+00:00] [CORE_EVENT] start_queue: dispatching 2 job(s) to the engine (handle=true)
+[2026-12-23T17:42:25.036888511+00:00] [CORE_EVENT] start_queue: engine update_state=Ok(()) start=Ok(())
+[2026-12-23T17:42:38.980081216+00:00] [SYSTEM] window closed -> stopping render and quitting
+[2026-12-23T17:42:38.980223358+00:00] [SYSTEM] shutdown_blocking: stopping render before exit
+[2026-12-23T17:42:38.984086794+00:00] [CORE_EVENT] stop_queue called

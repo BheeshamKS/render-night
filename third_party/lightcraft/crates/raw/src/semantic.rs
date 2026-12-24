@@ -16,8 +16,13 @@ impl SemanticMaskExt for SemanticMask {
         if c.width == 0 || c.height == 0 || self.width == 0 || self.height == 0 {
             return None;
         }
-        let (fw, fh) = self.sub_area.map_or((self.width, self.height), |a| (a.full_width as usize, a.full_height as usize));
-        let (sx, sy) = (fw as f64 / active_area.width as f64, fh as f64 / active_area.height as f64);
+        let (fw, fh) = self.sub_area.map_or((self.width, self.height), |a| {
+            (a.full_width as usize, a.full_height as usize)
+        });
+        let (sx, sy) = (
+            fw as f64 / active_area.width as f64,
+            fh as f64 / active_area.height as f64,
+        );
         let ow = ((c.width as f64 * sx).round() as usize).clamp(1, self.width.max(fw));
         let oh = ((c.height as f64 * sy).round() as usize).clamp(1, self.height.max(fh));
         if ow.checked_mul(oh).is_none_or(|n| n > MAX_MASK_SAMPLES) {

@@ -1,0 +1,84 @@
+{
+  "tag": "scale2.0-1280x800",
+  "width": 1280,
+  "height": 800,
+  "layout": {
+    "ok": true,
+    "layout": [
+      {
+        "id": "btn-add-blend",
+        "found": true,
+        "x": 191.0,
+        "y": 12.0,
+        "w": 104.0,
+        "h": 20.0
+      },
+      {
+        "id": "btn-edit-first",
+        "found": false,
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.0,
+        "h": 0.0
+      },
+      {
+        "id": "btn-edit-job-job_1_1",
+        "found": true,
+        "x": 286.0,
+        "y": 141.0,
+        "w": 60.0,
+        "h": 20.0
+      },
+      {
+        "id": "bulk-cycles",
+        "found": true,
+        "x": 162.0,
+        "y": 82.0,
+        "w": 94.0,
+        "h": 20.0
+      },
+      {
+        "id": "bulk-deselect",
+        "found": true,
+        "x": 835.0,
+        "y": 82.0,
+        "w": 84.0,
+        "h": 20.0
+      },
+      {
+        "id": "btn-toggle-dock",
+        "found": true,
+        "x": 504.0,
+        "y": 168.0,
+        "w": 126.0,
+        "h": 20.0
+      },
+      {
+        "id": "nav-tools",
+        "found": true,
+        "x": 6.0,
+        "y": 139.0,
+        "w": 66.0,
+        "h": 37.0
+      },
+      {
+        "id": "nav-settings",
+        "found": true,
+        "x": 6.0,
+        "y": 182.0,
+        "w": 66.0,
+        "h": 37.0
+      }
+    ],
+    "window": {
+      "width": 640.0,
+      "height": 400.0,
+      "scale": 2.0
+    }
+  },
+  "window": {
+    "width": 640.0,
+    "height": 400.0,
+    "scale": 2.0
+  }
+}

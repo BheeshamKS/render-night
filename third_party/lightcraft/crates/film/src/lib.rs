@@ -30,7 +30,14 @@
 //! The workflow this serves is the usual one for negatives: sample the film border, exclude
 //! the border and sprocket holes from the evaluated area, convert, then edit.
 #![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unimplemented,
+    clippy::todo,
+    clippy::unreachable
+)]
 
 pub mod analysis;
 pub mod color;
@@ -219,15 +226,31 @@ impl Converter {
         let mut exponent = [0.0; 3];
         for ch in 0..3 {
             // Stops between the black and white points; the base-only default is RANGE_STOPS.
-            let black = if a.black[ch].is_finite() { a.black[ch].max(1.0) } else { 1.0 };
-            let white = if a.white[ch].is_finite() { a.white[ch] } else { 0.0 };
+            let black = if a.black[ch].is_finite() {
+                a.black[ch].max(1.0)
+            } else {
+                1.0
+            };
+            let white = if a.white[ch].is_finite() {
+                a.white[ch]
+            } else {
+                0.0
+            };
             let range = libm::log2f(white) - libm::log2f(black);
-            let range = if range.is_finite() && range > 1e-3 { range } else { RANGE_STOPS };
+            let range = if range.is_finite() && range > 1e-3 {
+                range
+            } else {
+                RANGE_STOPS
+            };
             // 2^(u · S) = (E / black)^(S / range) = (t_black / t)^(S/(γ range)), with E = (base / t)^(1/γ)
             // and t_black = base / black^γ the scan value where E = black.
             let e = stops / (NEGATIVE_GAMMA * range);
             exponent[ch] = e;
-            let base = if a.base[ch].is_finite() { a.base[ch].max(film::MIN_TRANSMITTANCE) } else { film::MIN_TRANSMITTANCE };
+            let base = if a.base[ch].is_finite() {
+                a.base[ch].max(film::MIN_TRANSMITTANCE)
+            } else {
+                film::MIN_TRANSMITTANCE
+            };
             t_black[ch] = base / libm::powf(black, NEGATIVE_GAMMA);
         }
         // The neutral pick leaves the exposure gain out: the gains it yields are ratios, and with
@@ -244,12 +267,17 @@ impl Converter {
             // Within the cap at some Exposure, the ratios are the ones the conversion sees there.
             // Past that the conversion clips the sample at every Exposure, and the capped values
             // keep a spot past white from tinting.
-            if free.iter().all(|v| *v <= PICK_REACH) { free } else { capped }
+            if free.iter().all(|v| *v <= PICK_REACH) {
+                free
+            } else {
+                capped
+            }
         };
         // Brightness, the profile's mid-tone gamma and the per-channel balance as one exponent per
         // channel on the linear positive (a gamma in encoded space is close to the same gamma on
         // the linear value, after encoding).
-        let brightness = libm::exp2f(-finite(p.brightness, 0.0).clamp(-50.0, 50.0) / 50.0) * p.tone.gamma();
+        let brightness =
+            libm::exp2f(-finite(p.brightness, 0.0).clamp(-50.0, 50.0) / 50.0) * p.tone.gamma();
         // The per-channel balance corrects a colour cast; a monochrome positive has none, and
         // unequal gammas would tint it.
         let balance = if p.monochrome { [1.0; 3] } else { p.balance };
@@ -327,7 +355,8 @@ impl Converter {
     /// Channel `ch` of a linear positive (after the points) as the sRGB-encoded sample before
     /// toning: brightness (a gamma) and the tone curve, which act in sRGB-encoded space.
     fn encoded(&self, p: f32, ch: usize) -> f32 {
-        self.curve.apply(color::srgb_encode_pow(p, self.gamma[ch], self.knee[ch]))
+        self.curve
+            .apply(color::srgb_encode_pow(p, self.gamma[ch], self.knee[ch]))
     }
 
     /// The toning and the host's encoding on an sRGB-encoded positive.
@@ -335,7 +364,11 @@ impl Converter {
         out = self.toning.apply(out);
         match self.enc {
             Encoding::Srgb => out,
-            Encoding::Linear => [color::srgb_decode(out[0]), color::srgb_decode(out[1]), color::srgb_decode(out[2])],
+            Encoding::Linear => [
+                color::srgb_decode(out[0]),
+                color::srgb_decode(out[1]),
+                color::srgb_decode(out[2]),
+            ],
         }
     }
 
@@ -345,16 +378,28 @@ impl Converter {
         let p = self.positive(neg);
         if self.enc == Encoding::Linear && self.curve.is_identity() && self.toning.is_identity {
             // Encoding and decoding again would cancel: a gamma on the linear value.
-            return [libm::powf(p[0], self.gamma[0]), libm::powf(p[1], self.gamma[1]), libm::powf(p[2], self.gamma[2])];
+            return [
+                libm::powf(p[0], self.gamma[0]),
+                libm::powf(p[1], self.gamma[1]),
+                libm::powf(p[2], self.gamma[2]),
+            ];
         }
-        self.finished([self.encoded(p[0], 0), self.encoded(p[1], 1), self.encoded(p[2], 2)])
+        self.finished([
+            self.encoded(p[0], 0),
+            self.encoded(p[1], 1),
+            self.encoded(p[2], 2),
+        ])
     }
 
     /// Channel `ch` of a linear positive as the output table holds it: sRGB-encoded, or in the
     /// host's encoding when `folded` (no toning to follow).
     fn output_entry(&self, p: f32, ch: usize, folded: bool) -> f32 {
         let out = self.encoded(p, ch);
-        if folded && self.enc == Encoding::Linear { color::srgb_decode(out) } else { out }
+        if folded && self.enc == Encoding::Linear {
+            color::srgb_decode(out)
+        } else {
+            out
+        }
     }
 
     /// Where a scan value sits in the levels table: as it is for an sRGB host, whose samples are
@@ -388,7 +433,8 @@ impl Converter {
                 };
                 // Unfloored, so the entries run straight through the black point and an
                 // interpolation lands on it; `convert_with` floors the result.
-                let e = film::exposure_encoded_raw(scan, self.enc, self.t_black[ch], self.exponent[ch]);
+                let e =
+                    film::exposure_encoded_raw(scan, self.enc, self.t_black[ch], self.exponent[ch]);
                 *v = ((e - 1.0) * self.scale).min(LEVELS_CAP);
                 spanned += usize::from(*v > 0.0 && *v < LEVELS_CAP);
             }
@@ -409,10 +455,18 @@ impl Converter {
     pub fn convert_with(&self, t: &Tables, neg: [f32; 3]) -> [f32; 3] {
         let index = match self.enc {
             Encoding::Srgb => neg,
-            Encoding::Linear => [libm::sqrtf(neg[0].max(0.0)), libm::sqrtf(neg[1].max(0.0)), libm::sqrtf(neg[2].max(0.0))],
+            Encoding::Linear => [
+                libm::sqrtf(neg[0].max(0.0)),
+                libm::sqrtf(neg[1].max(0.0)),
+                libm::sqrtf(neg[2].max(0.0)),
+            ],
         };
         let mut p = [0.0f32; 3];
-        for (ch, (v, (table, (n, u)))) in p.iter_mut().zip(t.levels.iter().zip(neg.into_iter().zip(index))).enumerate() {
+        for (ch, (v, (table, (n, u)))) in p
+            .iter_mut()
+            .zip(t.levels.iter().zip(neg.into_iter().zip(index)))
+            .enumerate()
+        {
             // At and past the black point (and for NaN) the positive is 0; the darkest inputs
             // and a channel with a too narrow range take the exact path; the rest interpolate.
             *v = if u >= t.black[ch] || u.is_nan() {
@@ -426,7 +480,11 @@ impl Converter {
         p = self.graded(p);
         let mut out = [0.0f32; 3];
         for (ch, (o, (table, v))) in out.iter_mut().zip(t.output.iter().zip(p)).enumerate() {
-            *o = if v < EXACT_BELOW { self.output_entry(v, ch, t.folded) } else { lookup(table, v) };
+            *o = if v < EXACT_BELOW {
+                self.output_entry(v, ch, t.folded)
+            } else {
+                lookup(table, v)
+            };
         }
         if t.folded { out } else { self.finished(out) }
     }
@@ -449,7 +507,11 @@ const PICK_REACH: f32 = LEVELS_CAP * 1024.0;
 /// returned unchanged and stays invalid there.
 fn unit_peak(sample: [f32; 3]) -> [f32; 3] {
     let peak = sample.iter().fold(0.0_f32, |m, v| m.max(*v));
-    if sample.iter().all(|v| v.is_finite()) && peak > 0.0 { sample.map(|v| v / peak) } else { sample }
+    if sample.iter().all(|v| v.is_finite()) && peak > 0.0 {
+        sample.map(|v| v / peak)
+    } else {
+        sample
+    }
 }
 
 /// The levelled linear positive of one scan value, capped at [`LEVELS_CAP`]. The neutral pick in
@@ -497,7 +559,13 @@ pub struct Tables {
 
 impl Tables {
     pub const fn blank() -> Self {
-        Self { levels: [[0.0; TABLE_SIZE]; 3], output: [[0.0; TABLE_SIZE]; 3], black: [0.0; 3], exact: [false; 3], folded: false }
+        Self {
+            levels: [[0.0; TABLE_SIZE]; 3],
+            output: [[0.0; TABLE_SIZE]; 3],
+            black: [0.0; 3],
+            exact: [false; 3],
+            folded: false,
+        }
     }
 }
 
@@ -531,7 +599,11 @@ mod tests {
 
     /// No edits and the scene-linear rendition: the film model's round trip.
     fn neutral() -> Params {
-        Params { tone: Tone::Linear, range: RANGE_STOPS, ..Params::default() }
+        Params {
+            tone: Tone::Linear,
+            range: RANGE_STOPS,
+            ..Params::default()
+        }
     }
 
     /// The linear scan value a scene value `s` (0..1 of the positive's range) leaves, per channel.
@@ -541,11 +613,16 @@ mod tests {
     }
 
     fn scan(s: f32, enc: Encoding) -> [f32; 3] {
-        [enc.encode(negative(s, 0)), enc.encode(negative(s, 1)), enc.encode(negative(s, 2))]
+        [
+            enc.encode(negative(s, 0)),
+            enc.encode(negative(s, 1)),
+            enc.encode(negative(s, 2)),
+        ]
     }
 
     fn convert(p: &Params, s: f32) -> [f32; 3] {
-        Converter::new(&Analysis::manual(BASE), p, Encoding::Srgb, None).convert(scan(s, Encoding::Srgb))
+        Converter::new(&Analysis::manual(BASE), p, Encoding::Srgb, None)
+            .convert(scan(s, Encoding::Srgb))
     }
 
     #[test]
@@ -557,7 +634,10 @@ mod tests {
                 let out = c.convert(scan(s, enc));
                 let want = enc.encode(s);
                 for v in out {
-                    assert!((v - want).abs() < 2e-3, "{enc:?} scene {s}: got {out:?}, want {want}");
+                    assert!(
+                        (v - want).abs() < 2e-3,
+                        "{enc:?} scene {s}: got {out:?}, want {want}"
+                    );
                 }
             }
         }
@@ -575,38 +655,186 @@ mod tests {
     #[test]
     fn exposure_brightness_whites_and_blacks_move_tones_the_right_way() {
         let base = convert(&neutral(), 0.18)[0];
-        let up = convert(&Params { exposure: 1.0, ..neutral() }, 0.18)[0];
-        let bright = convert(&Params { brightness: 25.0, ..neutral() }, 0.18)[0];
-        let dark = convert(&Params { brightness: -25.0, ..neutral() }, 0.18)[0];
-        assert!(up > base && bright > base && dark < base, "{base} {up} {bright} {dark}");
-        assert!((color::srgb_decode(up) / color::srgb_decode(base) - 2.0).abs() < 0.02, "one stop doubles linear light");
+        let up = convert(
+            &Params {
+                exposure: 1.0,
+                ..neutral()
+            },
+            0.18,
+        )[0];
+        let bright = convert(
+            &Params {
+                brightness: 25.0,
+                ..neutral()
+            },
+            0.18,
+        )[0];
+        let dark = convert(
+            &Params {
+                brightness: -25.0,
+                ..neutral()
+            },
+            0.18,
+        )[0];
+        assert!(
+            up > base && bright > base && dark < base,
+            "{base} {up} {bright} {dark}"
+        );
+        assert!(
+            (color::srgb_decode(up) / color::srgb_decode(base) - 2.0).abs() < 0.02,
+            "one stop doubles linear light"
+        );
         // Brightness is a gamma: black and white stay put.
-        assert_eq!(convert(&Params { brightness: 40.0, ..neutral() }, 0.0)[0], 0.0);
-        assert!((convert(&Params { brightness: 40.0, ..neutral() }, 1.0)[0] - 1.0).abs() < 1e-5);
+        assert_eq!(
+            convert(
+                &Params {
+                    brightness: 40.0,
+                    ..neutral()
+                },
+                0.0
+            )[0],
+            0.0
+        );
+        assert!(
+            (convert(
+                &Params {
+                    brightness: 40.0,
+                    ..neutral()
+                },
+                1.0
+            )[0] - 1.0)
+                .abs()
+                < 1e-5
+        );
         // Whites scale towards white, blacks lift or crush the black point.
-        assert!(convert(&Params { whites: 50.0, ..neutral() }, 0.5)[0] > convert(&neutral(), 0.5)[0]);
-        assert!(convert(&Params { whites: 50.0, ..neutral() }, 0.0)[0] == 0.0);
-        assert!(convert(&Params { blacks: 50.0, ..neutral() }, 0.0)[0] > 0.05, "lifted black");
-        assert!(convert(&Params { blacks: -50.0, ..neutral() }, 0.05)[0] == 0.0, "crushed black");
-        assert!((convert(&Params { blacks: -50.0, ..neutral() }, 1.0)[0] - 1.0).abs() < 1e-5);
+        assert!(
+            convert(
+                &Params {
+                    whites: 50.0,
+                    ..neutral()
+                },
+                0.5
+            )[0] > convert(&neutral(), 0.5)[0]
+        );
+        assert!(
+            convert(
+                &Params {
+                    whites: 50.0,
+                    ..neutral()
+                },
+                0.0
+            )[0] == 0.0
+        );
+        assert!(
+            convert(
+                &Params {
+                    blacks: 50.0,
+                    ..neutral()
+                },
+                0.0
+            )[0] > 0.05,
+            "lifted black"
+        );
+        assert!(
+            convert(
+                &Params {
+                    blacks: -50.0,
+                    ..neutral()
+                },
+                0.05
+            )[0] == 0.0,
+            "crushed black"
+        );
+        assert!(
+            (convert(
+                &Params {
+                    blacks: -50.0,
+                    ..neutral()
+                },
+                1.0
+            )[0] - 1.0)
+                .abs()
+                < 1e-5
+        );
     }
 
     #[test]
     fn white_balance_presets_looks_and_monochrome() {
-        let warm = convert(&Params { temp: 50.0, ..neutral() }, 0.3);
+        let warm = convert(
+            &Params {
+                temp: 50.0,
+                ..neutral()
+            },
+            0.3,
+        );
         assert!(warm[0] > warm[1] && warm[1] > warm[2], "{warm:?}");
-        let magenta = convert(&Params { tint: 50.0, ..neutral() }, 0.3);
-        assert!(magenta[1] < magenta[0] && magenta[1] < magenta[2], "{magenta:?}");
-        let preset = convert(&Params { wb: WbPreset::Warm, ..neutral() }, 0.3);
+        let magenta = convert(
+            &Params {
+                tint: 50.0,
+                ..neutral()
+            },
+            0.3,
+        );
+        assert!(
+            magenta[1] < magenta[0] && magenta[1] < magenta[2],
+            "{magenta:?}"
+        );
+        let preset = convert(
+            &Params {
+                wb: WbPreset::Warm,
+                ..neutral()
+            },
+            0.3,
+        );
         assert!(preset[0] > preset[2], "{preset:?}");
-        let lab = convert(&Params { look: Look::LabWarm, ..neutral() }, 0.3);
+        let lab = convert(
+            &Params {
+                look: Look::LabWarm,
+                ..neutral()
+            },
+            0.3,
+        );
         assert!(lab[0] > lab[2], "{lab:?}");
-        assert!(convert(&Params { tone: Tone::LinearDeep, ..neutral() }, 0.3)[0] < convert(&neutral(), 0.3)[0], "deep darkens mid-tones");
-        let mono = convert(&Params { monochrome: true, temp: 50.0, ..neutral() }, 0.3);
+        assert!(
+            convert(
+                &Params {
+                    tone: Tone::LinearDeep,
+                    ..neutral()
+                },
+                0.3
+            )[0] < convert(&neutral(), 0.3)[0],
+            "deep darkens mid-tones"
+        );
+        let mono = convert(
+            &Params {
+                monochrome: true,
+                temp: 50.0,
+                ..neutral()
+            },
+            0.3,
+        );
         assert!(mono[0] == mono[1] && mono[1] == mono[2], "{mono:?}");
-        let toned = convert(&Params { monochrome: true, lows_blue: 50.0, lows_range: 100.0, ..neutral() }, 0.1);
-        assert!(toned[2] > toned[0], "toning colours a black-and-white positive: {toned:?}");
-        let grey = convert(&Params { saturation: -50.0, temp: 50.0, ..neutral() }, 0.3);
+        let toned = convert(
+            &Params {
+                monochrome: true,
+                lows_blue: 50.0,
+                lows_range: 100.0,
+                ..neutral()
+            },
+            0.1,
+        );
+        assert!(
+            toned[2] > toned[0],
+            "toning colours a black-and-white positive: {toned:?}"
+        );
+        let grey = convert(
+            &Params {
+                saturation: -50.0,
+                temp: 50.0,
+                ..neutral()
+            },
+            0.3,
+        );
         assert!((grey[0] - grey[2]).abs() < 1e-5, "{grey:?}");
     }
 
@@ -618,12 +846,17 @@ mod tests {
         let scan = |s: f32| {
             let mut v = [0.0; 3];
             for ch in 0..3 {
-                v[ch] = Encoding::Srgb.encode(film::transmittance(libm::exp2f(s * stops[ch]), BASE[ch]));
+                v[ch] = Encoding::Srgb
+                    .encode(film::transmittance(libm::exp2f(s * stops[ch]), BASE[ch]));
             }
             v
         };
         let a = Analysis::from_scan_values(
-            [Encoding::Srgb.encode(BASE[0]), Encoding::Srgb.encode(BASE[1]), Encoding::Srgb.encode(BASE[2])],
+            [
+                Encoding::Srgb.encode(BASE[0]),
+                Encoding::Srgb.encode(BASE[1]),
+                Encoding::Srgb.encode(BASE[2]),
+            ],
             scan(0.0),
             scan(1.0),
             Encoding::Srgb,
@@ -632,8 +865,13 @@ mod tests {
         let c = Converter::new(&a, &neutral(), Encoding::Srgb, None);
         for s in [0.0, 0.2, 0.5, 0.8, 1.0] {
             let out = c.convert(scan(s));
-            assert!((out[0] - out[1]).abs() < 4e-3 && (out[1] - out[2]).abs() < 4e-3, "scene {s}: {out:?}");
-            let want = color::srgb_encode((libm::exp2f(s * RANGE_STOPS) - 1.0) / (libm::exp2f(RANGE_STOPS) - 1.0));
+            assert!(
+                (out[0] - out[1]).abs() < 4e-3 && (out[1] - out[2]).abs() < 4e-3,
+                "scene {s}: {out:?}"
+            );
+            let want = color::srgb_encode(
+                (libm::exp2f(s * RANGE_STOPS) - 1.0) / (libm::exp2f(RANGE_STOPS) - 1.0),
+            );
             assert!((out[1] - want).abs() < 4e-3, "scene {s}: {out:?} vs {want}");
         }
     }
@@ -641,15 +879,71 @@ mod tests {
     #[test]
     fn range_and_balance_move_midtones_without_moving_the_ends() {
         let wide = convert(&neutral(), 0.18)[0];
-        let narrow = convert(&Params { range: 3.0, ..neutral() }, 0.18)[0];
-        assert!(narrow > wide, "fewer stops between black and white render mid-tones brighter: {narrow} vs {wide}");
+        let narrow = convert(
+            &Params {
+                range: 3.0,
+                ..neutral()
+            },
+            0.18,
+        )[0];
+        assert!(
+            narrow > wide,
+            "fewer stops between black and white render mid-tones brighter: {narrow} vs {wide}"
+        );
         assert_eq!(Params::default().range, DISPLAY_STOPS);
-        assert_eq!(convert(&Params { range: 3.0, ..neutral() }, 0.0)[0], 0.0);
-        assert!((convert(&Params { range: 3.0, ..neutral() }, 1.0)[0] - 1.0).abs() < 1e-5);
-        let balanced = convert(&Params { balance: [0.8, 1.0, 1.25], ..neutral() }, 0.3);
-        assert!(balanced[0] > balanced[1] && balanced[1] > balanced[2], "{balanced:?}");
-        assert_eq!(convert(&Params { balance: [0.8, 1.0, 1.25], ..neutral() }, 0.0), [0.0; 3]);
-        assert!(convert(&Params { balance: [0.8, 1.0, 1.25], ..neutral() }, 1.0).iter().all(|v| (v - 1.0).abs() < 1e-5));
+        assert_eq!(
+            convert(
+                &Params {
+                    range: 3.0,
+                    ..neutral()
+                },
+                0.0
+            )[0],
+            0.0
+        );
+        assert!(
+            (convert(
+                &Params {
+                    range: 3.0,
+                    ..neutral()
+                },
+                1.0
+            )[0] - 1.0)
+                .abs()
+                < 1e-5
+        );
+        let balanced = convert(
+            &Params {
+                balance: [0.8, 1.0, 1.25],
+                ..neutral()
+            },
+            0.3,
+        );
+        assert!(
+            balanced[0] > balanced[1] && balanced[1] > balanced[2],
+            "{balanced:?}"
+        );
+        assert_eq!(
+            convert(
+                &Params {
+                    balance: [0.8, 1.0, 1.25],
+                    ..neutral()
+                },
+                0.0
+            ),
+            [0.0; 3]
+        );
+        assert!(
+            convert(
+                &Params {
+                    balance: [0.8, 1.0, 1.25],
+                    ..neutral()
+                },
+                1.0
+            )
+            .iter()
+            .all(|v| (v - 1.0).abs() < 1e-5)
+        );
     }
 
     #[test]
@@ -657,23 +951,48 @@ mod tests {
         // A scene grey that the scan renders with a cast (a stronger red mask than the base says).
         let a = Analysis::manual(BASE);
         let cast = [0.8, 1.0, 1.0];
-        let scan_of =
-            |s: f32| [Encoding::Srgb.encode(negative(s, 0) * cast[0]), Encoding::Srgb.encode(negative(s, 1)), Encoding::Srgb.encode(negative(s, 2))];
+        let scan_of = |s: f32| {
+            [
+                Encoding::Srgb.encode(negative(s, 0) * cast[0]),
+                Encoding::Srgb.encode(negative(s, 1)),
+                Encoding::Srgb.encode(negative(s, 2)),
+            ]
+        };
         let before = Converter::new(&a, &neutral(), Encoding::Srgb, None).convert(scan_of(0.4));
         assert!(before[0] > before[1] + 0.02, "the cast shows: {before:?}");
-        let after = Converter::new(&a, &neutral(), Encoding::Srgb, Some(scan_of(0.4))).convert(scan_of(0.4));
-        assert!((after[0] - after[1]).abs() < 2e-3 && (after[1] - after[2]).abs() < 2e-3, "{after:?}");
+        let after = Converter::new(&a, &neutral(), Encoding::Srgb, Some(scan_of(0.4)))
+            .convert(scan_of(0.4));
+        assert!(
+            (after[0] - after[1]).abs() < 2e-3 && (after[1] - after[2]).abs() < 2e-3,
+            "{after:?}"
+        );
     }
 
     #[test]
     fn a_balance_never_tints_a_monochrome_positive() {
-        let p = Params { monochrome: true, balance: [0.7, 1.0, 1.5], ..neutral() };
+        let p = Params {
+            monochrome: true,
+            balance: [0.7, 1.0, 1.5],
+            ..neutral()
+        };
         for s in [0.05, 0.3, 0.7] {
             let out = convert(&p, s);
-            assert!((out[0] - out[1]).abs() < 1e-6 && (out[1] - out[2]).abs() < 1e-6, "{out:?}");
+            assert!(
+                (out[0] - out[1]).abs() < 1e-6 && (out[1] - out[2]).abs() < 1e-6,
+                "{out:?}"
+            );
         }
-        let colour = convert(&Params { balance: [0.7, 1.0, 1.5], ..neutral() }, 0.3);
-        assert!(colour[0] > colour[2] + 0.02, "the same balance does tint a colour positive: {colour:?}");
+        let colour = convert(
+            &Params {
+                balance: [0.7, 1.0, 1.5],
+                ..neutral()
+            },
+            0.3,
+        );
+        assert!(
+            colour[0] > colour[2] + 0.02,
+            "the same balance does tint a colour positive: {colour:?}"
+        );
     }
 
     #[test]
@@ -692,48 +1011,105 @@ mod tests {
                 lows_range: 40.0,
                 ..Params::default()
             },
-            Params { monochrome: true, balance: [0.8, 1.0, 1.3], ..Params::default() },
+            Params {
+                monochrome: true,
+                balance: [0.8, 1.0, 1.3],
+                ..Params::default()
+            },
             // The steepest gammas the sliders and a balance reach, and the hardest curve.
-            Params { brightness: 50.0, balance: [0.4, 1.0, 2.5], contrast: 50.0, ..Params::default() },
-            Params { brightness: -50.0, balance: [2.5, 1.0, 0.4], whites: 30.0, blacks: -20.0, ..Params::default() },
-            Params { tone: Tone::Linear, ..Params::default() },
+            Params {
+                brightness: 50.0,
+                balance: [0.4, 1.0, 2.5],
+                contrast: 50.0,
+                ..Params::default()
+            },
+            Params {
+                brightness: -50.0,
+                balance: [2.5, 1.0, 0.4],
+                whites: 30.0,
+                blacks: -20.0,
+                ..Params::default()
+            },
+            Params {
+                tone: Tone::Linear,
+                ..Params::default()
+            },
             // The steepest output two stops darker: its rise spends more entries, so it strays at
             // counts the plain steep case does not reach.
-            Params { brightness: 50.0, balance: [0.4, 1.0, 2.5], contrast: 50.0, exposure: -2.0, ..Params::default() },
+            Params {
+                brightness: 50.0,
+                balance: [0.4, 1.0, 2.5],
+                contrast: 50.0,
+                exposure: -2.0,
+                ..Params::default()
+            },
         ];
         for enc in [Encoding::Srgb, Encoding::Linear] {
             // The base alone, and a measurement whose blue highlight sits two entries from black.
             let dense = [0.2, 0.1, if enc == Encoding::Linear { 0.001 } else { 0.03 }];
-            let analyses = [Analysis::manual(BASE), Analysis::from_scan_values(enc.encode3(BASE), enc.encode3(BASE), dense, enc).unwrap()];
+            let analyses = [
+                Analysis::manual(BASE),
+                Analysis::from_scan_values(enc.encode3(BASE), enc.encode3(BASE), dense, enc)
+                    .unwrap(),
+            ];
             // Measured ranges narrower than a table step: the grid below steps over them, so
             // each also gets scans spread from just above its black point to just below its white.
             // The tables stray most within the first percent above the black point, so the scans
             // start there. Under the steepest params 0.44 spends 235 to 248 entries on the rise
             // and 0.42 spends 311 to 327, where the tables stray past 0.001 (0.42 on a linear
             // host): a lower cutoff fails here. 0.33 spends 527 to 545 by default, just over it.
-            let narrow = [0.495, 0.49975, 0.485, 0.44, 0.42, 0.33].map(|w| ([0.6; 3], [0.5; 3], [w; 3])).map(|(base, black, white)| {
-                let a = Analysis::from_scan_values(enc.encode3(base), enc.encode3(black), enc.encode3(white), enc).unwrap();
-                let fractions = [0.001, 0.003, 0.01].into_iter().chain((0..=20).map(|i| 0.02 + 0.96 * i as f32 / 20.0));
-                let scans: std::vec::Vec<[f32; 3]> = fractions.map(|f| enc.encode3([black[0] - (black[0] - white[0]) * f; 3])).collect();
-                (a, scans)
-            });
-            let analyses: std::vec::Vec<(&Analysis, &[[f32; 3]])> =
-                analyses.iter().map(|a| (a, &[][..])).chain(narrow.iter().map(|(a, scans)| (a, scans.as_slice()))).collect();
-            for (p, &(a, extra)) in cases.iter().flat_map(|p| analyses.iter().map(move |a| (p, a))) {
+            let narrow = [0.495, 0.49975, 0.485, 0.44, 0.42, 0.33]
+                .map(|w| ([0.6; 3], [0.5; 3], [w; 3]))
+                .map(|(base, black, white)| {
+                    let a = Analysis::from_scan_values(
+                        enc.encode3(base),
+                        enc.encode3(black),
+                        enc.encode3(white),
+                        enc,
+                    )
+                    .unwrap();
+                    let fractions = [0.001, 0.003, 0.01]
+                        .into_iter()
+                        .chain((0..=20).map(|i| 0.02 + 0.96 * i as f32 / 20.0));
+                    let scans: std::vec::Vec<[f32; 3]> = fractions
+                        .map(|f| enc.encode3([black[0] - (black[0] - white[0]) * f; 3]))
+                        .collect();
+                    (a, scans)
+                });
+            let analyses: std::vec::Vec<(&Analysis, &[[f32; 3]])> = analyses
+                .iter()
+                .map(|a| (a, &[][..]))
+                .chain(narrow.iter().map(|(a, scans)| (a, scans.as_slice())))
+                .collect();
+            for (p, &(a, extra)) in cases
+                .iter()
+                .flat_map(|p| analyses.iter().map(move |a| (p, a)))
+            {
                 let c = Converter::new(a, p, enc, None);
                 c.tables(&mut t);
                 // Compared as displayed: a linear host's output is sRGB-encoded first.
-                let shown = |v: f32| if enc == Encoding::Linear { color::srgb_encode(v) } else { v };
+                let shown = |v: f32| {
+                    if enc == Encoding::Linear {
+                        color::srgb_encode(v)
+                    } else {
+                        v
+                    }
+                };
                 let (mut worst, mut at) = (0.0f32, [0.0f32; 3]);
                 let grid = (0..=255u32).flat_map(|i| {
-                    (0..=255u32)
-                        .step_by(15)
-                        .flat_map(move |j| (0..=255u32).step_by(15).map(move |k| [i as f32 / 255.0, j as f32 / 255.0, k as f32 / 255.0]))
+                    (0..=255u32).step_by(15).flat_map(move |j| {
+                        (0..=255u32)
+                            .step_by(15)
+                            .map(move |k| [i as f32 / 255.0, j as f32 / 255.0, k as f32 / 255.0])
+                    })
                 });
                 for neg in grid.chain(extra.iter().copied()) {
                     // A hair above the black point no path is stable: a lifting gamma
                     // turns the rounding of a millionth into percents.
-                    if (0..3).any(|ch| (0.0..1e-5).contains(&c.levelled(neg[ch], ch)) && c.levelled(neg[ch], ch) > 0.0) {
+                    if (0..3).any(|ch| {
+                        (0.0..1e-5).contains(&c.levelled(neg[ch], ch))
+                            && c.levelled(neg[ch], ch) > 0.0
+                    }) {
                         continue;
                     }
                     let exact = c.convert(neg);
@@ -752,14 +1128,27 @@ mod tests {
                     p.contrast,
                     a.white
                 );
-                assert!(worst < 1e-3, "{enc:?}: the tables stray by {worst} (an 8-bit level is 0.0039)");
+                assert!(
+                    worst < 1e-3,
+                    "{enc:?}: the tables stray by {worst} (an 8-bit level is 0.0039)"
+                );
             }
         }
         // Non-finite input is black, as on the exact path.
-        let c = Converter::new(&Analysis::manual(BASE), &Params::default(), Encoding::Srgb, None);
+        let c = Converter::new(
+            &Analysis::manual(BASE),
+            &Params::default(),
+            Encoding::Srgb,
+            None,
+        );
         c.tables(&mut t);
         let odd = [f32::NAN, 0.5, f32::INFINITY];
-        assert!(c.convert_with(&t, odd).iter().zip(c.convert(odd)).all(|(a, b)| (a - b).abs() < 1e-3));
+        assert!(
+            c.convert_with(&t, odd)
+                .iter()
+                .zip(c.convert(odd))
+                .all(|(a, b)| (a - b).abs() < 1e-3)
+        );
     }
 
     #[test]
@@ -769,23 +1158,44 @@ mod tests {
         let (base, black, white) = ([0.6; 3], [0.5; 3], [0.495; 3]);
         let mut t = Tables::default();
         for enc in [Encoding::Linear, Encoding::Srgb] {
-            let a = Analysis::from_scan_values(enc.encode3(base), enc.encode3(black), enc.encode3(white), enc).unwrap();
+            let a = Analysis::from_scan_values(
+                enc.encode3(base),
+                enc.encode3(black),
+                enc.encode3(white),
+                enc,
+            )
+            .unwrap();
             let c = Converter::new(&a, &Params::default(), enc, None);
             c.tables(&mut t);
             // Linear scan values from past the black point (above 0.5) to past the white point.
-            let scans = [0.52, 0.5, 0.4985, 0.497, 0.4955, 0.495, 0.49, 0.45, 0.3, 0.1];
+            let scans = [
+                0.52, 0.5, 0.4985, 0.497, 0.4955, 0.495, 0.49, 0.45, 0.3, 0.1,
+            ];
             for path in 0..2 {
                 let out: std::vec::Vec<[f32; 3]> = scans
                     .iter()
                     .map(|&v| {
                         let neg = enc.encode3([v; 3]);
-                        if path == 0 { c.convert(neg) } else { c.convert_with(&t, neg) }
+                        if path == 0 {
+                            c.convert(neg)
+                        } else {
+                            c.convert_with(&t, neg)
+                        }
                     })
                     .collect();
-                assert!(out.iter().flatten().all(|v| v.is_finite()), "{enc:?} path {path}: {out:?}");
+                assert!(
+                    out.iter().flatten().all(|v| v.is_finite()),
+                    "{enc:?} path {path}: {out:?}"
+                );
                 let (past_black, past_white) = (out[0][1], out[scans.len() - 1][1]);
-                assert!(past_white > past_black, "{enc:?} path {path}: past the white point is brighter: {out:?}");
-                assert!(out.windows(2).all(|w| w[1][1] >= w[0][1] - 1e-3), "{enc:?} path {path}: darker scans are brighter: {out:?}");
+                assert!(
+                    past_white > past_black,
+                    "{enc:?} path {path}: past the white point is brighter: {out:?}"
+                );
+                assert!(
+                    out.windows(2).all(|w| w[1][1] >= w[0][1] - 1e-3),
+                    "{enc:?} path {path}: darker scans are brighter: {out:?}"
+                );
             }
         }
     }
@@ -797,14 +1207,23 @@ mod tests {
         // channels read as clipped and equal, so that it neither tints nor is dropped.
         let (base, black, white) = ([0.6; 3], [0.5; 3], [0.495; 3]);
         for enc in [Encoding::Linear, Encoding::Srgb] {
-            let a = Analysis::from_scan_values(enc.encode3(base), enc.encode3(black), enc.encode3(white), enc).unwrap();
+            let a = Analysis::from_scan_values(
+                enc.encode3(base),
+                enc.encode3(black),
+                enc.encode3(white),
+                enc,
+            )
+            .unwrap();
             let pick = enc.encode3([0.3, 0.45, 0.485]);
             let plain = Converter::new(&a, &Params::default(), enc, None);
             let picked = Converter::new(&a, &Params::default(), enc, Some(pick));
             for v in [0.4985, 0.497, 0.4955] {
                 let neg = enc.encode3([v; 3]);
                 let (want, got) = (plain.convert(neg), picked.convert(neg));
-                assert!((0..3).all(|ch| (want[ch] - got[ch]).abs() < 1e-4), "{enc:?} at {v}: {got:?} vs {want:?}");
+                assert!(
+                    (0..3).all(|ch| (want[ch] - got[ch]).abs() < 1e-4),
+                    "{enc:?} at {v}: {got:?} vs {want:?}"
+                );
             }
         }
     }
@@ -817,14 +1236,24 @@ mod tests {
             let a = Analysis::manual(BASE);
             let pick = enc.encode3([0.15, 0.1, 0.07]);
             let gains = |exposure: f32| {
-                let p = Params { range: 3.0, exposure, ..Params::default() };
+                let p = Params {
+                    range: 3.0,
+                    exposure,
+                    ..Params::default()
+                };
                 Converter::new(&a, &p, enc, Some(pick)).colour.gains
             };
             let want = gains(0.0);
-            assert!(want[0] != want[2], "{enc:?}: the pick has a cast to correct: {want:?}");
+            assert!(
+                want[0] != want[2],
+                "{enc:?}: the pick has a cast to correct: {want:?}"
+            );
             for exposure in [-5.0, 2.0, 5.0, 10.0] {
                 let got = gains(exposure);
-                assert!((0..3).all(|ch| (want[ch] - got[ch]).abs() < 1e-4), "{enc:?} at {exposure}: {got:?} vs {want:?}");
+                assert!(
+                    (0..3).all(|ch| (want[ch] - got[ch]).abs() < 1e-4),
+                    "{enc:?} at {exposure}: {got:?} vs {want:?}"
+                );
             }
         }
     }
@@ -834,10 +1263,16 @@ mod tests {
         // At -10 stops the conversion keeps this sample under the cap, while without the exposure
         // gain the pick is far over it: the gains must still equalize the channels.
         let a = Analysis::manual([0.6; 3]);
-        let p = Params { exposure: -10.0, tone: Tone::Linear, ..Params::default() };
+        let p = Params {
+            exposure: -10.0,
+            tone: Tone::Linear,
+            ..Params::default()
+        };
         let pick = [0.0001, 0.0002, 0.0003];
         let out = Converter::new(&a, &p, Encoding::Linear, Some(pick)).convert(pick);
-        let (lo, hi) = out.iter().fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
+        let (lo, hi) = out
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
         assert!(hi > 0.0 && hi - lo < 0.01 * hi, "{out:?}");
     }
 
@@ -846,19 +1281,34 @@ mod tests {
         // The exposure-free levels are about 2e-7..6e-7, under the ratio threshold of the pick,
         // yet +10 stops lifts the sample into unequal channels the pick must equalize.
         let a = Analysis::manual([0.6; 3]);
-        let p = Params { exposure: 10.0, tone: Tone::Linear, ..Params::default() };
+        let p = Params {
+            exposure: 10.0,
+            tone: Tone::Linear,
+            ..Params::default()
+        };
         let pick = [0.599999, 0.599998, 0.599997];
         let out = Converter::new(&a, &p, Encoding::Linear, Some(pick)).convert(pick);
-        let (lo, hi) = out.iter().fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
+        let (lo, hi) = out
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
         assert!(hi > 0.0 && hi - lo < 0.01 * hi, "{out:?}");
     }
 
     #[test]
     fn tone_curves_reach_linear_documents_too() {
-        let strong = Params { tone: Tone::LabHard, range: RANGE_STOPS, ..Params::default() };
-        let lin = Converter::new(&Analysis::manual(BASE), &strong, Encoding::Linear, None).convert(scan(0.05, Encoding::Linear))[0];
-        let srgb = Converter::new(&Analysis::manual(BASE), &strong, Encoding::Srgb, None).convert(scan(0.05, Encoding::Srgb))[0];
-        assert!((color::srgb_encode(lin) - srgb).abs() < 2e-3, "{lin} vs {srgb}");
+        let strong = Params {
+            tone: Tone::LabHard,
+            range: RANGE_STOPS,
+            ..Params::default()
+        };
+        let lin = Converter::new(&Analysis::manual(BASE), &strong, Encoding::Linear, None)
+            .convert(scan(0.05, Encoding::Linear))[0];
+        let srgb = Converter::new(&Analysis::manual(BASE), &strong, Encoding::Srgb, None)
+            .convert(scan(0.05, Encoding::Srgb))[0];
+        assert!(
+            (color::srgb_encode(lin) - srgb).abs() < 2e-3,
+            "{lin} vs {srgb}"
+        );
         assert!(lin < 0.05, "a dark tone drops under a hard curve: {lin}");
     }
 
@@ -874,9 +1324,20 @@ mod tests {
             ..Params::default()
         };
         let out = convert(&p, 0.5);
-        assert!(out.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)), "{out:?}");
-        let c = Converter::new(&Analysis::manual([f32::NAN, 0.0, f32::INFINITY]), &Params::default(), Encoding::Srgb, Some([f32::NAN; 3]));
+        assert!(
+            out.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)),
+            "{out:?}"
+        );
+        let c = Converter::new(
+            &Analysis::manual([f32::NAN, 0.0, f32::INFINITY]),
+            &Params::default(),
+            Encoding::Srgb,
+            Some([f32::NAN; 3]),
+        );
         let out = c.convert([f32::NAN, -1.0, 2.0]);
-        assert!(out.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)), "{out:?}");
+        assert!(
+            out.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)),
+            "{out:?}"
+        );
     }
 }

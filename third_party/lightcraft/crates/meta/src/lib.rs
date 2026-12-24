@@ -12,7 +12,14 @@
 //! - [`cr3`] — the Canon CR3 container (metadata blocks, XMP, the JPEG and raw tracks).
 //! - [`heif`] — the HEIF/HEIC/AVIF container's Exif and XMP items (no HEVC decoder needed).
 #![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unimplemented,
+    clippy::todo,
+    clippy::unreachable
+)]
 
 mod convert;
 mod exif;
@@ -33,9 +40,13 @@ pub use craft_metadata::{TagRow, tag_rows};
 /// Collect all EXIF/TIFF tag rows from a file (including PSD/PSB and HEIF containers).
 pub fn file_tag_rows(bytes: &[u8]) -> Vec<TagRow> {
     if bytes.starts_with(b"8BPS") || heif::is_heif(bytes) {
-        let Some(exif) = embedded(bytes).exif else { return Vec::new() };
+        let Some(exif) = embedded(bytes).exif else {
+            return Vec::new();
+        };
         let data = strip_exif_header(&exif);
-        return craft_tiff::Tiff::parse(data).map(|t| tag_rows(&t)).unwrap_or_default();
+        return craft_tiff::Tiff::parse(data)
+            .map(|t| tag_rows(&t))
+            .unwrap_or_default();
     }
     craft_metadata::file_tag_rows(bytes)
 }
@@ -43,7 +54,10 @@ pub fn file_tag_rows(bytes: &[u8]) -> Vec<TagRow> {
 /// The orientation the Exif in `bytes` states in its first IFD, leaving out one only an XMP packet states: the photo
 /// is shown by the Exif alone ([`extract`] still reports the XMP's).
 pub fn exif_orientation(bytes: &[u8]) -> Option<Orientation> {
-    embedded(bytes).exif.as_deref().and_then(exif::ifd0_orientation)
+    embedded(bytes)
+        .exif
+        .as_deref()
+        .and_then(exif::ifd0_orientation)
 }
 
 /// Sniff the container and collect its metadata blocks. Unknown containers yield an empty result.
@@ -56,11 +70,15 @@ pub fn embedded(bytes: &[u8]) -> Embedded {
     }
     craft_metadata::embedded(bytes)
 }
-pub use exif::{from_tiff, read_exif, strip_exif_header, try_read_exif, try_read_exif_with, write_exif};
+pub use exif::{
+    from_tiff, read_exif, strip_exif_header, try_read_exif, try_read_exif_with, write_exif,
+};
 pub use focus::FocusPoint;
 pub use iptc::parse_iptc;
 pub use lightcraft_geom::{Orientation, Rect};
-pub use xmp::{CRS_NS, LC_NS, RegionFrame, XmpData, XmpError, XmpValue, parse_xmp, write_xmp, write_xmp_lc};
+pub use xmp::{
+    CRS_NS, LC_NS, RegionFrame, XmpData, XmpError, XmpValue, parse_xmp, write_xmp, write_xmp_lc,
+};
 
 /// Which properties [`merge_xmp`] takes from the fresh packet.
 #[derive(Clone, Copy, Debug, Default)]
@@ -73,11 +91,18 @@ pub struct MergeRules<'a> {
 
 /// Merge `fresh` into `existing` following `rules`.
 pub fn merge_xmp(existing: &str, fresh: &str, rules: MergeRules) -> Result<String, XmpError> {
-    let namespaces = [craft_metadata::XmpNamespace { prefix: "lc", uri: LC_NS }];
+    let namespaces = [craft_metadata::XmpNamespace {
+        prefix: "lc",
+        uri: LC_NS,
+    }];
     craft_metadata::merge_xmp(
         existing,
         fresh,
-        craft_metadata::MergeRules { owned: rules.owned, owned_if_present: rules.owned_if_present, namespaces: &namespaces },
+        craft_metadata::MergeRules {
+            owned: rules.owned,
+            owned_if_present: rules.owned_if_present,
+            namespaces: &namespaces,
+        },
     )
 }
 
@@ -125,13 +150,29 @@ impl FilmNotes {
     /// `scan*` ones are written when set to an empty text too: that records the replaced device had no such field,
     /// so a re-import does not take the film camera written in its place for the device.
     pub fn properties(&self) -> Vec<(&'static str, &str)> {
-        let notes = [("filmStock", &self.stock), ("filmCamera", &self.camera), ("filmLens", &self.lens)];
-        let scanner =
-            [("scanCamera", &self.scan_camera), ("scanLens", &self.scan_lens), ("scanMake", &self.scan_make), ("scanLensMake", &self.scan_lens_make)];
+        let notes = [
+            ("filmStock", &self.stock),
+            ("filmCamera", &self.camera),
+            ("filmLens", &self.lens),
+        ];
+        let scanner = [
+            ("scanCamera", &self.scan_camera),
+            ("scanLens", &self.scan_lens),
+            ("scanMake", &self.scan_make),
+            ("scanLensMake", &self.scan_lens_make),
+        ];
         notes
             .into_iter()
-            .filter_map(|(name, text)| text.as_deref().filter(|t| !t.trim().is_empty()).map(|t| (name, t)))
-            .chain(scanner.into_iter().filter_map(|(name, text)| text.as_deref().map(|t| (name, t.trim()))))
+            .filter_map(|(name, text)| {
+                text.as_deref()
+                    .filter(|t| !t.trim().is_empty())
+                    .map(|t| (name, t))
+            })
+            .chain(
+                scanner
+                    .into_iter()
+                    .filter_map(|(name, text)| text.as_deref().map(|t| (name, t.trim()))),
+            )
             .collect()
     }
 
@@ -141,7 +182,17 @@ impl FilmNotes {
 
     /// Fill every unset member from `other`, keeping the ones already set.
     fn fill_missing(&mut self, other: &FilmNotes) {
-        fill!(self, other, stock, camera, lens, scan_camera, scan_lens, scan_make, scan_lens_make);
+        fill!(
+            self,
+            other,
+            stock,
+            camera,
+            lens,
+            scan_camera,
+            scan_lens,
+            scan_make,
+            scan_lens_make
+        );
     }
 }
 
@@ -240,7 +291,11 @@ pub fn format_exposure_time(t: f64) -> Option<String> {
     // four significant digits; whole seconds never lose digits
     let decimals = (3 - t.log10().floor() as i32).max(0) as usize;
     let text = format!("{t:.decimals$}");
-    Some(if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_string() } else { text })
+    Some(if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        text
+    })
 }
 
 impl Metadata {
@@ -315,7 +370,20 @@ impl Metadata {
     /// Replace the user-editable fields (rating, label, title, caption, artist, copyright, keywords, GPS) with
     /// `other`'s where `other` has them — the XMP-over-EXIF precedence rule.
     pub fn overlay_user_fields(&mut self, other: &Metadata) {
-        overlay!(self, other, rating, label, title, caption, artist, copyright, copyright_marked, usage_terms, copyright_url, gps);
+        overlay!(
+            self,
+            other,
+            rating,
+            label,
+            title,
+            caption,
+            artist,
+            copyright,
+            copyright_marked,
+            usage_terms,
+            copyright_url,
+            gps
+        );
         if !other.keywords.is_empty() {
             self.keywords = other.keywords.clone();
         }
@@ -383,7 +451,11 @@ pub fn extract_with(bytes: &[u8], frame: RegionFrame) -> Metadata {
 /// them as empty. Other container formats retain [`extract`]'s best-effort behavior.
 pub fn try_extract(bytes: &[u8]) -> Result<Metadata, ExtractError> {
     let is_psd = bytes.starts_with(b"8BPS");
-    let e = if is_psd { psd::parse(bytes).ok_or(ExtractError::MalformedPsd)? } else { embedded(bytes) };
+    let e = if is_psd {
+        psd::parse(bytes).ok_or(ExtractError::MalformedPsd)?
+    } else {
+        embedded(bytes)
+    };
     let exif = match e.exif.as_deref() {
         Some(exif) if is_psd => try_read_exif(exif).map_err(|_| ExtractError::MalformedPsd)?,
         Some(exif) => read_exif(exif),
@@ -397,7 +469,12 @@ pub fn try_extract(bytes: &[u8]) -> Result<Metadata, ExtractError> {
     Ok(extract_embedded(e, exif, xmp, RegionFrame::Detect))
 }
 
-fn extract_embedded(e: Embedded, mut m: Metadata, xmp: Option<XmpData>, frame: RegionFrame) -> Metadata {
+fn extract_embedded(
+    e: Embedded,
+    mut m: Metadata,
+    xmp: Option<XmpData>,
+    frame: RegionFrame,
+) -> Metadata {
     // the size the Exif states: a size only the XMP states may be the upright one, so it can't tell how the photo is stored
     let stored = m.width.zip(m.height);
     // and the orientation the Exif states: the photo is displayed by that alone, so an orientation only the XMP
@@ -440,7 +517,9 @@ pub fn upright_regions(
     }
     // wider than tall, for a size that isn't square
     let wide = |w: f64, h: f64| (w != h).then_some(w > h);
-    let shapes = drawn_on.and_then(|(w, h)| wide(w, h)).zip(stored.and_then(|(w, h)| wide(f64::from(w), f64::from(h))));
+    let shapes = drawn_on
+        .and_then(|(w, h)| wide(w, h))
+        .zip(stored.and_then(|(w, h)| wide(f64::from(w), f64::from(h))));
     let turn = match frame {
         RegionFrame::Detect => orientation.swaps_axes() && shapes.is_some_and(|(d, s)| d == s),
         RegionFrame::Stored => !(orientation.swaps_axes() && shapes.is_some_and(|(d, s)| d != s)),
@@ -463,7 +542,9 @@ pub enum ExtractError {
 impl std::fmt::Display for ExtractError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::MalformedPsd => f.write_str("malformed PSD/PSB header, image-resource section, or embedded EXIF/XMP structure"),
+            Self::MalformedPsd => f.write_str(
+                "malformed PSD/PSB header, image-resource section, or embedded EXIF/XMP structure",
+            ),
         }
     }
 }
@@ -474,11 +555,23 @@ impl std::error::Error for ExtractError {}
 /// way Lightroom shows a lens it has no name for: `50.0 mm f/1.8`, `18.0-135.0 mm f/3.5-5.6`.
 pub fn lens_spec_name(spec: [f64; 4]) -> Option<String> {
     let [short, long, wide, narrow] = spec;
-    if ![short, long, wide, narrow].iter().all(|v| v.is_finite() && *v > 0.0) || long < short {
+    if ![short, long, wide, narrow]
+        .iter()
+        .all(|v| v.is_finite() && *v > 0.0)
+        || long < short
+    {
         return None;
     }
-    let focal = if (long - short).abs() < 0.05 { format!("{short:.1}") } else { format!("{short:.1}-{long:.1}") };
-    let aperture = if (narrow - wide).abs() < 0.05 { format!("{wide:.1}") } else { format!("{wide:.1}-{narrow:.1}") };
+    let focal = if (long - short).abs() < 0.05 {
+        format!("{short:.1}")
+    } else {
+        format!("{short:.1}-{long:.1}")
+    };
+    let aperture = if (narrow - wide).abs() < 0.05 {
+        format!("{wide:.1}")
+    } else {
+        format!("{wide:.1}-{narrow:.1}")
+    };
     Some(format!("{focal} mm f/{aperture}"))
 }
 
@@ -493,10 +586,15 @@ pub fn embeds_location(bytes: &[u8]) -> bool {
 /// Location includes the place names removed by export, as well as GPS coordinates.
 fn has_location(metadata: &Metadata) -> bool {
     metadata.gps.is_some()
-        || [metadata.sublocation.as_deref(), metadata.city.as_deref(), metadata.state.as_deref(), metadata.country.as_deref()]
-            .into_iter()
-            .flatten()
-            .any(|value| !value.trim().is_empty())
+        || [
+            metadata.sublocation.as_deref(),
+            metadata.city.as_deref(),
+            metadata.state.as_deref(),
+            metadata.country.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|value| !value.trim().is_empty())
 }
 
 /// Lenient number parsing used by XMP/IPTC: `"28/10"`, `"2.8"`, `"+0.7"`.
@@ -516,10 +614,22 @@ mod tests {
 
     #[test]
     fn lens_names_from_a_spec_read_like_lightroom() {
-        assert_eq!(lens_spec_name([50.0, 50.0, 1.8, 1.8]).as_deref(), Some("50.0 mm f/1.8"));
-        assert_eq!(lens_spec_name([18.0, 135.0, 3.5, 5.6]).as_deref(), Some("18.0-135.0 mm f/3.5-5.6"));
-        assert_eq!(lens_spec_name([24.0, 70.0, 2.8, 2.8]).as_deref(), Some("24.0-70.0 mm f/2.8"));
-        assert_eq!(lens_spec_name([70.0, 210.0, 4.0, 5.6]).as_deref(), Some("70.0-210.0 mm f/4.0-5.6"));
+        assert_eq!(
+            lens_spec_name([50.0, 50.0, 1.8, 1.8]).as_deref(),
+            Some("50.0 mm f/1.8")
+        );
+        assert_eq!(
+            lens_spec_name([18.0, 135.0, 3.5, 5.6]).as_deref(),
+            Some("18.0-135.0 mm f/3.5-5.6")
+        );
+        assert_eq!(
+            lens_spec_name([24.0, 70.0, 2.8, 2.8]).as_deref(),
+            Some("24.0-70.0 mm f/2.8")
+        );
+        assert_eq!(
+            lens_spec_name([70.0, 210.0, 4.0, 5.6]).as_deref(),
+            Some("70.0-210.0 mm f/4.0-5.6")
+        );
         assert_eq!(lens_spec_name([0.0, 0.0, 0.0, 0.0]), None);
         assert_eq!(lens_spec_name([200.0, 80.0, 2.8, 2.8]), None);
         assert_eq!(lens_spec_name([f64::NAN, 50.0, 1.8, 1.8]), None);
@@ -563,24 +673,49 @@ mod tests {
     #[test]
     fn exposure_time_reciprocal_tolerance() {
         // a camera's decimal rational for 1/3 s, and times just inside the tolerance either side
-        assert_eq!(format_exposure_time(3333.0 / 10000.0).as_deref(), Some("1/3"));
+        assert_eq!(
+            format_exposure_time(3333.0 / 10000.0).as_deref(),
+            Some("1/3")
+        );
         // a microsecond-level rational error still reads as 1/8000; above ~1/1000 s every time is
         // within the tolerance of some 1/n, which is how cameras show those speeds anyway
-        assert_eq!(format_exposure_time(1.0 / 8000.0 * (1.0 + 1e-5)).as_deref(), Some("1/8000"));
+        assert_eq!(
+            format_exposure_time(1.0 / 8000.0 * (1.0 + 1e-5)).as_deref(),
+            Some("1/8000")
+        );
         for n in [3.0, 10.0, 250.0] {
             let inside = 0.9 * RECIPROCAL_TOLERANCE;
             let outside = 1.1 * RECIPROCAL_TOLERANCE;
             let want = format!("1/{n}");
-            assert_eq!(format_exposure_time(1.0 / n * (1.0 + inside)).as_deref(), Some(want.as_str()), "{n} +inside");
-            assert_eq!(format_exposure_time(1.0 / n * (1.0 - inside)).as_deref(), Some(want.as_str()), "{n} -inside");
-            assert_ne!(format_exposure_time(1.0 / n * (1.0 + outside)).as_deref(), Some(want.as_str()), "{n} +outside");
-            assert_ne!(format_exposure_time(1.0 / n * (1.0 - outside)).as_deref(), Some(want.as_str()), "{n} -outside");
+            assert_eq!(
+                format_exposure_time(1.0 / n * (1.0 + inside)).as_deref(),
+                Some(want.as_str()),
+                "{n} +inside"
+            );
+            assert_eq!(
+                format_exposure_time(1.0 / n * (1.0 - inside)).as_deref(),
+                Some(want.as_str()),
+                "{n} -inside"
+            );
+            assert_ne!(
+                format_exposure_time(1.0 / n * (1.0 + outside)).as_deref(),
+                Some(want.as_str()),
+                "{n} +outside"
+            );
+            assert_ne!(
+                format_exposure_time(1.0 / n * (1.0 - outside)).as_deref(),
+                Some(want.as_str()),
+                "{n} -outside"
+            );
         }
     }
 
     #[test]
     fn exposure_display() {
-        let mut m = Metadata { exposure_time: Some(1.0 / 250.0), ..Default::default() };
+        let mut m = Metadata {
+            exposure_time: Some(1.0 / 250.0),
+            ..Default::default()
+        };
         assert_eq!(m.exposure_display().as_deref(), Some("1/250"));
         m.exposure_time = Some(0.5);
         assert_eq!(m.exposure_display().as_deref(), Some("1/2"));
@@ -605,7 +740,12 @@ mod tests {
 
     #[test]
     fn merge_rules() {
-        let mut a = Metadata { make: Some("A".into()), title: Some("Original".into()), rating: Some(1), ..Default::default() };
+        let mut a = Metadata {
+            make: Some("A".into()),
+            title: Some("Original".into()),
+            rating: Some(1),
+            ..Default::default()
+        };
         let b = Metadata {
             make: Some("B".into()),
             model: Some("M".into()),
@@ -630,7 +770,11 @@ mod tests {
 
     #[test]
     fn names() {
-        let m = Metadata { metering_mode: Some(5), exposure_program: Some(3), ..Default::default() };
+        let m = Metadata {
+            metering_mode: Some(5),
+            exposure_program: Some(3),
+            ..Default::default()
+        };
         assert_eq!(m.metering_name(), Some("Pattern"));
         assert_eq!(m.exposure_program_name(), Some("Aperture-priority AE"));
     }
@@ -655,7 +799,9 @@ mod tests {
     }
 
     fn near(r: Rect, b: [f64; 4]) -> bool {
-        [r.x0 - b[0], r.y0 - b[1], r.x1 - b[2], r.y1 - b[3]].iter().all(|d| d.abs() < 1e-9)
+        [r.x0 - b[0], r.y0 - b[1], r.x1 - b[2], r.y1 - b[3]]
+            .iter()
+            .all(|d| d.abs() < 1e-9)
     }
 
     /// The face's box as drawn: on the photo as stored, or on the upright one by apps that draw there.
@@ -666,14 +812,25 @@ mod tests {
     #[test]
     fn boxes_drawn_on_the_stored_photo_turn_with_its_orientation() {
         let region = || Region {
-            rect: Rect { x0: DRAWN[0], y0: DRAWN[1], x1: DRAWN[2], y1: DRAWN[3] },
+            rect: Rect {
+                x0: DRAWN[0],
+                y0: DRAWN[1],
+                x1: DRAWN[2],
+                y1: DRAWN[3],
+            },
             kind: RegionKind::Face,
             name: None,
             description: None,
         };
         let turned = |o: Orientation, drawn_on: (f64, f64), stored: (u32, u32)| {
             let mut regions = [region()];
-            let did = upright_regions(&mut regions, RegionFrame::Detect, Some(drawn_on), o, Some(stored));
+            let did = upright_regions(
+                &mut regions,
+                RegionFrame::Detect,
+                Some(drawn_on),
+                o,
+                Some(stored),
+            );
             (did, regions[0].rect)
         };
         // drawn on the 6000 × 4000 photo as stored: every quarter turn and its mirror image land elsewhere
@@ -686,7 +843,10 @@ mod tests {
             let (did, r) = turned(o, (6000.0, 4000.0), (6000, 4000));
             assert!(did && near(r, want), "{o:?}: {r:?}");
             // a smaller copy of the photo as stored is the same frame
-            assert!(near(turned(o, (1500.0, 1000.0), (6000, 4000)).1, want), "{o:?} on a smaller size");
+            assert!(
+                near(turned(o, (1500.0, 1000.0), (6000, 4000)).1, want),
+                "{o:?} on a smaller size"
+            );
         }
         // drawn on the upright photo (MWG's own frame), or where the shape can't tell the two apart: as they are
         for (o, drawn_on, stored) in [
@@ -698,7 +858,10 @@ mod tests {
             (Orientation::Normal, (6000.0, 4000.0), (6000, 4000)),
         ] {
             let (did, r) = turned(o, drawn_on, stored);
-            assert!(!did && near(r, DRAWN), "{o:?} drawn on {drawn_on:?} of {stored:?}: {r:?}");
+            assert!(
+                !did && near(r, DRAWN),
+                "{o:?} drawn on {drawn_on:?} of {stored:?}: {r:?}"
+            );
         }
     }
 
@@ -716,28 +879,56 @@ mod tests {
             };
             // orientation 6, 6000 × 4000 as stored
             let mut ifd0 = craft_tiff::IfdBuilder::new();
-            ifd0.set(craft_tiff::tags::IMAGE_WIDTH, craft_tiff::Value::Long(vec![6000]));
-            ifd0.set(craft_tiff::tags::IMAGE_LENGTH, craft_tiff::Value::Long(vec![4000]));
-            ifd0.set(craft_tiff::tags::ORIENTATION, craft_tiff::Value::Short(vec![6]));
-            let sample_exif = craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false).write(&[ifd0]).unwrap();
+            ifd0.set(
+                craft_tiff::tags::IMAGE_WIDTH,
+                craft_tiff::Value::Long(vec![6000]),
+            );
+            ifd0.set(
+                craft_tiff::tags::IMAGE_LENGTH,
+                craft_tiff::Value::Long(vec![4000]),
+            );
+            ifd0.set(
+                craft_tiff::tags::ORIENTATION,
+                craft_tiff::Value::Short(vec![6]),
+            );
+            let sample_exif = craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false)
+                .write(&[ifd0])
+                .unwrap();
             seg([b"Exif\0\0".as_slice(), &sample_exif].concat());
-            seg([b"http://ns.adobe.com/xap/1.0/\0".as_slice(), packet.as_bytes()].concat());
+            seg([
+                b"http://ns.adobe.com/xap/1.0/\0".as_slice(),
+                packet.as_bytes(),
+            ]
+            .concat());
             j.extend([0xff, 0xd9]);
             j
         };
         let read = |packet: &str| {
             let m = extract(&jpeg(packet));
-            assert_eq!((m.orientation, m.width, m.height), (Some(Orientation::Rotate90), Some(6000), Some(4000)));
+            assert_eq!(
+                (m.orientation, m.width, m.height),
+                (Some(Orientation::Rotate90), Some(6000), Some(4000))
+            );
             assert_eq!(try_extract(&jpeg(packet)).unwrap().regions, m.regions);
             assert_eq!(m.regions.len(), 1);
             m.regions[0].rect
         };
         let stored = read(&regions_packet(6000, 4000, ""));
-        assert!(near(stored, TURNED_6), "drawn on the photo as stored: {stored:?}");
+        assert!(
+            near(stored, TURNED_6),
+            "drawn on the photo as stored: {stored:?}"
+        );
         let upright = read(&regions_packet(4000, 6000, ""));
-        assert!(near(upright, DRAWN), "drawn on the upright photo, MWG's way: {upright:?}");
+        assert!(
+            near(upright, DRAWN),
+            "drawn on the upright photo, MWG's way: {upright:?}"
+        );
         // Lightroom's boxes say how the photo was turned: turned once, by that
-        let lightroom = read(&regions_packet(6000, 4000, r#" mwg-rs:Rotation="-1.57080""#));
+        let lightroom = read(&regions_packet(
+            6000,
+            4000,
+            r#" mwg-rs:Rotation="-1.57080""#,
+        ));
         assert!(near(lightroom, TURNED_6), "Lightroom's −π/2: {lightroom:?}");
     }
 
@@ -750,12 +941,27 @@ mod tests {
             j.extend(payload);
         };
         let mut ifd0 = craft_tiff::IfdBuilder::new();
-        ifd0.set(craft_tiff::tags::IMAGE_WIDTH, craft_tiff::Value::Long(vec![6000]));
-        ifd0.set(craft_tiff::tags::IMAGE_LENGTH, craft_tiff::Value::Long(vec![4000]));
-        ifd0.set(craft_tiff::tags::ORIENTATION, craft_tiff::Value::Short(vec![orientation]));
-        let exif = craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false).write(&[ifd0]).unwrap();
+        ifd0.set(
+            craft_tiff::tags::IMAGE_WIDTH,
+            craft_tiff::Value::Long(vec![6000]),
+        );
+        ifd0.set(
+            craft_tiff::tags::IMAGE_LENGTH,
+            craft_tiff::Value::Long(vec![4000]),
+        );
+        ifd0.set(
+            craft_tiff::tags::ORIENTATION,
+            craft_tiff::Value::Short(vec![orientation]),
+        );
+        let exif = craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false)
+            .write(&[ifd0])
+            .unwrap();
         seg([b"Exif\0\0".as_slice(), &exif].concat());
-        seg([b"http://ns.adobe.com/xap/1.0/\0".as_slice(), packet.as_bytes()].concat());
+        seg([
+            b"http://ns.adobe.com/xap/1.0/\0".as_slice(),
+            packet.as_bytes(),
+        ]
+        .concat());
         j.extend([0xff, 0xd9]);
         j
     }
@@ -772,17 +978,26 @@ mod tests {
         };
         let written = rect(RegionFrame::Detect);
         assert!(near(written, DRAWN), "detect: {written:?}");
-        assert_eq!(extract(&jpeg).regions, extract_with(&jpeg, RegionFrame::Detect).regions);
+        assert_eq!(
+            extract(&jpeg).regions,
+            extract_with(&jpeg, RegionFrame::Detect).regions
+        );
         let upright = rect(RegionFrame::Stored);
         assert_ne!(upright, written);
-        assert_eq!(upright, Orientation::Rotate180.map_norm_rect(written), "where the upright photo has the face");
+        assert_eq!(
+            upright,
+            Orientation::Rotate180.map_norm_rect(written),
+            "where the upright photo has the face"
+        );
     }
 
     /// Under the stored frame the size still says so when the boxes are upright, and a box that says how Lightroom
     /// turned the photo is never turned again.
     #[test]
     fn stored_frame_keeps_boxes_the_size_or_a_rotation_says_are_upright() {
-        let rect_in = |orientation, packet: &str, frame| extract_with(&jpeg_with_regions(orientation, packet), frame).regions[0].rect;
+        let rect_in = |orientation, packet: &str, frame| {
+            extract_with(&jpeg_with_regions(orientation, packet), frame).regions[0].rect
+        };
         let stored = |orientation, packet: &str| rect_in(orientation, packet, RegionFrame::Stored);
         // the quarter turn's size has the upright shape: as written
         assert!(near(stored(6, &regions_packet(4000, 6000, "")), DRAWN));
@@ -791,7 +1006,11 @@ mod tests {
         // a box with a rotation says how it was turned: read the same either way
         for (orientation, rotation) in [(6, "-1.57080"), (3, "3.14159")] {
             let packet = regions_packet(6000, 4000, &format!(r#" mwg-rs:Rotation="{rotation}""#));
-            assert_eq!(stored(orientation, &packet), rect_in(orientation, &packet, RegionFrame::Detect), "orientation {orientation}");
+            assert_eq!(
+                stored(orientation, &packet),
+                rect_in(orientation, &packet, RegionFrame::Detect),
+                "orientation {orientation}"
+            );
         }
     }
 
@@ -800,7 +1019,10 @@ mod tests {
     #[test]
     fn a_size_only_the_xmp_states_turns_no_regions() {
         // orientation 6, no pixel size
-        let exif = write_exif(&Metadata { orientation: Some(Orientation::Rotate90), ..Default::default() });
+        let exif = write_exif(&Metadata {
+            orientation: Some(Orientation::Rotate90),
+            ..Default::default()
+        });
         let exif = strip_exif_header(&exif);
         let packet = regions_packet(4000, 6000, "")
             .replace(r#"rdf:about="""#, r#"rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:ImageWidth="4000" tiff:ImageLength="6000""#);
@@ -811,20 +1033,40 @@ mod tests {
             j.extend(payload);
         };
         seg([b"Exif\0\0".as_slice(), exif].concat());
-        seg([b"http://ns.adobe.com/xap/1.0/\0".as_slice(), packet.as_bytes()].concat());
+        seg([
+            b"http://ns.adobe.com/xap/1.0/\0".as_slice(),
+            packet.as_bytes(),
+        ]
+        .concat());
         j.extend([0xff, 0xd9]);
         let m = extract(&j);
-        assert_eq!((m.orientation, m.width, m.height), (Some(Orientation::Rotate90), Some(4000), Some(6000)));
+        assert_eq!(
+            (m.orientation, m.width, m.height),
+            (Some(Orientation::Rotate90), Some(4000), Some(6000))
+        );
         assert_eq!(m.regions.len(), 1);
         assert!(near(m.regions[0].rect, DRAWN), "{:?}", m.regions[0].rect);
         assert_eq!(try_extract(&j).unwrap().regions, m.regions);
         // a TIFF-based file: the whole file is the Exif block, with the XMP in its first IFD
         let mut ifd0 = craft_tiff::IfdBuilder::new();
-        ifd0.set(craft_tiff::tags::ORIENTATION, craft_tiff::Value::Short(vec![6]));
-        ifd0.set(craft_tiff::tags::XMP, craft_tiff::Value::Byte(packet.into_bytes()));
+        ifd0.set(
+            craft_tiff::tags::ORIENTATION,
+            craft_tiff::Value::Short(vec![6]),
+        );
+        ifd0.set(
+            craft_tiff::tags::XMP,
+            craft_tiff::Value::Byte(packet.into_bytes()),
+        );
         let m = extract(&craft_tiff::TiffWriter::default().write(&[ifd0]).unwrap());
-        assert_eq!((m.orientation, m.width, m.height), (Some(Orientation::Rotate90), Some(4000), Some(6000)));
-        assert!(near(m.regions[0].rect, DRAWN), "TIFF: {:?}", m.regions[0].rect);
+        assert_eq!(
+            (m.orientation, m.width, m.height),
+            (Some(Orientation::Rotate90), Some(4000), Some(6000))
+        );
+        assert!(
+            near(m.regions[0].rect, DRAWN),
+            "TIFF: {:?}",
+            m.regions[0].rect
+        );
     }
 
     /// A photo whose Exif has a size but no orientation, and whose XMP says `tiff:Orientation=6`: LightCraft
@@ -835,15 +1077,25 @@ mod tests {
         // 6000 × 4000 in the Exif, and no orientation
         let size_ifd = || {
             let mut sub = craft_tiff::IfdBuilder::new();
-            sub.set(craft_tiff::tags::PIXEL_X_DIMENSION, craft_tiff::Value::Long(vec![6000]));
-            sub.set(craft_tiff::tags::PIXEL_Y_DIMENSION, craft_tiff::Value::Long(vec![4000]));
+            sub.set(
+                craft_tiff::tags::PIXEL_X_DIMENSION,
+                craft_tiff::Value::Long(vec![6000]),
+            );
+            sub.set(
+                craft_tiff::tags::PIXEL_Y_DIMENSION,
+                craft_tiff::Value::Long(vec![4000]),
+            );
             sub
         };
         let mut exif_ifd0 = craft_tiff::IfdBuilder::new();
         exif_ifd0.set_child(craft_tiff::tags::EXIF_IFD, size_ifd());
-        let exif = craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false).write(&[exif_ifd0]).unwrap();
-        let packet = regions_packet(6000, 4000, "")
-            .replace(r#"rdf:about="""#, r#"rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6""#);
+        let exif = craft_tiff::TiffWriter::new(craft_tiff::ByteOrder::Little, false)
+            .write(&[exif_ifd0])
+            .unwrap();
+        let packet = regions_packet(6000, 4000, "").replace(
+            r#"rdf:about="""#,
+            r#"rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6""#,
+        );
         let mut j = vec![0xff, 0xd8];
         let mut seg = |payload: Vec<u8>| {
             j.extend([0xff, 0xe1]);
@@ -851,21 +1103,40 @@ mod tests {
             j.extend(payload);
         };
         seg([b"Exif\0\0".as_slice(), &exif].concat());
-        seg([b"http://ns.adobe.com/xap/1.0/\0".as_slice(), packet.as_bytes()].concat());
+        seg([
+            b"http://ns.adobe.com/xap/1.0/\0".as_slice(),
+            packet.as_bytes(),
+        ]
+        .concat());
         j.extend([0xff, 0xd9]);
         let m = extract(&j);
         assert_eq!((m.width, m.height), (Some(6000), Some(4000)));
-        assert_eq!(m.orientation, Some(Orientation::Rotate90), "the XMP's orientation is still reported");
+        assert_eq!(
+            m.orientation,
+            Some(Orientation::Rotate90),
+            "the XMP's orientation is still reported"
+        );
         assert_eq!(m.regions.len(), 1);
-        assert!(near(m.regions[0].rect, DRAWN), "turned by an orientation the Exif doesn't state: {:?}", m.regions[0].rect);
+        assert!(
+            near(m.regions[0].rect, DRAWN),
+            "turned by an orientation the Exif doesn't state: {:?}",
+            m.regions[0].rect
+        );
         assert_eq!(try_extract(&j).unwrap().regions, m.regions);
         // a TIFF-based file: the first IFD has no orientation, its XMP (tag 700) has
         let mut ifd0 = craft_tiff::IfdBuilder::new();
-        ifd0.set(craft_tiff::tags::XMP, craft_tiff::Value::Byte(packet.into_bytes()));
+        ifd0.set(
+            craft_tiff::tags::XMP,
+            craft_tiff::Value::Byte(packet.into_bytes()),
+        );
         ifd0.set_child(craft_tiff::tags::EXIF_IFD, size_ifd());
         let m = extract(&craft_tiff::TiffWriter::default().write(&[ifd0]).unwrap());
         assert_eq!(m.orientation, Some(Orientation::Rotate90));
-        assert!(near(m.regions[0].rect, DRAWN), "TIFF: {:?}", m.regions[0].rect);
+        assert!(
+            near(m.regions[0].rect, DRAWN),
+            "TIFF: {:?}",
+            m.regions[0].rect
+        );
     }
 
     /// Film notes in a file's embedded XMP come back from `extract`, each filling a member the file's other
@@ -873,20 +1144,47 @@ mod tests {
     #[test]
     fn embedded_film_notes_are_extracted() {
         let meta = Metadata {
-            film: FilmNotes { stock: Some("Portra 400".into()), scan_lens_make: Some("Optik".into()), ..Default::default() },
+            film: FilmNotes {
+                stock: Some("Portra 400".into()),
+                scan_lens_make: Some("Optik".into()),
+                ..Default::default()
+            },
             ..Default::default()
         };
         let packet = write_xmp(&meta, None);
         let mut j = vec![0xff, 0xd8, 0xff, 0xe1];
-        let payload = [b"http://ns.adobe.com/xap/1.0/\0".as_slice(), packet.as_bytes()].concat();
+        let payload = [
+            b"http://ns.adobe.com/xap/1.0/\0".as_slice(),
+            packet.as_bytes(),
+        ]
+        .concat();
         j.extend(u16::try_from(payload.len() + 2).unwrap().to_be_bytes());
         j.extend(payload);
         j.extend([0xff, 0xd9]);
         let film = extract(&j).film;
-        assert_eq!((film.stock.as_deref(), film.scan_lens_make.as_deref(), film.camera), (Some("Portra 400"), Some("Optik"), None));
+        assert_eq!(
+            (
+                film.stock.as_deref(),
+                film.scan_lens_make.as_deref(),
+                film.camera
+            ),
+            (Some("Portra 400"), Some("Optik"), None)
+        );
 
-        let mut set = Metadata { film: FilmNotes { stock: Some("Ektar 100".into()), ..Default::default() }, ..Default::default() };
+        let mut set = Metadata {
+            film: FilmNotes {
+                stock: Some("Ektar 100".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
         set.fill_missing(&meta);
-        assert_eq!((set.film.stock.as_deref(), set.film.scan_lens_make.as_deref()), (Some("Ektar 100"), Some("Optik")));
+        assert_eq!(
+            (
+                set.film.stock.as_deref(),
+                set.film.scan_lens_make.as_deref()
+            ),
+            (Some("Ektar 100"), Some("Optik"))
+        );
     }
 }

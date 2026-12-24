@@ -38,7 +38,11 @@ pub enum HealMethod {
 impl HealMethod {
     /// The method `s`'s process renders spots with.
     pub fn of(s: &DevelopSettings) -> HealMethod {
-        if s.process.process() >= Process::V14 { HealMethod::Pinned } else { HealMethod::Averaged }
+        if s.process.process() >= Process::V14 {
+            HealMethod::Pinned
+        } else {
+            HealMethod::Averaged
+        }
     }
 }
 
@@ -61,7 +65,11 @@ const MAX_SPOT_SIZE: f64 = 2.0;
 /// A spot's radius in output pixels, `ppl` output pixels to the long edge: at least a pixel (a size that is not a
 /// number too), at most [`MAX_SPOT_SIZE`] long edges.
 fn radius_px(size: f64, ppl: f64) -> f64 {
-    let size = if size.is_nan() { 0.0 } else { size.min(MAX_SPOT_SIZE) };
+    let size = if size.is_nan() {
+        0.0
+    } else {
+        size.min(MAX_SPOT_SIZE)
+    };
     (size * ppl).max(1.0)
 }
 
@@ -82,7 +90,11 @@ pub fn score_radii(r: f32) -> [[f32; 3]; 2] {
 
 /// Samples of `img` along the spokes at three radii (spoke by spoke); `None` for one that falls
 /// outside the image.
-fn ring_samples(img: &Rgb32f, c: (f32, f32), radii: [f32; 3]) -> impl Iterator<Item = Option<[f32; 3]>> + '_ {
+fn ring_samples(
+    img: &Rgb32f,
+    c: (f32, f32),
+    radii: [f32; 3],
+) -> impl Iterator<Item = Option<[f32; 3]>> + '_ {
     ring_dirs().into_iter().flat_map(move |(cos, sin)| {
         radii.map(|rr| {
             let (x, y) = (c.0 + cos * rr, c.1 + sin * rr);
@@ -99,7 +111,12 @@ fn ring_stats(img: &Rgb32f, c: (f32, f32), radii: [f32; 3]) -> Option<Vec<[f32; 
 
 fn score(img: &Rgb32f, target: (f32, f32), source: (f32, f32), r: f32) -> f32 {
     let [around, within] = score_radii(r);
-    let (Some(a), Some(b)) = (ring_stats(img, target, around), ring_stats(img, source, around)) else { return f32::MAX };
+    let (Some(a), Some(b)) = (
+        ring_stats(img, target, around),
+        ring_stats(img, source, around),
+    ) else {
+        return f32::MAX;
+    };
     // also compare the inside of the source against the target's surroundings (texture continuity)
     let inside = ring_stats(img, source, within);
     let mut s = 0.0;
@@ -111,7 +128,11 @@ fn score(img: &Rgb32f, target: (f32, f32), source: (f32, f32), r: f32) -> f32 {
     }
     if let Some(ins) = inside {
         let mean_a: f32 = a.iter().map(|p| p[1].max(0.0).sqrt()).sum::<f32>() / a.len() as f32;
-        let var: f32 = ins.iter().map(|p| (p[1].max(0.0).sqrt() - mean_a).powi(2)).sum::<f32>() / ins.len() as f32;
+        let var: f32 = ins
+            .iter()
+            .map(|p| (p[1].max(0.0).sqrt() - mean_a).powi(2))
+            .sum::<f32>()
+            / ins.len() as f32;
         s += var * a.len() as f32 * 0.5;
     }
     s
@@ -137,7 +158,10 @@ fn score_partial(img: &Rgb32f, target: (f32, f32), source: (f32, f32), r: f32) -
     }
     let (n, mut s) = (n as f32, sum / n as f32);
     mean_a /= n;
-    let inside: Vec<f32> = ring_samples(img, source, within).flatten().map(|p| p[1].max(0.0).sqrt()).collect();
+    let inside: Vec<f32> = ring_samples(img, source, within)
+        .flatten()
+        .map(|p| p[1].max(0.0).sqrt())
+        .collect();
     if !inside.is_empty() {
         s += inside.iter().map(|g| (g - mean_a).powi(2)).sum::<f32>() / inside.len() as f32 * 0.5;
     }
@@ -147,7 +171,10 @@ fn score_partial(img: &Rgb32f, target: (f32, f32), source: (f32, f32), r: f32) -
 /// Candidate source offsets (output pixels) for a spot of radius `r` at `target`, best first
 /// (candidates reaching outside the image are left out).
 pub fn ranked_sources(img: &Rgb32f, target: (f32, f32), r: f32) -> Vec<(f32, f32)> {
-    let scores: Vec<f32> = candidates(r).iter().map(|d| score(img, target, (target.0 + d.0, target.1 + d.1), r)).collect();
+    let scores: Vec<f32> = candidates(r)
+        .iter()
+        .map(|d| score(img, target, (target.0 + d.0, target.1 + d.1), r))
+        .collect();
     rank(&candidates(r), &scores)
 }
 
@@ -167,7 +194,12 @@ pub fn candidates(r: f32) -> Vec<(f32, f32)> {
 /// `candidates` ordered by `scores` (best first, ties in candidate order), leaving out those
 /// that scored `f32::MAX` (they reach outside the image).
 pub fn rank(candidates: &[(f32, f32)], scores: &[f32]) -> Vec<(f32, f32)> {
-    let mut c: Vec<(f32, (f32, f32))> = scores.iter().zip(candidates).filter(|(s, _)| **s < f32::MAX).map(|(s, d)| (*s, *d)).collect();
+    let mut c: Vec<(f32, (f32, f32))> = scores
+        .iter()
+        .zip(candidates)
+        .filter(|(s, _)| **s < f32::MAX)
+        .map(|(s, d)| (*s, *d))
+        .collect();
     c.sort_by(|a, b| a.0.total_cmp(&b.0));
     c.into_iter().map(|(_, d)| d).collect()
 }
@@ -179,7 +211,10 @@ pub fn fallback_source(r: f32) -> (f32, f32) {
 
 /// Pick a source offset (in output pixels) for a remove/heal spot.
 pub fn auto_source(img: &Rgb32f, target: (f32, f32), r: f32) -> (f32, f32) {
-    ranked_sources(img, target, r).first().copied().unwrap_or_else(|| fallback_source(r))
+    ranked_sources(img, target, r)
+        .first()
+        .copied()
+        .unwrap_or_else(|| fallback_source(r))
 }
 
 /// A source offset (normalized, as [`Spot::source_offset`]) for `spot` on `src` developed with
@@ -216,19 +251,28 @@ struct PickSetup {
 
 impl PickSetup {
     fn far(&self, d: &(f32, f32)) -> bool {
-        self.avoid.is_none_or(|a| ((d.0 - a.0).powi(2) + (d.1 - a.1).powi(2)).sqrt() > self.r)
+        self.avoid
+            .is_none_or(|a| ((d.0 - a.0).powi(2) + (d.1 - a.1).powi(2)).sqrt() > self.r)
     }
 
     /// The normalized offset of pixel offset `d` at pixel `t`.
     fn offset(&self, t: Point, d: (f32, f32)) -> Point {
-        let (n0, n1) = (self.to_norm.apply(t), self.to_norm.apply(Point::new(t.x + d.0 as f64, t.y + d.1 as f64)));
+        let (n0, n1) = (
+            self.to_norm.apply(t),
+            self.to_norm
+                .apply(Point::new(t.x + d.0 as f64, t.y + d.1 as f64)),
+        );
         Point::new(n1.x - n0.x, n1.y - n0.y)
     }
 }
 
 impl SourceProxy {
     /// `None` when there is nothing to render.
-    pub(crate) fn new(src: &Rgb32f, info: &crate::SourceInfo, s: &DevelopSettings) -> Option<SourceProxy> {
+    pub(crate) fn new(
+        src: &Rgb32f,
+        info: &crate::SourceInfo,
+        s: &DevelopSettings,
+    ) -> Option<SourceProxy> {
         let frame = crate::frame_for(src, info, s, true);
         let (w, h) = frame.fit(512, 512);
         if w == 0 || h == 0 {
@@ -245,7 +289,12 @@ impl SourceProxy {
         let (to_out, to_norm) = (frame.norm_to_out(w, h), frame.out_to_norm(w, h));
         let r = radius_px(spot.size, frame.px_per_long(w)) as f32;
         let avoid = avoid.map(|o| pixel_offset(to_out, o));
-        PickSetup { to_out, to_norm, r, avoid }
+        PickSetup {
+            to_out,
+            to_norm,
+            r,
+            avoid,
+        }
     }
 
     /// The source a saved spot without one renders with, from the stroke's first point alone. It must not
@@ -254,7 +303,9 @@ impl SourceProxy {
     pub(crate) fn pick(&self, spot: &Spot, avoid: Option<Point>) -> Option<Point> {
         let s = self.setup(spot, avoid);
         let t = s.to_out.apply(*spot.points.first()?);
-        let d = ranked_sources(&self.img, (t.x as f32, t.y as f32), s.r).into_iter().find(|d| s.far(d))?;
+        let d = ranked_sources(&self.img, (t.x as f32, t.y as f32), s.r)
+            .into_iter()
+            .find(|d| s.far(d))?;
         Some(s.offset(t, d))
     }
 
@@ -268,7 +319,13 @@ impl SourceProxy {
     /// pick the candidate with the smallest overrun, then the best score in the photo.
     /// Prefer candidates that fit the native read window. A nearby fallback keeps the source
     /// draggable when the read window cannot hold the target and any candidate.
-    fn pick_for_stroke(&self, spot: &Spot, avoid: Option<Point>, settings: &DevelopSettings, info: &crate::SourceInfo) -> Option<Point> {
+    fn pick_for_stroke(
+        &self,
+        spot: &Spot,
+        avoid: Option<Point>,
+        settings: &DevelopSettings,
+        info: &crate::SourceInfo,
+    ) -> Option<Point> {
         let img = &self.img;
         let s = self.setup(spot, avoid);
         let pts: Vec<Point> = spot.points.iter().map(|p| s.to_out.apply(*p)).collect();
@@ -277,7 +334,9 @@ impl SourceProxy {
             return None;
         }
         let (w, h, r) = (img.width as f64, img.height as f64, s.r as f64);
-        let fold = |f: fn(f64, f64) -> f64, init: f64, g: fn(&Point) -> f64| pts.iter().map(g).fold(init, f);
+        let fold = |f: fn(f64, f64) -> f64, init: f64, g: fn(&Point) -> f64| {
+            pts.iter().map(g).fold(init, f)
+        };
         let x0 = (fold(f64::min, f64::INFINITY, |p| p.x) - r).max(0.0);
         let y0 = (fold(f64::min, f64::INFINITY, |p| p.y) - r).max(0.0);
         let x1 = (fold(f64::max, f64::NEG_INFINITY, |p| p.x) + r).min(w);
@@ -306,13 +365,19 @@ impl SourceProxy {
         let fits = |d: &(f32, f32)| {
             let src = shifted_read_box(target, full_offset(*d), method);
             src.iter().all(|v| v.is_finite())
-                && target[2].max(src[2]).min(fw as f64) - target[0].min(src[0]).max(0.0) <= MAX_SPOT_SPAN as f64
-                && target[3].max(src[3]).min(fh as f64) - target[1].min(src[1]).max(0.0) <= MAX_SPOT_SPAN as f64
+                && target[2].max(src[2]).min(fw as f64) - target[0].min(src[0]).max(0.0)
+                    <= MAX_SPOT_SPAN as f64
+                && target[3].max(src[3]).min(fh as f64) - target[1].min(src[1]).max(0.0)
+                    <= MAX_SPOT_SPAN as f64
         };
         // how far the box moved by `d` passes a side of the photo
         let overrun = |d: &(f32, f32)| {
             let (dx, dy) = (d.0 as f64, d.1 as f64);
-            (-(x0 + dx)).max(-(y0 + dy)).max(x1 + dx - w).max(y1 + dy - h).max(0.0)
+            (-(x0 + dx))
+                .max(-(y0 + dy))
+                .max(x1 + dx - w)
+                .max(y1 + dy - h)
+                .max(0.0)
         };
         let at = (first.x as f32, first.y as f32);
         // If every nearby offset exceeds the span, keep checking clearance and give the
@@ -322,13 +387,21 @@ impl SourceProxy {
         let eligible = |d: &(f32, f32)| s.far(d) && (!require_fit || fits(d));
         let inside = |d: &(f32, f32)| eligible(d) && overrun(d) == 0.0;
         if pts.len() > 1 {
-            let native_pts = collision_path(full.pts.iter().map(|&(x, y)| Point::new(f64::from(x), f64::from(y))));
-            let proxy_pts = collision_path(pts.iter().map(|p| Point::new(f64::from(p.x as f32), f64::from(p.y as f32))));
+            let native_pts = collision_path(
+                full.pts
+                    .iter()
+                    .map(|&(x, y)| Point::new(f64::from(x), f64::from(y))),
+            );
+            let proxy_pts = collision_path(
+                pts.iter()
+                    .map(|p| Point::new(f64::from(p.x as f32), f64::from(p.y as f32))),
+            );
             let native_path = collision_groups(&native_pts);
             let proxy_path = collision_groups(&proxy_pts);
             // Each axis can round by half a pixel. At larger render sizes this error is at most
             // sqrt(0.5) proxy pixels, even when the two endpoint sizes round favourably.
-            let check_rounding = method == HealMethod::Pinned && (fw > img.width || fh > img.height);
+            let check_rounding =
+                method == HealMethod::Pinned && (fw > img.width || fh > img.height);
             let proxy_clearance = 2.0 * r;
             let native_clearance = 2.0 * f64::from(full.r);
             let proxy_offset = |d| pixel_offset(s.to_out, s.offset(first, d));
@@ -336,14 +409,21 @@ impl SourceProxy {
                 let offset = proxy_offset(*d);
                 inside(d)
                     && !overlaps_itself(&proxy_path, read_offset(offset, method), proxy_clearance)
-                    && (!check_rounding || !overlaps_itself(&proxy_path, offset, proxy_clearance + 0.5_f64.sqrt()))
-                    && !overlaps_itself(&native_path, read_offset(full_offset(*d), method), native_clearance)
+                    && (!check_rounding
+                        || !overlaps_itself(&proxy_path, offset, proxy_clearance + 0.5_f64.sqrt()))
+                    && !overlaps_itself(
+                        &native_path,
+                        read_offset(full_offset(*d), method),
+                        native_clearance,
+                    )
             };
             if method == HealMethod::Pinned {
                 // In proxy pixels, half-size rendering needs four pixels for two minimum radii
                 // and up to one pixel per axis for rounding.
                 let reduced_clearance = proxy_clearance.max(4.0) + std::f64::consts::SQRT_2;
-                let safe_to_reduce = |d: &(f32, f32)| !overlaps_itself(&proxy_path, proxy_offset(*d), reduced_clearance) && clear(d);
+                let safe_to_reduce = |d: &(f32, f32)| {
+                    !overlaps_itself(&proxy_path, proxy_offset(*d), reduced_clearance) && clear(d)
+                };
                 if let Some(d) = best_along_stroke(img, s.r, &pts, &nearby, &safe_to_reduce) {
                     return Some(s.offset(first, d));
                 }
@@ -355,7 +435,8 @@ impl SourceProxy {
                     Point::new(f64::from(p.x as f32), f64::from(p.y as f32))
                 }));
                 let half_path = collision_groups(&half_pts);
-                let half_clearance = 2.0 * f64::from(radius_px(spot.size, self.frame.px_per_long(hw)) as f32);
+                let half_clearance =
+                    2.0 * f64::from(radius_px(spot.size, self.frame.px_per_long(hw)) as f32);
                 let clear_at_half = |d: &(f32, f32)| {
                     let offset = read_offset(pixel_offset(to_half, s.offset(first, *d)), method);
                     !overlaps_itself(&half_path, offset, half_clearance) && clear(d)
@@ -367,26 +448,43 @@ impl SourceProxy {
             if let Some(d) = best_along_stroke(img, s.r, &pts, &nearby, &clear) {
                 return Some(s.offset(first, d));
             }
-            if let Some(d) = best_along_stroke(img, s.r, &pts, &far_candidates(s.r, &pts), &|d| fits(d) && clear(d)) {
+            if let Some(d) = best_along_stroke(img, s.r, &pts, &far_candidates(s.r, &pts), &|d| {
+                fits(d) && clear(d)
+            }) {
                 return Some(s.offset(first, d));
             }
         }
         if let Some(d) = ranked_sources(img, at, s.r).into_iter().find(inside) {
             return Some(s.offset(first, d));
         }
-        let inside = pts.iter().find(|p| p.x >= 0.0 && p.y >= 0.0 && p.x < w && p.y < h).unwrap_or(&first);
+        let inside = pts
+            .iter()
+            .find(|p| p.x >= 0.0 && p.y >= 0.0 && p.x < w && p.y < h)
+            .unwrap_or(&first);
         let at = (inside.x as f32, inside.y as f32);
         candidates(s.r)
             .into_iter()
             .filter(eligible)
-            .map(|d| ((overrun(&d), score_partial(img, at, (at.0 + d.0, at.1 + d.1), s.r)), d))
+            .map(|d| {
+                (
+                    (
+                        overrun(&d),
+                        score_partial(img, at, (at.0 + d.0, at.1 + d.1), s.r),
+                    ),
+                    d,
+                )
+            })
             .min_by(|(a, _), (b, _)| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)))
             .map(|(_, d)| s.offset(first, d))
     }
 }
 
 /// The most a window grows to take in the spots that touch it.
-const MAX_SPOT_SPAN: usize = if cfg!(target_arch = "wasm32") { 4096 } else { 8192 };
+const MAX_SPOT_SPAN: usize = if cfg!(target_arch = "wasm32") {
+    4096
+} else {
+    8192
+};
 /// The most dabs of a stroke a source is scored on.
 const SCORED_DABS: usize = 16;
 /// The most groups of consecutive segments in a path.
@@ -428,11 +526,24 @@ fn collision_groups(pts: &[Point]) -> Vec<PathGroup<'_>> {
         .map(|start| {
             let end = (start + step).min(n);
             let points = &pts[start..=end];
-            let bounds = points[1..].iter().fold(Rect::from_points(points[0], points[0]), |b, &p| b.union(&Rect::from_points(p, p)));
+            let bounds = points[1..]
+                .iter()
+                .fold(Rect::from_points(points[0], points[0]), |b, &p| {
+                    b.union(&Rect::from_points(p, p))
+                });
             let chord = [pts[start], pts[end]];
             let chord_vec = chord[1] - chord[0];
-            let deviation = points[1..points.len() - 1].iter().map(|&p| point_segment_dist2(p, chord[0], chord_vec)).fold(0.0, f64::max).sqrt();
-            PathGroup { bounds, chord, deviation, points }
+            let deviation = points[1..points.len() - 1]
+                .iter()
+                .map(|&p| point_segment_dist2(p, chord[0], chord_vec))
+                .fold(0.0, f64::max)
+                .sqrt();
+            PathGroup {
+                bounds,
+                chord,
+                deviation,
+                points,
+            }
         })
         .collect()
 }
@@ -440,7 +551,11 @@ fn collision_groups(pts: &[Point]) -> Vec<PathGroup<'_>> {
 fn point_segment_dist2(p: Point, start: Point, v: Vec2) -> f64 {
     let diff = p - start;
     let len2 = v.dot(v);
-    let t = if len2 > 0.0 { (diff.dot(v) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if len2 > 0.0 {
+        (diff.dot(v) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let gap = diff - v * t;
     gap.dot(gap)
 }
@@ -450,7 +565,10 @@ fn point_segment_dist2(p: Point, start: Point, v: Vec2) -> f64 {
 fn segments_within([a, b]: [Point; 2], [c, d]: [Point; 2], limit2: f64) -> bool {
     let (ab, cd, ac) = (b - a, d - c, c - a);
     let cross = ab.cross(cd);
-    if cross != 0.0 && (0.0..=1.0).contains(&(ac.cross(cd) / cross)) && (0.0..=1.0).contains(&(ac.cross(ab) / cross)) {
+    if cross != 0.0
+        && (0.0..=1.0).contains(&(ac.cross(cd) / cross))
+        && (0.0..=1.0).contains(&(ac.cross(ab) / cross))
+    {
         return true;
     }
     let near = |p, start, v| point_segment_dist2(p, start, v) < limit2;
@@ -467,13 +585,21 @@ fn overlaps_itself(path: &[PathGroup<'_>], d: (f32, f32), clearance: f64) -> boo
         let moved = a.bounds.translate(shift);
         let moved_chord = a.chord.map(|p| p + shift);
         for b in path {
-            let dx = (moved.x0 - b.bounds.x1).max(b.bounds.x0 - moved.x1).max(0.0);
-            let dy = (moved.y0 - b.bounds.y1).max(b.bounds.y0 - moved.y1).max(0.0);
+            let dx = (moved.x0 - b.bounds.x1)
+                .max(b.bounds.x0 - moved.x1)
+                .max(0.0);
+            let dy = (moved.y0 - b.bounds.y1)
+                .max(b.bounds.y0 - moved.y1)
+                .max(0.0);
             if dx * dx + dy * dy >= limit2 {
                 continue;
             }
             // Each chord's capsule encloses every vertex and, by convexity, every segment.
-            if !segments_within(moved_chord, b.chord, (clearance + a.deviation + b.deviation).powi(2)) {
+            if !segments_within(
+                moved_chord,
+                b.chord,
+                (clearance + a.deviation + b.deviation).powi(2),
+            ) {
                 continue;
             }
             let pairs = (a.points.len() - 1).saturating_mul(b.points.len() - 1);
@@ -486,7 +612,10 @@ fn overlaps_itself(path: &[PathGroup<'_>], d: (f32, f32), clearance: f64) -> boo
             remaining = left;
             for segment in a.points.windows(2) {
                 let moved = [segment[0] + shift, segment[1] + shift];
-                if b.points.windows(2).any(|segment| segments_within(moved, [segment[0], segment[1]], limit2)) {
+                if b.points
+                    .windows(2)
+                    .any(|segment| segments_within(moved, [segment[0], segment[1]], limit2))
+                {
                     return true;
                 }
             }
@@ -513,17 +642,31 @@ fn far_candidates(r: f32, path: &[Point]) -> Vec<(f32, f32)> {
 
 /// The candidate that passes `ok` and scores best, averaged over up to `SCORED_DABS` of the
 /// stroke's dabs (including the first and last). Ties go to the earlier candidate.
-fn best_along_stroke(img: &Rgb32f, r: f32, pts: &[Point], cands: &[(f32, f32)], ok: &dyn Fn(&(f32, f32)) -> bool) -> Option<(f32, f32)> {
+fn best_along_stroke(
+    img: &Rgb32f,
+    r: f32,
+    pts: &[Point],
+    cands: &[(f32, f32)],
+    ok: &dyn Fn(&(f32, f32)) -> bool,
+) -> Option<(f32, f32)> {
     let m = pts.len().min(SCORED_DABS);
     let dabs: Vec<(f32, f32)> = (0..m)
         .map(|k| {
-            let p = pts[if m > 1 { k * (pts.len() - 1) / (m - 1) } else { 0 }];
+            let p = pts[if m > 1 {
+                k * (pts.len() - 1) / (m - 1)
+            } else {
+                0
+            }];
             (p.x as f32, p.y as f32)
         })
         .collect();
     let mut best: Option<(f32, (f32, f32))> = None;
     for d in cands.iter().copied().filter(ok) {
-        let scores: Vec<f32> = dabs.iter().map(|p| score_partial(img, *p, (p.0 + d.0, p.1 + d.1), r)).filter(|s| *s < f32::MAX).collect();
+        let scores: Vec<f32> = dabs
+            .iter()
+            .map(|p| score_partial(img, *p, (p.0 + d.0, p.1 + d.1), r))
+            .filter(|s| *s < f32::MAX)
+            .collect();
         if scores.is_empty() {
             continue;
         }
@@ -585,7 +728,9 @@ pub fn window_for_reads_checked(
         .filter(|m| m.visible)
         .flat_map(|m| m.components.iter().map(move |c| (m.on_photo, c)))
         .filter_map(|(on, c)| match &c.shape {
-            lightcraft_develop::MaskShape::Brush { strokes } => Some(strokes.iter().map(move |st| (on, st))),
+            lightcraft_develop::MaskShape::Brush { strokes } => {
+                Some(strokes.iter().map(move |st| (on, st)))
+            }
             _ => None,
         })
         .flatten()
@@ -620,7 +765,13 @@ pub fn window_for_reads_checked(
     for (on_photo, st) in autos {
         // One more than the window takes, so a stroke past it is still recognised as past it
         // without the other 1.8 million dabs being built first (#1520).
-        let dabs = crate::masks::brush_dabs_within(st, &frame.for_mask(on_photo), full_w, full_h, MAX_DABS_CONSIDERED + 1);
+        let dabs = crate::masks::brush_dabs_within(
+            st,
+            &frame.for_mask(on_photo),
+            full_w,
+            full_h,
+            MAX_DABS_CONSIDERED + 1,
+        );
         let r = dabs.r;
         if dabs.dabs.len() > MAX_DABS_CONSIDERED {
             continue;
@@ -633,13 +784,24 @@ pub fn window_for_reads_checked(
         }
     }
     let (fw, fh) = (full_w as f64, full_h as f64);
-    let mut r = [win.x as f64, win.y as f64, (win.x + win.w) as f64, (win.y + win.h) as f64];
-    let touches = |r: &[f64; 4], b: &[f64; 4]| b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1];
+    let mut r = [
+        win.x as f64,
+        win.y as f64,
+        (win.x + win.w) as f64,
+        (win.y + win.h) as f64,
+    ];
+    let touches =
+        |r: &[f64; 4], b: &[f64; 4]| b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1];
     // a dab reaching the requested window needs its surroundings, once: the pixels that brings in
     // are only read, not drawn on (unlike spots, whose patches other spots may read)
     let asked = r;
     for b in dab_boxes.iter().filter(|b| touches(&asked, b)) {
-        r = [r[0].min(b[0]), r[1].min(b[1]), r[2].max(b[2]), r[3].max(b[3])];
+        r = [
+            r[0].min(b[0]),
+            r[1].min(b[1]),
+            r[2].max(b[2]),
+            r[3].max(b[3]),
+        ];
     }
     r = [r[0].max(0.0), r[1].max(0.0), r[2].min(fw), r[3].min(fh)];
     if r[2] - r[0] > MAX_SPOT_SPAN as f64 || r[3] - r[1] > MAX_SPOT_SPAN as f64 {
@@ -650,23 +812,39 @@ pub fn window_for_reads_checked(
         for (t, s) in &boxes {
             if touches(&r, t) {
                 for b in [t, s] {
-                    grown = [grown[0].min(b[0]), grown[1].min(b[1]), grown[2].max(b[2]), grown[3].max(b[3])];
+                    grown = [
+                        grown[0].min(b[0]),
+                        grown[1].min(b[1]),
+                        grown[2].max(b[2]),
+                        grown[3].max(b[3]),
+                    ];
                 }
             }
         }
-        let grown = [grown[0].max(0.0), grown[1].max(0.0), grown[2].min(fw), grown[3].min(fh)];
+        let grown = [
+            grown[0].max(0.0),
+            grown[1].max(0.0),
+            grown[2].min(fw),
+            grown[3].min(fh),
+        ];
         if grown == r {
             break;
         }
-        if grown[2] - grown[0] > MAX_SPOT_SPAN as f64 || grown[3] - grown[1] > MAX_SPOT_SPAN as f64 {
+        if grown[2] - grown[0] > MAX_SPOT_SPAN as f64 || grown[3] - grown[1] > MAX_SPOT_SPAN as f64
+        {
             return None;
         }
         r = grown;
     }
     let (x, y) = (r[0].floor() as usize, r[1].floor() as usize);
     Some(
-        crate::PixelWindow { x, y, w: (r[2].ceil() as usize).saturating_sub(x).max(1), h: (r[3].ceil() as usize).saturating_sub(y).max(1) }
-            .clamped(full_w, full_h),
+        crate::PixelWindow {
+            x,
+            y,
+            w: (r[2].ceil() as usize).saturating_sub(x).max(1),
+            h: (r[3].ceil() as usize).saturating_sub(y).max(1),
+        }
+        .clamped(full_w, full_h),
     )
 }
 
@@ -716,7 +894,11 @@ pub fn layout(spot: &Spot, frame: &Frame, w: usize, h: usize, ppl: f64) -> Optio
         .collect();
     pts.first()?;
     let fill = spot.mode == SpotMode::Fill;
-    let offset = if fill { Some((0.0, 0.0)) } else { spot.source_offset.map(|o| pixel_offset(to_out, o)) };
+    let offset = if fill {
+        Some((0.0, 0.0))
+    } else {
+        spot.source_offset.map(|o| pixel_offset(to_out, o))
+    };
     // Bounding box of the stroke.
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     for p in &pts {
@@ -727,13 +909,27 @@ pub fn layout(spot: &Spot, frame: &Frame, w: usize, h: usize, ppl: f64) -> Optio
     }
     // content-aware fill reads the spot's surroundings (the window holds 2 radii around it)
     let pad = if fill { 2.0 * r } else { r };
-    let (bx0, by0) = (((x0 - pad).floor().max(0.0)) as usize, ((y0 - pad).floor().max(0.0)) as usize);
-    let (bx1, by1) = (((x1 + pad).ceil() as usize).min(w), ((y1 + pad).ceil() as usize).min(h));
+    let (bx0, by0) = (
+        ((x0 - pad).floor().max(0.0)) as usize,
+        ((y0 - pad).floor().max(0.0)) as usize,
+    );
+    let (bx1, by1) = (
+        ((x1 + pad).ceil() as usize).min(w),
+        ((y1 + pad).ceil() as usize).min(h),
+    );
     if bx1 <= bx0 || by1 <= by0 {
         return None;
     }
-    let feather = if spot.feather.is_finite() { (spot.feather / 100.0).clamp(0.0, 1.0) } else { 0.0 } as f32;
-    let opacity = if spot.opacity.is_finite() { (spot.opacity / 100.0).clamp(0.0, 1.0) } else { 0.0 };
+    let feather = if spot.feather.is_finite() {
+        (spot.feather / 100.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    } as f32;
+    let opacity = if spot.opacity.is_finite() {
+        (spot.opacity / 100.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     Some(SpotLayout {
         r,
         pts,
@@ -755,8 +951,15 @@ pub fn layout(spot: &Spot, frame: &Frame, w: usize, h: usize, ppl: f64) -> Optio
 fn fill_box(src: &mut [[f32; 3]], tgt: &[[f32; 3]], alpha: &[f32], bw: usize, bh: usize) {
     let hole: Vec<bool> = alpha.iter().map(|a| *a > 0.0).collect();
     let flat: Vec<f32> = tgt.iter().flatten().copied().collect();
-    let out = lightcraft_inpaint::complete(bw, bh, 3, &flat, &hole, &lightcraft_inpaint::CompleteParams::default())
-        .unwrap_or_else(|| lightcraft_inpaint::membrane_fill(bw, bh, 3, &flat, &hole));
+    let out = lightcraft_inpaint::complete(
+        bw,
+        bh,
+        3,
+        &flat,
+        &hole,
+        &lightcraft_inpaint::CompleteParams::default(),
+    )
+    .unwrap_or_else(|| lightcraft_inpaint::membrane_fill(bw, bh, 3, &flat, &hole));
     let (pixels, _) = out.as_chunks::<3>();
     for (d, v) in src.iter_mut().zip(pixels) {
         *d = *v;
@@ -772,7 +975,11 @@ const PIXEL_BYTES: usize = 12;
 /// The layouts of the spots of `spots` that change pixels of a `w × h` output, in order: a spot
 /// whose box misses the image, or whose opacity is zero, changes none and is left out.
 fn effective(spots: &[Spot], frame: &Frame, w: usize, h: usize, ppl: f64) -> Vec<SpotLayout> {
-    spots.iter().filter_map(|spot| layout(spot, frame, w, h, ppl)).filter(|l| l.opacity > 0.0).collect()
+    spots
+        .iter()
+        .filter_map(|spot| layout(spot, frame, w, h, ppl))
+        .filter(|l| l.opacity > 0.0)
+        .collect()
 }
 
 /// A spot's box as `[x0, y0, x1, y1)`: the pixels it writes (and reads as its target).
@@ -793,7 +1000,12 @@ fn source_reads(l: &SpotLayout, w: usize, h: usize) -> [usize; 4] {
         }
     };
     let [bx0, by0, bx1, by1] = box_of(l).map(|v| v as f32);
-    let r = [bx0 + dx0 - 1.0, by0 + dy0 - 1.0, bx1 + dx1 + 1.0, by1 + dy1 + 1.0];
+    let r = [
+        bx0 + dx0 - 1.0,
+        by0 + dy0 - 1.0,
+        bx1 + dx1 + 1.0,
+        by1 + dy1 + 1.0,
+    ];
     if !r.iter().all(|v| v.is_finite()) {
         return [0, 0, w, h];
     }
@@ -829,15 +1041,27 @@ fn snapshot_plan(ls: &[SpotLayout], w: usize, h: usize) -> SnapshotPlan {
         .enumerate()
         .map(|(i, l)| {
             let (tgt, src) = (box_of(l), source_reads(l, w, h));
-            ls[..i].iter().map(box_of).any(|b| overlaps(&b, &tgt) || overlaps(&b, &src))
+            ls[..i]
+                .iter()
+                .map(box_of)
+                .any(|b| overlaps(&b, &tgt) || overlaps(&b, &src))
         })
         .collect();
     // a source and a target patch per copied spot
-    let patches =
-        ls.iter().zip(&copied).filter(|(_, c)| **c).fold(0usize, |n, (l, _)| n.saturating_add((l.bw * l.bh).saturating_mul(2 * PIXEL_BYTES)));
+    let patches = ls
+        .iter()
+        .zip(&copied)
+        .filter(|(_, c)| **c)
+        .fold(0usize, |n, (l, _)| {
+            n.saturating_add((l.bw * l.bh).saturating_mul(2 * PIXEL_BYTES))
+        });
     let frame = w.saturating_mul(h).saturating_mul(PIXEL_BYTES);
     let whole = patches > frame;
-    SnapshotPlan { copied, whole, bytes: if whole { frame } else { patches } }
+    SnapshotPlan {
+        copied,
+        whole,
+        bytes: if whole { frame } else { patches },
+    }
 }
 
 /// Bytes [`apply`] holds, while it runs on a `w × h` image, in copies of what its spots read from
@@ -850,15 +1074,28 @@ pub fn snapshot_bytes(spots: &[Spot], frame: &Frame, w: usize, h: usize, ppl: f6
 /// The source offset a spot reads with: whole pixels under [`HealMethod::Pinned`] (V14 reads whole
 /// pixels: between them, bilinear sampling averages the source's grain away).
 fn read_offset(offset: (f32, f32), method: HealMethod) -> (f32, f32) {
-    if method == HealMethod::Pinned { (offset.0.round(), offset.1.round()) } else { offset }
+    if method == HealMethod::Pinned {
+        (offset.0.round(), offset.1.round())
+    } else {
+        offset
+    }
 }
 
 /// The source patch and the target of the spot laid out as `l` with source `offset` (resolved: see
 /// [`apply_spot`]), read from `img`, a crop of the output whose pixel (0, 0) is output pixel `origin`.
-pub fn read_patches(img: &Rgb32f, origin: (usize, usize), l: &SpotLayout, offset: (f32, f32), method: HealMethod) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
+pub fn read_patches(
+    img: &Rgb32f,
+    origin: (usize, usize),
+    l: &SpotLayout,
+    offset: (f32, f32),
+    method: HealMethod,
+) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
     let offset = read_offset(offset, method);
     let (ox, oy) = origin;
-    let (mut src, mut tgt) = (Vec::with_capacity(l.bw * l.bh), Vec::with_capacity(l.bw * l.bh));
+    let (mut src, mut tgt) = (
+        Vec::with_capacity(l.bw * l.bh),
+        Vec::with_capacity(l.bw * l.bh),
+    );
     for y in l.by..l.by + l.bh {
         for x in l.bx..l.bx + l.bw {
             let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -871,7 +1108,9 @@ pub fn read_patches(img: &Rgb32f, origin: (usize, usize), l: &SpotLayout, offset
 
 /// The distance from the pixel centre (`px`, `py`) to the nearest of the stroke's points.
 fn distance(pts: &[(f32, f32)], px: f32, py: f32) -> f32 {
-    pts.iter().map(|p| ((px - p.0).powi(2) + (py - p.1).powi(2)).sqrt()).fold(f32::MAX, f32::min)
+    pts.iter()
+        .map(|p| ((px - p.0).powi(2) + (py - p.1).powi(2)).sqrt())
+        .fold(f32::MAX, f32::min)
 }
 
 /// Each pixel's distance to the stroke over `l`'s box, which only the pinned heal reads; empty (nothing
@@ -884,7 +1123,11 @@ fn pinned_distances(l: &SpotLayout, method: HealMethod) -> Vec<f32> {
     let mut d = Vec::with_capacity(l.bw * l.bh);
     for y in 0..l.bh {
         for x in 0..l.bw {
-            d.push(distance(&l.pts, (l.bx + x) as f32 + 0.5, (l.by + y) as f32 + 0.5));
+            d.push(distance(
+                &l.pts,
+                (l.bx + x) as f32 + 0.5,
+                (l.by + y) as f32 + 0.5,
+            ));
         }
     }
     d
@@ -900,7 +1143,14 @@ pub fn apply(img: &mut Rgb32f, spots: &[Spot], frame: &Frame, ppl: f64, method: 
 /// [`crate::Plan::signed_nr`]) when `black` is its noise at black ([`crate::black_noise`]): the
 /// spots keep the sign of what they copy, so a spot in a deep shadow averages like the shadow around
 /// it instead of carrying noise clamped to black.
-pub fn apply_signed(img: &mut Rgb32f, spots: &[Spot], frame: &Frame, ppl: f64, method: HealMethod, black: Option<f32>) {
+pub fn apply_signed(
+    img: &mut Rgb32f,
+    spots: &[Spot],
+    frame: &Frame,
+    ppl: f64,
+    method: HealMethod,
+    black: Option<f32>,
+) {
     let (w, h) = (img.width, img.height);
     let ls = effective(spots, frame, w, h, ppl);
     if ls.is_empty() {
@@ -916,17 +1166,28 @@ pub fn apply_signed(img: &mut Rgb32f, spots: &[Spot], frame: &Frame, ppl: f64, m
     let plan = snapshot_plan(&ls, w, h);
     let offsets: Vec<(f32, f32)> = ls
         .iter()
-        .map(|l| l.offset.unwrap_or_else(|| l.pts.first().map_or_else(|| fallback_source(l.r), |&first| auto_source(img, first, l.r))))
+        .map(|l| {
+            l.offset.unwrap_or_else(|| {
+                l.pts.first().map_or_else(
+                    || fallback_source(l.r),
+                    |&first| auto_source(img, first, l.r),
+                )
+            })
+        })
         .collect();
     let whole = plan.whole.then(|| img.clone());
     let copies: Vec<_> = ls
         .iter()
         .zip(&offsets)
         .zip(&plan.copied)
-        .map(|((l, &o), &c)| (c && whole.is_none()).then(|| read_patches(img, (0, 0), l, o, method)))
+        .map(|((l, &o), &c)| {
+            (c && whole.is_none()).then(|| read_patches(img, (0, 0), l, o, method))
+        })
         .collect();
     for ((l, offset), copy) in ls.into_iter().zip(offsets).zip(copies) {
-        let patches = copy.unwrap_or_else(|| read_patches(whole.as_ref().unwrap_or(img), (0, 0), &l, offset, method));
+        let patches = copy.unwrap_or_else(|| {
+            read_patches(whole.as_ref().unwrap_or(img), (0, 0), &l, offset, method)
+        });
         write_spot(img, (0, 0), l, patches, method, black);
     }
 }
@@ -935,7 +1196,13 @@ pub fn apply_signed(img: &mut Rgb32f, spots: &[Spot], frame: &Frame, ppl: f64, m
 /// and its source patch (whole pixels under [`HealMethod::Pinned`], also the bilinear neighbour
 /// otherwise), clamped to the image, as [x0, y0, x1, y1). A source past the image's edge reads the
 /// edge pixel, which the clamped rectangle holds, so a crop of it renders as the whole image does.
-pub fn spot_reads(l: &SpotLayout, offset: (f32, f32), method: HealMethod, w: usize, h: usize) -> [usize; 4] {
+pub fn spot_reads(
+    l: &SpotLayout,
+    offset: (f32, f32),
+    method: HealMethod,
+    w: usize,
+    h: usize,
+) -> [usize; 4] {
     let whole = [0, 0, w, h];
     let t = [l.bx, l.by, l.bx + l.bw, l.by + l.bh].map(|v| v as f64);
     let reach = |d: f32| {
@@ -951,19 +1218,36 @@ pub fn spot_reads(l: &SpotLayout, offset: (f32, f32), method: HealMethod, w: usi
         return whole;
     }
     // (a pixel more on every side)
-    let r = [t[0].min(s[0]) - 1.0, t[1].min(s[1]) - 1.0, t[2].max(s[2]) + 1.0, t[3].max(s[3]) + 1.0];
+    let r = [
+        t[0].min(s[0]) - 1.0,
+        t[1].min(s[1]) - 1.0,
+        t[2].max(s[2]) + 1.0,
+        t[3].max(s[3]) + 1.0,
+    ];
     // Where the source lies past the image's edge, this clamps to the edge itself: `sample_bilinear`
     // clamps its coordinate to the image and reads the edge pixel there, and so does a crop that
     // starts or ends on that edge.
     let clamp = |v: f64, hi: usize| v.clamp(0.0, hi as f64) as usize;
-    [clamp(r[0], w), clamp(r[1], h), clamp(r[2], w), clamp(r[3], h)]
+    [
+        clamp(r[0], w),
+        clamp(r[1], h),
+        clamp(r[2], w),
+        clamp(r[3], h),
+    ]
 }
 
 /// One spot of [`apply`] on `img`, a crop of the output whose pixel (0, 0) is output pixel `origin`;
 /// `l` is in output pixels and `offset` is the resolved source offset (auto-chosen already when the
 /// spot's is `None`). The crop must hold [`spot_reads`] of the spot. The spot reads its source and
 /// target from `img` and writes to it; `black`: see [`apply_signed`].
-pub fn apply_spot(img: &mut Rgb32f, origin: (usize, usize), l: SpotLayout, offset: (f32, f32), method: HealMethod, black: Option<f32>) {
+pub fn apply_spot(
+    img: &mut Rgb32f,
+    origin: (usize, usize),
+    l: SpotLayout,
+    offset: (f32, f32),
+    method: HealMethod,
+    black: Option<f32>,
+) {
     let patches = read_patches(img, origin, &l, offset, method);
     write_spot(img, origin, l, patches, method, black);
 }
@@ -983,7 +1267,19 @@ pub fn write_spot(
     // averaged heal without the plane being built)
     let dist = pinned_distances(&l, method);
     let pinned_heal = !dist.is_empty();
-    let SpotLayout { r, pts, bx: bx0, by: by0, bw, bh, inner, opacity, heal, fill, .. } = l;
+    let SpotLayout {
+        r,
+        pts,
+        bx: bx0,
+        by: by0,
+        bw,
+        bh,
+        inner,
+        opacity,
+        heal,
+        fill,
+        ..
+    } = l;
     let (ox, oy) = origin;
     let (mut src, tgt) = patches;
     // alpha of the stroke in the box
@@ -991,7 +1287,10 @@ pub fn write_spot(
     for y in 0..bh {
         for x in 0..bw {
             let (px, py) = ((bx0 + x) as f32 + 0.5, (by0 + y) as f32 + 0.5);
-            let d = dist.get(y * bw + x).copied().unwrap_or_else(|| distance(&pts, px, py));
+            let d = dist
+                .get(y * bw + x)
+                .copied()
+                .unwrap_or_else(|| distance(&pts, px, py));
             alpha[y * bw + x] = (1.0 - smooth(inner, r, d)) * opacity;
         }
     }
@@ -999,7 +1298,19 @@ pub fn write_spot(
         fill_box(&mut src, &tgt, &alpha, bw, bh);
     }
     let log = black.map_or(pinned::LogSpace::Floor, pinned::LogSpace::signed);
-    let healed = if pinned_heal { pinned::heal(&pinned::Patch { w: bw, h: bh, src: &src, tgt: &tgt, dist: &dist, r, log }) } else { None };
+    let healed = if pinned_heal {
+        pinned::heal(&pinned::Patch {
+            w: bw,
+            h: bh,
+            src: &src,
+            tgt: &tgt,
+            dist: &dist,
+            r,
+            log,
+        })
+    } else {
+        None
+    };
     let pinned_here = healed.is_some();
     if let Some(healed) = healed {
         src = healed;
@@ -1007,15 +1318,30 @@ pub fn write_spot(
     let low = if heal && !pinned_here {
         // Tone correction from the spot's *surroundings* only: normalized convolution of
         // (target − source) over pixels outside the stroke (a membrane-like interpolation).
-        let outside: Vec<f32> = alpha.iter().map(|a| if *a < 0.02 { 1.0 } else { 0.0 }).collect();
+        let outside: Vec<f32> = alpha
+            .iter()
+            .map(|a| if *a < 0.02 { 1.0 } else { 0.0 })
+            .collect();
         let diff = Rgb32f {
             width: bw,
             height: bh,
-            data: tgt.iter().zip(&src).zip(&outside).map(|((t, s), m)| [(t[0] - s[0]) * m, (t[1] - s[1]) * m, (t[2] - s[2]) * m]).collect(),
+            data: tgt
+                .iter()
+                .zip(&src)
+                .zip(&outside)
+                .map(|((t, s), m)| [(t[0] - s[0]) * m, (t[1] - s[1]) * m, (t[2] - s[2]) * m])
+                .collect(),
         };
-        let wts = lightcraft_raster::Plane { width: bw, height: bh, data: outside };
+        let wts = lightcraft_raster::Plane {
+            width: bw,
+            height: bh,
+            data: outside,
+        };
         let sigma = (r * 0.6).max(1.0);
-        let (bd, bm) = (lightcraft_raster::blur::gaussian(&diff, sigma), lightcraft_raster::blur::gaussian(&wts, sigma));
+        let (bd, bm) = (
+            lightcraft_raster::blur::gaussian(&diff, sigma),
+            lightcraft_raster::blur::gaussian(&wts, sigma),
+        );
         Some(Rgb32f {
             width: bw,
             height: bh,
@@ -1045,9 +1371,21 @@ pub fn write_spot(
                 v = [v[0] + d[0], v[1] + d[1], v[2] + d[2]];
             }
             let t = img.get(bx0 + x - ox, by0 + y - oy);
-            let o = [t[0] + (v[0] - t[0]) * a, t[1] + (v[1] - t[1]) * a, t[2] + (v[2] - t[2]) * a];
+            let o = [
+                t[0] + (v[0] - t[0]) * a,
+                t[1] + (v[1] - t[1]) * a,
+                t[2] + (v[2] - t[2]) * a,
+            ];
             // (signed: the render clamps after colour noise reduction)
-            img.set(bx0 + x - ox, by0 + y - oy, if black.is_some() { o } else { o.map(|c| c.max(0.0)) });
+            img.set(
+                bx0 + x - ox,
+                by0 + y - oy,
+                if black.is_some() {
+                    o
+                } else {
+                    o.map(|c| c.max(0.0))
+                },
+            );
         }
     }
 }
@@ -1063,9 +1401,19 @@ mod tests {
     /// pixel as it was, with either heal.
     #[test]
     fn hard_edge_spots_at_zero_opacity_leave_every_pixel_unchanged() {
-        for (mode, method) in [SpotMode::Clone, SpotMode::Heal, SpotMode::Remove, SpotMode::Fill].into_iter().flat_map(|m| BOTH.map(|h| (m, h))) {
+        for (mode, method) in [
+            SpotMode::Clone,
+            SpotMode::Heal,
+            SpotMode::Remove,
+            SpotMode::Fill,
+        ]
+        .into_iter()
+        .flat_map(|m| BOTH.map(|h| (m, h)))
+        {
             for (cx, cy) in [(32.5, 24.5), (0.5, 0.5)] {
-                let original = Rgb32f::from_fn(64, 48, |x, y| [0.2 + x as f32 / 128.0, 0.3 + y as f32 / 128.0, 0.4]);
+                let original = Rgb32f::from_fn(64, 48, |x, y| {
+                    [0.2 + x as f32 / 128.0, 0.3 + y as f32 / 128.0, 0.4]
+                });
                 let mut img = original.clone();
                 let frame = Frame::new(64, 48, &DevelopSettings::default(), true);
                 let spot = Spot {
@@ -1078,7 +1426,10 @@ mod tests {
                 };
                 apply(&mut img, &[spot], &frame, frame.px_per_long(64), method);
                 for (i, (actual, expected)) in img.data.iter().zip(&original.data).enumerate() {
-                    assert_eq!(actual, expected, "zero-opacity {mode:?} ({method:?}) at ({cx}, {cy}), pixel {i}");
+                    assert_eq!(
+                        actual, expected,
+                        "zero-opacity {mode:?} ({method:?}) at ({cx}, {cy}), pixel {i}"
+                    );
                 }
             }
         }
@@ -1089,9 +1440,13 @@ mod tests {
     #[test]
     fn hard_edge_clone_copies_inside_and_preserves_pixels_on_the_radius() {
         for ((w, h, cx, cy, radius), method) in
-            [(64, 48, 32.5, 24.5, 5.0), (128, 96, 64.5, 48.5, 10.0)].into_iter().flat_map(|c| BOTH.map(|m| (c, m)))
+            [(64, 48, 32.5, 24.5, 5.0), (128, 96, 64.5, 48.5, 10.0)]
+                .into_iter()
+                .flat_map(|c| BOTH.map(|m| (c, m)))
         {
-            let original = Rgb32f::from_fn(w, h, |x, y| [0.2 + x as f32 / w as f32, y as f32 / h as f32, 0.4]);
+            let original = Rgb32f::from_fn(w, h, |x, y| {
+                [0.2 + x as f32 / w as f32, y as f32 / h as f32, 0.4]
+            });
             let mut img = original.clone();
             let frame = Frame::new(w, h, &DevelopSettings::default(), true);
             let spot = Spot {
@@ -1104,8 +1459,16 @@ mod tests {
             };
             apply(&mut img, &[spot], &frame, frame.px_per_long(w), method);
             let (x, y) = (cx as usize, cy as usize);
-            assert_eq!(img.get(x, y), original.get(x + w / 8, y), "inside copies the source at {w}px");
-            assert_eq!(img.get(x + radius as usize, y), original.get(x + radius as usize, y), "radius stays unchanged at {w}px");
+            assert_eq!(
+                img.get(x, y),
+                original.get(x + w / 8, y),
+                "inside copies the source at {w}px"
+            );
+            assert_eq!(
+                img.get(x + radius as usize, y),
+                original.get(x + radius as usize, y),
+                "radius stays unchanged at {w}px"
+            );
             assert!(img.data.iter().flatten().all(|v| v.is_finite()));
         }
     }
@@ -1122,7 +1485,12 @@ mod tests {
                 }
             }
             let frame = Frame::new(120, 80, &DevelopSettings::default(), true);
-            let spot = Spot { points: vec![Point::new(0.5, 0.5)], size: 8.0 / 120.0, feather: 30.0, ..Default::default() };
+            let spot = Spot {
+                points: vec![Point::new(0.5, 0.5)],
+                size: 8.0 / 120.0,
+                feather: 30.0,
+                ..Default::default()
+            };
             apply(&mut img, &[spot], &frame, frame.px_per_long(120), method);
             let c = img.get(60, 40);
             assert!((c[0] - 0.26).abs() < 0.03, "{method:?}: {c:?}");
@@ -1134,7 +1502,11 @@ mod tests {
         use crate::negative::{positive, scan_of};
         // grey around the spot; further out the left side differs in red and the right in blue: the
         // right is nearer on the scan, the left once converted
-        let (around, left, right) = (scan_of([0.5; 3]), scan_of([0.7, 0.5, 0.5]), scan_of([0.5, 0.5, 0.78]));
+        let (around, left, right) = (
+            scan_of([0.5; 3]),
+            scan_of([0.7, 0.5, 0.5]),
+            scan_of([0.5, 0.5, 0.78]),
+        );
         let scan = Rgb32f::from_fn(512, 384, |x, y| {
             if (x as f32 + 0.5 - 256.0).hypot(y as f32 + 0.5 - 192.0) < 41.0 {
                 around
@@ -1144,13 +1516,22 @@ mod tests {
                 right
             }
         });
-        let spot = Spot { points: vec![Point::new(0.5, 0.5)], size: 24.0 / 512.0, ..Default::default() };
+        let spot = Spot {
+            points: vec![Point::new(0.5, 0.5)],
+            size: 24.0 / 512.0,
+            ..Default::default()
+        };
         let off = DevelopSettings::default();
         let mut on = off.clone();
         on.negative.enabled = true;
-        let pick = |img: &Rgb32f, s: &DevelopSettings| pick_source(img, &crate::SourceInfo::default(), s, &spot, None).unwrap();
+        let pick = |img: &Rgb32f, s: &DevelopSettings| {
+            pick_source(img, &crate::SourceInfo::default(), s, &spot, None).unwrap()
+        };
         let (of_scan, of_positive) = (pick(&scan, &off), pick(&positive(&scan, &on), &off));
-        assert!(of_scan.x > 0.0 && of_positive.x < 0.0, "the fixture tells the scan from the positive: {of_scan:?} {of_positive:?}");
+        assert!(
+            of_scan.x > 0.0 && of_positive.x < 0.0,
+            "the fixture tells the scan from the positive: {of_scan:?} {of_positive:?}"
+        );
         let got = pick(&scan, &on);
         assert!(got.x < 0.0, "{got:?}, on the positive {of_positive:?}");
     }
@@ -1180,14 +1561,19 @@ mod tests {
         for method in BOTH {
             for spot in &spots {
                 let original = Rgb32f::from_fn(w, h, |x, y| {
-                    [0.2 + (x * 7 % 13) as f32 / 40.0, 0.1 + (y * 5 % 11) as f32 / 30.0, 0.3 + ((x + y) % 5) as f32 / 20.0]
+                    [
+                        0.2 + (x * 7 % 13) as f32 / 40.0,
+                        0.1 + (y * 5 % 11) as f32 / 30.0,
+                        0.3 + ((x + y) % 5) as f32 / 20.0,
+                    ]
                 });
                 let mut whole = original.clone();
                 apply(&mut whole, std::slice::from_ref(spot), &frame, ppl, method);
                 let l = layout(spot, &frame, w, h, ppl).expect("on the image");
                 let offset = l.offset.expect("manual source");
                 let [x0, y0, x1, y1] = spot_reads(&l, offset, method, w, h);
-                let mut crop = Rgb32f::from_fn(x1 - x0, y1 - y0, |x, y| original.get(x0 + x, y0 + y));
+                let mut crop =
+                    Rgb32f::from_fn(x1 - x0, y1 - y0, |x, y| original.get(x0 + x, y0 + y));
                 let (bx, by, bw, bh) = (l.bx, l.by, l.bw, l.bh);
                 apply_spot(&mut crop, (x0, y0), l, offset, method, None);
                 let mut pasted = original.clone();
@@ -1196,14 +1582,24 @@ mod tests {
                         pasted.set(x, y, crop.get(x - x0, y - y0));
                     }
                 }
-                assert_eq!(pasted.data, whole.data, "{:?} spot at {:?} ({method:?})", spot.mode, spot.points[0]);
+                assert_eq!(
+                    pasted.data, whole.data,
+                    "{:?} spot at {:?} ({method:?})",
+                    spot.mode, spot.points[0]
+                );
             }
         }
     }
 
     /// Vertical stripes (period `period` px) with a black blot over the middle.
     fn striped_with_blot(w: usize, h: usize, period: usize) -> Rgb32f {
-        let mut img = Rgb32f::from_fn(w, h, |x, _| if (x / period).is_multiple_of(2) { [0.2; 3] } else { [0.7; 3] });
+        let mut img = Rgb32f::from_fn(w, h, |x, _| {
+            if (x / period).is_multiple_of(2) {
+                [0.2; 3]
+            } else {
+                [0.7; 3]
+            }
+        });
         let (cx, cy, r) = (w as f32 / 2.0, h as f32 / 2.0, w as f32 * 0.04);
         for y in 0..h {
             for x in 0..w {
@@ -1233,7 +1629,13 @@ mod tests {
         let (w, h) = (200, 160);
         let mut img = striped_with_blot(w, h, 8);
         let frame = Frame::new(w, h, &DevelopSettings::default(), true);
-        apply(&mut img, &[fill_spot()], &frame, frame.px_per_long(w), HealMethod::Pinned);
+        apply(
+            &mut img,
+            &[fill_spot()],
+            &frame,
+            frame.px_per_long(w),
+            HealMethod::Pinned,
+        );
         // the blot is gone and the stripes continue through it
         let mut err = 0.0f32;
         for x in 90..110 {
@@ -1242,7 +1644,13 @@ mod tests {
         }
         assert!(err / 20.0 < 0.12, "mean error {}", err / 20.0);
         let mut again = striped_with_blot(w, h, 8);
-        apply(&mut again, &[fill_spot()], &frame, frame.px_per_long(w), HealMethod::Pinned);
+        apply(
+            &mut again,
+            &[fill_spot()],
+            &frame,
+            frame.px_per_long(w),
+            HealMethod::Pinned,
+        );
         assert_eq!(img.data, again.data);
     }
 
@@ -1250,14 +1658,36 @@ mod tests {
     #[test]
     fn fill_matches_between_preview_and_export_size() {
         // the same photo at two sizes: the half-size fill matches the full-size one, downsampled
-        let (mut big, mut small) = (striped_with_blot(320, 240, 16), striped_with_blot(160, 120, 8));
-        let (fb, fs) = (Frame::new(320, 240, &DevelopSettings::default(), true), Frame::new(160, 120, &DevelopSettings::default(), true));
-        apply(&mut big, &[fill_spot()], &fb, fb.px_per_long(320), HealMethod::Pinned);
-        apply(&mut small, &[fill_spot()], &fs, fs.px_per_long(160), HealMethod::Pinned);
+        let (mut big, mut small) = (
+            striped_with_blot(320, 240, 16),
+            striped_with_blot(160, 120, 8),
+        );
+        let (fb, fs) = (
+            Frame::new(320, 240, &DevelopSettings::default(), true),
+            Frame::new(160, 120, &DevelopSettings::default(), true),
+        );
+        apply(
+            &mut big,
+            &[fill_spot()],
+            &fb,
+            fb.px_per_long(320),
+            HealMethod::Pinned,
+        );
+        apply(
+            &mut small,
+            &[fill_spot()],
+            &fs,
+            fs.px_per_long(160),
+            HealMethod::Pinned,
+        );
         let (mut err, mut n) = (0.0f32, 0);
         for y in 50..70 {
             for x in 70..90 {
-                let b: f32 = [(0, 0), (1, 0), (0, 1), (1, 1)].iter().map(|(dx, dy)| big.get(2 * x + dx, 2 * y + dy)[0]).sum::<f32>() / 4.0;
+                let b: f32 = [(0, 0), (1, 0), (0, 1), (1, 1)]
+                    .iter()
+                    .map(|(dx, dy)| big.get(2 * x + dx, 2 * y + dy)[0])
+                    .sum::<f32>()
+                    / 4.0;
                 err += (b - small.get(x, y)[0]).abs();
                 n += 1;
             }
@@ -1269,10 +1699,27 @@ mod tests {
     #[test]
     fn fill_survives_hostile_spots() {
         let frame = Frame::new(40, 30, &DevelopSettings::default(), true);
-        for (p, size) in [((0.0, 0.0), 2.0), ((-5.0, 9.0), 0.1), ((0.5, 0.5), 0.0), ((f64::NAN, 0.5), 0.1), ((0.5, 0.5), f64::INFINITY)] {
+        for (p, size) in [
+            ((0.0, 0.0), 2.0),
+            ((-5.0, 9.0), 0.1),
+            ((0.5, 0.5), 0.0),
+            ((f64::NAN, 0.5), 0.1),
+            ((0.5, 0.5), f64::INFINITY),
+        ] {
             let mut img = Rgb32f::from_fn(40, 30, |x, _| [x as f32 / 40.0; 3]);
-            let spot = Spot { mode: SpotMode::Fill, points: vec![Point::new(p.0, p.1)], size, ..Default::default() };
-            apply(&mut img, &[spot], &frame, frame.px_per_long(40), HealMethod::Pinned);
+            let spot = Spot {
+                mode: SpotMode::Fill,
+                points: vec![Point::new(p.0, p.1)],
+                size,
+                ..Default::default()
+            };
+            apply(
+                &mut img,
+                &[spot],
+                &frame,
+                frame.px_per_long(40),
+                HealMethod::Pinned,
+            );
             assert!(img.data.iter().flatten().all(|v| v.is_finite()));
         }
     }
@@ -1282,7 +1729,8 @@ mod tests {
     #[test]
     fn clone_copies_source() {
         for method in BOTH {
-            let mut img = Rgb32f::from_fn(100, 100, |x, _| if x < 50 { [0.1; 3] } else { [0.9; 3] });
+            let mut img =
+                Rgb32f::from_fn(100, 100, |x, _| if x < 50 { [0.1; 3] } else { [0.9; 3] });
             let frame = Frame::new(100, 100, &DevelopSettings::default(), true);
             let spot = Spot {
                 mode: SpotMode::Clone,
@@ -1328,11 +1776,29 @@ mod tests {
             source_offset: Some(Point::new(-0.30, 0.0)),
         };
         let mut first = base.clone();
-        apply(&mut first, &[spot1.clone(), spot2.clone()], &frame, ppl, HealMethod::Pinned);
+        apply(
+            &mut first,
+            &[spot1.clone(), spot2.clone()],
+            &frame,
+            ppl,
+            HealMethod::Pinned,
+        );
         let mut second = base.clone();
-        apply(&mut second, &[spot2.clone(), spot1.clone()], &frame, ppl, HealMethod::Pinned);
-        assert!(first.get(30, 50)[0] > 0.5, "spot 1 copied the bright columns");
-        assert_eq!(first.data, second.data, "spot 2 read spot 1's output when spot 1 ran first");
+        apply(
+            &mut second,
+            &[spot2.clone(), spot1.clone()],
+            &frame,
+            ppl,
+            HealMethod::Pinned,
+        );
+        assert!(
+            first.get(30, 50)[0] > 0.5,
+            "spot 1 copied the bright columns"
+        );
+        assert_eq!(
+            first.data, second.data,
+            "spot 2 read spot 1's output when spot 1 ran first"
+        );
     }
 
     #[test]
@@ -1357,8 +1823,15 @@ mod tests {
         ];
         let mut img = base.clone();
         apply(&mut img, &idle, &frame, ppl, HealMethod::Pinned);
-        assert_eq!(img.data, base.data, "spots that change nothing changed the image");
-        assert_eq!(snapshot_bytes(&idle, &frame, 100, 100, ppl), 0, "spots that change nothing copied the image");
+        assert_eq!(
+            img.data, base.data,
+            "spots that change nothing changed the image"
+        );
+        assert_eq!(
+            snapshot_bytes(&idle, &frame, 100, 100, ppl),
+            0,
+            "spots that change nothing copied the image"
+        );
     }
 
     #[test]
@@ -1391,18 +1864,41 @@ mod tests {
             source_offset: None,
         };
         let mut first = base.clone();
-        apply(&mut first, &[spot1.clone(), spot2.clone()], &frame, ppl, HealMethod::Pinned);
+        apply(
+            &mut first,
+            &[spot1.clone(), spot2.clone()],
+            &frame,
+            ppl,
+            HealMethod::Pinned,
+        );
         let mut second = base.clone();
-        apply(&mut second, &[spot2.clone(), spot1.clone()], &frame, ppl, HealMethod::Pinned);
-        assert_eq!(first.data, second.data, "auto source read spot 1's output when spot 1 ran first");
+        apply(
+            &mut second,
+            &[spot2.clone(), spot1.clone()],
+            &frame,
+            ppl,
+            HealMethod::Pinned,
+        );
+        assert_eq!(
+            first.data, second.data,
+            "auto source read spot 1's output when spot 1 ran first"
+        );
     }
 
     fn with_spots(spots: Vec<Spot>) -> DevelopSettings {
-        DevelopSettings { spots, ..Default::default() }
+        DevelopSettings {
+            spots,
+            ..Default::default()
+        }
     }
 
     fn spot_at(x: f64, y: f64, size: f64, offset: Option<Point>) -> Spot {
-        Spot { points: vec![Point::new(x, y)], size, source_offset: offset, ..Default::default() }
+        Spot {
+            points: vec![Point::new(x, y)],
+            size,
+            source_offset: offset,
+            ..Default::default()
+        }
     }
 
     /// Horizontal stripes: a source level with the target matches it exactly, however far along x.
@@ -1416,8 +1912,14 @@ mod tests {
     /// The source `pick_source` gives `spot` takes the box the stroke writes (clipped to the photo) inside the
     /// photo, give or take a proxy pixel.
     fn assert_source_stays_inside(img: &Rgb32f, spot: &Spot) {
-        let off = pick_source(img, &crate::SourceInfo::default(), &DevelopSettings::default(), spot, None)
-            .unwrap_or_else(|| panic!("no source for {spot:?}"));
+        let off = pick_source(
+            img,
+            &crate::SourceInfo::default(),
+            &DevelopSettings::default(),
+            spot,
+            None,
+        )
+        .unwrap_or_else(|| panic!("no source for {spot:?}"));
         let (rx, ry) = (spot.size, spot.size * img.width as f64 / img.height as f64);
         let span = |f: fn(&Point) -> f64, r: f64| {
             let lo = spot.points.iter().map(f).fold(f64::INFINITY, f64::min) - r;
@@ -1427,7 +1929,10 @@ mod tests {
         let ((x0, x1), (y0, y1)) = (span(|p| p.x, rx), span(|p| p.y, ry));
         let tol = 0.004;
         assert!(
-            x0 + off.x >= -tol && x1 + off.x <= 1.0 + tol && y0 + off.y >= -tol && y1 + off.y <= 1.0 + tol,
+            x0 + off.x >= -tol
+                && x1 + off.x <= 1.0 + tol
+                && y0 + off.y >= -tol
+                && y1 + off.y <= 1.0 + tol,
             "the source {off:?} of {:?} leaves the photo (box {x0:.3}..{x1:.3} x {y0:.3}..{y1:.3})",
             spot.points
         );
@@ -1436,7 +1941,14 @@ mod tests {
     #[test]
     fn a_source_picked_near_an_edge_stays_inside_the_photo() {
         let img = striped_rows();
-        for at in [(0.01, 0.5), (0.99, 0.5), (0.5, 0.01), (0.5, 0.99), (0.01, 0.01), (0.99, 0.99)] {
+        for at in [
+            (0.01, 0.5),
+            (0.99, 0.5),
+            (0.5, 0.01),
+            (0.5, 0.99),
+            (0.01, 0.01),
+            (0.99, 0.99),
+        ] {
             assert_source_stays_inside(&img, &spot_at(at.0, at.1, 0.03, None));
         }
     }
@@ -1445,10 +1957,18 @@ mod tests {
     fn a_source_picked_for_a_stroke_running_into_an_edge_stays_inside_the_photo() {
         let img = striped_rows();
         // into each edge, and out from one
-        for (from, to) in
-            [((0.3, 0.5), (0.01, 0.5)), ((0.7, 0.5), (0.99, 0.5)), ((0.5, 0.3), (0.5, 0.01)), ((0.5, 0.7), (0.5, 0.99)), ((0.99, 0.5), (0.7, 0.5))]
-        {
-            let spot = Spot { points: vec![Point::new(from.0, from.1), Point::new(to.0, to.1)], size: 0.03, ..Default::default() };
+        for (from, to) in [
+            ((0.3, 0.5), (0.01, 0.5)),
+            ((0.7, 0.5), (0.99, 0.5)),
+            ((0.5, 0.3), (0.5, 0.01)),
+            ((0.5, 0.7), (0.5, 0.99)),
+            ((0.99, 0.5), (0.7, 0.5)),
+        ] {
+            let spot = Spot {
+                points: vec![Point::new(from.0, from.1), Point::new(to.0, to.1)],
+                size: 0.03,
+                ..Default::default()
+            };
             assert_source_stays_inside(&img, &spot);
         }
     }
@@ -1463,23 +1983,45 @@ mod tests {
             let (vx, vy) = (b.0 - a.0, b.1 - a.1);
             let t = ((px * vx + py * vy) / (vx * vx + vy * vy)).clamp(0.0, 1.0);
             let d = ((px - vx * t).powi(2) + (py - vy * t).powi(2)).sqrt();
-            let v = if d < 1.5 { 0.1 } else { 0.5 + 0.01 * (x as f32 * 0.3).sin() * (y as f32 * 0.2).cos() };
+            let v = if d < 1.5 {
+                0.1
+            } else {
+                0.5 + 0.01 * (x as f32 * 0.3).sin() * (y as f32 * 0.2).cos()
+            };
             [v; 3]
         });
         let points: Vec<Point> = (0..48)
             .map(|i| {
                 let t = 0.05 + 0.9 * i as f64 / 47.0;
-                Point::new((a.0 as f64 + (b.0 - a.0) as f64 * t) / w as f64, (a.1 as f64 + (b.1 - a.1) as f64 * t) / h as f64)
+                Point::new(
+                    (a.0 as f64 + (b.0 - a.0) as f64 * t) / w as f64,
+                    (a.1 as f64 + (b.1 - a.1) as f64 * t) / h as f64,
+                )
             })
             .collect();
-        let spot = Spot { points, size: 0.012, ..Default::default() };
+        let spot = Spot {
+            points,
+            size: 0.012,
+            ..Default::default()
+        };
         assert_source_stays_inside(&img, &spot);
-        let off = pick_source(&img, &crate::SourceInfo::default(), &DevelopSettings::default(), &spot, None).unwrap();
+        let off = pick_source(
+            &img,
+            &crate::SourceInfo::default(),
+            &DevelopSettings::default(),
+            &spot,
+            None,
+        )
+        .unwrap();
         let (rx, ry) = (spot.size, spot.size * w as f64 / h as f64);
         for p in &spot.points {
             for q in &spot.points {
                 let (dx, dy) = ((p.x + off.x - q.x) / rx, (p.y + off.y - q.y) / ry);
-                assert!(dx.hypot(dy) >= 1.8, "the shifted stroke comes within {:.2} radii of the stroke itself", dx.hypot(dy));
+                assert!(
+                    dx.hypot(dy) >= 1.8,
+                    "the shifted stroke comes within {:.2} radii of the stroke itself",
+                    dx.hypot(dy)
+                );
             }
         }
     }
@@ -1489,22 +2031,46 @@ mod tests {
         // The closed loop collides with every nearby offset. The far rings clear it, but only
         // fit the read window when the thumbnail is treated as the original.
         let img = Rgb32f::from_fn(512, 512, |_, _| [0.0; 3]);
-        let points = [(206.0, 206.0), (306.0, 206.0), (306.0, 306.0), (206.0, 306.0), (206.0, 206.0)].map(|(x, y)| Point::new(x / 512.0, y / 512.0));
-        let spot = Spot { points: points.to_vec(), size: 2.0 / 512.0, ..Default::default() };
+        let points = [
+            (206.0, 206.0),
+            (306.0, 206.0),
+            (306.0, 306.0),
+            (206.0, 306.0),
+            (206.0, 206.0),
+        ]
+        .map(|(x, y)| Point::new(x / 512.0, y / 512.0));
+        let spot = Spot {
+            points: points.to_vec(),
+            size: 2.0 / 512.0,
+            ..Default::default()
+        };
         let d = DevelopSettings::default();
         let n = 3 * MAX_SPOT_SPAN;
         let frame = Frame::new(n, n, &d, true);
         let ppl = frame.px_per_long(n);
         let l = layout(&spot, &frame, n, n, ppl).expect("the stroke is in frame");
-        let win = crate::PixelWindow { x: l.bx, y: l.by, w: l.bw, h: l.bh };
+        let win = crate::PixelWindow {
+            x: l.bx,
+            y: l.by,
+            w: l.bw,
+            h: l.bh,
+        };
         let reads = |offset| {
-            let d = with_spots(vec![Spot { source_offset: Some(offset), ..spot.clone() }]);
+            let d = with_spots(vec![Spot {
+                source_offset: Some(offset),
+                ..spot.clone()
+            }]);
             window_for_reads_checked(&d, &frame, n, n, ppl, win)
         };
-        let thumbnail_pick = pick_source(&img, &crate::SourceInfo::default(), &d, &spot, None).expect("a far source fits the thumbnail");
+        let thumbnail_pick = pick_source(&img, &crate::SourceInfo::default(), &d, &spot, None)
+            .expect("a far source fits the thumbnail");
         assert!(reads(thumbnail_pick).is_none());
-        let info = crate::SourceInfo { native_size: Some((n, n)), ..Default::default() };
-        let native_pick = pick_source(&img, &info, &d, &spot, None).expect("a nearby fallback fits at native size");
+        let info = crate::SourceInfo {
+            native_size: Some((n, n)),
+            ..Default::default()
+        };
+        let native_pick = pick_source(&img, &info, &d, &spot, None)
+            .expect("a nearby fallback fits at native size");
         assert!(reads(native_pick).is_some());
     }
 
@@ -1513,26 +2079,55 @@ mod tests {
         let span = MAX_SPOT_SPAN;
         let d = DevelopSettings::default();
         let spot = Spot {
-            points: [(0.4, 0.4), (0.6, 0.4), (0.6, 0.6), (0.4, 0.6), (0.4, 0.4)].map(|(x, y)| Point::new(x, y)).to_vec(),
+            points: [(0.4, 0.4), (0.6, 0.4), (0.6, 0.6), (0.4, 0.6), (0.4, 0.4)]
+                .map(|(x, y)| Point::new(x, y))
+                .to_vec(),
             size: 2.0 / 512.0,
             ..Default::default()
         };
-        for ((w, h), (fw, fh)) in [((512, 256), (2 * span, span)), ((256, 512), (span, 2 * span))] {
+        for ((w, h), (fw, fh)) in [
+            ((512, 256), (2 * span, span)),
+            ((256, 512), (span, 2 * span)),
+        ] {
             let img = Rgb32f::from_fn(w, h, |_, _| [0.0; 3]);
-            let info = crate::SourceInfo { native_size: Some((fw, fh)), ..Default::default() };
-            let off = pick_source(&img, &info, &d, &spot, None).expect("a far source fits at native size");
-            assert!((off.x * w as f64).hypot(off.y * h as f64) > 4.21 * 512.0 * spot.size, "a far source fits for {fw} × {fh}: {off:?}");
+            let info = crate::SourceInfo {
+                native_size: Some((fw, fh)),
+                ..Default::default()
+            };
+            let off = pick_source(&img, &info, &d, &spot, None)
+                .expect("a far source fits at native size");
+            assert!(
+                (off.x * w as f64).hypot(off.y * h as f64) > 4.21 * 512.0 * spot.size,
+                "a far source fits for {fw} × {fh}: {off:?}"
+            );
             let frame = Frame::new(fw, fh, &d, true);
             let ppl = frame.px_per_long(fw);
-            let with_source = with_spots(vec![Spot { source_offset: Some(off), ..spot.clone() }]);
-            let l = layout(&with_source.spots[0], &frame, fw, fh, ppl).expect("the stroke is in frame");
+            let with_source = with_spots(vec![Spot {
+                source_offset: Some(off),
+                ..spot.clone()
+            }]);
+            let l =
+                layout(&with_source.spots[0], &frame, fw, fh, ppl).expect("the stroke is in frame");
             let (dx, dy) = read_offset(l.offset.expect("the chosen offset"), HealMethod::of(&d));
             let (x0, y0) = l.pts[0];
             let (x1, y1) = l.pts[2];
-            let clearance = (dx.abs() - (x1 - x0)).max(0.0).hypot((dy.abs() - (y1 - y0)).max(0.0));
-            assert!(clearance >= 2.0 * l.r, "the far source clears the loop for {fw} × {fh}: {off:?}");
-            let win = crate::PixelWindow { x: l.bx, y: l.by, w: l.bw, h: l.bh };
-            assert!(window_for_reads_checked(&with_source, &frame, fw, fh, ppl, win).is_some(), "the far source fits the native read window");
+            let clearance = (dx.abs() - (x1 - x0))
+                .max(0.0)
+                .hypot((dy.abs() - (y1 - y0)).max(0.0));
+            assert!(
+                clearance >= 2.0 * l.r,
+                "the far source clears the loop for {fw} × {fh}: {off:?}"
+            );
+            let win = crate::PixelWindow {
+                x: l.bx,
+                y: l.by,
+                w: l.bw,
+                h: l.bh,
+            };
+            assert!(
+                window_for_reads_checked(&with_source, &frame, fw, fh, ppl, win).is_some(),
+                "the far source fits the native read window"
+            );
         }
     }
 
@@ -1540,17 +2135,41 @@ mod tests {
     fn an_oversized_remove_stroke_keeps_a_nearby_source_handle() {
         let img = Rgb32f::from_fn(512, 512, |_, _| [0.0; 3]);
         let n = 3 * MAX_SPOT_SPAN;
-        let info = crate::SourceInfo { native_size: Some((n, n)), ..Default::default() };
+        let info = crate::SourceInfo {
+            native_size: Some((n, n)),
+            ..Default::default()
+        };
         // The loop is wider than the native window and a clear source would need a far ring.
-        let points = [(128.0, 206.0), (312.0, 206.0), (312.0, 306.0), (128.0, 306.0), (128.0, 206.0)].map(|(x, y)| Point::new(x / 512.0, y / 512.0));
-        let mut spot = Spot { points: points.to_vec(), size: 2.0 / 512.0, mode: SpotMode::Remove, ..Default::default() };
+        let points = [
+            (128.0, 206.0),
+            (312.0, 206.0),
+            (312.0, 306.0),
+            (128.0, 306.0),
+            (128.0, 206.0),
+        ]
+        .map(|(x, y)| Point::new(x / 512.0, y / 512.0));
+        let mut spot = Spot {
+            points: points.to_vec(),
+            size: 2.0 / 512.0,
+            mode: SpotMode::Remove,
+            ..Default::default()
+        };
         let mut d = DevelopSettings::default();
         let frame = Frame::new(n, n, &d, true);
-        let off = pick_source(&img, &info, &d, &spot, None).expect("the oversized stroke keeps its source handle");
-        assert!(off.x.hypot(off.y) <= 4.21 * spot.size, "the source stays on a nearby ring: {off:?}");
+        let off = pick_source(&img, &info, &d, &spot, None)
+            .expect("the oversized stroke keeps its source handle");
+        assert!(
+            off.x.hypot(off.y) <= 4.21 * spot.size,
+            "the source stays on a nearby ring: {off:?}"
+        );
         spot.source_offset = Some(off);
         d.spots = vec![spot];
-        let win = crate::PixelWindow { x: n / 4, y: n * 206 / 512, w: 1, h: 1 };
+        let win = crate::PixelWindow {
+            x: n / 4,
+            y: n * 206 / 512,
+            w: 1,
+            h: 1,
+        };
         assert!(window_for_reads_checked(&d, &frame, n, n, frame.px_per_long(n), win).is_none());
     }
 
@@ -1558,49 +2177,101 @@ mod tests {
     fn a_stroke_that_uses_the_entire_span_keeps_a_nearby_source_handle() {
         let img = Rgb32f::from_fn(512, 512, |_, _| [0.0; 3]);
         let n = 2 * MAX_SPOT_SPAN;
-        let info = crate::SourceInfo { native_size: Some((n, n)), ..Default::default() };
+        let info = crate::SourceInfo {
+            native_size: Some((n, n)),
+            ..Default::default()
+        };
         let size = 2.0 / 512.0;
         let (a, b) = (0.25 + 2.0 * size, 0.75 - 2.0 * size);
-        let spot = Spot { points: vec![Point::new(a, a), Point::new(b, b)], size, ..Default::default() };
+        let spot = Spot {
+            points: vec![Point::new(a, a), Point::new(b, b)],
+            size,
+            ..Default::default()
+        };
         let d = DevelopSettings::default();
         let frame = Frame::new(n, n, &d, true);
         let ppl = frame.px_per_long(n);
         let l = layout(&spot, &frame, n, n, ppl).expect("the stroke is in frame");
         assert_eq!((l.bw, l.bh), (MAX_SPOT_SPAN, MAX_SPOT_SPAN));
-        let off = pick_source(&img, &info, &d, &spot, None).expect("the stroke keeps its source handle");
-        assert!((2.39 * size..=4.21 * size).contains(&off.x.hypot(off.y)), "the source stays on a nearby ring: {off:?}");
-        assert!((off.x - off.y).abs() / std::f64::consts::SQRT_2 >= 2.0 * size, "the pin clears the diagonal");
-        let d = with_spots(vec![Spot { source_offset: Some(off), ..spot }]);
-        let win = crate::PixelWindow { x: l.bx, y: l.by, w: l.bw, h: l.bh };
-        assert!(window_for_reads_checked(&d, &frame, n, n, ppl, win).is_none(), "the source needs more room than the target");
+        let off =
+            pick_source(&img, &info, &d, &spot, None).expect("the stroke keeps its source handle");
+        assert!(
+            (2.39 * size..=4.21 * size).contains(&off.x.hypot(off.y)),
+            "the source stays on a nearby ring: {off:?}"
+        );
+        assert!(
+            (off.x - off.y).abs() / std::f64::consts::SQRT_2 >= 2.0 * size,
+            "the pin clears the diagonal"
+        );
+        let d = with_spots(vec![Spot {
+            source_offset: Some(off),
+            ..spot
+        }]);
+        let win = crate::PixelWindow {
+            x: l.bx,
+            y: l.by,
+            w: l.bw,
+            h: l.bh,
+        };
+        assert!(
+            window_for_reads_checked(&d, &frame, n, n, ppl, win).is_none(),
+            "the source needs more room than the target"
+        );
     }
 
     #[test]
     fn a_stroke_source_at_the_native_span_limit_leaves_room_for_bilinear_reads() {
         let img = Rgb32f::from_fn(512, 512, |_, _| [0.0; 3]);
         let n = 3 * MAX_SPOT_SPAN;
-        let info = crate::SourceInfo { native_size: Some((n, n)), ..Default::default() };
+        let info = crate::SourceInfo {
+            native_size: Some((n, n)),
+            ..Default::default()
+        };
         let span = MAX_SPOT_SPAN as f64;
         let r = span * (1250.1 / 8192.0);
         // The first ring's horizontal offset fits if rounded to the nearest pixel. Its extra
         // bilinear neighbour takes the read window past the limit.
         let width = span - (2.4 * r).round();
         let mid = n as f64 / 2.0;
-        let points = [Point::new(mid + 2.0 * r + 0.25, mid), Point::new(mid + width - 2.0 * r - 0.25, mid + span / 6.0)]
-            .map(|p| Point::new(p.x / n as f64, p.y / n as f64));
-        let mut spot = Spot { points: points.to_vec(), size: r / n as f64, ..Default::default() };
-        let mut d = DevelopSettings { process: Process::V14.version(), ..Default::default() };
+        let points = [
+            Point::new(mid + 2.0 * r + 0.25, mid),
+            Point::new(mid + width - 2.0 * r - 0.25, mid + span / 6.0),
+        ]
+        .map(|p| Point::new(p.x / n as f64, p.y / n as f64));
+        let mut spot = Spot {
+            points: points.to_vec(),
+            size: r / n as f64,
+            ..Default::default()
+        };
+        let mut d = DevelopSettings {
+            process: Process::V14.version(),
+            ..Default::default()
+        };
         let frame = Frame::new(n, n, &d, true);
         let ppl = frame.px_per_long(n);
         let l = layout(&spot, &frame, n, n, ppl).expect("the stroke is in frame");
-        let win = crate::PixelWindow { x: l.bx, y: l.by, w: l.bw, h: l.bh };
+        let win = crate::PixelWindow {
+            x: l.bx,
+            y: l.by,
+            w: l.bw,
+            h: l.bh,
+        };
         spot.source_offset = pick_source(&img, &info, &d, &spot, None);
         assert!(spot.source_offset.is_some());
         d.spots = vec![spot.clone()];
-        assert_eq!(window_for_reads_checked(&d, &frame, n, n, ppl, win).expect("rounded offset fits").w, MAX_SPOT_SPAN);
+        assert_eq!(
+            window_for_reads_checked(&d, &frame, n, n, ppl, win)
+                .expect("rounded offset fits")
+                .w,
+            MAX_SPOT_SPAN
+        );
         d.process = Process::V13.version();
-        assert!(window_for_reads_checked(&d, &frame, n, n, ppl, win).is_none(), "that source needs one more pixel");
-        d.spots[0].source_offset = Some(pick_source(&img, &info, &d, &spot, None).expect("another source leaves room"));
+        assert!(
+            window_for_reads_checked(&d, &frame, n, n, ppl, win).is_none(),
+            "that source needs one more pixel"
+        );
+        d.spots[0].source_offset =
+            Some(pick_source(&img, &info, &d, &spot, None).expect("another source leaves room"));
         assert!(window_for_reads_checked(&d, &frame, n, n, ppl, win).is_some());
     }
 
@@ -1614,17 +2285,30 @@ mod tests {
                 Point::new((100.0 + x) / 512.0, (100.0 + slope * x) / 512.0)
             })
             .collect();
-        let spot = Spot { points, size: 1.0 / 512.0, ..Default::default() };
-        let d = DevelopSettings { process: Process::V14.version(), ..Default::default() };
+        let spot = Spot {
+            points,
+            size: 1.0 / 512.0,
+            ..Default::default()
+        };
+        let d = DevelopSettings {
+            process: Process::V14.version(),
+            ..Default::default()
+        };
         for native_size in [None, Some((1024, 1024))] {
-            let info = crate::SourceInfo { native_size, ..Default::default() };
+            let info = crate::SourceInfo {
+                native_size,
+                ..Default::default()
+            };
             let off = pick_source(&img, &info, &d, &spot, None).expect("a clear source fits");
             for size in 512..=native_size.map_or(512, |(w, _)| w) {
                 let size = size as f64;
                 let radius = size * spot.size;
                 let (dx, dy) = ((off.x * size).round(), (off.y * size).round());
                 let clearance = (slope * dx - dy).abs() / slope.hypot(1.0);
-                assert!(clearance >= 2.0 * radius, "at {size} px, the rounded source shift ({dx}, {dy}) clears the stroke by {clearance} px");
+                assert!(
+                    clearance >= 2.0 * radius,
+                    "at {size} px, the rounded source shift ({dx}, {dy}) clears the stroke by {clearance} px"
+                );
             }
         }
     }
@@ -1633,23 +2317,40 @@ mod tests {
     fn a_pinned_stroke_source_stays_clear_at_half_the_proxy_size() {
         let img = Rgb32f::from_fn(512, 512, |_, _| [0.0; 3]);
         let mut spot = Spot {
-            points: vec![Point::new(200.0 / 512.0, 100.0 / 512.0), Point::new(200.0 / 512.0, 450.0 / 512.0)],
+            points: vec![
+                Point::new(200.0 / 512.0, 100.0 / 512.0),
+                Point::new(200.0 / 512.0, 450.0 / 512.0),
+            ],
             size: 1.0 / 512.0,
             ..Default::default()
         };
-        let d = DevelopSettings { process: Process::V14.version(), ..Default::default() };
+        let d = DevelopSettings {
+            process: Process::V14.version(),
+            ..Default::default()
+        };
         spot.source_offset = pick_source(&img, &crate::SourceInfo::default(), &d, &spot, None);
         let frame = Frame::new(512, 512, &d, true);
-        let l = layout(&spot, &frame, 256, 256, frame.px_per_long(256)).expect("the stroke is in frame");
+        let l = layout(&spot, &frame, 256, 256, frame.px_per_long(256))
+            .expect("the stroke is in frame");
         let (dx, _) = read_offset(l.offset.expect("a clear source fits"), HealMethod::of(&d));
-        assert!(dx.abs() >= 2.0 * l.r, "the rounded source shift {dx} px must clear the stroke at half size");
+        assert!(
+            dx.abs() >= 2.0 * l.r,
+            "the rounded source shift {dx} px must clear the stroke at half size"
+        );
     }
 
     #[test]
     fn a_source_picked_for_a_grouped_diagonal_stays_off_the_stroke() {
         let img = Rgb32f::from_fn(512, 512, |_, _| [0.0; 3]);
-        let d = DevelopSettings { process: Process::V13.version(), ..Default::default() };
-        for (count, size, jitter) in [(258, 1.0 / 512.0, 0.0), (5001, 0.001, 0.0), (5001, 0.001, 0.05)] {
+        let d = DevelopSettings {
+            process: Process::V13.version(),
+            ..Default::default()
+        };
+        for (count, size, jitter) in [
+            (258, 1.0 / 512.0, 0.0),
+            (5001, 0.001, 0.0),
+            (5001, 0.001, 0.05),
+        ] {
             let points = (0..count)
                 .map(|i| {
                     let p = 20.0 + 470.0 * f64::from(i) / f64::from(count - 1);
@@ -1657,33 +2358,68 @@ mod tests {
                     Point::new(p / 512.0, (p + dy) / 512.0)
                 })
                 .collect();
-            let spot = Spot { points, size, ..Default::default() };
-            let off = pick_source(&img, &crate::SourceInfo::default(), &d, &spot, None).expect("a clear source fits");
+            let spot = Spot {
+                points,
+                size,
+                ..Default::default()
+            };
+            let off = pick_source(&img, &crate::SourceInfo::default(), &d, &spot, None)
+                .expect("a clear source fits");
             // The far rings cannot fit. The collision budget must leave room to check nearby
             // sources even when the input has thousands of bends along the line.
-            let clearance = ((off.x - off.y).abs() * 512.0 - 2.0 * jitter) / std::f64::consts::SQRT_2;
-            assert!(clearance >= 2.0, "source {off:?} for {count} points clears the stroke by {clearance} px");
+            let clearance =
+                ((off.x - off.y).abs() * 512.0 - 2.0 * jitter) / std::f64::consts::SQRT_2;
+            assert!(
+                clearance >= 2.0,
+                "source {off:?} for {count} points clears the stroke by {clearance} px"
+            );
         }
     }
 
     #[test]
     fn a_source_picked_for_a_stroke_keeps_clear_of_short_bends() {
         let img = Rgb32f::from_fn(512, 512, |_, _| [0.0; 3]);
-        let pts = [(200.0, 100.0), (200.0, 450.0), (200.0, 100.0), (200.0, 450.0), (200.0, 100.0), (202.4, 100.0), (200.0, 100.0)]
-            .map(|(x, y)| Point::new(x, y));
+        let pts = [
+            (200.0, 100.0),
+            (200.0, 450.0),
+            (200.0, 100.0),
+            (200.0, 450.0),
+            (200.0, 100.0),
+            (202.4, 100.0),
+            (200.0, 100.0),
+        ]
+        .map(|(x, y)| Point::new(x, y));
         let points = pts.map(|p| Point::new(p.x / 512.0, p.y / 512.0)).to_vec();
-        let spot = Spot { points, size: 1.0 / 512.0, ..Default::default() };
+        let spot = Spot {
+            points,
+            size: 1.0 / 512.0,
+            ..Default::default()
+        };
         for process in [Process::V13, Process::V14] {
-            let d = DevelopSettings { process: process.version(), ..Default::default() };
-            let off = pick_source(&img, &crate::SourceInfo::default(), &d, &spot, None).expect("a clear source fits");
-            assert!(off.x.hypot(off.y) * 512.0 < 4.21, "a nearby source fits: {off:?}");
+            let d = DevelopSettings {
+                process: process.version(),
+                ..Default::default()
+            };
+            let off = pick_source(&img, &crate::SourceInfo::default(), &d, &spot, None)
+                .expect("a clear source fits");
+            assert!(
+                off.x.hypot(off.y) * 512.0 < 4.21,
+                "a nearby source fits: {off:?}"
+            );
             let (dx, dy) = (off.x * 512.0, off.y * 512.0);
-            let (dx, dy) = if process == Process::V14 { (dx.round(), dy.round()) } else { (dx, dy) };
+            let (dx, dy) = if process == Process::V14 {
+                (dx.round(), dy.round())
+            } else {
+                (dx, dy)
+            };
             // The shift must separate the vertical legs and clear the horizontal tip. When
             // both components have the same sign, the tip also has a vertical gap to the leg.
             let tip_gap = (dx.abs() - 2.4).max(0.0);
             let vertical_gap = if dx * dy > 0.0 { dy.abs() } else { 0.0 };
-            assert!(dx.abs() >= 2.0 && tip_gap.hypot(vertical_gap) >= 2.0, "source intersects the stroke: {off:?}");
+            assert!(
+                dx.abs() >= 2.0 && tip_gap.hypot(vertical_gap) >= 2.0,
+                "source intersects the stroke: {off:?}"
+            );
         }
     }
 
@@ -1691,13 +2427,19 @@ mod tests {
     fn stroke_collision_checks_segment_crossings_and_grouped_bends() {
         let pts = [Point::ZERO, Point::new(10.0, 0.0), Point::new(10.0, 10.0)];
         let path = collision_groups(&pts);
-        assert!(overlaps_itself(&path, (-5.0, -5.0), 2.0), "the shifted upright crosses the horizontal segment");
+        assert!(
+            overlaps_itself(&path, (-5.0, -5.0), 2.0),
+            "the shifted upright crosses the horizontal segment"
+        );
         assert!(!overlaps_itself(&path, (5.0, -5.0), 2.0));
 
         let mut pts = vec![Point::ZERO; MAX_PATH_GROUPS + 3];
         pts[1] = Point::new(0.0, 10.0);
         let path = collision_groups(&pts);
-        assert!(overlaps_itself(&path, (0.0, 9.0), 2.0), "the bend inside a group reaches the shifted path");
+        assert!(
+            overlaps_itself(&path, (0.0, 9.0), 2.0),
+            "the bend inside a group reaches the shifted path"
+        );
         assert!(!overlaps_itself(&path, (3.0, 0.0), 2.0));
     }
 
@@ -1708,9 +2450,17 @@ mod tests {
         let (info, d) = (crate::SourceInfo::default(), DevelopSettings::default());
         let proxy = SourceProxy::new(&img, &info, &d).unwrap();
         let spot = spot_at(0.5, 0.5, 0.03, None);
-        assert_eq!(proxy.pick(&spot, None), proxy.pick_for_stroke(&spot, None, &d, &info), "away from the edges both agree");
+        assert_eq!(
+            proxy.pick(&spot, None),
+            proxy.pick_for_stroke(&spot, None, &d, &info),
+            "away from the edges both agree"
+        );
         let spot = spot_at(0.99, 0.5, 0.03, None);
-        assert_eq!(proxy.pick(&spot, None), None, "the render of a saved spot at the edge has no source of its own");
+        assert_eq!(
+            proxy.pick(&spot, None),
+            None,
+            "the render of a saved spot at the edge has no source of its own"
+        );
     }
 
     #[test]
@@ -1718,16 +2468,33 @@ mod tests {
         use crate::PixelWindow;
         let frame = Frame::new(4000, 3000, &DevelopSettings::default(), true);
         let ppl = frame.px_per_long(4000);
-        let win = PixelWindow { x: 1000, y: 1000, w: 400, h: 300 };
+        let win = PixelWindow {
+            x: 1000,
+            y: 1000,
+            w: 400,
+            h: 300,
+        };
         // none: the window is left alone
-        assert_eq!(window_for_reads(&with_spots(vec![]), &frame, 4000, 3000, ppl, win), win);
+        assert_eq!(
+            window_for_reads(&with_spots(vec![]), &frame, 4000, 3000, ppl, win),
+            win
+        );
         // a spot far away is no business of this window
         let far = spot_at(0.9, 0.9, 0.01, Some(Point::new(0.02, 0.0)));
-        assert_eq!(window_for_reads(&with_spots(vec![far]), &frame, 4000, 3000, ppl, win), win);
+        assert_eq!(
+            window_for_reads(&with_spots(vec![far]), &frame, 4000, 3000, ppl, win),
+            win
+        );
         // a spot inside it, reading from 300 px to the right, widens it to the source
         let near = spot_at(0.30, 0.38, 0.01, Some(Point::new(0.075, 0.0)));
         let g = window_for_reads(&with_spots(vec![near]), &frame, 4000, 3000, ppl, win);
-        assert!(g.x <= win.x && g.x + g.w >= 1200 + 300 + 80 && g.y <= win.y && g.y + g.h >= win.y + win.h, "{g:?}");
+        assert!(
+            g.x <= win.x
+                && g.x + g.w >= 1200 + 300 + 80
+                && g.y <= win.y
+                && g.y + g.h >= win.y + win.h,
+            "{g:?}"
+        );
         // a spot that only reaches in with its edge counts too
         let edge = spot_at(0.24, 0.38, 0.01, Some(Point::new(-0.05, 0.0)));
         assert!(window_for_reads(&with_spots(vec![edge]), &frame, 4000, 3000, ppl, win).x < win.x);
@@ -1738,7 +2505,12 @@ mod tests {
         use crate::PixelWindow;
         let frame = Frame::new(40_000, 30_000, &DevelopSettings::default(), true);
         let ppl = frame.px_per_long(40_000);
-        let win = PixelWindow { x: 1000, y: 1000, w: 400, h: 300 };
+        let win = PixelWindow {
+            x: 1000,
+            y: 1000,
+            w: 400,
+            h: 300,
+        };
         // a spot whose source is a long way off would need an enormous window: not granted
         let wide = spot_at(0.03, 0.04, 0.01, Some(Point::new(0.6, 0.0)));
         let g = window_for_reads(&with_spots(vec![wide]), &frame, 40_000, 30_000, ppl, win);
@@ -1748,8 +2520,14 @@ mod tests {
             let g = window_for_reads(&with_spots(vec![s]), &frame, 40_000, 30_000, ppl, win);
             assert_eq!(g, win);
         }
-        let empty = Spot { points: vec![], ..Default::default() };
-        assert_eq!(window_for_reads(&with_spots(vec![empty]), &frame, 40_000, 30_000, ppl, win), win);
+        let empty = Spot {
+            points: vec![],
+            ..Default::default()
+        };
+        assert_eq!(
+            window_for_reads(&with_spots(vec![empty]), &frame, 40_000, 30_000, ppl, win),
+            win
+        );
     }
 
     // Given an Auto Mask stroke reaching into the window, the window grows to hold all of it
@@ -1759,24 +2537,63 @@ mod tests {
         use lightcraft_develop::{BrushStroke, Mask, MaskComponent, MaskOp, MaskShape};
         let frame = Frame::new(4000, 3000, &DevelopSettings::default(), true);
         let ppl = frame.px_per_long(4000);
-        let win = PixelWindow { x: 1000, y: 1000, w: 400, h: 300 };
-        let stroke =
-            |auto| BrushStroke { points: vec![Point::new(0.30, 0.38), Point::new(0.5, 0.38)], size: 0.01, auto_mask: auto, ..Default::default() };
-        let mask = |auto| Mask {
-            components: vec![MaskComponent { name: None, op: MaskOp::Add, invert: false, shape: MaskShape::Brush { strokes: vec![stroke(auto)] } }],
+        let win = PixelWindow {
+            x: 1000,
+            y: 1000,
+            w: 400,
+            h: 300,
+        };
+        let stroke = |auto| BrushStroke {
+            points: vec![Point::new(0.30, 0.38), Point::new(0.5, 0.38)],
+            size: 0.01,
+            auto_mask: auto,
             ..Default::default()
         };
-        let plain = DevelopSettings { masks: vec![mask(false)], ..Default::default() };
-        assert_eq!(window_for_reads(&plain, &frame, 4000, 3000, ppl, win), win, "a plain stroke reads nothing around it");
-        let auto = DevelopSettings { masks: vec![mask(true)], ..Default::default() };
+        let mask = |auto| Mask {
+            components: vec![MaskComponent {
+                name: None,
+                op: MaskOp::Add,
+                invert: false,
+                shape: MaskShape::Brush {
+                    strokes: vec![stroke(auto)],
+                },
+            }],
+            ..Default::default()
+        };
+        let plain = DevelopSettings {
+            masks: vec![mask(false)],
+            ..Default::default()
+        };
+        assert_eq!(
+            window_for_reads(&plain, &frame, 4000, 3000, ppl, win),
+            win,
+            "a plain stroke reads nothing around it"
+        );
+        let auto = DevelopSettings {
+            masks: vec![mask(true)],
+            ..Default::default()
+        };
         let g = window_for_reads(&auto, &frame, 4000, 3000, ppl, win);
         // the dabs near the window, not the whole stroke (it runs on to x = 2000)
         assert!(g.x <= 1000 && g.x + g.w > 1400 && g.x + g.w < 1700, "{g:?}");
         // a window at the far end of a long stroke does not grow back along all of it
-        let far = window_for_reads(&auto, &frame, 4000, 3000, ppl, PixelWindow { x: 1900, ..win });
+        let far = window_for_reads(
+            &auto,
+            &frame,
+            4000,
+            3000,
+            ppl,
+            PixelWindow { x: 1900, ..win },
+        );
         assert!(far.x > 1500, "{far:?}");
         // a hidden mask reads nothing
-        let hidden = DevelopSettings { masks: vec![Mask { visible: false, ..auto.masks[0].clone() }], ..Default::default() };
+        let hidden = DevelopSettings {
+            masks: vec![Mask {
+                visible: false,
+                ..auto.masks[0].clone()
+            }],
+            ..Default::default()
+        };
         assert_eq!(window_for_reads(&hidden, &frame, 4000, 3000, ppl, win), win);
     }
 
@@ -1794,10 +2611,16 @@ mod tests {
         let reads = |b: usize, n: usize, o: f32, method: HealMethod| -> (i64, i64) {
             let at = |i: usize| (b + i) as f32 + o;
             match method {
-                HealMethod::Pinned => (b as i64 + o.round() as i64, (b + n - 1) as i64 + o.round() as i64),
+                HealMethod::Pinned => (
+                    b as i64 + o.round() as i64,
+                    (b + n - 1) as i64 + o.round() as i64,
+                ),
                 HealMethod::Averaged => {
                     let last = at(n - 1);
-                    (at(0).floor() as i64, last.floor() as i64 + i64::from(last.fract() > 0.0))
+                    (
+                        at(0).floor() as i64,
+                        last.floor() as i64 + i64::from(last.fract() > 0.0),
+                    )
                 }
             }
         };
@@ -1805,18 +2628,41 @@ mod tests {
             let f = f64::from(i) / 40.0;
             let (cx, cy) = (2000.0 + 7.0 * f, 1500.0 + 3.0 * f);
             let (ox, oy) = (300.0 + 11.0 * f, -200.0 - 5.0 * f);
-            let spot = spot_at(cx / 4000.0, cy / 3000.0, 12.3 / 4000.0, Some(Point::new(ox / 4000.0, oy / 3000.0)));
-            let win = PixelWindow { x: 1995, y: 1495, w: 10, h: 10 };
+            let spot = spot_at(
+                cx / 4000.0,
+                cy / 3000.0,
+                12.3 / 4000.0,
+                Some(Point::new(ox / 4000.0, oy / 3000.0)),
+            );
+            let win = PixelWindow {
+                x: 1995,
+                y: 1495,
+                w: 10,
+                h: 10,
+            };
             let l = layout(&spot, &frame, fw, fh, ppl).expect("a spot inside the image");
             let (dx, dy) = l.offset.expect("an explicit source");
             for process in [Process::V13, Process::V14] {
-                let s = DevelopSettings { process: process.version(), ..with_spots(vec![spot.clone()]) };
+                let s = DevelopSettings {
+                    process: process.version(),
+                    ..with_spots(vec![spot.clone()])
+                };
                 let method = HealMethod::of(&s);
                 let g = window_for_reads(&s, &frame, fw, fh, ppl, win);
-                let ((x0, x1), (y0, y1)) = (reads(l.bx, l.bw, dx, method), reads(l.by, l.bh, dy, method));
+                let ((x0, x1), (y0, y1)) =
+                    (reads(l.bx, l.bw, dx, method), reads(l.by, l.bh, dy, method));
                 // the target box and the pixels its source is read from, and nothing more
-                let want = (l.bx.min(x0 as usize), l.by.min(y0 as usize), (l.bx + l.bw).max(x1 as usize + 1), (l.by + l.bh).max(y1 as usize + 1));
-                assert_eq!((g.x, g.y, g.x + g.w, g.y + g.h), want, "{process:?}, step {i}: reads x {x0}..={x1}, y {y0}..={y1}");
+                let want = (
+                    l.bx.min(x0 as usize),
+                    l.by.min(y0 as usize),
+                    (l.bx + l.bw).max(x1 as usize + 1),
+                    (l.by + l.bh).max(y1 as usize + 1),
+                );
+                assert_eq!(
+                    (g.x, g.y, g.x + g.w, g.y + g.h),
+                    want,
+                    "{process:?}, step {i}: reads x {x0}..={x1}, y {y0}..={y1}"
+                );
             }
         }
     }
@@ -1839,12 +2685,25 @@ mod tests {
             fill: false,
         };
         for (bw, bh) in [(MAX_SPOT_SPAN, MAX_SPOT_SPAN), (usize::MAX, 2)] {
-            assert_eq!(pinned_distances(&l(bw, bh, true), HealMethod::Pinned).capacity(), 0, "{bw} × {bh}");
+            assert_eq!(
+                pinned_distances(&l(bw, bh, true), HealMethod::Pinned).capacity(),
+                0,
+                "{bw} × {bh}"
+            );
         }
         // a box that fits gets one, for the pinned heal only
-        assert_eq!(pinned_distances(&l(16, 8, true), HealMethod::Pinned).len(), 16 * 8);
-        assert_eq!(pinned_distances(&l(16, 8, true), HealMethod::Averaged).capacity(), 0);
-        assert_eq!(pinned_distances(&l(16, 8, false), HealMethod::Pinned).capacity(), 0);
+        assert_eq!(
+            pinned_distances(&l(16, 8, true), HealMethod::Pinned).len(),
+            16 * 8
+        );
+        assert_eq!(
+            pinned_distances(&l(16, 8, true), HealMethod::Averaged).capacity(),
+            0
+        );
+        assert_eq!(
+            pinned_distances(&l(16, 8, false), HealMethod::Pinned).capacity(),
+            0
+        );
     }
 
     // Given a window that would have to grow past the cap, there is no answer (never a wrong one)
@@ -1853,14 +2712,25 @@ mod tests {
         use crate::PixelWindow;
         let frame = Frame::new(40_000, 30_000, &DevelopSettings::default(), true);
         let ppl = frame.px_per_long(40_000);
-        let win = PixelWindow { x: 1000, y: 1000, w: 400, h: 300 };
+        let win = PixelWindow {
+            x: 1000,
+            y: 1000,
+            w: 400,
+            h: 300,
+        };
         let far = with_spots(vec![spot_at(0.03, 0.04, 0.01, Some(Point::new(0.6, 0.0)))]);
-        assert_eq!(window_for_reads_checked(&far, &frame, 40_000, 30_000, ppl, win), None);
+        assert_eq!(
+            window_for_reads_checked(&far, &frame, 40_000, 30_000, ppl, win),
+            None
+        );
         let near = with_spots(vec![spot_at(0.03, 0.04, 0.01, Some(Point::new(0.02, 0.0)))]);
         assert!(window_for_reads_checked(&near, &frame, 40_000, 30_000, ppl, win).is_some());
         // a spot that doesn't touch the window is no business of it, however far it reads
         let elsewhere = with_spots(vec![spot_at(0.9, 0.9, 0.01, Some(Point::new(-0.8, 0.0)))]);
-        assert_eq!(window_for_reads_checked(&elsewhere, &frame, 40_000, 30_000, ppl, win), Some(win));
+        assert_eq!(
+            window_for_reads_checked(&elsewhere, &frame, 40_000, 30_000, ppl, win),
+            Some(win)
+        );
     }
 
     #[test]
@@ -1895,7 +2765,10 @@ mod tests {
         };
         apply(&mut img, &[spot1, spot2], &frame, ppl, HealMethod::Pinned);
         let c = img.get(50, 50);
-        assert!(c[0] > 0.4, "second spot should blend against the current output, preserving the first correction: {c:?}");
+        assert!(
+            c[0] > 0.4,
+            "second spot should blend against the current output, preserving the first correction: {c:?}"
+        );
     }
 
     #[test]
@@ -1923,12 +2796,21 @@ mod tests {
             source_offset: Some(Point::new(-0.10, 0.0)),
         };
         let mut img = base.clone();
-        apply(&mut img, &[spot1.clone(), spot2.clone()], &frame, ppl, HealMethod::Pinned);
+        apply(
+            &mut img,
+            &[spot1.clone(), spot2.clone()],
+            &frame,
+            ppl,
+            HealMethod::Pinned,
+        );
         // Spot 2's target covers x in [30, 50]. Its source reads from x in [20, 40]
         // (offset -10). Those pixels were overwritten by spot 1 with bright values,
         // but spot 2 must read from the snapshot, so they are dark (original x < 50).
         let c = img.get(35, 50);
-        assert!(c[0] < 0.5, "spot 2 read spot 1's output instead of the snapshot: {c:?}");
+        assert!(
+            c[0] < 0.5,
+            "spot 2 read spot 1's output instead of the snapshot: {c:?}"
+        );
     }
 
     #[test]
@@ -1961,10 +2843,29 @@ mod tests {
             source_offset: None,
         };
         let mut first = base.clone();
-        apply(&mut first, &[spot1.clone(), spot2.clone()], &frame, ppl, HealMethod::Pinned);
+        apply(
+            &mut first,
+            &[spot1.clone(), spot2.clone()],
+            &frame,
+            ppl,
+            HealMethod::Pinned,
+        );
         let mut second = base.clone();
-        apply(&mut second, &[spot2.clone(), spot1.clone()], &frame, ppl, HealMethod::Pinned);
-        assert_eq!(first.data, second.data, "overlapping spots with auto source depended on order");
-        assert!(first.get(30, 50)[0] > 0.5, "earlier clone correction was lost: {:?}", first.get(30, 50));
+        apply(
+            &mut second,
+            &[spot2.clone(), spot1.clone()],
+            &frame,
+            ppl,
+            HealMethod::Pinned,
+        );
+        assert_eq!(
+            first.data, second.data,
+            "overlapping spots with auto source depended on order"
+        );
+        assert!(
+            first.get(30, 50)[0] > 0.5,
+            "earlier clone correction was lost: {:?}",
+            first.get(30, 50)
+        );
     }
 }

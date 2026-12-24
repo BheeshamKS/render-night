@@ -6,19 +6,28 @@ fn node(op: &str, inputs: &[&str], attrs: &[(&str, Attr)]) -> Node {
         op: op.into(),
         inputs: inputs.iter().map(|s| s.to_string()).collect(),
         outputs: vec!["y".into()],
-        attrs: attrs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+        attrs: attrs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.clone()))
+            .collect(),
     }
 }
 fn graph(nodes: Vec<Node>, weights: Vec<(&str, Weight)>) -> Graph {
     Graph {
         nodes,
-        weights: weights.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+        weights: weights
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
         inputs: vec![("x".into(), vec![1, 1, 3, 3])],
         outputs: vec!["y".into()],
     }
 }
 fn w(dims: &[usize], v: Vec<f32>) -> Weight {
-    Weight { dims: dims.to_vec(), data: Data::F32(v) }
+    Weight {
+        dims: dims.to_vec(),
+        data: Data::F32(v),
+    }
 }
 fn input(c: usize, h: usize, wd: usize, f: impl Fn(usize) -> f32) -> Tensor {
     Tensor::new(vec![1, c, h, wd], (0..c * h * wd).map(f).collect()).unwrap()
@@ -28,7 +37,15 @@ fn run(g: Graph, x: Tensor) -> Result<Tensor> {
 }
 
 /// A direct, slow reference convolution to check the fast one against.
-fn reference_conv(x: &Tensor, wd: &[f32], dims: [usize; 4], bias: &[f32], s: usize, p: usize, groups: usize) -> Tensor {
+fn reference_conv(
+    x: &Tensor,
+    wd: &[f32],
+    dims: [usize; 4],
+    bias: &[f32],
+    s: usize,
+    p: usize,
+    groups: usize,
+) -> Tensor {
     let (c, h, wi) = (x.shape[1], x.shape[2], x.shape[3]);
     let [co_n, cin_g, kh, kw] = dims;
     let (oh, ow) = ((h + 2 * p - kh) / s + 1, (wi + 2 * p - kw) / s + 1);
@@ -41,9 +58,14 @@ fn reference_conv(x: &Tensor, wd: &[f32], dims: [usize; 4], bias: &[f32], s: usi
                 for cl in 0..cin_g {
                     for ky in 0..kh {
                         for kx in 0..kw {
-                            let (iy, ix) = ((oy * s + ky) as isize - p as isize, (ox * s + kx) as isize - p as isize);
+                            let (iy, ix) = (
+                                (oy * s + ky) as isize - p as isize,
+                                (ox * s + kx) as isize - p as isize,
+                            );
                             if iy >= 0 && ix >= 0 && (iy as usize) < h && (ix as usize) < wi {
-                                acc += x.data[((g * cin_g + cl) * h + iy as usize) * wi + ix as usize] * wd[((co * cin_g + cl) * kh + ky) * kw + kx];
+                                acc += x.data
+                                    [((g * cin_g + cl) * h + iy as usize) * wi + ix as usize]
+                                    * wd[((co * cin_g + cl) * kh + ky) * kw + kx];
                             }
                         }
                     }
@@ -68,17 +90,31 @@ fn convolutions_match_a_slow_reference() {
         (1, 1, 1, 3, 1, 0, 3, 3),
     ] {
         let cin_g = cin / groups;
-        let wd: Vec<f32> = (0..cout * cin_g * k * k).map(|i| ((i * 37 % 11) as f32 - 5.0) * 0.1).collect();
+        let wd: Vec<f32> = (0..cout * cin_g * k * k)
+            .map(|i| ((i * 37 % 11) as f32 - 5.0) * 0.1)
+            .collect();
         let bias: Vec<f32> = (0..cout).map(|i| i as f32 * 0.25 - 0.5).collect();
         let x = input(cin, h, wi, |i| ((i * 13 % 17) as f32 - 8.0) * 0.2);
-        let attrs = [("group", Attr::Int(groups as i64)), ("strides", Attr::Ints(vec![s as i64; 2])), ("pads", Attr::Ints(vec![p as i64; 4]))];
-        let g =
-            graph(vec![node("Conv", &["x", "w", "b"], &attrs)], vec![("w", w(&[cout, cin_g, k, k], wd.clone())), ("b", w(&[cout], bias.clone()))]);
+        let attrs = [
+            ("group", Attr::Int(groups as i64)),
+            ("strides", Attr::Ints(vec![s as i64; 2])),
+            ("pads", Attr::Ints(vec![p as i64; 4])),
+        ];
+        let g = graph(
+            vec![node("Conv", &["x", "w", "b"], &attrs)],
+            vec![
+                ("w", w(&[cout, cin_g, k, k], wd.clone())),
+                ("b", w(&[cout], bias.clone())),
+            ],
+        );
         let got = run(g, x.clone()).unwrap();
         let want = reference_conv(&x, &wd, [cout, cin_g, k, k], &bias, s, p, groups);
         assert_eq!(got.shape, want.shape, "{cin} {cout} {groups} {k} {s} {p}");
         for (a, b) in got.data.iter().zip(&want.data) {
-            assert!((a - b).abs() < 1e-4, "{cin} {cout} {groups} {k} {s} {p}: {a} vs {b}");
+            assert!(
+                (a - b).abs() < 1e-4,
+                "{cin} {cout} {groups} {k} {s} {p}: {a} vs {b}"
+            );
         }
     }
 }
@@ -93,25 +129,71 @@ fn the_small_operators() {
     assert!((s.data[6] - 0.5).abs() < 1e-6 && s.data.iter().all(|v| (0.0..=1.0).contains(v)));
     // MaxPool 2x2/2
     let m = run(
-        graph(vec![node("MaxPool", &["x"], &[("kernel_shape", Attr::Ints(vec![2, 2])), ("strides", Attr::Ints(vec![2, 2]))])], vec![]),
+        graph(
+            vec![node(
+                "MaxPool",
+                &["x"],
+                &[
+                    ("kernel_shape", Attr::Ints(vec![2, 2])),
+                    ("strides", Attr::Ints(vec![2, 2])),
+                ],
+            )],
+            vec![],
+        ),
         x.clone(),
     )
     .unwrap();
-    assert_eq!((m.shape.clone(), m.data.clone()), (vec![1, 1, 2, 2], vec![-1.0, 1.0, 7.0, 9.0]));
+    assert_eq!(
+        (m.shape.clone(), m.data.clone()),
+        (vec![1, 1, 2, 2], vec![-1.0, 1.0, 7.0, 9.0])
+    );
     // Resize x2 nearest
-    let z =
-        run(graph(vec![node("Resize", &["x", "", "s"], &[])], vec![("s", w(&[4], vec![1.0, 1.0, 2.0, 2.0]))]), input(1, 2, 2, |i| i as f32)).unwrap();
+    let z = run(
+        graph(
+            vec![node("Resize", &["x", "", "s"], &[])],
+            vec![("s", w(&[4], vec![1.0, 1.0, 2.0, 2.0]))],
+        ),
+        input(1, 2, 2, |i| i as f32),
+    )
+    .unwrap();
     assert_eq!(z.shape, vec![1, 1, 4, 4]);
     assert_eq!(&z.data[..8], &[0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0]);
     // Add
-    let a = run(graph(vec![node("Add", &["x", "x"], &[])], vec![]), x.clone()).unwrap();
+    let a = run(
+        graph(vec![node("Add", &["x", "x"], &[])], vec![]),
+        x.clone(),
+    )
+    .unwrap();
     assert_eq!(a.data[5], 2.0 * x.data[5]);
     // Transpose [0,2,3,1] then Reshape [1,-1,2]
-    let t = run(graph(vec![node("Transpose", &["x"], &[("perm", Attr::Ints(vec![0, 2, 3, 1]))])], vec![]), input(2, 2, 3, |i| i as f32)).unwrap();
+    let t = run(
+        graph(
+            vec![node(
+                "Transpose",
+                &["x"],
+                &[("perm", Attr::Ints(vec![0, 2, 3, 1]))],
+            )],
+            vec![],
+        ),
+        input(2, 2, 3, |i| i as f32),
+    )
+    .unwrap();
     assert_eq!(t.shape, vec![1, 2, 3, 2]);
-    assert_eq!(t.data, vec![0.0, 6.0, 1.0, 7.0, 2.0, 8.0, 3.0, 9.0, 4.0, 10.0, 5.0, 11.0]);
+    assert_eq!(
+        t.data,
+        vec![0.0, 6.0, 1.0, 7.0, 2.0, 8.0, 3.0, 9.0, 4.0, 10.0, 5.0, 11.0]
+    );
     let rs = run(
-        graph(vec![node("Reshape", &["x", "s"], &[])], vec![("s", Weight { dims: vec![3], data: Data::I64(vec![1, -1, 2]) })]),
+        graph(
+            vec![node("Reshape", &["x", "s"], &[])],
+            vec![(
+                "s",
+                Weight {
+                    dims: vec![3],
+                    data: Data::I64(vec![1, -1, 2]),
+                },
+            )],
+        ),
         input(2, 2, 3, |i| i as f32),
     )
     .unwrap();
@@ -128,29 +210,64 @@ impl Accelerator for Fake {
         "test".into()
     }
     fn conv(&self, j: &ConvJob) -> std::result::Result<Option<Vec<f32>>, String> {
-        if self.fail_after.fetch_sub(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+        if self
+            .fail_after
+            .fetch_sub(1, std::sync::atomic::Ordering::Relaxed)
+            == 0
+        {
             return Err("device lost".into());
         }
         assert!(j.pt == j.pl && j.sh == j.sw);
         let x = Tensor::new(vec![1, j.cin, j.h, j.w], j.input.to_vec()).unwrap();
         let zero = vec![0.0; j.cout];
         let dims = [j.cout, j.cin / j.groups, j.kh, j.kw];
-        let out = reference_conv(&x, j.weights, dims, j.bias.unwrap_or(&zero), j.sh, j.pt, j.groups);
+        let out = reference_conv(
+            &x,
+            j.weights,
+            dims,
+            j.bias.unwrap_or(&zero),
+            j.sh,
+            j.pt,
+            j.groups,
+        );
         Ok(Some(out.data.iter().map(|v| v + self.skew).collect()))
     }
 }
 
 fn two_convs() -> (Graph, Tensor) {
-    let attrs = [("strides", Attr::Ints(vec![2, 2])), ("pads", Attr::Ints(vec![1; 4]))];
+    let attrs = [
+        ("strides", Attr::Ints(vec![2, 2])),
+        ("pads", Attr::Ints(vec![1; 4])),
+    ];
     let mut a = node("Conv", &["x", "w1", "b1"], &attrs);
     a.outputs = vec!["h".into()];
-    let b = node("Conv", &["h", "w2"], &[("group", Attr::Int(2)), ("pads", Attr::Ints(vec![1; 4]))]);
+    let b = node(
+        "Conv",
+        &["h", "w2"],
+        &[("group", Attr::Int(2)), ("pads", Attr::Ints(vec![1; 4]))],
+    );
     let mut g = graph(
         vec![a, b],
         vec![
-            ("w1", w(&[4, 3, 3, 3], (0..108).map(|i| ((i * 7 % 13) as f32 - 6.0) * 0.05).collect())),
+            (
+                "w1",
+                w(
+                    &[4, 3, 3, 3],
+                    (0..108)
+                        .map(|i| ((i * 7 % 13) as f32 - 6.0) * 0.05)
+                        .collect(),
+                ),
+            ),
             ("b1", w(&[4], vec![0.1, -0.2, 0.3, 0.0])),
-            ("w2", w(&[4, 2, 3, 3], (0..72).map(|i| ((i * 5 % 11) as f32 - 5.0) * 0.05).collect())),
+            (
+                "w2",
+                w(
+                    &[4, 2, 3, 3],
+                    (0..72)
+                        .map(|i| ((i * 5 % 11) as f32 - 5.0) * 0.05)
+                        .collect(),
+                ),
+            ),
         ],
     );
     g.inputs = vec![("x".into(), vec![1, 3, 9, 8])];
@@ -162,13 +279,22 @@ fn an_accelerator_is_used_only_when_it_agrees_with_the_cpu() {
     let (g, x) = two_convs();
     let net = Net::new(g).unwrap();
     let cpu = net.run(x.clone()).unwrap();
-    let good = Arc::new(Fake { skew: 0.0, fail_after: usize::MAX.into() });
+    let good = Arc::new(Fake {
+        skew: 0.0,
+        fail_after: usize::MAX.into(),
+    });
     net.attach_checked(good, &x, 1e-4, false).unwrap();
     assert!(net.accelerator().is_some());
     assert_eq!(net.run(x.clone()).unwrap()[0].1.shape, cpu[0].1.shape);
-    let wrong = Arc::new(Fake { skew: 0.5, fail_after: usize::MAX.into() });
+    let wrong = Arc::new(Fake {
+        skew: 0.5,
+        fail_after: usize::MAX.into(),
+    });
     assert!(net.attach_checked(wrong, &x, 1e-4, false).is_err());
-    assert!(net.accelerator().is_none(), "a device that disagrees is not used");
+    assert!(
+        net.accelerator().is_none(),
+        "a device that disagrees is not used"
+    );
     assert_eq!(net.run(x).unwrap(), cpu);
 }
 
@@ -178,7 +304,16 @@ fn a_failing_accelerator_falls_back_to_the_cpu_mid_run() {
     let net = Net::new(g).unwrap();
     let cpu = net.run(x.clone()).unwrap();
     // agrees on the probe (two convs), then fails on the second conv of the next run
-    net.attach_checked(Arc::new(Fake { skew: 0.0, fail_after: 3.into() }), &x, 1e-4, false).unwrap();
+    net.attach_checked(
+        Arc::new(Fake {
+            skew: 0.0,
+            fail_after: 3.into(),
+        }),
+        &x,
+        1e-4,
+        false,
+    )
+    .unwrap();
     let out = net.run(x).unwrap();
     assert!(net.accelerator().is_none());
     for (a, b) in out[0].1.data.iter().zip(&cpu[0].1.data) {
@@ -217,10 +352,19 @@ fn run_steps(p: &program::Program, input: &[f32]) -> Vec<Vec<f32>> {
                             for ci in 0..cg {
                                 for ky in 0..j.kh {
                                     for kx in 0..j.kw {
-                                        let (iy, ix) = ((oy * j.sh + ky) as isize - j.pt as isize, (ox * j.sw + kx) as isize - j.pl as isize);
-                                        if iy >= 0 && ix >= 0 && (iy as usize) < j.h && (ix as usize) < j.w {
-                                            v += j.weights[((co * cg + ci) * j.kh + ky) * j.kw + kx]
-                                                * x[((co / m * cg + ci) * j.h + iy as usize) * j.w + ix as usize];
+                                        let (iy, ix) = (
+                                            (oy * j.sh + ky) as isize - j.pt as isize,
+                                            (ox * j.sw + kx) as isize - j.pl as isize,
+                                        );
+                                        if iy >= 0
+                                            && ix >= 0
+                                            && (iy as usize) < j.h
+                                            && (ix as usize) < j.w
+                                        {
+                                            v += j.weights
+                                                [((co * cg + ci) * j.kh + ky) * j.kw + kx]
+                                                * x[((co / m * cg + ci) * j.h + iy as usize) * j.w
+                                                    + ix as usize];
                                         }
                                     }
                                 }
@@ -235,11 +379,23 @@ fn run_steps(p: &program::Program, input: &[f32]) -> Vec<Vec<f32>> {
             Op::Unary(Unary::Sigmoid) => x.iter().map(|v| 1.0 / (1.0 + (-v).exp())).collect(),
             Op::ChannelAffine { channels, plane } => {
                 let (s, o) = (arg(1), arg(2));
-                x.iter().enumerate().map(|(i, v)| v * s[(i / plane) % channels] + o[(i / plane) % channels]).collect()
+                x.iter()
+                    .enumerate()
+                    .map(|(i, v)| v * s[(i / plane) % channels] + o[(i / plane) % channels])
+                    .collect()
             }
             Op::ChannelPrelu { channels, plane } => {
                 let a = arg(1);
-                x.iter().enumerate().map(|(i, v)| if *v < 0.0 { v * a[(i / plane) % channels] } else { *v }).collect()
+                x.iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        if *v < 0.0 {
+                            v * a[(i / plane) % channels]
+                        } else {
+                            *v
+                        }
+                    })
+                    .collect()
             }
             Op::Binary { op, dims, a, b } => {
                 let y = arg(1);
@@ -270,7 +426,17 @@ fn run_steps(p: &program::Program, input: &[f32]) -> Vec<Vec<f32>> {
                     x[from]
                 })
                 .collect(),
-            Op::MaxPool { h, w, kh, kw, sh, sw, oh, ow, .. } => (0..len)
+            Op::MaxPool {
+                h,
+                w,
+                kh,
+                kw,
+                sh,
+                sw,
+                oh,
+                ow,
+                ..
+            } => (0..len)
                 .map(|i| {
                     let (ox, oy, c) = (i % ow, (i / ow) % oh, i / (ow * oh));
                     let mut m = f32::NEG_INFINITY;
@@ -289,10 +455,26 @@ fn run_steps(p: &program::Program, input: &[f32]) -> Vec<Vec<f32>> {
                     x[(c * h + oy / sh) * w + ox / sw]
                 })
                 .collect(),
-            Op::GlobalAverage { plane, .. } => x.chunks(*plane).map(|c| c.iter().sum::<f32>() / *plane as f32).collect(),
-            Op::Gemv { k, n, trans_b, alpha } => {
+            Op::GlobalAverage { plane, .. } => x
+                .chunks(*plane)
+                .map(|c| c.iter().sum::<f32>() / *plane as f32)
+                .collect(),
+            Op::Gemv {
+                k,
+                n,
+                trans_b,
+                alpha,
+            } => {
                 let (wt, bias) = (arg(1), arg(2));
-                (0..*n).map(|o| alpha * (0..*k).map(|j| x[j] * wt[if *trans_b { o * k + j } else { j * n + o }]).sum::<f32>() + bias[o]).collect()
+                (0..*n)
+                    .map(|o| {
+                        alpha
+                            * (0..*k)
+                                .map(|j| x[j] * wt[if *trans_b { o * k + j } else { j * n + o }])
+                                .sum::<f32>()
+                            + bias[o]
+                    })
+                    .collect()
             }
         };
         assert_eq!(out.len(), len, "{:?}", step.op);
@@ -301,7 +483,10 @@ fn run_steps(p: &program::Program, input: &[f32]) -> Vec<Vec<f32>> {
             values[*f] = Vec::new();
         }
     }
-    p.outputs.iter().map(|(_, v, _)| values[*v].clone()).collect()
+    p.outputs
+        .iter()
+        .map(|(_, v, _)| values[*v].clone())
+        .collect()
 }
 
 impl Accelerator for ProgramFake {
@@ -311,8 +496,13 @@ impl Accelerator for ProgramFake {
     fn conv(&self, _: &ConvJob) -> std::result::Result<Option<Vec<f32>>, String> {
         Ok(None)
     }
-    fn run_program(&self, p: &program::Program, inputs: &[&[f32]]) -> std::result::Result<Option<Vec<Vec<Vec<f32>>>>, String> {
-        self.calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    fn run_program(
+        &self,
+        p: &program::Program,
+        inputs: &[&[f32]],
+    ) -> std::result::Result<Option<Vec<Vec<Vec<f32>>>>, String> {
+        self.calls
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut out: Vec<Vec<Vec<f32>>> = inputs.iter().map(|x| run_steps(p, x)).collect();
         if self.poison {
             out[0][0][0] = f32::NAN;
@@ -322,7 +512,9 @@ impl Accelerator for ProgramFake {
 }
 
 fn every_operator_input(seed: usize) -> Tensor {
-    input(4, 8, 8, |i| (((i * 31 + seed * 7) % 37) as f32 - 18.0) * 0.05)
+    input(4, 8, 8, |i| {
+        (((i * 31 + seed * 7) % 37) as f32 - 18.0) * 0.05
+    })
 }
 
 #[test]
@@ -330,14 +522,21 @@ fn a_program_of_every_operator_gives_what_the_interpreter_gives() {
     let net = Net::new(crate::synthetic::every_operator_graph()).unwrap();
     let x = every_operator_input(0);
     let cpu = net.run(x.clone()).unwrap();
-    let fake = Arc::new(ProgramFake { calls: 0.into(), poison: false });
+    let fake = Arc::new(ProgramFake {
+        calls: 0.into(),
+        poison: false,
+    });
     net.attach_checked(fake.clone(), &x, 1e-5, false).unwrap();
     let calls = fake.calls.load(std::sync::atomic::Ordering::Relaxed);
     assert!(calls > 0, "the whole network ran as one program");
     // several inputs go to the device together, and each gets its own outputs
     let inputs: Vec<Tensor> = (0..3).map(every_operator_input).collect();
     let together = net.run_batch(inputs.clone()).unwrap();
-    assert_eq!(fake.calls.load(std::sync::atomic::Ordering::Relaxed), calls + 1, "one dispatch for the batch");
+    assert_eq!(
+        fake.calls.load(std::sync::atomic::Ordering::Relaxed),
+        calls + 1,
+        "one dispatch for the batch"
+    );
     net.detach();
     for (x, got) in inputs.into_iter().zip(&together) {
         let want = net.run(x).unwrap();
@@ -351,7 +550,18 @@ fn a_device_that_gives_values_that_are_not_finite_is_dropped() {
     let net = Net::new(crate::synthetic::every_operator_graph()).unwrap();
     let x = every_operator_input(1);
     let cpu = net.run(x.clone()).unwrap();
-    assert!(net.attach_checked(Arc::new(ProgramFake { calls: 0.into(), poison: true }), &x, 1e-5, false).is_err());
+    assert!(
+        net.attach_checked(
+            Arc::new(ProgramFake {
+                calls: 0.into(),
+                poison: true
+            }),
+            &x,
+            1e-5,
+            false
+        )
+        .is_err()
+    );
     assert!(net.accelerator().is_none());
     assert_eq!(net.run(x).unwrap(), cpu);
 }
@@ -360,22 +570,116 @@ fn a_device_that_gives_values_that_are_not_finite_is_dropped() {
 fn unsupported_and_inconsistent_models_are_errors() {
     let x = input(1, 3, 3, |i| i as f32);
     for (what, g) in [
-        ("unknown op", graph(vec![node("Softmax", &["x"], &[])], vec![])),
-        ("dilated conv", graph(vec![node("Conv", &["x", "w"], &[("dilations", Attr::Ints(vec![2, 2]))])], vec![("w", w(&[1, 1, 1, 1], vec![1.0]))])),
-        ("conv without weights", graph(vec![node("Conv", &["x", "w"], &[])], vec![])),
-        ("channels do not match", graph(vec![node("Conv", &["x", "w"], &[])], vec![("w", w(&[1, 5, 1, 1], vec![1.0; 5]))])),
-        ("kernel too big", graph(vec![node("Conv", &["x", "w"], &[])], vec![("w", w(&[1, 1, 5, 5], vec![1.0; 25]))])),
-        ("zero group", graph(vec![node("Conv", &["x", "w"], &[("group", Attr::Int(0))])], vec![("w", w(&[1, 1, 1, 1], vec![1.0]))])),
-        ("zero stride", graph(vec![node("Conv", &["x", "w"], &[("strides", Attr::Ints(vec![0, 0]))])], vec![("w", w(&[1, 1, 1, 1], vec![1.0]))])),
+        (
+            "unknown op",
+            graph(vec![node("Softmax", &["x"], &[])], vec![]),
+        ),
+        (
+            "dilated conv",
+            graph(
+                vec![node(
+                    "Conv",
+                    &["x", "w"],
+                    &[("dilations", Attr::Ints(vec![2, 2]))],
+                )],
+                vec![("w", w(&[1, 1, 1, 1], vec![1.0]))],
+            ),
+        ),
+        (
+            "conv without weights",
+            graph(vec![node("Conv", &["x", "w"], &[])], vec![]),
+        ),
+        (
+            "channels do not match",
+            graph(
+                vec![node("Conv", &["x", "w"], &[])],
+                vec![("w", w(&[1, 5, 1, 1], vec![1.0; 5]))],
+            ),
+        ),
+        (
+            "kernel too big",
+            graph(
+                vec![node("Conv", &["x", "w"], &[])],
+                vec![("w", w(&[1, 1, 5, 5], vec![1.0; 25]))],
+            ),
+        ),
+        (
+            "zero group",
+            graph(
+                vec![node("Conv", &["x", "w"], &[("group", Attr::Int(0))])],
+                vec![("w", w(&[1, 1, 1, 1], vec![1.0]))],
+            ),
+        ),
+        (
+            "zero stride",
+            graph(
+                vec![node(
+                    "Conv",
+                    &["x", "w"],
+                    &[("strides", Attr::Ints(vec![0, 0]))],
+                )],
+                vec![("w", w(&[1, 1, 1, 1], vec![1.0]))],
+            ),
+        ),
         (
             "negative pad",
-            graph(vec![node("Conv", &["x", "w"], &[("pads", Attr::Ints(vec![-1, 0, 0, 0]))])], vec![("w", w(&[1, 1, 1, 1], vec![1.0]))]),
+            graph(
+                vec![node(
+                    "Conv",
+                    &["x", "w"],
+                    &[("pads", Attr::Ints(vec![-1, 0, 0, 0]))],
+                )],
+                vec![("w", w(&[1, 1, 1, 1], vec![1.0]))],
+            ),
         ),
-        ("bad perm", graph(vec![node("Transpose", &["x"], &[("perm", Attr::Ints(vec![0, 0, 1, 2]))])], vec![])),
-        ("huge reshape", graph(vec![node("Reshape", &["x", "s"], &[])], vec![("s", Weight { dims: vec![2], data: Data::I64(vec![i64::MAX, 1]) })])),
-        ("reshape mismatch", graph(vec![node("Reshape", &["x", "s"], &[])], vec![("s", Weight { dims: vec![2], data: Data::I64(vec![4, 4]) })])),
-        ("non-integer resize", graph(vec![node("Resize", &["x", "", "s"], &[])], vec![("s", w(&[4], vec![1.0, 1.0, 1.5, 1.5]))])),
-        ("add that broadcasts", graph(vec![node("Add", &["x", "c"], &[])], vec![])),
+        (
+            "bad perm",
+            graph(
+                vec![node(
+                    "Transpose",
+                    &["x"],
+                    &[("perm", Attr::Ints(vec![0, 0, 1, 2]))],
+                )],
+                vec![],
+            ),
+        ),
+        (
+            "huge reshape",
+            graph(
+                vec![node("Reshape", &["x", "s"], &[])],
+                vec![(
+                    "s",
+                    Weight {
+                        dims: vec![2],
+                        data: Data::I64(vec![i64::MAX, 1]),
+                    },
+                )],
+            ),
+        ),
+        (
+            "reshape mismatch",
+            graph(
+                vec![node("Reshape", &["x", "s"], &[])],
+                vec![(
+                    "s",
+                    Weight {
+                        dims: vec![2],
+                        data: Data::I64(vec![4, 4]),
+                    },
+                )],
+            ),
+        ),
+        (
+            "non-integer resize",
+            graph(
+                vec![node("Resize", &["x", "", "s"], &[])],
+                vec![("s", w(&[4], vec![1.0, 1.0, 1.5, 1.5]))],
+            ),
+        ),
+        (
+            "add that broadcasts",
+            graph(vec![node("Add", &["x", "c"], &[])], vec![]),
+        ),
     ] {
         assert!(run(g, x.clone()).is_err(), "{what}");
     }

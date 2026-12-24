@@ -276,3 +276,37 @@ Append-only history stored at `<userData>/history/render-history.json` with file
 }
 ```
 Validated via `historyEntrySchema` and `historyListSchema` in `src/core/schemas/history.ts`.
+
+---
+
+## 7. Converter Job Kind (Phase F4)
+
+`Job` in `crates/rn-core/src/schemas/queue_state.rs` has these converter fields
+(serde camelCase, schemars JSON Schema generated from it):
+
+- `kind`: `"blender"` (default, old queues load unchanged) or `"convert"`.
+- `stitchToMp4`: `bool` (default `false`). Post-step on a Blender job: after
+  the frames finish, stitch the rendered image sequence to an H.264 MP4 with
+  the converter code path before the job becomes Done.
+- `convert`: `ConvertJobConfig | null`, present when `kind == "convert"`.
+
+```json
+{
+  "inputDir": "/path/to/frames",
+  "inputPattern": "frame_%04d.png",
+  "startNumber": 1,
+  "frameCount": 6,
+  "fps": 24.0,
+  "preset": "mp4_h264",
+  "quality": 18,
+  "outputPath": "/path/to/output/video.mp4"
+}
+```
+
+`preset` is one of `mp4_h264 | mp4_h265 | prores | webm | proxy` (RFC 1280 px
+H.264 intra-only proxy). The GUI offers only presets whose encoder ffmpeg
+reports in `ffmpeg -hide_banner -encoders`. Progress comes from
+`ffmpeg -progress pipe:1` and is emitted as the normal `QueueEvent::JobProgress`
+(percent, ETA) and `QueueEvent::JobDone`. Completion writes a normal
+`HistoryEntry` with `scene: "Format & Proxy Converter"`, `camera: "FFmpeg"` (or
+`"Stitch"`), `engine: "convert:<preset>"`, `device: "ffmpeg"`.

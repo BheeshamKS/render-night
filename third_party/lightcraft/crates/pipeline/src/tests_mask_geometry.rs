@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
-use lightcraft_develop::{BrushStroke, DevelopSettings, LocalAdjustments, Mask, MaskComponent, MaskOp, MaskShape, SegMask};
+use lightcraft_develop::{
+    BrushStroke, DevelopSettings, LocalAdjustments, Mask, MaskComponent, MaskOp, MaskShape, SegMask,
+};
 use lightcraft_geom::{CropGeometry, Point, Rect};
 use lightcraft_raster::{Rgb32f, Rgba8};
 
@@ -28,8 +30,16 @@ fn with_mask(shape: MaskShape) -> DevelopSettings {
     let mut s = DevelopSettings::default();
     s.masks.push(Mask {
         id: 1,
-        components: vec![MaskComponent { name: None, op: MaskOp::Add, invert: false, shape }],
-        adjust: LocalAdjustments { exposure: 2.0, ..Default::default() },
+        components: vec![MaskComponent {
+            name: None,
+            op: MaskOp::Add,
+            invert: false,
+            shape,
+        }],
+        adjust: LocalAdjustments {
+            exposure: 2.0,
+            ..Default::default()
+        },
         ..Default::default()
     });
     s
@@ -38,7 +48,14 @@ fn with_mask(shape: MaskShape) -> DevelopSettings {
 fn radial() -> MaskShape {
     let l = W.max(H) as f64;
     // (radii in long-edge units)
-    MaskShape::Radial { center: Point::new(MARK.0, MARK.1), rx: 12.0 / l, ry: 12.0 / l, angle: 0.0, feather: 40.0, invert: false }
+    MaskShape::Radial {
+        center: Point::new(MARK.0, MARK.1),
+        rx: 12.0 / l,
+        ry: 12.0 / l,
+        angle: 0.0,
+        feather: 40.0,
+        invert: false,
+    }
 }
 
 /// An AI object selection (a stored segmentation) covering the mark.
@@ -47,8 +64,15 @@ fn subject() -> MaskShape {
     let logits: Vec<f32> = (0..SIDE * SIDE)
         .map(|i| {
             let (x, y) = ((i % SIDE) as f64 + 0.5, (i / SIDE) as f64 + 0.5);
-            let (dx, dy) = ((x / SIDE as f64 - MARK.0) * W as f64, (y / SIDE as f64 - MARK.1) * H as f64);
-            if (dx * dx + dy * dy).sqrt() < 10.0 { 8.0 } else { -8.0 }
+            let (dx, dy) = (
+                (x / SIDE as f64 - MARK.0) * W as f64,
+                (y / SIDE as f64 - MARK.1) * H as f64,
+            );
+            if (dx * dx + dy * dy).sqrt() < 10.0 {
+                8.0
+            } else {
+                -8.0
+            }
         })
         .collect();
     MaskShape::Object {
@@ -70,8 +94,14 @@ fn luma(img: &Rgba8, i: usize) -> f64 {
 fn mark_at(s: &DevelopSettings) -> (f64, f64) {
     let req = RenderRequest::fit(W, H);
     let info = SourceInfo::default();
-    let (a, b) = (render(&marked(true), &info, s, &req).image, render(&marked(false), &info, s, &req).image);
-    centroid(a.width, (0..a.data.len()).map(|i| above_dither(luma(&a, i) - luma(&b, i))))
+    let (a, b) = (
+        render(&marked(true), &info, s, &req).image,
+        render(&marked(false), &info, s, &req).image,
+    );
+    centroid(
+        a.width,
+        (0..a.data.len()).map(|i| above_dither(luma(&a, i) - luma(&b, i))),
+    )
 }
 
 /// A difference between two renders, without the one level of 8-bit dither any pixel can differ by.
@@ -92,20 +122,47 @@ fn centroid(w: usize, weights: impl Iterator<Item = f64>) -> (f64, f64) {
 
 /// Where the mask brightened the render (`plain` is the same render without the mask).
 fn mask_at(masked: &Rgba8, plain: &Rgba8) -> (f64, f64) {
-    centroid(masked.width, (0..masked.data.len()).map(|i| above_dither(luma(masked, i) - luma(plain, i))))
+    centroid(
+        masked.width,
+        (0..masked.data.len()).map(|i| above_dither(luma(masked, i) - luma(plain, i))),
+    )
 }
 
 /// The geometry changes a user makes after drawing a mask.
 pub(crate) fn geometries() -> Vec<(&'static str, Box<dyn Fn(&mut DevelopSettings)>)> {
     vec![
-        ("straighten", Box::new(|s: &mut DevelopSettings| s.crop.geometry = CropGeometry { rect: Rect::new(0.08, 0.1, 0.92, 0.9), angle: 7.0 })),
+        (
+            "straighten",
+            Box::new(|s: &mut DevelopSettings| {
+                s.crop.geometry = CropGeometry {
+                    rect: Rect::new(0.08, 0.1, 0.92, 0.9),
+                    angle: 7.0,
+                }
+            }),
+        ),
         (
             "straighten the other way",
-            Box::new(|s: &mut DevelopSettings| s.crop.geometry = CropGeometry { rect: Rect::new(0.08, 0.1, 0.92, 0.9), angle: -9.0 }),
+            Box::new(|s: &mut DevelopSettings| {
+                s.crop.geometry = CropGeometry {
+                    rect: Rect::new(0.08, 0.1, 0.92, 0.9),
+                    angle: -9.0,
+                }
+            }),
         ),
-        ("crop", Box::new(|s: &mut DevelopSettings| s.crop.geometry.rect = Rect::new(0.1, 0.15, 0.7, 0.8))),
-        ("flip", Box::new(|s: &mut DevelopSettings| s.crop.flip_h = true)),
-        ("flip vertical", Box::new(|s: &mut DevelopSettings| s.crop.flip_v = true)),
+        (
+            "crop",
+            Box::new(|s: &mut DevelopSettings| {
+                s.crop.geometry.rect = Rect::new(0.1, 0.15, 0.7, 0.8)
+            }),
+        ),
+        (
+            "flip",
+            Box::new(|s: &mut DevelopSettings| s.crop.flip_h = true),
+        ),
+        (
+            "flip vertical",
+            Box::new(|s: &mut DevelopSettings| s.crop.flip_v = true),
+        ),
         (
             "perspective",
             Box::new(|s: &mut DevelopSettings| {
@@ -113,7 +170,10 @@ pub(crate) fn geometries() -> Vec<(&'static str, Box<dyn Fn(&mut DevelopSettings
                 s.geometry.rotate = 4.0;
             }),
         ),
-        ("distortion", Box::new(|s: &mut DevelopSettings| s.optics.distortion = 40.0)),
+        (
+            "distortion",
+            Box::new(|s: &mut DevelopSettings| s.optics.distortion = 40.0),
+        ),
         (
             // Rotate Right: the photo and its masks turn together (`photo.rotateRight`)
             "quarter turn",
@@ -138,13 +198,22 @@ fn check(name: &str, shape: MaskShape) {
         let cache = StageCache::default();
         render_cached(&src, &info, &s, &req, &cache);
         change(&mut s);
-        let plain = DevelopSettings { masks: Vec::new(), ..s.clone() };
+        let plain = DevelopSettings {
+            masks: Vec::new(),
+            ..s.clone()
+        };
         let p = render(&src, &info, &plain, &req).image;
         let mark = mark_at(&plain);
-        for (how, m) in [("fresh", render(&src, &info, &s, &req).image), ("cached", render_cached(&src, &info, &s, &req, &cache).image)] {
+        for (how, m) in [
+            ("fresh", render(&src, &info, &s, &req).image),
+            ("cached", render_cached(&src, &info, &s, &req, &cache).image),
+        ] {
             let at = mask_at(&m, &p);
             let d = ((at.0 - mark.0).powi(2) + (at.1 - mark.1).powi(2)).sqrt();
-            assert!(d < 2.0, "{name} after {what} ({how}): the mask's effect is at {at:?}, the mark at {mark:?}");
+            assert!(
+                d < 2.0,
+                "{name} after {what} ({how}): the mask's effect is at {at:?}, the mark at {mark:?}"
+            );
         }
     }
 }
@@ -158,7 +227,10 @@ fn brush() -> MaskShape {
     let l = W.max(H) as f64;
     MaskShape::Brush {
         strokes: vec![BrushStroke {
-            points: vec![Point::new(MARK.0 - 0.005, MARK.1), Point::new(MARK.0 + 0.005, MARK.1)],
+            points: vec![
+                Point::new(MARK.0 - 0.005, MARK.1),
+                Point::new(MARK.0 + 0.005, MARK.1),
+            ],
             size: 8.0 / l,
             ..Default::default()
         }],
@@ -181,15 +253,24 @@ fn an_old_mask_stays_where_it_was_drawn_on_the_corrected_frame() {
     s.masks[0].on_photo = false;
     s.geometry.vertical = 25.0;
     s.geometry.rotate = 6.0;
-    let unmasked = DevelopSettings { masks: Vec::new(), ..s.clone() };
+    let unmasked = DevelopSettings {
+        masks: Vec::new(),
+        ..s.clone()
+    };
     let plain = render(&src, &info, &unmasked, &req).image;
     let at = mask_at(&render(&src, &info, &s, &req).image, &plain);
     let frame = crate::geometry::Frame::new(W, H, &s, true);
     let (w, h) = frame.fit(W, H);
     let want = frame.norm_to_out(w, h).apply(Point::new(MARK.0, MARK.1));
-    assert!((at.0 - want.x).hypot(at.1 - want.y) < 2.0, "{at:?} vs {want:?}");
+    assert!(
+        (at.0 - want.x).hypot(at.1 - want.y) < 2.0,
+        "{at:?} vs {want:?}"
+    );
     let mark = mark_at(&unmasked);
-    assert!((at.0 - mark.0).hypot(at.1 - mark.1) > 3.0, "and not on the mark, which the warp moved: {at:?} vs {mark:?}");
+    assert!(
+        (at.0 - mark.0).hypot(at.1 - mark.1) > 3.0,
+        "and not on the mark, which the warp moved: {at:?} vs {mark:?}"
+    );
 }
 
 #[test]
@@ -206,16 +287,25 @@ fn a_brush_point_the_warp_cannot_place_lays_no_dab() {
     s.geometry.horizontal = -100.0;
     s.optics.distortion = 100.0;
     s.geometry.scale = 70.0;
-    let frame = crate::geometry::Frame::new(1000, 1500, &s, true).for_mask(true).into_owned();
+    let frame = crate::geometry::Frame::new(1000, 1500, &s, true)
+        .for_mask(true)
+        .into_owned();
     let (w, h) = frame.fit(1000, 1500);
     let warp = frame.mask_warp().cloned().expect("a warp");
     // a point on the photo the inverse can't reach (found by search, so the test doesn't depend on
     // the solver's exact limits)
     let lost = (0..200 * 200)
         .map(|i| Point::new((i % 200) as f64 / 199.0, (i / 200) as f64 / 199.0))
-        .find(|p| warp.from_source(Point::new(p.x * frame.ow, p.y * frame.oh)).is_none());
+        .find(|p| {
+            warp.from_source(Point::new(p.x * frame.ow, p.y * frame.oh))
+                .is_none()
+        });
     let lost = lost.expect("these settings leave points the inverse can't reach");
-    let stroke = BrushStroke { points: vec![lost], size: 0.01, ..Default::default() };
+    let stroke = BrushStroke {
+        points: vec![lost],
+        size: 0.01,
+        ..Default::default()
+    };
     let dabs = crate::masks::brush_dabs_within(&stroke, &frame, w, h, 1000);
     assert!(dabs.dabs.is_empty(), "{lost:?} laid {:?}", dabs.dabs);
 }

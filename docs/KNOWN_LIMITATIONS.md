@@ -1,14 +1,81 @@
 # Known limitations
 
-Features that are **not** in the build, with what they need to come back.
-Nothing here is a hidden stub: the UI no longer shows a button that does nothing.
+Current truth for `main` (after the Phase F4 merge `e95e817`: `rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools` and `rn/f4-convert`) on 2026-12-23.
+Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
-## Tools tab
+## Layout lint and clipping fixes (merged from `rn/f4-layout`)
 
-The Tools tab used to list three cards. Two had no handler at all, so the
-buttons did nothing. They are removed from the UI (Phase F3, stage 6).
+The 0.1.0 manual-test clipping on the user's KDE desktop was reproduced on
+private Xvfb and documented with the root causes in [f4-repro.md](f4-repro.md).
+`rn/f4-layout` (now merged into `main`) adds
+`render-night-gui --layout-lint` and fixes the bugs it found:
 
-| Removed tool | Why it is not in this build | What it needs |
+- **Layout lint:** `--layout-lint` checks 19 screen states (queue empty, queue
+  with 3 jobs, job editor, render metrics, dock console, dock frame times,
+  Settings, Settings + dock, Keyboard Shortcuts, History, Tools, context menu,
+  tooltip, Sequence Player, converter, converter-no-ffmpeg, modal, toast,
+  selected + toast) over a size x scale matrix
+  and below-minimum sizes. Rules: control overlap, child outside parent, text
+  overflow/wrap/ellipsis, paint outside the window, floating layer stacking
+  (modal above page controls, toast over queue rows only and never the dock,
+  tooltip never over a control, context menu below modals), and the resize
+  hint. Reports: [f4-layout README](evidence/f4-layout/README.md).
+  The reduced matrix (3 sizes x 2 scales) runs in CI; the full matrix
+  (5 sizes x 4 scales) runs nightly.
+- **Queue bulk bar / Job Settings overlap:** fixed. The bulk bar wraps to two
+  rows at 1100x700 and 1280x800 and stays left of the drawer; the work area,
+  queue/history lists and dock have `min_w/min_h(0)`.
+- **Dock / Render Metrics clipping:** fixed. Render Metrics scrolls and wraps
+  inside the 240 px dock, the preview image is 88 px high and the canvas clips
+  its content; the expanded dock no longer covers Settings or the editor.
+- **Modal stacking:** fixed through a local patch to BUI 0.5.1
+  (`vendor/blenderui`, see `PATCH.md`): kit controls covered by a later paint
+  layer or cut by a clip are no longer painted. The Keyboard Shortcuts modal
+  and other modals are clean over the Settings page.
+- **Toast:** moved from top-centre to bottom-centre above the monitor dock, so
+  it no longer covers the bulk bar buttons or the top queue row. It can still
+  cover lower queue rows while visible (info toast about 4 s, warning about
+  8 s, error until closed).
+- **Below-minimum window:** below 1000x640 logical px the window shows
+  "Window is too small" with the current size instead of the broken layout.
+- **Scale 1.25 / 1.5 / 2.0:** at those scales many physical window sizes are
+  below the 1000x640 logical minimum (for example 1100x700 at 1.5 is 733x467),
+  so they show the resize hint. The sizes from the manual test at scale 1.0 are
+  all lint-clean.
+
+Limitations that remain:
+
+- **Real-desktop layout is still UNVERIFIED.** Every lint run and screenshot
+  used a private Xvfb, including the real-window lint mode. The user's KDE
+  desktop has not been checked. Steps: [needs-user.md](needs-user.md) section 4.
+- The lint checks geometry and paint order, not pixels. Visual regressions are
+  covered by `tools/e2e/gui-e2e.py --mode verify` against the baselines in
+  `tests/visual/baseline/`.
+- The nightly full headless matrix job exists in `nightly.yml` but has not run
+  yet. CI runs the reduced matrix.
+- Real ffmpeg tests skip when ffmpeg is not installed. CI runners do not ship
+  ffmpeg, so the real converter output (MP4 H.264/H.265, ProRes, WebM, 1280 px
+  proxy, stitch to MP4) is proven locally only; CI checks the code paths that
+  do not need ffmpeg.
+- **Stitch to MP4 when finished** (optional, off by default) is fixed at
+  24 fps, H.264, CRF 18. The converter modal exposes fps and CRF; the stitch
+  post-step does not.
+- A converter job that was Active when the app quit comes back as Pending and
+  converts again on restart.
+- Headless lint opens one window per process (`tools/e2e/layout-lint.py`).
+  Opening many headless windows in one process keeps each window's decoder
+  threads and a state runtime alive, and BUI text layout of a later screen
+  becomes very slow. The runner starts one process per screen; the real-window
+  mode reuses one window on one state at a time.
+
+## Tools page, Sequence Player and Converter (merged from `rn/f4-tools`)
+
+Tools is reachable from the main screen: Tools is a top-level nav item and a
+first-run Queue hint points to the Tools page. The Tools page has three real
+cards: Sequence Player, Format & Proxy Converter and Render Presets Manager.
+See [f4-tools.md](f4-tools.md) and [f4-tools-interface.md](f4-tools-interface.md).
+
+| Tool | State | Notes |
 | --- | --- | --- |
 | Sequence Player | `AppState::open_sequence_player` exists, but nothing ever loads a frame folder into it, so it would open an empty player. | A "choose frame folder" step (native folder picker) plus loading the decoded frames, then an e2e that steps through real PNGs. |
 | Format & Proxy Converter | The transcoder was never implemented: no ffmpeg call, no progress, no cancel, no output path. | An ffmpeg worker with a job queue entry, progress and cancel, and a fixture-based e2e. ffmpeg is already detected by `--doctor`. |
@@ -17,6 +84,14 @@ buttons did nothing. They are removed from the UI (Phase F3, stage 6).
 
 The Tools tab shows Quick Grade and the presets manager, and names the two
 removed tools so the limit is visible in the app, not only here.
+| Sequence Player | **Real.** Native folder picker loads a frame folder; prefix/digit-width/suffix pattern detection; decode pool, ring buffer, RAM cache; step, play/pause, scrub timeline, HUD, Fit/100%. Opens from Tools, Preview dock (frame click at that frame, and Choose Frames Folder), completion toast View Frames, History row, finished job row. | Real desktop native dialog is UNVERIFIED (e2e uses `RN_TEST_FOLDER` / `RN_TEST_FILES`). |
+| Format & Proxy Converter | **Real.** ffmpeg job kind (`kind: convert`): MP4 H.264/H.265, ProRes, WebM and 1280 px H.264 proxy; native folder pickers (`pick_input_folder` / `pick_frame_folder`); progress and ETA; Stop cancels ffmpeg; persisted queue job; history entry; missing ffmpeg shows the distro install command (`sudo pacman -S ffmpeg`). The modal opens from the Tools card, the finish toast "Convert to video" and history Re-add. | Needs `ffmpeg` on PATH. The GUI offers only presets whose encoder the local ffmpeg lists. fps and CRF are the quality controls. Real desktop folder dialog is UNVERIFIED. |
+| Stitch to MP4 when finished | **Working, optional, off by default.** Job Settings toggle `btn-toggle-stitch-mp4`; after a Blender job renders its frames, the same converter code path makes `<project>.mp4` in the output folder before the job is Done. | Fixed at 24 fps, H.264, CRF 18 (not editable per job). |
+| Render Presets Manager | **Real.** Create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
+
+Quick Grade / the grading page is **not in this build** because base has no
+Grade screen. `tools_view::QUICK_GRADE_ENTRY_AVAILABLE = false` reserves the
+entry point; no Grade card or action is shown. `rn/grade-g0` was not touched.
 
 ## Output path previews
 
@@ -24,7 +99,7 @@ The preview in the job editor expands `{project}`, `{scene}` and `{camera}`
 from the blend file name and the job overrides. A token inside a path that came
 straight from the `.blend` is left for Blender, as the file intended.
 
-## Clipping
+## Popups, tooltips and context menu
 
 Menus, dropdowns and tooltips were reported clipped by the user. The popup
 layer fix is not done in this phase; the audit and baselines are still open.
@@ -46,3 +121,44 @@ max). The following are not in the G2 build:
 | Verified profile looks | Built-in profile parameter review (G6); the dropdown stores the profile id and re-renders |
 | Live desktop picker clicks | Folder/preset pickers use native dialogs; headless e2e uses automation test seams |
 | GUI GPU preview validation | GPU is exercised in `rn-grade` tests; the headless preview run used CPU |
+The 2026-12-22 clipping audit ([notes](clipping-audit-2026-12-22.md),
+[report](evidence/clipping-audit-2026-12-22/report.json)) covers only the
+reachable dropdown popups at 1100x700, 1280x800 and 1920x1080.
+
+- **Right-click context menu (BUG-11) fixed.** Right-click on a job row body
+  or any painted row control opens a six-item menu clamped inside the window;
+  Escape or a left click outside closes it. BUI kit `<button>` widgets swallow
+  right-click and hover, so job row action buttons and modal close buttons are
+  painted `div()` buttons. Menus exist only for job rows. Verified at 1280x800
+  by `tools/e2e/menus-e2e.py` (24/24 checks); flip placement and tiny windows
+  are unit-tested. See [evidence/f4-menus](evidence/f4-menus/README.md).
+- **Tooltips.** BUI 0.5.1 has no tooltip widget, so icon-only buttons use a
+  custom overlay (`crates/rn-app/src/ui/tooltip.rs`): 450 ms hover delay,
+  placed below/above or beside the control, clamped inside the window with a
+  6 px gap and never covering the control. A tooltip clears on pointer leave,
+  on any mouse press, on window focus loss, on a key press, when its control is
+  removed, and after a 5 s timeout (`153f6cc`). Tooltips exist only on
+  icon-only buttons (toolbar overflow, row select tick, row remove, modal
+  close); labelled buttons and kit `<select>` / checkbox widgets have none.
+- The context menu and tooltip overlays used to be covered by page kit controls
+  in the same way the modal was; the vendored BUI patch fixes that for kit
+  controls under a floating layer. Both overlays are covered by layout-lint
+  screen states (`context-menu`, `tooltip`) and by two rule-e checks from
+  `rn/f4-tools`: `e:tooltip-covers-control` (the tooltip must not cover any
+  interactive control) and `e:menu-above-modal` (the context menu must paint
+  below modals).
+
+## Resolved from the 0.1.0 manual test (2026-12-22)
+
+The user ran the 0.1.0 GUI from `main` (`6c97ac3`) on a CachyOS KDE desktop.
+Ground truth screenshots:
+[Queue screen with Job Settings open](evidence/manual-ui-2026-12-22/01-queue-ui-clipping-job-settings.png),
+[Settings screen with Keyboard Shortcuts sheet open](evidence/manual-ui-2026-12-22/02-settings-keyboard-shortcuts-clipping.png).
+
+| Manual-test issue | Status | Evidence |
+| --- | --- | --- |
+| Notification toast ("Added 1 .blend file(s) to queue") stayed on screen | **Fixed** on `rn/f4-display`, merged in `rn/f4-integrate`. Info toasts auto-dismiss after about 4 s, warning after about 8 s, errors stay until closed; close button, click and Esc dismiss; at most 3 show, older ones collapse. Toasts first sat top-centre; on `rn/f4-layout` they sit bottom-centre above the dock and no longer cover the bulk bar or toolbar. The stack is a tight 420 px column: BUI 0.5.1 repaints the bounding box of an absolutely positioned overlay from the window background, so a transparent full-width wrapper erased the row title and nav badge on the first frame after "Add .blend" (fixed in `a46b88c`; baselines refreshed). | [after 5.5 s idle](evidence/f4-display/mock/02-toast-after-idle-5.5s.png), [demo toast bottom-centre](evidence/f4-layout/96dpi-1100x700/01-selected-toast.png), [e2e report](evidence/f4-display/mock/report.json), [unit log](evidence/f4-display/unit-f4-display.log) |
+| Preview dock showed a placeholder instead of the frame | **Fixed** on `rn/f4-display`, merged. The dock shows the last finished frame (PNG/JPEG/WebP/BMP/TGA/TIFF natively, EXR tone-mapped and labelled); video shows a waiting text then an ffmpeg thumbnail after completion. No live sample buffer during a render; the image updates when a frame finishes. | [PNG](evidence/f4-display/mock/preview-png.png), [EXR](evidence/f4-display/mock/preview-exr.png), [real Blender frame](evidence/f4-display/mock/real/real-blender-preview.png), [README](evidence/f4-display/README.md) |
+| Right-click context menu unreachable in BUI (BUG-11) | **Fixed** on `rn/f4-menus`, merged. | [evidence/f4-menus](evidence/f4-menus/README.md) |
+| Heavy UI clipping and overlapping on Linux | **Fixed** (`rn/f4-layout`, merged), lint-clean on Xvfb; real desktop UNVERIFIED. | [f4-layout README](evidence/f4-layout/README.md), [f4-repro.md](f4-repro.md) |
+| Tools page / grading page hard to find | **Tools fixed** (`rn/f4-tools`, merged: nav item, Queue hint, real card grid); grading is not in this build (no Grade screen, `rn/grade-g0` untouched). | [f4-tools.md](f4-tools.md), [Tools hint](evidence/f4-tools/e2e/01-empty.png), [Tools cards](evidence/f4-tools/e2e/01b-tools-cards.png) |

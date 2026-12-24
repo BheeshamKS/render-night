@@ -13,7 +13,11 @@ pub enum Encoding {
 impl Encoding {
     /// The usual encoding of a document of `depth` bits per sample.
     pub fn for_depth(depth: u32) -> Self {
-        if depth >= 32 { Self::Linear } else { Self::Srgb }
+        if depth >= 32 {
+            Self::Linear
+        } else {
+            Self::Srgb
+        }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
@@ -34,7 +38,11 @@ impl Encoding {
 
     /// Three linear values as samples in this encoding.
     pub fn encode3(self, rgb: [f32; 3]) -> [f32; 3] {
-        [self.encode(rgb[0]), self.encode(rgb[1]), self.encode(rgb[2])]
+        [
+            self.encode(rgb[0]),
+            self.encode(rgb[1]),
+            self.encode(rgb[2]),
+        ]
     }
 
     /// Linear light as a sample in this encoding.
@@ -57,7 +65,11 @@ pub fn srgb_decode(v: f32) -> f32 {
         return 0.0;
     }
     let v = v.clamp(0.0, 1.0);
-    if v <= SRGB_KNEE_ENCODED { v / 12.92 } else { libm::powf((v + 0.055) / 1.055, 2.4) }
+    if v <= SRGB_KNEE_ENCODED {
+        v / 12.92
+    } else {
+        libm::powf((v + 0.055) / 1.055, 2.4)
+    }
 }
 
 /// Linear light 0..1 to sRGB-encoded (clamped; non-finite input reads as 0).
@@ -66,7 +78,11 @@ pub fn srgb_encode(v: f32) -> f32 {
         return 0.0;
     }
     let v = v.clamp(0.0, 1.0);
-    if v <= SRGB_KNEE_LINEAR { v * 12.92 } else { 1.055 * libm::powf(v, 1.0 / 2.4) - 0.055 }
+    if v <= SRGB_KNEE_LINEAR {
+        v * 12.92
+    } else {
+        1.055 * libm::powf(v, 1.0 / 2.4) - 0.055
+    }
 }
 
 /// `srgb_encode(v^e)` in one `powf`, for `v` in 0..1 and `e > 0`; `knee` is
@@ -76,12 +92,20 @@ pub fn srgb_encode_pow(v: f32, e: f32, knee: f32) -> f32 {
         return 0.0;
     }
     let v = v.clamp(0.0, 1.0);
-    if v <= knee { 12.92 * libm::powf(v, e) } else { 1.055 * libm::powf(v, e / 2.4) - 0.055 }
+    if v <= knee {
+        12.92 * libm::powf(v, e)
+    } else {
+        1.055 * libm::powf(v, e / 2.4) - 0.055
+    }
 }
 
 /// The `v` below which `v^e` falls in the sRGB curve's linear part.
 pub fn encode_pow_knee(e: f32) -> f32 {
-    if e.is_finite() && e > 0.0 { libm::powf(SRGB_KNEE_LINEAR, 1.0 / e) } else { SRGB_KNEE_LINEAR }
+    if e.is_finite() && e > 0.0 {
+        libm::powf(SRGB_KNEE_LINEAR, 1.0 / e)
+    } else {
+        SRGB_KNEE_LINEAR
+    }
 }
 
 /// Rec. 709 luminance of a linear RGB triple.
@@ -113,7 +137,10 @@ mod tests {
                 assert!((got - want).abs() < 1e-5, "encode {v}^{e}: {got} vs {want}");
             }
         }
-        assert_eq!(srgb_encode_pow(f32::INFINITY, 1.0, encode_pow_knee(1.0)), 0.0);
+        assert_eq!(
+            srgb_encode_pow(f32::INFINITY, 1.0, encode_pow_knee(1.0)),
+            0.0
+        );
         assert_eq!(encode_pow_knee(f32::NAN), SRGB_KNEE_LINEAR);
     }
 

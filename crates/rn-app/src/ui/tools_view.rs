@@ -11,16 +11,25 @@ use super::theme;
 use crate::state::AppState;
 use crate::AppView;
 
+/// Quick Grade (Edit panel) is available on this branch.
+pub const QUICK_GRADE_ENTRY_AVAILABLE: bool = true;
+
 pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let preset_count = state.presets.len();
+    let last_frames = state
+        .last_frames_dir
+        .as_ref()
+        .map(|d| d.display().to_string());
+
     div()
         .styled()
         .flex_1()
+        .min_w(px(0.0))
         .h_full()
-        .p(px(24.0))
+        .p(px(20.0))
         .flex()
         .flex_col()
-        .gap(px(20.0))
+        .gap(px(14.0))
         .overflow_y_scroll()
         // Header
         .child(
@@ -33,21 +42,23 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                         .text_lg()
                         .font_bold()
                         .text_color(theme::TEXT_PRIMARY)
-                        .child("Production Tools"),
+                        .child("Tools"),
                 )
                 .child(
                     div()
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
-                        .child("Only tools that work in this build are listed here. Everything else is in docs/KNOWN_LIMITATIONS.md."),
+                        .child("Quick Grade, Sequence Player, Converter and Presets Manager. Every card here has a working handler."),
                 ),
         )
-        // Cards Grid
+        // Card grid: wraps to as many columns as the window fits.
         .child(
             div()
+                .w_full()
                 .flex()
-                .flex_col()
-                .gap(px(16.0))
+                .flex_row()
+                .flex_wrap()
+                .gap(px(14.0))
                 // Quick Grade Edit panel: non-destructive LightCraft grading.
                 .child(
                     render_tool_card(
@@ -59,7 +70,7 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                     .child(
                         Button()
                             .id("btn-open-grade")
-                            .child("Open Folder...")
+                            .child("Grade a Sequence…")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 crate::trace_event!(
                                     "UI_EVENT",
@@ -70,7 +81,51 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                             })),
                     ),
                 )
-                // Render Presets Manager: a real modal with real presets.
+                // Sequence Player
+                .child(
+                    render_tool_card(
+                        "PLAY",
+                        theme::ACCENT_BLUE,
+                        "Sequence Player",
+                        "Step and play a rendered frame sequence from any folder: decode pool, read-ahead ring buffer and RAM frame cache. Opens from History rows, finished job rows, the Preview dock and completion toasts too.",
+                    )
+                    .child(
+                        Button()
+                            .id("btn-open-sequence-player")
+                            .child("Choose Frames Folder…")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                crate::trace_event!(
+                                    "UI_EVENT",
+                                    "click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]"
+                                );
+                                this.state.prompt_sequence_folder();
+                                cx.notify();
+                            })),
+                    ),
+                )
+                // Converter (worker 4's converter, job kind `rn.f4-convert`)
+                .child(
+                    render_tool_card(
+                        "CONVERT",
+                        theme::ACCENT_ORANGE,
+                        "Converter",
+                        "Turn a rendered frame sequence into a video file. Routes through job kind rn.f4-convert; pick the frames folder to hand it to the converter.",
+                    )
+                    .child(
+                        Button()
+                            .id("btn-open-converter")
+                            .child("Convert to Video…")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                crate::trace_event!(
+                                    "UI_EVENT",
+                                    "click -> node: btn-open-converter -> handler: open_converter [HANDLED]"
+                                );
+                                this.state.open_converter();
+                                cx.notify();
+                            })),
+                    ),
+                )
+                // Render Presets Manager
                 .child(
                     render_tool_card(
                         "PROFILES",
@@ -95,12 +150,32 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                     ),
                 ),
         )
-        .child(
+        .child(if let Some(dir) = last_frames {
             div()
-                .text_xs()
-                .text_color(theme::TEXT_MUTED)
-                .child("Not in this build: Sequence Player and Format/Proxy Converter. See docs/KNOWN_LIMITATIONS.md."),
-        )
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme::TEXT_SECONDARY)
+                        .child(format!("Last finished render: {dir}")),
+                )
+                .child(
+                    Button()
+                        .id("btn-tools-view-last-frames")
+                        .child("View Frames")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(d) = this.state.last_frames_dir.clone() {
+                                this.state.open_sequence_folder(&d);
+                            }
+                            cx.notify();
+                        })),
+                )
+        } else {
+            div()
+        })
 }
 
 fn render_tool_card(
@@ -111,23 +186,22 @@ fn render_tool_card(
 ) -> blenderui::element::Div {
     div()
         .styled()
-        .w_full()
+        .w(px(400.0))
+        .min_h(px(150.0))
         .bg(theme::BG_PANEL)
         .rounded_md()
         .border_1()
         .border_color(theme::BORDER)
-        .p(px(18.0))
+        .p(px(16.0))
         .flex()
-        .flex_row()
-        .items_center()
+        .flex_col()
         .justify_between()
-        .gap(px(24.0))
+        .gap(px(12.0))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(6.0))
-                .flex_1()
                 .child(
                     div()
                         .flex()
@@ -157,7 +231,6 @@ fn render_tool_card(
                     div()
                         .text_xs()
                         .text_color(theme::TEXT_SECONDARY)
-                        .max_w(px(680.0))
                         .child(description.to_string()),
                 ),
         )

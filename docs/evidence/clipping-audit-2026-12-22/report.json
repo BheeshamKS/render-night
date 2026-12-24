@@ -1,0 +1,324 @@
+{
+  "binary": "/mnt/SSD_Storage/Coding/Render-Night/target/debug/render-night-gui",
+  "sizes": {
+    "1100x700": [
+      {
+        "id": "dropdown-when-finished",
+        "opened": true,
+        "rect": {
+          "id": "dropdown-when-finished",
+          "found": true,
+          "x": 914.0,
+          "y": 12.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "01-toolbar-when-finished.png"
+      },
+      {
+        "id": "dd-job-engine",
+        "opened": true,
+        "rect": {
+          "id": "dd-job-engine",
+          "found": true,
+          "x": 735.0,
+          "y": 192.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "02-job-engine.png"
+      },
+      {
+        "id": "dd-job-device",
+        "opened": true,
+        "rect": {
+          "id": "dd-job-device",
+          "found": true,
+          "x": 735.0,
+          "y": 242.0,
+          "w": 124.0,
+          "h": 20.0
+        },
+        "shot": "03-job-device.png"
+      },
+      {
+        "id": "dd-history-filter",
+        "opened": true,
+        "rect": {
+          "id": "dd-history-filter",
+          "found": true,
+          "x": 256.0,
+          "y": 71.0,
+          "w": 184.0,
+          "h": 20.0
+        },
+        "shot": "04-history-filter.png"
+      },
+      {
+        "id": "dd-device-preference",
+        "opened": true,
+        "rect": {
+          "id": "dd-device-preference",
+          "found": true,
+          "x": 115.0,
+          "y": 340.0,
+          "w": 185.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-device-preference.png"
+      },
+      {
+        "id": "dd-crash-policy",
+        "opened": true,
+        "rect": {
+          "id": "dd-crash-policy",
+          "found": true,
+          "x": 597.0,
+          "y": 340.0,
+          "w": 297.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-crash-policy.png"
+      },
+      {
+        "id": "dd-settings-post-action",
+        "opened": true,
+        "rect": {
+          "id": "dd-settings-post-action",
+          "found": true,
+          "x": 115.0,
+          "y": 620.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-settings-post-action.png"
+      },
+      {
+        "id": "dd-preflight-mode",
+        "opened": true,
+        "rect": {
+          "id": "dd-preflight-mode",
+          "found": true,
+          "x": 115.0,
+          "y": 590.0,
+          "w": 252.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-preflight-mode.png"
+      }
+    ],
+    "1280x800": [
+      {
+        "id": "dropdown-when-finished",
+        "opened": true,
+        "rect": {
+          "id": "dropdown-when-finished",
+          "found": true,
+          "x": 1094.0,
+          "y": 12.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "01-toolbar-when-finished.png"
+      },
+      {
+        "id": "dd-job-engine",
+        "opened": true,
+        "rect": {
+          "id": "dd-job-engine",
+          "found": true,
+          "x": 915.0,
+          "y": 192.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "02-job-engine.png"
+      },
+      {
+        "id": "dd-job-device",
+        "opened": true,
+        "rect": {
+          "id": "dd-job-device",
+          "found": true,
+          "x": 915.0,
+          "y": 242.0,
+          "w": 124.0,
+          "h": 20.0
+        },
+        "shot": "03-job-device.png"
+      },
+      {
+        "id": "dd-history-filter",
+        "opened": true,
+        "rect": {
+          "id": "dd-history-filter",
+          "found": true,
+          "x": 256.0,
+          "y": 71.0,
+          "w": 184.0,
+          "h": 20.0
+        },
+        "shot": "04-history-filter.png"
+      },
+      {
+        "id": "dd-device-preference",
+        "opened": true,
+        "rect": {
+          "id": "dd-device-preference",
+          "found": true,
+          "x": 115.0,
+          "y": 340.0,
+          "w": 185.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-device-preference.png"
+      },
+      {
+        "id": "dd-crash-policy",
+        "opened": true,
+        "rect": {
+          "id": "dd-crash-policy",
+          "found": true,
+          "x": 687.0,
+          "y": 340.0,
+          "w": 297.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-crash-policy.png"
+      },
+      {
+        "id": "dd-settings-post-action",
+        "opened": true,
+        "rect": {
+          "id": "dd-settings-post-action",
+          "found": true,
+          "x": 115.0,
+          "y": 700.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-settings-post-action.png"
+      },
+      {
+        "id": "dd-preflight-mode",
+        "opened": true,
+        "rect": {
+          "id": "dd-preflight-mode",
+          "found": true,
+          "x": 115.0,
+          "y": 710.0,
+          "w": 252.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-preflight-mode.png"
+      }
+    ],
+    "1920x1080": [
+      {
+        "id": "dropdown-when-finished",
+        "opened": true,
+        "rect": {
+          "id": "dropdown-when-finished",
+          "found": true,
+          "x": 1734.0,
+          "y": 12.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "01-toolbar-when-finished.png"
+      },
+      {
+        "id": "dd-job-engine",
+        "opened": true,
+        "rect": {
+          "id": "dd-job-engine",
+          "found": true,
+          "x": 1555.0,
+          "y": 192.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "02-job-engine.png"
+      },
+      {
+        "id": "dd-job-device",
+        "opened": true,
+        "rect": {
+          "id": "dd-job-device",
+          "found": true,
+          "x": 1555.0,
+          "y": 242.0,
+          "w": 124.0,
+          "h": 20.0
+        },
+        "shot": "03-job-device.png"
+      },
+      {
+        "id": "dd-history-filter",
+        "opened": true,
+        "rect": {
+          "id": "dd-history-filter",
+          "found": true,
+          "x": 256.0,
+          "y": 71.0,
+          "w": 184.0,
+          "h": 20.0
+        },
+        "shot": "04-history-filter.png"
+      },
+      {
+        "id": "dd-device-preference",
+        "opened": true,
+        "rect": {
+          "id": "dd-device-preference",
+          "found": true,
+          "x": 115.0,
+          "y": 340.0,
+          "w": 185.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-device-preference.png"
+      },
+      {
+        "id": "dd-crash-policy",
+        "opened": true,
+        "rect": {
+          "id": "dd-crash-policy",
+          "found": true,
+          "x": 1007.0,
+          "y": 340.0,
+          "w": 297.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-crash-policy.png"
+      },
+      {
+        "id": "dd-settings-post-action",
+        "opened": true,
+        "rect": {
+          "id": "dd-settings-post-action",
+          "found": true,
+          "x": 115.0,
+          "y": 700.0,
+          "w": 120.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-settings-post-action.png"
+      },
+      {
+        "id": "dd-preflight-mode",
+        "opened": true,
+        "rect": {
+          "id": "dd-preflight-mode",
+          "found": true,
+          "x": 115.0,
+          "y": 870.0,
+          "w": 252.0,
+          "h": 20.0
+        },
+        "shot": "05-settings-dd-preflight-mode.png"
+      }
+    ]
+  },
+  "screens": []
+}

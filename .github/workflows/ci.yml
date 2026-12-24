@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "fix/**", "feat/**", "chore/**", "release/**"]
+    branches: [main, "fix/**", "feat/**", "chore/**", "release/**", "rn/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,6 +20,9 @@ concurrency:
 # waste. See docs/disk-usage.md and the build disk budget in CLAUDE.md.
 env:
   CARGO_INCREMENTAL: "0"
+  # Quiet-mode rules: tests never play audio on a device or run real power actions.
+  RN_AUDIO: "off"
+  RN_POWER_DRYRUN: "1"
 
 jobs:
   fmt:
@@ -58,6 +61,21 @@ jobs:
 
       - name: Check Docs Evidence Rules
         run: ./tools/check-docs.sh
+
+  quiet-rules:
+    name: Quiet-Mode Rules Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check quiet-mode rules (own-PID kills only, no audio device, no power actions, private DISPLAY only)
+        run: python3 tools/check-quiet-rules.py
 
   clippy:
     name: Clippy Lint (-D warnings)
@@ -220,7 +238,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
             libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
-            cmake ninja-build xdotool imagemagick x11-utils openbox
+            cmake ninja-build xdotool imagemagick x11-utils x11-xserver-utils openbox
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -261,7 +279,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
             libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
-            cmake ninja-build xvfb xdotool imagemagick x11-utils openbox python3-xlib
+            cmake ninja-build xvfb xdotool imagemagick x11-utils x11-xserver-utils openbox python3-xlib
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -294,6 +312,48 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  layout-lint:
+    name: Layout Lint (reduced size x scale matrix)
+    runs-on: ubuntu-latest
+    env:
+      CMAKE_GENERATOR: "Ninja"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libgl1-mesa-dev libxext-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libxrandr-dev libasound2-dev libdbus-1-dev pkg-config \
+            cmake ninja-build xvfb x11-utils x11-xserver-utils dbus-x11
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build GUI binary
+        run: cargo build -p rn-app --bin render-night-gui
+
+      - name: Run layout lint (headless, reduced matrix)
+        run: |
+          tools/quiet-run.sh python3 tools/e2e/layout-lint.py \
+            --binary target/debug/render-night-gui \
+            --matrix reduced --out target/e2e/layout-lint
+
+      - name: Upload Layout Lint Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-lint-report
+          path: target/e2e/layout-lint/
+          if-no-files-found: warn
+          retention-days: 14
+
   packaged-e2e:
     name: Packaged GUI E2E (.deb, level 4)
     needs: [package-linux, gui-e2e]
@@ -314,7 +374,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libx11-6 libgl1 libxext6 libxcursor1 libxinerama1 libxi6 \
-            libxrandr2 libasound2t64 libdbus-1-3 xvfb xdotool imagemagick x11-utils openbox python3-xlib
+            libxrandr2 libasound2t64 libdbus-1-3 xvfb xdotool imagemagick x11-utils x11-xserver-utils openbox python3-xlib
           sudo apt-get install -y ./dist/*.deb
           render-night --version
           render-night-gui --version
@@ -335,6 +395,11 @@ jobs:
         run: |
           tools/e2e/xvfb-session.sh --display :99 -- \
             tools/e2e/gui-e2e.py --mode e2e --binary /usr/bin/render-night-gui --out target/e2e/packaged
+
+      - name: Run Stage H Packaged-Artifact Harness
+        run: |
+          python3 tools/test-packaged-app.py --artifact dist/render-night_*.deb \
+            --out target/e2e/packaged/stage-h --display :99
 
       - name: Upload Packaged Evidence
         if: always()

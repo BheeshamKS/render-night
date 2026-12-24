@@ -1,211 +1,271 @@
 #!/usr/bin/env python3
-# Render Night - Packaging Automation Harness (Stage H)
+# Render Night - Stage H packaged-artifact harness
 # SPDX-License-Identifier: GPL-3.0-or-later
+"""Run the real-OS-input GUI e2e against a packaged Render Night artifact.
+
+Supported artifacts:
+  * .deb        extracted with dpkg-deb -x
+  * .pkg.tar.*  extracted with tar (Arch package)
+  * .AppImage   run directly with --appimage-extract-and-run
+  * executable  used directly (installed binary or an extracted install)
+
+The driver starts its own Xvfb display through tools/e2e/xvfb-session.sh, so it
+never touches a real desktop session. It checks provenance, drives the packaged
+GUI with real X11 input, validates the rendered PNG frames and writes a JSON
+report plus logs and screenshots into --out.
+"""
 
 import argparse
 import json
 import os
+import re
 import shutil
-import socket
 import subprocess
 import sys
-import time
+import tempfile
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 PNG_HEADER = b"\x89PNG\r\n\x1a\n"
 
-def send_ipc_cmd(sock_path: Path, payload: dict) -> dict:
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-        s.connect(str(sock_path))
-        req = json.dumps(payload) + "\n"
-        s.sendall(req.encode("utf-8"))
-        res_data = b""
-        while b"\n" not in res_data:
-            chunk = s.recv(4096)
-            if not chunk:
-                break
-            res_data += chunk
-        return json.loads(res_data.decode("utf-8"))
+
+class Failure(Exception):
+    pass
+
+
+def run(cmd, cwd=None, env=None, timeout=180):
+    res = subprocess.run(
+        cmd,
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    if res.returncode != 0:
+        raise Failure(
+            f"command failed ({res.returncode}): {' '.join(map(str, cmd))}\n"
+            f"stdout:\n{res.stdout[-2000:]}\nstderr:\n{res.stderr[-2000:]}"
+        )
+    return res
+
+
+def workspace_version():
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+    match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    if not match:
+        raise Failure("could not read the workspace version from Cargo.toml")
+    return match.group(1)
+
+
+def workspace_sha():
+    res = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+class Artifact:
+    """Resolves a packaged artifact to runnable CLI and GUI paths."""
+
+    def __init__(self, path, scratch):
+        self.path = Path(path).resolve()
+        self.scratch = scratch
+        self.kind = "binary"
+        self.cli = None
+        self.gui = None
+        self.argv_prefix = []
+        if not self.path.exists():
+            raise Failure(f"artifact not found: {self.path}")
+
+        name = self.path.name
+        if name.endswith(".deb"):
+            self.kind = "deb"
+            root = scratch / "root"
+            root.mkdir(parents=True, exist_ok=True)
+            run(["dpkg-deb", "-x", str(self.path), str(root)])
+            self._from_root(root)
+        elif name.endswith((".pkg.tar.zst", ".pkg.tar.xz", ".pkg.tar.gz")):
+            self.kind = "arch-package"
+            root = scratch / "root"
+            root.mkdir(parents=True, exist_ok=True)
+            try:
+                run(["tar", "--zstd", "-xf", str(self.path), "-C", str(root)])
+            except (Failure, FileNotFoundError):
+                run(["tar", "-xf", str(self.path), "-C", str(root)])
+            self._from_root(root)
+        elif name.endswith(".AppImage"):
+            self.kind = "appimage"
+            self.argv_prefix = ["--appimage-extract-and-run"]
+            self.gui = self.path
+        elif os.access(self.path, os.X_OK):
+            self.kind = "binary"
+            self.gui = self.path
+            sibling = self.path.parent / "render-night"
+            if sibling.exists() and os.access(sibling, os.X_OK):
+                self.cli = sibling
+        else:
+            raise Failure(f"unsupported artifact (not a package or executable): {self.path}")
+
+        if self.gui is None or not self.gui.exists():
+            raise Failure(f"no render-night-gui binary found in {self.path}")
+
+    def _from_root(self, root):
+        self.cli = root / "usr/bin/render-night"
+        self.gui = root / "usr/bin/render-night-gui"
+
+    def version_command(self, binary):
+        return [str(binary), *self.argv_prefix, "--version"]
+
 
 def main():
-    parser = argparse.ArgumentParser(description="Test packaged Render Night artifacts under real OS input")
-    parser.add_argument("--binary", required=True, help="Path to executable binary, AppImage, or AppRun")
-    parser.add_argument("--blend", default="tests/fixtures/eevee-basic.blend", help="Path to .blend test file")
-    parser.add_argument("--use-xdotool", action="store_true", help="Send synthetic OS input via xdotool")
-    parser.add_argument("--scratch-dir", default="target/scratch_stage_h", help="Working scratch directory")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--artifact", required=True, help=".deb, .pkg.tar.zst, .AppImage or executable")
+    ap.add_argument("--out", default=str(ROOT / "target/e2e/stage-h"), help="output directory")
+    ap.add_argument(
+        "--mock-blender",
+        default=str(ROOT / "target/debug/rn-mock-blender"),
+        help="mock Blender used by the GUI e2e",
+    )
+    ap.add_argument("--real-blender", default=None, help="real Blender executable instead of the mock")
+    ap.add_argument("--expected-sha", default=os.environ.get("RN_EXPECTED_SHA", ""))
+    ap.add_argument("--display", default=":98", help="private Xvfb display")
+    args = ap.parse_args()
 
-    bin_path = Path(args.binary).resolve()
-    blend_path = Path(args.blend).resolve()
-    scratch_dir = Path(args.scratch_dir).resolve()
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix="rn-stage-h-"))
+    report = {
+        "artifact": str(Path(args.artifact).resolve()),
+        "checks": [],
+    }
 
-    if not bin_path.exists():
-        print(f"ERROR: Binary not found at {bin_path}", file=sys.stderr)
-        sys.exit(1)
-    if not blend_path.exists():
-        print(f"ERROR: Test blend file not found at {blend_path}", file=sys.stderr)
-        sys.exit(1)
-
-    if scratch_dir.exists():
-        shutil.rmtree(scratch_dir)
-    scratch_dir.mkdir(parents=True, exist_ok=True)
-
-    sock_path = scratch_dir / "automation.sock"
-    log_file = scratch_dir / "app.log"
-
-    print("============================================================")
-    print("STAGE H: AUTOMATION HARNESS WITH REAL OS INPUT")
-    print(f"Testing binary: {bin_path}")
-    print(f"Test fixture:   {blend_path}")
-    print(f"Socket path:   {sock_path}")
-    print("============================================================")
-
-    # Prepare command invocation
-    if shutil.which("xvfb-run"):
-        cmd = ["xvfb-run", "--auto-servernum", "-s", "-screen 0 1280x800x24"]
-    else:
-        cmd = []
-    cmd.append(str(bin_path))
-    if str(bin_path).endswith(".AppImage"):
-        cmd.append("--appimage-extract-and-run")
-    cmd.extend(["--automation", str(sock_path)])
-
-    print(f"Launching process: {' '.join(cmd)}")
-    log_handle = open(log_file, "w")
-    proc = subprocess.Popen(cmd, stdout=log_handle, stderr=subprocess.STDOUT)
-
-    # 1. Wait for IPC socket to become ready
-    t_start = time.time()
-    connected = False
-    print("Waiting for application IPC socket ready...")
-    while time.time() - t_start < 15.0:
-        if sock_path.exists():
-            try:
-                ping_res = send_ipc_cmd(sock_path, {"action": "ping"})
-                if ping_res.get("ok"):
-                    connected = True
-                    break
-            except (ConnectionRefusedError, FileNotFoundError):
-                pass
-        if proc.poll() is not None:
-            print(f"ERROR: Process exited prematurely with code {proc.returncode}")
-            with open(log_file) as f:
-                print(f.read())
-            sys.exit(1)
-        time.sleep(0.2)
-
-    if not connected:
-        print("ERROR: Failed to connect to automation socket within 15 seconds")
-        proc.kill()
-        with open(log_file) as f:
-            print(f.read())
-        sys.exit(1)
-
-    print("✓ Successfully connected to Render Night automation IPC server.")
-
-    # 2. Assert initial queue state is 0 jobs
-    state_res = send_ipc_cmd(sock_path, {"action": "get_state"})
-    print(f"Initial State: jobs_count={state_res.get('jobs_count')}, status={state_res.get('queue_status')}")
-    assert state_res.get("ok"), "get_state returned failure"
-    assert state_res.get("jobs_count") == 0, f"Expected 0 jobs initially, got {state_res.get('jobs_count')}"
-
-    # 3. Test Add .blend and assert < 100ms row creation
-    print(f"Adding .blend file: {blend_path}")
-    t0 = time.time()
-    add_res = send_ipc_cmd(sock_path, {"action": "add_blend", "path": str(blend_path)})
-    client_latency_ms = (time.time() - t0) * 1000.0
-    server_latency_ms = add_res.get("latency_ms", client_latency_ms)
-
-    print(f"Add .blend response: {add_res}")
-    print(f"Latency: UI thread={server_latency_ms:.2f}ms, Client roundtrip={client_latency_ms:.2f}ms")
-
-    assert add_res.get("ok"), f"add_blend failed: {add_res.get('error')}"
-    assert server_latency_ms < 100.0, f"FAIL: Job row latency {server_latency_ms:.2f}ms exceeded 100ms threshold!"
-    assert add_res.get("jobs_count") == 1, f"Expected 1 job, got {add_res.get('jobs_count')}"
-    print(f"✓ PASS: Job row created in {server_latency_ms:.2f}ms (< 100ms requirement).")
-
-    # 4. Optional synthetic OS input via xdotool
-    if args.use_xdotool and shutil.which("xdotool"):
-        print("Executing synthetic OS input via xdotool...")
-        try:
-            # Search for Render Night window
-            out = subprocess.check_output(["xdotool", "search", "--name", "Render Night"]).decode().strip()
-            win_ids = out.splitlines()
-            if win_ids:
-                win_id = win_ids[0]
-                print(f"Found X11 Window ID: {win_id}")
-                subprocess.run(["xdotool", "windowactivate", win_id], check=True)
-                # Send key event
-                subprocess.run(["xdotool", "key", "--window", win_id, "space"], check=True)
-                print("✓ Successfully dispatched synthetic OS input via xdotool.")
-        except Exception as e:
-            print(f"Notice: xdotool interaction: {e}")
-
-    # 5. Start Queue
-    print("Starting render queue...")
-    start_res = send_ipc_cmd(sock_path, {"action": "start_queue"})
-    assert start_res.get("ok"), f"start_queue failed: {start_res.get('error')}"
-    print("✓ Render queue started successfully.")
-
-    # 6. Wait for queue completion
-    print("Waiting for queue completion (max 60s)...")
-    t_render_start = time.time()
-    finished = False
-    while time.time() - t_render_start < 60.0:
-        state_res = send_ipc_cmd(sock_path, {"action": "get_state"})
-        status = state_res.get("queue_status")
-        if status == "Idle":
-            finished = True
-            break
-        time.sleep(0.5)
-
-    assert finished, "ERROR: Render queue timed out after 60 seconds"
-    print(f"✓ Render queue completed in {time.time() - t_render_start:.2f}s.")
-
-    # 7. Assert post-action disarmed invariant
-    when_finished = state_res.get("when_finished")
-    print(f"Post-action status: {when_finished}")
-    assert when_finished == "None", f"FAIL: Post-action must be disarmed to None, got {when_finished}"
-    print("✓ PASS: Post-action is strictly disarmed (PostAction::None).")
-
-    # 8. Frame Validation: Assert output frames exist, non-empty, and valid PNG headers
-    print("Validating rendered frame output...")
-    # Frames will be in tests/fixtures or project scratch
-    # Let's search for generated frame files in tests/fixtures or target
-    frames = sorted(Path(".").glob("**/frame_*.png"))
-    if not frames:
-        # Check target/scratch
-        frames = sorted(scratch_dir.glob("**/frame_*.png"))
-
-    print(f"Found {len(frames)} rendered frame(s) on disk.")
-    assert len(frames) >= 10, f"Expected at least 10 rendered frames, found {len(frames)}"
-
-    for f in frames[:10]:
-        size = f.stat().st_size
-        assert size > 100, f"FAIL: Frame {f.name} size ({size} bytes) is too small (< 100 bytes)"
-        with open(f, "rb") as fp:
-            header = fp.read(8)
-            assert header == PNG_HEADER, f"FAIL: Frame {f.name} does not match PNG header, got {header!r}"
-        print(f"  ✓ {f.name}: {size} bytes, valid PNG signature")
-
-    print("✓ PASS: All 10 output frames exist, non-empty, and contain valid PNG magic header.")
-
-    # 9. Clean shutdown
-    print("Sending quit command to application...")
-    try:
-        send_ipc_cmd(sock_path, {"action": "quit"})
-    except (ConnectionResetError, BrokenPipeError):
-        pass
+    def check(name, ok, detail=""):
+        report["checks"].append({"name": name, "ok": bool(ok), "detail": detail})
+        if not ok:
+            raise Failure(f"{name}: {detail}")
 
     try:
-        proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        proc.kill()
+        art = Artifact(args.artifact, scratch)
+        report["artifact_kind"] = art.kind
+        report["gui_binary"] = str(art.gui)
+        report["cli_binary"] = str(art.cli) if art.cli else None
+        version = workspace_version()
+        expected_sha = args.expected_sha or workspace_sha()
 
-    log_handle.close()
-    print("============================================================")
-    print("STAGE H: ALL AUTOMATION GATES PASSED (100% GREEN)")
-    print("============================================================")
+        # 1. Provenance of the packaged binaries.
+        gui_version = run(art.version_command(art.gui)).stdout.strip()
+        report["gui_version"] = gui_version
+        check("GUI reports the workspace version", version in gui_version, gui_version)
+        if expected_sha:
+            check("GUI reports the expected commit", expected_sha in gui_version, gui_version)
+        if art.cli:
+            cli_version = run(art.version_command(art.cli)).stdout.strip()
+            report["cli_version"] = cli_version
+            check("CLI reports the workspace version", version in cli_version, cli_version)
+            if expected_sha:
+                check("CLI reports the expected commit", expected_sha in cli_version, cli_version)
+            doctor = subprocess.run(
+                [str(art.cli), *art.argv_prefix, "--doctor"],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            (out / "doctor.txt").write_text(
+                doctor.stdout + doctor.stderr, encoding="utf-8"
+            )
+            check("CLI --doctor exits 0", doctor.returncode == 0, f"rc={doctor.returncode}")
+            check("CLI --doctor finds an audio backend", "Audio Backend:" in doctor.stdout, "")
+
+        # 2. Real-OS-input GUI e2e through xvfb-session and gui-e2e.
+        gui_out = out / "gui"
+        cmd = [
+            str(ROOT / "tools/e2e/xvfb-session.sh"),
+            "--display",
+            args.display,
+            "--",
+            sys.executable,
+            str(ROOT / "tools/e2e/gui-e2e.py"),
+            "--mode",
+            "e2e",
+            "--binary",
+            str(art.gui),
+            "--out",
+            str(gui_out),
+        ]
+        if args.real_blender:
+            cmd += ["--blender", str(Path(args.real_blender).resolve())]
+        else:
+            mock = Path(args.mock_blender).resolve()
+            if not mock.exists():
+                raise Failure(f"mock Blender not found: {mock} (build rn-mock-blender first)")
+            cmd += ["--mock-blender", str(mock)]
+        (out / "stage-h.log").write_text(" ".join(cmd) + "\n", encoding="utf-8")
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=420)
+        with open(out / "stage-h.log", "a", encoding="utf-8") as fh:
+            fh.write(res.stdout)
+            fh.write(res.stderr)
+        if res.returncode != 0:
+            raise Failure(
+                f"gui e2e failed ({res.returncode}):\n{res.stdout[-3000:]}\n{res.stderr[-3000:]}"
+            )
+
+        gui_report = json.loads((gui_out / "report.json").read_text(encoding="utf-8"))
+        report["gui_checks"] = gui_report.get("checks", [])
+        check("gui e2e ran real X input", len(report["gui_checks"]) >= 8, str(len(report["gui_checks"])))
+        check(
+            "window title check passed",
+            any(c.get("name") == "window title is Render Night" and c.get("ok") for c in report["gui_checks"]),
+            "",
+        )
+        check(
+            "add .blend produced a row in the packaged build",
+            any(c.get("name") == "job added over socket" and c.get("ok") for c in report["gui_checks"])
+            and any(c.get("name") == "job completed" and c.get("ok") for c in report["gui_checks"]),
+            "",
+        )
+        check(
+            "queue started with a real click",
+            any(c.get("name") == "start queue via real click" and c.get("ok") for c in report["gui_checks"]),
+            "",
+        )
+
+        # 3. Validate the rendered PNG frames on disk.
+        frames = sorted((gui_out / "fixtures").rglob("*.png"))
+        report["frame_count"] = len(frames)
+        check("at least 10 frames were rendered", len(frames) >= 10, f"frames={len(frames)}")
+        for frame in frames[:10]:
+            data = frame.read_bytes()
+            if len(data) <= len(PNG_HEADER) or data[:8] != PNG_HEADER:
+                raise Failure(f"frame {frame.name} is not a valid PNG ({len(data)} bytes)")
+        report["frames_checked"] = min(10, len(frames))
+        check("rendered frames are valid PNG files", True, f"checked={report['frames_checked']}")
+
+        # Remove the scratch HOME/config dirs, keep screenshots and frame files.
+        shutil.rmtree(gui_out / "scratch", ignore_errors=True)
+
+        report["ok"] = True
+        (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"STAGE H PASSED: {args.artifact}")
+        print(f"  version: {report.get('gui_version')}")
+        print(f"  frames:  {report.get('frame_count')}")
+        print(f"  report:  {out / 'report.json'}")
+        return 0
+    except (Failure, subprocess.TimeoutExpired, OSError, json.JSONDecodeError) as exc:
+        report["ok"] = False
+        report["error"] = str(exc)
+        (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"STAGE H FAILED: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,30 @@
+{
+  "mode": "headless",
+  "matrix": "single",
+  "platform": "linux-x86_64",
+  "screens": [
+    "queue-3-jobs@too-small"
+  ],
+  "sizes": [
+    [
+      900.0,
+      600.0
+    ]
+  ],
+  "scales": [
+    1.5
+  ],
+  "runs": [],
+  "too_small": [
+    {
+      "screen": "queue-3-jobs@too-small",
+      "width": 900.0,
+      "height": 600.0,
+      "scale": 1.5,
+      "nodes": 7,
+      "issues": []
+    }
+  ],
+  "total_issues": 0,
+  "passed": true
+}

@@ -30,7 +30,11 @@ impl DcpProfile {
     /// camera calibration when the profile has the same calibration illuminants (DNG 6.3:
     /// calibration belongs to the camera, the profile to the look).
     pub fn applied_to(&self, color: &ColorData) -> ColorData {
-        let calibration = if self.color.illuminant == color.illuminant { color.camera_calibration } else { [None, None] };
+        let calibration = if self.color.illuminant == color.illuminant {
+            color.camera_calibration
+        } else {
+            [None, None]
+        };
         ColorData {
             illuminant: self.color.illuminant,
             color_matrix: self.color.color_matrix,
@@ -41,7 +45,10 @@ impl DcpProfile {
             as_shot_white_xy: color.as_shot_white_xy,
             baseline_exposure: color.baseline_exposure + self.color.baseline_exposure,
             baseline_sharpness: color.baseline_sharpness,
-            profile: crate::profile::ProfileLook { gain_table_map: color.profile.gain_table_map.clone(), ..self.color.profile.clone() },
+            profile: crate::profile::ProfileLook {
+                gain_table_map: color.profile.gain_table_map.clone(),
+                ..self.color.profile.clone()
+            },
             kelvin_presets: color.kelvin_presets.clone(),
             balanced_with: color.balanced_with,
         }
@@ -53,7 +60,11 @@ pub use craft_raw::dcp::{DcpError, MAX_DCP_BYTES, is_dcp, read_dcp};
 /// Parse the shared file model, keeping application color types at the boundary.
 pub fn parse_dcp(bytes: &[u8]) -> Result<DcpProfile, DcpError> {
     let p = craft_raw::dcp::parse_dcp(bytes)?;
-    Ok(DcpProfile { name: p.name, camera_model: p.camera_model, color: crate::convert::color(p.color) })
+    Ok(DcpProfile {
+        name: p.name,
+        camera_model: p.camera_model,
+        color: crate::convert::color(p.color),
+    })
 }
 
 /// Write profile wire fields through craft-raw; shot/application policy is not serialized.
@@ -66,7 +77,11 @@ pub fn write_dcp(p: &DcpProfile) -> Result<Vec<u8>, DcpError> {
         profile: p.color.profile.clone(),
         ..Default::default()
     };
-    craft_raw::dcp::write_dcp(&craft_raw::dcp::DcpProfile { name: p.name.clone(), camera_model: p.camera_model.clone(), color })
+    craft_raw::dcp::write_dcp(&craft_raw::dcp::DcpProfile {
+        name: p.name.clone(),
+        camera_model: p.camera_model.clone(),
+        color,
+    })
 }
 
 #[cfg(test)]
@@ -82,10 +97,19 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lc-read-dcp-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (fits, big) = (dir.join("fits.dcp"), dir.join("big.dcp"));
-        std::fs::File::create(&fits).unwrap().set_len(MAX_DCP_BYTES).unwrap();
-        std::fs::File::create(&big).unwrap().set_len(MAX_DCP_BYTES + 1).unwrap();
+        std::fs::File::create(&fits)
+            .unwrap()
+            .set_len(MAX_DCP_BYTES)
+            .unwrap();
+        std::fs::File::create(&big)
+            .unwrap()
+            .set_len(MAX_DCP_BYTES + 1)
+            .unwrap();
         assert_eq!(read_dcp(&fits).unwrap().len() as u64, MAX_DCP_BYTES);
-        assert_eq!(read_dcp(&big).unwrap_err().kind(), std::io::ErrorKind::InvalidData);
+        assert_eq!(
+            read_dcp(&big).unwrap_err().kind(),
+            std::io::ErrorKind::InvalidData
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -94,12 +118,32 @@ mod tests {
     pub(crate) fn synthetic_dcp(little: bool, with_hue_sat: bool) -> Vec<u8> {
         // entries: (tag, type, count, payload bytes)
         let mut entries: Vec<(u16, u16, u32, Vec<u8>)> = Vec::new();
-        let u16b = |v: u16| if little { v.to_le_bytes().to_vec() } else { v.to_be_bytes().to_vec() };
-        let u32b = |v: u32| if little { v.to_le_bytes().to_vec() } else { v.to_be_bytes().to_vec() };
+        let u16b = |v: u16| {
+            if little {
+                v.to_le_bytes().to_vec()
+            } else {
+                v.to_be_bytes().to_vec()
+            }
+        };
+        let u32b = |v: u32| {
+            if little {
+                v.to_le_bytes().to_vec()
+            } else {
+                v.to_be_bytes().to_vec()
+            }
+        };
         let srat = |v: f64| {
             let (n, d) = ((v * 10000.0).round() as i32, 10000i32);
-            let mut b = if little { n.to_le_bytes().to_vec() } else { n.to_be_bytes().to_vec() };
-            b.extend(if little { d.to_le_bytes() } else { d.to_be_bytes() });
+            let mut b = if little {
+                n.to_le_bytes().to_vec()
+            } else {
+                n.to_be_bytes().to_vec()
+            };
+            b.extend(if little {
+                d.to_le_bytes()
+            } else {
+                d.to_be_bytes()
+            });
             b
         };
         let ascii = |s: &str| {
@@ -109,22 +153,61 @@ mod tests {
         };
         entries.push((t::UNIQUE_CAMERA_MODEL, 2, 13, ascii("Test Camera1")));
         let m = [0.9, -0.3, -0.05, -0.4, 1.2, 0.2, -0.05, 0.15, 0.7];
-        entries.push((t::COLOR_MATRIX_1, 10, 9, m.iter().flat_map(|v| srat(*v)).collect()));
-        entries.push((t::CALIBRATION_ILLUMINANT_1, 3, 1, [u16b(21), vec![0, 0]].concat()));
+        entries.push((
+            t::COLOR_MATRIX_1,
+            10,
+            9,
+            m.iter().flat_map(|v| srat(*v)).collect(),
+        ));
+        entries.push((
+            t::CALIBRATION_ILLUMINANT_1,
+            3,
+            1,
+            [u16b(21), vec![0, 0]].concat(),
+        ));
         entries.push((t::PROFILE_NAME, 2, 9, ascii("My Look")));
         if with_hue_sat {
             // 2 hues × 2 sats × 1 value: hue shift, sat scale, value scale per entry (FLOAT)
-            entries.push((t::PROFILE_HUE_SAT_MAP_DIMS, 4, 3, [u32b(2), u32b(2), u32b(1)].concat()));
-            let f = |v: f32| if little { v.to_le_bytes().to_vec() } else { v.to_be_bytes().to_vec() };
+            entries.push((
+                t::PROFILE_HUE_SAT_MAP_DIMS,
+                4,
+                3,
+                [u32b(2), u32b(2), u32b(1)].concat(),
+            ));
+            let f = |v: f32| {
+                if little {
+                    v.to_le_bytes().to_vec()
+                } else {
+                    v.to_be_bytes().to_vec()
+                }
+            };
             entries.push((
                 t::PROFILE_HUE_SAT_MAP_DATA_1,
                 11,
                 12,
-                [f(0.0), f(1.0), f(1.0), f(5.0), f(1.1), f(1.0), f(0.0), f(1.0), f(1.0), f(-5.0), f(0.9), f(1.0)].concat(),
+                [
+                    f(0.0),
+                    f(1.0),
+                    f(1.0),
+                    f(5.0),
+                    f(1.1),
+                    f(1.0),
+                    f(0.0),
+                    f(1.0),
+                    f(1.0),
+                    f(-5.0),
+                    f(0.9),
+                    f(1.0),
+                ]
+                .concat(),
             ));
         }
         entries.sort_by_key(|e| e.0);
-        let mut out = if little { b"IIRC".to_vec() } else { b"MMCR".to_vec() };
+        let mut out = if little {
+            b"IIRC".to_vec()
+        } else {
+            b"MMCR".to_vec()
+        };
         out.extend(u32b(8));
         let n = entries.len();
         let mut data_off = 8 + 2 + n * 12 + 4;
@@ -167,7 +250,14 @@ mod tests {
             assert!(p.color.profile.hue_sat_map[0].is_some());
             assert!(p.color.as_shot_neutral.is_none());
         }
-        assert!(parse_dcp(&synthetic_dcp(true, false)).unwrap().color.profile.hue_sat_map[0].is_none());
+        assert!(
+            parse_dcp(&synthetic_dcp(true, false))
+                .unwrap()
+                .color
+                .profile
+                .hue_sat_map[0]
+                .is_none()
+        );
     }
 
     #[test]
@@ -189,11 +279,19 @@ mod tests {
     #[test]
     fn a_hostile_hue_sat_map_header_drops_the_map() {
         let good = synthetic_dcp(true, true);
-        let at = |needle: &[u8]| good.windows(needle.len()).position(|w| w == needle).unwrap();
+        let at = |needle: &[u8]| {
+            good.windows(needle.len())
+                .position(|w| w == needle)
+                .unwrap()
+        };
         let le = |v: &[u32]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
         let dims = at(&le(&[2, 2, 1]));
         // the map data's directory entry: tag, FLOAT, count 12, offset
-        let entry = at(&[t::PROFILE_HUE_SAT_MAP_DATA_1.to_le_bytes(), 11u16.to_le_bytes()].concat());
+        let entry = at(&[
+            t::PROFILE_HUE_SAT_MAP_DATA_1.to_le_bytes(),
+            11u16.to_le_bytes(),
+        ]
+        .concat());
         let patched = |at: usize, bytes: &[u8]| {
             let mut b = good.clone();
             b[at..at + bytes.len()].copy_from_slice(bytes);
@@ -201,14 +299,26 @@ mod tests {
         };
         for (what, bytes) in [
             ("4096³ dimensions", patched(dims, &le(&[4096, 4096, 4096]))),
-            ("dimensions past u32 products", patched(dims, &le(&[u32::MAX, u32::MAX, u32::MAX]))),
+            (
+                "dimensions past u32 products",
+                patched(dims, &le(&[u32::MAX, u32::MAX, u32::MAX])),
+            ),
             ("a zero dimension", patched(dims, &le(&[0, 2, 1]))),
             ("4 billion values", patched(entry + 4, &le(&[u32::MAX]))),
-            ("data past the end", patched(entry + 8, &le(&[u32::MAX - 16]))),
+            (
+                "data past the end",
+                patched(entry + 8, &le(&[u32::MAX - 16])),
+            ),
         ] {
             let p = parse_dcp(&bytes).unwrap_or_else(|e| panic!("{what}: {e:?}"));
-            assert!(p.color.profile.hue_sat_map[0].is_none(), "{what}: the map is dropped");
-            assert!(p.color.color_matrix[0].is_some(), "{what}: the matrix still reads");
+            assert!(
+                p.color.profile.hue_sat_map[0].is_none(),
+                "{what}: the map is dropped"
+            );
+            assert!(
+                p.color.color_matrix[0].is_some(),
+                "{what}: the matrix still reads"
+            );
         }
     }
 
@@ -220,14 +330,26 @@ mod tests {
         assert_eq!(back.camera_model, p.camera_model);
         assert_eq!(back.color.illuminant, p.color.illuminant);
         assert_eq!(back.color.profile.hue_sat_map, p.color.profile.hue_sat_map);
-        let (a, b) = (back.color.color_matrix[0].unwrap(), p.color.color_matrix[0].unwrap());
-        assert!(a.0.iter().flatten().zip(b.0.iter().flatten()).all(|(x, y)| (x - y).abs() < 1e-6));
+        let (a, b) = (
+            back.color.color_matrix[0].unwrap(),
+            p.color.color_matrix[0].unwrap(),
+        );
+        assert!(
+            a.0.iter()
+                .flatten()
+                .zip(b.0.iter().flatten())
+                .all(|(x, y)| (x - y).abs() < 1e-6)
+        );
     }
 
     #[test]
     fn applying_keeps_the_shot_and_replaces_the_look() {
         let p = parse_dcp(&synthetic_dcp(true, true)).unwrap();
-        let file = ColorData { as_shot_neutral: Some([0.5, 1.0, 0.7]), baseline_exposure: 0.25, ..Default::default() };
+        let file = ColorData {
+            as_shot_neutral: Some([0.5, 1.0, 0.7]),
+            baseline_exposure: 0.25,
+            ..Default::default()
+        };
         let c = p.applied_to(&file);
         assert_eq!(c.as_shot_neutral, Some([0.5, 1.0, 0.7]));
         assert_eq!(c.color_matrix, p.color.color_matrix);
@@ -244,8 +366,14 @@ mod shared_parity {
         let new = parse_dcp(bytes);
         match (old, new) {
             (Ok(a), Ok(b)) => {
-                assert_eq!((a.name.as_str(), a.camera_model.as_str(), &a.color), (b.name.as_str(), b.camera_model.as_str(), &b.color));
-                assert_eq!(legacy::write_dcp(&a).map_err(|e| e.to_string()), write_dcp(&b).map_err(|e| e.to_string()));
+                assert_eq!(
+                    (a.name.as_str(), a.camera_model.as_str(), &a.color),
+                    (b.name.as_str(), b.camera_model.as_str(), &b.color)
+                );
+                assert_eq!(
+                    legacy::write_dcp(&a).map_err(|e| e.to_string()),
+                    write_dcp(&b).map_err(|e| e.to_string())
+                );
             }
             (Err(a), Err(b)) => assert_eq!(a.to_string(), b.to_string()),
             other => panic!("different DCP acceptance: {other:?}"),

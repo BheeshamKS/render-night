@@ -43,7 +43,11 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { score: 0.6, nms_iou: 0.3, max_faces: 200 }
+        Options {
+            score: 0.6,
+            nms_iou: 0.3,
+            max_faces: 200,
+        }
     }
 }
 
@@ -65,7 +69,12 @@ pub const ACCELERATOR_TOLERANCE: f32 = 1e-3;
 
 /// A deterministic, photo-like test input (smooth gradients plus texture, in 0..255).
 pub fn probe_pixels(n: usize) -> Vec<f32> {
-    (0..n).map(|i| ((i % 640) as f32 * 0.3 + ((i * 7919) % 97) as f32 + (i / 640 % 480) as f32 * 0.2) % 255.0).collect()
+    (0..n)
+        .map(|i| {
+            ((i % 640) as f32 * 0.3 + ((i * 7919) % 97) as f32 + (i / 640 % 480) as f32 * 0.2)
+                % 255.0
+        })
+        .collect()
 }
 
 pub struct Detector {
@@ -88,10 +97,16 @@ impl Detector {
         for stride in STRIDES {
             for (kind, components) in [("cls", 1), ("obj", 1), ("bbox", 4), ("kps", 10)] {
                 let name = format!("{kind}_{stride}");
-                let index = outputs.iter().position(|n| n == &name).ok_or_else(|| DetectError::Model(format!("the model has no output `{name}`")))?;
-                let count = shapes.get(index).and_then(|s| s.iter().try_fold(1usize, |n, d| n.checked_mul(*d)));
+                let index = outputs.iter().position(|n| n == &name).ok_or_else(|| {
+                    DetectError::Model(format!("the model has no output `{name}`"))
+                })?;
+                let count = shapes
+                    .get(index)
+                    .and_then(|s| s.iter().try_fold(1usize, |n, d| n.checked_mul(*d)));
                 if count != Some((side / stride) * (side / stride) * components) {
-                    return Err(DetectError::Model(format!("the output `{name}` has the wrong shape")));
+                    return Err(DetectError::Model(format!(
+                        "the output `{name}` has the wrong shape"
+                    )));
                 }
             }
         }
@@ -106,10 +121,16 @@ impl Detector {
     /// Run the network's convolutions on `accelerator` if it gives the CPU's outputs on a test picture (and, with `require_faster`,
     /// runs it faster than the CPU); otherwise
     /// (or on its first error) detection stays on the CPU. Returns why it was not used.
-    pub fn accelerate(&self, accelerator: std::sync::Arc<dyn crate::net::Accelerator>, require_faster: bool) -> Result<(), String> {
+    pub fn accelerate(
+        &self,
+        accelerator: std::sync::Arc<dyn crate::net::Accelerator>,
+        require_faster: bool,
+    ) -> Result<(), String> {
         let side = self.side;
-        let probe = Tensor::new(vec![1, 3, side, side], probe_pixels(3 * side * side)).map_err(|e| e.to_string())?;
-        self.net.attach_checked(accelerator, &probe, ACCELERATOR_TOLERANCE, require_faster)
+        let probe = Tensor::new(vec![1, 3, side, side], probe_pixels(3 * side * side))
+            .map_err(|e| e.to_string())?;
+        self.net
+            .attach_checked(accelerator, &probe, ACCELERATOR_TOLERANCE, require_faster)
     }
 
     /// The square input side, used to check an installed manifest.
@@ -118,32 +139,66 @@ impl Detector {
     }
 
     /// Find faces in an upright `width` × `height` photo of 8-bit RGB pixels (`rgb` is `width * height * 3` bytes).
-    pub fn detect(&self, rgb: &[u8], width: usize, height: usize, opts: &Options) -> Result<Vec<Face>, DetectError> {
+    pub fn detect(
+        &self,
+        rgb: &[u8],
+        width: usize,
+        height: usize,
+        opts: &Options,
+    ) -> Result<Vec<Face>, DetectError> {
         if width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE {
-            return Err(DetectError::Input(format!("a {width} × {height} picture cannot be searched")));
+            return Err(DetectError::Input(format!(
+                "a {width} × {height} picture cannot be searched"
+            )));
         }
         if width.checked_mul(height).and_then(|n| n.checked_mul(3)) != Some(rgb.len()) {
-            return Err(DetectError::Input("the pixel data does not match the picture's size".into()));
+            return Err(DetectError::Input(
+                "the pixel data does not match the picture's size".into(),
+            ));
         }
         let opts = Options {
-            score: if opts.score.is_finite() { opts.score.clamp(0.0, 1.0) } else { 0.6 },
-            nms_iou: if opts.nms_iou.is_finite() { opts.nms_iou.clamp(0.0, 1.0) } else { 0.3 },
+            score: if opts.score.is_finite() {
+                opts.score.clamp(0.0, 1.0)
+            } else {
+                0.6
+            },
+            nms_iou: if opts.nms_iou.is_finite() {
+                opts.nms_iou.clamp(0.0, 1.0)
+            } else {
+                0.3
+            },
             max_faces: opts.max_faces.min(10_000),
         };
         let scale = (self.side as f32 / width as f32).min(self.side as f32 / height as f32);
         let input = self.letterbox(rgb, width, height, scale)?;
         let outputs = self.net.run(input)?;
         let find = |name: String| {
-            outputs.iter().find(|(n, _)| *n == name).map(|(_, t)| t).ok_or_else(|| DetectError::Model(format!("the model has no output `{name}`")))
+            outputs
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, t)| t)
+                .ok_or_else(|| DetectError::Model(format!("the model has no output `{name}`")))
         };
         let mut candidates: Vec<Face> = Vec::new();
         for stride in STRIDES {
-            let (cls, obj) = (find(format!("cls_{stride}"))?, find(format!("obj_{stride}"))?);
-            let (bbox, kps) = (find(format!("bbox_{stride}"))?, find(format!("kps_{stride}"))?);
+            let (cls, obj) = (
+                find(format!("cls_{stride}"))?,
+                find(format!("obj_{stride}"))?,
+            );
+            let (bbox, kps) = (
+                find(format!("bbox_{stride}"))?,
+                find(format!("kps_{stride}"))?,
+            );
             let cols = self.side / stride;
             let cells = cols * cols;
-            if cls.data.len() != cells || obj.data.len() != cells || bbox.data.len() != cells * 4 || kps.data.len() != cells * 10 {
-                return Err(DetectError::Model(format!("the outputs for stride {stride} have the wrong size")));
+            if cls.data.len() != cells
+                || obj.data.len() != cells
+                || bbox.data.len() != cells * 4
+                || kps.data.len() != cells * 10
+            {
+                return Err(DetectError::Model(format!(
+                    "the outputs for stride {stride} have the wrong size"
+                )));
             }
             for (i, (c, o)) in cls.data.iter().zip(&obj.data).enumerate() {
                 let score = (c.clamp(0.0, 1.0) * o.clamp(0.0, 1.0)).sqrt();
@@ -151,14 +206,28 @@ impl Detector {
                     continue;
                 }
                 let (row, col) = ((i / cols) as f32, (i % cols) as f32);
-                let (Some(b), Some(k)) = (bbox.data.get(i * 4..i * 4 + 4), kps.data.get(i * 10..i * 10 + 10)) else { continue };
+                let (Some(b), Some(k)) = (
+                    bbox.data.get(i * 4..i * 4 + 4),
+                    kps.data.get(i * 10..i * 10 + 10),
+                ) else {
+                    continue;
+                };
                 let s = stride as f32;
                 let (cx, cy) = ((col + b[0]) * s, (row + b[1]) * s);
-                let (w, h) = (b[2].clamp(-10.0, 10.0).exp() * s, b[3].clamp(-10.0, 10.0).exp() * s);
+                let (w, h) = (
+                    b[2].clamp(-10.0, 10.0).exp() * s,
+                    b[3].clamp(-10.0, 10.0).exp() * s,
+                );
                 let mut landmarks = [(0.0, 0.0); 5];
                 for (n, l) in landmarks.iter_mut().enumerate() {
-                    let (lx, ly) = (k.get(n * 2).copied().unwrap_or(0.0), k.get(n * 2 + 1).copied().unwrap_or(0.0));
-                    *l = (((lx + col) * s) / scale / width as f32, ((ly + row) * s) / scale / height as f32);
+                    let (lx, ly) = (
+                        k.get(n * 2).copied().unwrap_or(0.0),
+                        k.get(n * 2 + 1).copied().unwrap_or(0.0),
+                    );
+                    *l = (
+                        ((lx + col) * s) / scale / width as f32,
+                        ((ly + row) * s) / scale / height as f32,
+                    );
                 }
                 candidates.push(Face {
                     x0: (cx - w / 2.0) / scale / width as f32,
@@ -178,8 +247,16 @@ impl Detector {
                 break;
             }
             // the box as it lies inside the photo
-            let clipped = Face { x0: c.x0.clamp(0.0, 1.0), y0: c.y0.clamp(0.0, 1.0), x1: c.x1.clamp(0.0, 1.0), y1: c.y1.clamp(0.0, 1.0), ..c };
-            if !(clipped.x1 - clipped.x0 > 1e-4 && clipped.y1 - clipped.y0 > 1e-4) || kept.iter().any(|k| iou(k, &clipped) > opts.nms_iou) {
+            let clipped = Face {
+                x0: c.x0.clamp(0.0, 1.0),
+                y0: c.y0.clamp(0.0, 1.0),
+                x1: c.x1.clamp(0.0, 1.0),
+                y1: c.y1.clamp(0.0, 1.0),
+                ..c
+            };
+            if !(clipped.x1 - clipped.x0 > 1e-4 && clipped.y1 - clipped.y0 > 1e-4)
+                || kept.iter().any(|k| iou(k, &clipped) > opts.nms_iou)
+            {
                 continue;
             }
             kept.push(clipped);
@@ -188,14 +265,23 @@ impl Detector {
     }
 
     /// The photo scaled by `scale` into the top left of a zero-filled square, as BGR 0..255 (the model's own input).
-    fn letterbox(&self, rgb: &[u8], width: usize, height: usize, scale: f32) -> Result<Tensor, DetectError> {
+    fn letterbox(
+        &self,
+        rgb: &[u8],
+        width: usize,
+        height: usize,
+        scale: f32,
+    ) -> Result<Tensor, DetectError> {
         let side = self.side;
         let nw = ((width as f32 * scale).round() as usize).clamp(1, side);
         let nh = ((height as f32 * scale).round() as usize).clamp(1, side);
         let (xt, yt) = (taps(width, nw), taps(height, nh));
         // horizontal pass: every source row, nw columns, three channels
         let mut mid = vec![0.0f32; height * nw * 3];
-        for (src_row, mid_row) in rgb.chunks_exact(width * 3).zip(mid.chunks_exact_mut(nw * 3)) {
+        for (src_row, mid_row) in rgb
+            .chunks_exact(width * 3)
+            .zip(mid.chunks_exact_mut(nw * 3))
+        {
             for (x, tap) in xt.iter().enumerate() {
                 let mut acc = [0.0f32; 3];
                 for (j, wt) in tap.weights.iter().enumerate() {
@@ -217,7 +303,9 @@ impl Detector {
             for x in 0..nw {
                 let mut acc = [0.0f32; 3];
                 for (j, wt) in tap.weights.iter().enumerate() {
-                    if let Some(px) = mid.get(((tap.start + j) * nw + x) * 3..((tap.start + j) * nw + x) * 3 + 3) {
+                    if let Some(px) =
+                        mid.get(((tap.start + j) * nw + x) * 3..((tap.start + j) * nw + x) * 3 + 3)
+                    {
                         acc[0] += wt * px[0];
                         acc[1] += wt * px[1];
                         acc[2] += wt * px[2];
@@ -250,21 +338,39 @@ fn taps(src: usize, dst: usize) -> Vec<Tap> {
                 let (a, b) = (i as f32 * r, (i as f32 + 1.0) * r);
                 let first = a.floor() as usize;
                 let last = ((b.ceil() as usize).min(src)).max(first + 1);
-                let weights: Vec<f32> = (first..last).map(|j| ((j as f32 + 1.0).min(b) - (j as f32).max(a)).max(0.0) / r).collect();
-                Tap { start: first.min(src - 1), weights }
+                let weights: Vec<f32> = (first..last)
+                    .map(|j| ((j as f32 + 1.0).min(b) - (j as f32).max(a)).max(0.0) / r)
+                    .collect();
+                Tap {
+                    start: first.min(src - 1),
+                    weights,
+                }
             } else {
                 let c = ((i as f32 + 0.5) * r - 0.5).max(0.0);
                 let lo = (c.floor() as usize).min(src - 1);
                 let hi = (lo + 1).min(src - 1);
                 let f = c - lo as f32;
-                if hi == lo { Tap { start: lo, weights: vec![1.0] } } else { Tap { start: lo, weights: vec![1.0 - f, f] } }
+                if hi == lo {
+                    Tap {
+                        start: lo,
+                        weights: vec![1.0],
+                    }
+                } else {
+                    Tap {
+                        start: lo,
+                        weights: vec![1.0 - f, f],
+                    }
+                }
             }
         })
         .collect()
 }
 
 fn iou(a: &Face, b: &Face) -> f32 {
-    let (w, h) = ((a.x1.min(b.x1) - a.x0.max(b.x0)).max(0.0), (a.y1.min(b.y1) - a.y0.max(b.y0)).max(0.0));
+    let (w, h) = (
+        (a.x1.min(b.x1) - a.x0.max(b.x0)).max(0.0),
+        (a.y1.min(b.y1) - a.y0.max(b.y0)).max(0.0),
+    );
     let inter = w * h;
     let union = (a.x1 - a.x0) * (a.y1 - a.y0) + (b.x1 - b.x0) * (b.y1 - b.y0) - inter;
     if union > 0.0 { inter / union } else { 0.0 }
@@ -279,7 +385,11 @@ mod tests {
     fn model() -> Option<Vec<u8>> {
         let path = std::env::var_os("LC_YUNET_MODEL")?;
         let bytes = std::fs::read(path).ok()?;
-        assert_eq!(crate::hash::sha256_hex(&bytes), crate::known::YUNET_SHA256, "LC_YUNET_MODEL is not YuNet 2023mar");
+        assert_eq!(
+            crate::hash::sha256_hex(&bytes),
+            crate::known::YUNET_SHA256,
+            "LC_YUNET_MODEL is not YuNet 2023mar"
+        );
         Some(bytes)
     }
 
@@ -313,10 +423,20 @@ mod tests {
         let o = Options::default();
         assert!(d.detect(&[], 0, 0, &o).is_err());
         assert!(d.detect(&[0; 12], 2, 3, &o).is_err(), "wrong byte count");
-        assert!(d.detect(&[0; 3], usize::MAX, 2, &o).is_err(), "overflowing size");
+        assert!(
+            d.detect(&[0; 3], usize::MAX, 2, &o).is_err(),
+            "overflowing size"
+        );
         assert!(d.detect(&[0; 3], MAX_SIDE + 1, 1, &o).is_err());
-        let nan = Options { score: f32::NAN, nms_iou: f32::INFINITY, max_faces: usize::MAX };
-        assert!(d.detect(&vec![0u8; 12 * 12 * 3], 12, 12, &nan).is_ok(), "non-finite options fall back to defaults");
+        let nan = Options {
+            score: f32::NAN,
+            nms_iou: f32::INFINITY,
+            max_faces: usize::MAX,
+        };
+        assert!(
+            d.detect(&vec![0u8; 12 * 12 * 3], 12, 12, &nan).is_ok(),
+            "non-finite options fall back to defaults"
+        );
     }
 
     #[test]
@@ -336,7 +456,11 @@ mod tests {
     #[test]
     fn a_model_that_is_not_yunet_shaped_is_refused() {
         let d = Detector::new(&crate::synthetic::tiny_detector_model()).unwrap();
-        assert!(d.detect(&[128; 3], 1, 1, &Options::default()).unwrap().is_empty());
+        assert!(
+            d.detect(&[128; 3], 1, 1, &Options::default())
+                .unwrap()
+                .is_empty()
+        );
         assert!(Detector::new(b"nonsense").is_err());
         assert!(Detector::new(&crate::synthetic::embedder_model(512)).is_err());
         if let Some(bytes) = model() {
@@ -351,19 +475,36 @@ mod tests {
     #[test]
     #[ignore = "needs reference files: set LC_YUNET_REF"]
     fn the_network_matches_onnx_runtime() {
-        let Some(dir) = std::env::var_os("LC_YUNET_REF") else { return };
+        let Some(dir) = std::env::var_os("LC_YUNET_REF") else {
+            return;
+        };
         let dir = std::path::PathBuf::from(dir);
-        let floats =
-            |name: &str| -> Vec<f32> { std::fs::read(dir.join(name)).unwrap().as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect() };
+        let floats = |name: &str| -> Vec<f32> {
+            std::fs::read(dir.join(name))
+                .unwrap()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b))
+                .collect()
+        };
         let Some(d) = detector() else { return };
         let started = std::time::Instant::now();
-        let outs = d.net.run(Tensor::new(vec![1, 3, 640, 640], floats("input.bin")).unwrap()).unwrap();
+        let outs = d
+            .net
+            .run(Tensor::new(vec![1, 3, 640, 640], floats("input.bin")).unwrap())
+            .unwrap();
         println!("network run: {:?}", started.elapsed());
         assert_eq!(outs.len(), 12);
         for (name, t) in outs {
             let want = floats(&format!("out_{name}.bin"));
             assert_eq!(t.data.len(), want.len(), "{name}");
-            let worst = t.data.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+            let worst = t
+                .data
+                .iter()
+                .zip(&want)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max);
             println!("{name}: {} values, worst difference {worst:e}", want.len());
             assert!(worst < 2e-3, "{name} differs by {worst}");
         }
@@ -371,7 +512,15 @@ mod tests {
 
     #[test]
     fn taps_cover_the_source_and_sum_to_one() {
-        for (src, dst) in [(6000, 640), (640, 640), (37, 640), (3, 5), (1, 1), (1, 640), (641, 640)] {
+        for (src, dst) in [
+            (6000, 640),
+            (640, 640),
+            (37, 640),
+            (3, 5),
+            (1, 1),
+            (1, 640),
+            (641, 640),
+        ] {
             let t = taps(src, dst);
             assert_eq!(t.len(), dst);
             for tap in &t {
@@ -384,9 +533,19 @@ mod tests {
 
     #[test]
     fn overlap_is_symmetric() {
-        let f = |x0, y0, x1, y1| Face { x0, y0, x1, y1, score: 1.0, landmarks: [(0.0, 0.0); 5] };
+        let f = |x0, y0, x1, y1| Face {
+            x0,
+            y0,
+            x1,
+            y1,
+            score: 1.0,
+            landmarks: [(0.0, 0.0); 5],
+        };
         let (a, b) = (f(0.0, 0.0, 0.5, 0.5), f(0.25, 0.25, 0.75, 0.75));
-        assert!((iou(&a, &b) - iou(&b, &a)).abs() < 1e-6 && (iou(&a, &b) - 0.0625 / 0.4375).abs() < 1e-5);
+        assert!(
+            (iou(&a, &b) - iou(&b, &a)).abs() < 1e-6
+                && (iou(&a, &b) - 0.0625 / 0.4375).abs() < 1e-5
+        );
         assert_eq!(iou(&a, &f(0.6, 0.6, 0.9, 0.9)), 0.0);
     }
 }

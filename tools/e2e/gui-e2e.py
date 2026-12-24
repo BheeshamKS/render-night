@@ -30,9 +30,12 @@ import zlib
 import struct
 import signal
 import socket
+import struct
 import subprocess
 import sys
+import tempfile
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +63,23 @@ class Failure(Exception):
 
 def log(msg):
     print(msg, flush=True)
+
+
+def write_png(path, width, height, rgb):
+    """Write a tiny solid-colour PNG with the Python standard library."""
+    raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
+
+    def chunk(tag, data):
+        body = struct.pack(">I", len(data)) + tag + data
+        return body + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
+    path.write_bytes(png)
 
 
 def xvfb_displays():
@@ -100,18 +120,20 @@ def run(cmd, env=None, check=True, capture=False, timeout=60):
 
 
 class Driver:
-    def __init__(self, binary, display, out_dir, size, mock=None):
+    def __init__(self, binary, display, out_dir, size, mock=None, blender=None):
         self.binary = Path(binary).resolve()
         self.display = display
         self.out = Path(out_dir).resolve()
         self.out.mkdir(parents=True, exist_ok=True)
         self.width, self.height = size
         self.mock = Path(mock).resolve() if mock else None
+        self.blender = Path(blender).resolve() if blender else None
         self._fixture = None
         self.proc = None
         self.log_file = None
         self.window = None
         self.scratch = self.out / "scratch"
+        self.frames_dir = self.scratch / "frames"
         self.sock_path = self.scratch / "automation.sock"
         self.transcript = []
         self.shot_log_path = self.out / "shot-log.txt"
@@ -130,7 +152,12 @@ class Driver:
         env["XDG_CACHE_HOME"] = str(self.scratch / "cache")
         env["HOME"] = str(self.scratch / "home")
         env["RN_E2E"] = "1"
-        if self.mock:
+        # Native folder picker target for the Sequence Player / Converter.
+        # A caller (f4-converter-gui.py) can set its own output folder.
+        env.setdefault("RN_TEST_FOLDER", str(self.frames_dir))
+        if self.blender:
+            env["RN_BLENDER_BIN"] = str(self.blender)
+        elif self.mock:
             env["RN_BLENDER_BIN"] = str(self.mock)
         if self.grade_folder:
             env["RN_TEST_GRADE_DIR"] = str(self.grade_folder)
@@ -144,6 +171,11 @@ class Driver:
         self.scratch.mkdir(parents=True, exist_ok=True)
         for sub in ("config", "data", "cache", "home"):
             (self.scratch / sub).mkdir(parents=True, exist_ok=True)
+        # Real PNG frames for the Sequence Player flow (8 distinct frames).
+        self.frames_dir.mkdir(parents=True, exist_ok=True)
+        for frame in range(1, 9):
+            rgb = ((frame * 30) % 256, (frame * 60) % 256, (frame * 90) % 256)
+            write_png(self.frames_dir / f"shot_{frame:04d}.png", 160, 90, rgb)
         self.log_file = open(self.out / "gui.log", "w")
         cmd = [str(self.binary)]
         if str(self.binary).endswith(".AppImage"):
@@ -456,6 +488,9 @@ class Driver:
         shutil.copyfile(self.out / "empty-queue.png", dest / f"empty-queue-{w}x{h}.png")
         # queued jobs
         self.add_blend()
+        # Info toasts auto-dismiss after about 4 s; wait so the canonical shots
+        # do not depend on how fast the machine is (CI caught one mid-expiry).
+        self.wait_toasts_clear()
         shot("queued-jobs")
         shutil.copyfile(self.out / "queued-jobs.png", dest / f"queued-jobs-{w}x{h}.png")
         # job editor (first job)
@@ -549,6 +584,14 @@ class Driver:
             time.sleep(0.2)
         raise Failure("inspection did not finish within 15s: " + str([(j.get("name"), j.get("status")) for j in (self.state().get("jobs") or [])]))
 
+    def wait_toasts_clear(self, timeout=8):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if not (self.state().get("toasts") or []):
+                return
+            time.sleep(0.2)
+        raise Failure("info toasts did not clear within %ss" % timeout)
+
     def wait_status(self, want, timeout=90):
         deadline = time.time() + timeout
         last = None
@@ -560,6 +603,28 @@ class Driver:
             time.sleep(0.25)
         raise Failure(f"queue_status did not become {want!r} within {timeout}s (last {last!r})")
 
+    def wait_sequence(self, pred, timeout=8):
+        """Wait for the Sequence Player snapshot to satisfy pred(seq or None)."""
+        deadline = time.time() + timeout
+        last = None
+        while time.time() < deadline:
+            st = self.state()
+            last = st.get("sequence")
+            if pred(last):
+                return last
+            time.sleep(0.15)
+        raise Failure(f"sequence state did not match within {timeout}s (last {last!r})")
+
+    def wait_layout(self, test_id, timeout=8):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            res = self.layout([test_id])
+            rects = res.get("layout") or []
+            if rects and rects[0].get("found"):
+                return rects[0]
+            time.sleep(0.15)
+        raise Failure(f"test id {test_id!r} never appeared within {timeout}s")
+
     def flow(self):
         report = {"display": self.display, "binary": str(self.binary), "checks": []}
 
@@ -568,6 +633,16 @@ class Driver:
                 raise Failure(f"{name}: {detail}")
             report["checks"].append({"name": name, "ok": True, "detail": detail})
             log(f"PASS {name} {detail}")
+
+        title_res = subprocess.run(
+            ["xdotool", "getwindowname", self.window],
+            env=dict(os.environ, DISPLAY=self.display),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        title = title_res.stdout.strip()
+        check("window title is Render Night", title == "Render Night", f"title={title!r}")
 
         st = self.state()
         check("initial queue empty", st.get("jobs_count") == 0, f"jobs={st.get('jobs_count')}")
@@ -597,6 +672,62 @@ class Driver:
         )
 
         self.shot("01-empty")
+
+        # ---- F4 Tools discoverability + Sequence Player (real clicks) ----
+        hint = {r["id"]: r["found"] for r in self.layout(["tools-hint", "btn-open-tools-hint"])["layout"]}
+        check("first-run Tools hint visible on Queue", hint.get("tools-hint") and hint.get("btn-open-tools-hint"), str(hint))
+        self.click("btn-open-tools-hint")
+        cards = {
+            r["id"]: r["found"]
+            for r in self.layout(["btn-open-grade", "btn-open-sequence-player", "btn-open-converter", "btn-open-presets"])["layout"]
+        }
+        check("Tools page shows Grade, Sequence Player, Converter and Presets cards", all(cards.values()), str(cards))
+        self.shot("01b-tools-cards")
+
+        self.click("btn-open-sequence-player")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
+        check("Tools Sequence Player card loads real PNG folder", seq.get("start") == 1 and seq.get("end") == 8, str(seq))
+        check("frames folder and pattern detected", seq.get("pattern") == "shot_####.png" and Path(seq.get("dir", "")) == self.frames_dir, str(seq))
+        self.shot("01c-sequence-frame-1")
+        self.click("btn-seq-next")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("frame") == 2)
+        check("Sequence Player steps to frame 2", seq.get("frame") == 2, str(seq))
+        self.shot("01d-sequence-frame-2")
+        self.click("btn-seq-prev")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("frame") == 1)
+        check("Sequence Player steps back to frame 1", seq.get("frame") == 1, str(seq))
+        self.click("btn-seq-play")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("playing") is True)
+        frames_seen = {seq.get("frame")}
+        for _ in range(10):
+            time.sleep(0.06)
+            cur = (self.state().get("sequence") or {}).get("frame")
+            frames_seen.add(cur)
+        check(
+            "Sequence Player plays through frames",
+            len([f for f in frames_seen if f is not None]) >= 2,
+            f"frames seen={sorted(frames_seen)}",
+        )
+        self.shot("01e-sequence-playing")
+        self.click("btn-seq-play")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("playing") is False)
+        check("Sequence Player pauses", seq.get("playing") is False, str(seq))
+        self.click("btn-seq-close")
+        self.wait_sequence(lambda s: s is None)
+        check("Sequence Player closes back to the app", True)
+
+        # Preview dock entry point: expand dock, click Choose Frames Folder.
+        self.click("btn-toggle-dock")
+        self.wait_layout("btn-preview-choose-frames")
+        self.click("btn-preview-choose-frames")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
+        check("Preview dock opens Sequence Player", seq.get("start") == 1, str(seq))
+        self.shot("01f-preview-dock-player")
+        self.click("btn-seq-close")
+        self.wait_sequence(lambda s: s is None)
+        self.click("btn-toggle-dock")
+        self.click("nav-queue")
+
         self.add_blend()
         st = self.state()
         check("job added over socket", st.get("jobs_count") == 1, f"jobs={st.get('jobs_count')}")
@@ -617,6 +748,61 @@ class Driver:
 
         jobs = st.get("jobs") or []
         check("job completed", bool(jobs) and jobs[0].get("status") in ("Done", "Completed"), str(jobs[:1]))
+
+        # Completion toast actions (real clicks).
+        self.wait_layout("btn-toast-view-frames-1")
+        toast_ids = {
+            r["id"]: r["found"]
+            for r in self.layout(["btn-toast-open-folder-0", "btn-toast-view-frames-1", "btn-toast-convert-2"])["layout"]
+        }
+        check("completion toast shows Open Folder / View Frames / Convert", all(toast_ids.values()), str(toast_ids))
+        self.shot("04a-toast-actions")
+        self.click("btn-toast-view-frames-1")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
+        check("toast View Frames opens the rendered sequence", Path(seq.get("dir", "")) != self.frames_dir, str(seq))
+        self.shot("04b-toast-view-frames-player")
+        self.click("btn-seq-close")
+        self.wait_sequence(lambda s: s is None)
+
+        # History row actions (real clicks).
+        self.click("nav-history")
+        history = self.state().get("history") or []
+        check("finished job is in History", len(history) >= 1, str(history[:2]))
+        entry_id = history[0]["id"]
+        hist_ids = {
+            r["id"]: r["found"]
+            for r in self.layout([
+                f"btn-history-open-folder-{entry_id}",
+                f"btn-history-view-frames-{entry_id}",
+                f"btn-history-convert-{entry_id}",
+            ])["layout"]
+        }
+        check("History row shows Open Folder / View Frames / Convert", all(hist_ids.values()), str(hist_ids))
+        self.click(f"btn-history-view-frames-{entry_id}")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
+        check("History View Frames opens Sequence Player", Path(seq.get("dir", "")) != self.frames_dir, str(seq))
+        self.shot("04c-history-view-frames-player")
+        self.click("btn-seq-close")
+        self.wait_sequence(lambda s: s is None)
+        self.click("nav-queue")
+
+        # Finished job row actions.
+        done_job = jobs[0]["id"]
+        row_ids = {
+            r["id"]: r["found"]
+            for r in self.layout([
+                f"btn-job-open-folder-{done_job}",
+                f"btn-job-view-frames-{done_job}",
+                f"btn-job-convert-{done_job}",
+            ])["layout"]
+        }
+        check("finished job row shows Folder / Frames / Convert", all(row_ids.values()), str(row_ids))
+        self.click(f"btn-job-view-frames-{done_job}")
+        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
+        check("job row Frames opens Sequence Player", Path(seq.get("dir", "")) != self.frames_dir, str(seq))
+        self.shot("04d-job-row-view-frames-player")
+        self.click("btn-seq-close")
+        self.wait_sequence(lambda s: s is None)
 
         # A finished queue must start again: add a job and press Start once.
         self.add_blend(expected=2)
@@ -683,6 +869,25 @@ def make_grade_frames(dest):
         _write_png(path, w, h, rows)
 
 
+def _mask_build_info(src):
+    """Return a copy of a settings screenshot with the About box build
+    sha/date painted out. Those two lines change on every commit and build, so
+    the canonical screenshot cannot match across revisions."""
+    res = subprocess.run(["identify", "-format", "%w %h", str(src)], capture_output=True, text=True)
+    try:
+        w, h = (int(v) for v in res.stdout.split())
+    except ValueError:
+        return src
+    dst = Path(tempfile.gettempdir()) / f"rn-mask-{os.getpid()}-{Path(src).name}"
+    x0, y0 = int(w * 0.55), int(h * 0.78)
+    subprocess.run(
+        ["convert", str(src), "-fill", "#000000", "-draw", f"rectangle {x0},{y0} {w},{h}", str(dst)],
+        capture_output=True,
+        check=False,
+    )
+    return dst if dst.exists() else src
+
+
 def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
     failures, comparisons = [], []
     for name, _ in SCREENS:
@@ -692,6 +897,9 @@ def compare_dirs(actual_dir, baseline_dir, size_label, fuzz="2%"):
         if not b.exists():
             failures.append(f"{fname}: no baseline")
             continue
+        if name == "settings":
+            a = _mask_build_info(a)
+            b = _mask_build_info(b)
         res = subprocess.run(
             ["compare", "-metric", "AE", "-fuzz", fuzz, str(a), str(b), "null:"],
             capture_output=True,
@@ -722,6 +930,11 @@ def main():
         default=str(MOCK_BLENDER),
         help="rn-mock-blender binary the app should use as its Blender",
     )
+    ap.add_argument(
+        "--blender",
+        default=None,
+        help="real Blender executable to use instead of rn-mock-blender",
+    )
     ap.add_argument("--fuzz", default="2%")
     args = ap.parse_args()
 
@@ -730,18 +943,32 @@ def main():
     binary = Path(args.binary).resolve()
     if not binary.exists():
         raise Failure(f"binary not found: {binary} (build it first)")
-    mock_blender = Path(args.mock_blender).resolve()
-    if not mock_blender.exists():
-        raise Failure(
-            f"mock blender not found: {mock_blender} (cargo build -p rn-mock-blender)"
-        )
+    mock_blender = None
+    real_blender = None
+    if args.blender:
+        real_blender = Path(args.blender).resolve()
+        if not real_blender.exists():
+            raise Failure(f"blender not found: {real_blender}")
+    else:
+        mock_blender = Path(args.mock_blender).resolve()
+        if not mock_blender.exists():
+            raise Failure(
+                f"mock blender not found: {mock_blender} (cargo build -p rn-mock-blender)"
+            )
 
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     report = {"mode": args.mode, "display": args.display, "binary": str(binary)}
 
     if args.mode == "e2e":
-        d = Driver(binary, args.display, out, (1280, 800), mock=mock_blender)
+        d = Driver(
+            binary,
+            args.display,
+            out,
+            (1280, 800),
+            mock=mock_blender,
+            blender=real_blender,
+        )
         try:
             d.start()
             report.update(d.flow())
@@ -758,10 +985,19 @@ def main():
     for w, h in sizes:
         size_out = out / f"{w}x{h}"
         shutil.rmtree(grade_frames / ".rn-grade", ignore_errors=True)
-        d = Driver(binary, args.display, size_out, (w, h), mock=mock_blender)
+        d = Driver(
+            binary,
+            args.display,
+            size_out,
+            (w, h),
+            mock=mock_blender,
+            blender=real_blender,
+        )
         d.grade_folder = grade_frames
         try:
             d.start()
+            # Capture at the requested size. Without this resize every size
+            # was a copy of the default 1280x800 window.
             d.resize(w, h)
             d.shot("empty-queue")
             d.capture_screens(size_out)

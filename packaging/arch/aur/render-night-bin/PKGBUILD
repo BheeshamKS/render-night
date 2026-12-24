@@ -1,14 +1,13 @@
 # Maintainer: BheeshamKS <bheeshamkumarsajnani3@gmail.com>
 # AUR candidate: installs the prebuilt release AppImage.
 #
-# NOT PUBLISHED. Before publishing to the AUR:
-#   1. Replace sha256sums=('SKIP') with the checksum of the release asset.
-#   2. Check that pkgver matches the release tag.
+# AUR candidate. Checksum is from the v0.1.0 release AppImage asset.
+# Before publishing to the AUR, check that pkgver matches the release tag.
 #
 # For the package built from source use ../../PKGBUILD instead.
 pkgname=render-night-bin
-_pkgver=0.1.0-alpha.7
-pkgver=0.1.0_alpha.7
+_pkgver=0.1.0
+pkgver=0.1.0
 pkgrel=1
 pkgdesc="Fast local render queue desktop app for Blender (prebuilt release)"
 arch=('x86_64')
@@ -36,7 +35,7 @@ optdepends=(
 )
 makedepends=('squashfs-tools')
 source=("${url}/releases/download/v${_pkgver}/Render-Night-${_pkgver}-x86_64.AppImage")
-sha256sums=('SKIP') # TODO: fill in with the real release checksum before publishing.
+sha256sums=('4bc81452a0f8020cf5011917b21dbc5b1919d10f3c6085dd207e2238555207f8')
 
 prepare() {
     chmod +x "Render-Night-${_pkgver}-x86_64.AppImage"

@@ -26,7 +26,14 @@
 //! colour matrix: [`spectral`] has matrices fitted to measured spectral sensitivities for 52 models, and
 //! otherwise [`color`] falls back to a documented neutral model. The decoders never panic on malformed input.
 #![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unimplemented,
+    clippy::todo,
+    clippy::unreachable
+)]
 
 mod binned;
 mod bridge;
@@ -50,12 +57,16 @@ pub mod spectral;
 mod wb_estimate;
 
 pub use craft_raw::{
-    BlackLevel, Cfa, MAX_SAMPLES, PREVIEW_PREFIX, PreviewColorSpace, PreviewRange, RawData, RawError, RawFormat, Rect, Result, SemanticMask,
-    bounded_preview, embedded_preview, embedded_preview_color_space, embedded_preview_covering, embedded_preview_dynamic_range_optimized,
-    embedded_preview_from_range, ljpeg, probe, semantic_masks, stretched_height,
+    BlackLevel, Cfa, MAX_SAMPLES, PREVIEW_PREFIX, PreviewColorSpace, PreviewRange, RawData,
+    RawError, RawFormat, Rect, Result, SemanticMask, bounded_preview, embedded_preview,
+    embedded_preview_color_space, embedded_preview_covering,
+    embedded_preview_dynamic_range_optimized, embedded_preview_from_range, ljpeg, probe,
+    semantic_masks, stretched_height,
 };
 pub use demosaic::{Method, demosaic};
-pub use dngwrite::{DngCompression, DngWriteOptions, write_dng, write_dng_with_size, write_rendered_dng};
+pub use dngwrite::{
+    DngCompression, DngWriteOptions, write_dng, write_dng_with_size, write_rendered_dng,
+};
 pub use hotpixel::HOT_PIXEL_MAX_SHARE;
 pub use lens_metadata::LensMetadata;
 pub use lightcraft_color::Mat3;
@@ -77,7 +88,9 @@ use serde::{Deserialize, Serialize};
 ///
 /// Returns `None` on overflow, zero, or when the product exceeds [`MAX_SAMPLES`].
 pub(crate) fn checked_pixel_count(width: u64, height: u64) -> Option<u64> {
-    width.checked_mul(height).filter(|&n| n > 0 && n <= MAX_SAMPLES as u64)
+    width
+        .checked_mul(height)
+        .filter(|&n| n > 0 && n <= MAX_SAMPLES as u64)
 }
 
 /// Whether [`decode`] reads this container (possibly not every compression inside it): `craft-raw`'s makers and
@@ -88,12 +101,22 @@ pub fn is_supported(format: RawFormat) -> bool {
 
 #[cfg(test)]
 pub(crate) fn bayer(s: &'static str) -> Cfa {
-    Cfa::bayer(s).unwrap_or(Cfa { width: 2, height: 2, origin_x: 0, origin_y: 0, pattern: vec![0, 1, 1, 2] })
+    Cfa::bayer(s).unwrap_or(Cfa {
+        width: 2,
+        height: 2,
+        origin_x: 0,
+        origin_y: 0,
+        pattern: vec![0, 1, 1, 2],
+    })
 }
 
 /// A CFA pattern this crate can address: 1 to 16 sites a side, one colour index per site.
 pub(crate) fn cfa_valid(c: &Cfa) -> bool {
-    c.width > 0 && c.height > 0 && c.width <= 16 && c.height <= 16 && c.pattern.len() == c.width * c.height
+    c.width > 0
+        && c.height > 0
+        && c.width <= 16
+        && c.height <= 16
+        && c.pattern.len() == c.width * c.height
 }
 
 /// Decode a raw file.
@@ -175,8 +198,14 @@ impl RawInfo {
     /// Size of the developed image before orientation: the default crop, else the active area, with the rows
     /// stretched for non-square pixels.
     pub fn developed_size(&self) -> (usize, usize) {
-        let c = self.crop.clipped(self.active_area.width, self.active_area.height);
-        let (w, h) = if c.width > 1 && c.height > 1 { (c.width, c.height) } else { (self.active_area.width, self.active_area.height) };
+        let c = self
+            .crop
+            .clipped(self.active_area.width, self.active_area.height);
+        let (w, h) = if c.width > 1 && c.height > 1 {
+            (c.width, c.height)
+        } else {
+            (self.active_area.width, self.active_area.height)
+        };
         (w, stretched_height(h, self.pixel_aspect))
     }
 }
@@ -325,7 +354,8 @@ impl RawImage {
             let expected = crate::checked_pixel_count(self.width as u64, self.height as u64)
                 .and_then(|n| n.checked_mul(self.cpp as u64))
                 .ok_or_else(|| RawError::Corrupt("data length mismatch".into()))?;
-            let actual = u64::try_from(self.data.len()).map_err(|_| RawError::Corrupt("data length mismatch".into()))?;
+            let actual = u64::try_from(self.data.len())
+                .map_err(|_| RawError::Corrupt("data length mismatch".into()))?;
             if actual != expected {
                 return Err(RawError::Corrupt("data length mismatch".into()));
             }
@@ -338,8 +368,13 @@ impl RawImage {
         let a = self.active_area;
         // checked: a crop origin from a maker note can be `u64::MAX`, and `x + width` would wrap
         // back inside the image here and again in `normalized`'s index arithmetic.
-        let fits = |x: usize, len: usize, limit: usize| x.checked_add(len).is_some_and(|end| end <= limit);
-        if a.width == 0 || a.height == 0 || !fits(a.x, a.width, self.width) || !fits(a.y, a.height, self.height) {
+        let fits =
+            |x: usize, len: usize, limit: usize| x.checked_add(len).is_some_and(|end| end <= limit);
+        if a.width == 0
+            || a.height == 0
+            || !fits(a.x, a.width, self.width)
+            || !fits(a.y, a.height, self.height)
+        {
             return Err(RawError::Corrupt("active area outside image".into()));
         }
         Ok(())
@@ -347,7 +382,11 @@ impl RawImage {
 
     /// White level for sample `s`.
     pub fn white_at(&self, s: usize) -> f32 {
-        self.white.get(s).or_else(|| self.white.first()).copied().unwrap_or(65535.0)
+        self.white
+            .get(s)
+            .or_else(|| self.white.first())
+            .copied()
+            .unwrap_or(65535.0)
     }
 
     /// Black-subtract, white-scale and crop to the active area, applying `OpcodeList1` (on raw values) first and
@@ -361,7 +400,15 @@ impl RawImage {
             None
         } else {
             let mut v: Vec<f32> = (0..self.data.len()).map(|i| self.data.get(i)).collect();
-            opcodes::apply_list(&self.opcodes.list1, &mut v, self.width, self.height, cpp, self.cfa.as_ref(), 65535.0);
+            opcodes::apply_list(
+                &self.opcodes.list1,
+                &mut v,
+                self.width,
+                self.height,
+                cpp,
+                self.cfa.as_ref(),
+                65535.0,
+            );
             Some(v)
         };
         let src = |i: usize| match &stage1 {
@@ -377,22 +424,38 @@ impl RawImage {
         let mut out = vec![0f32; a.width * a.height * cpp];
         let row_len = a.width * cpp;
         use rayon::prelude::*;
-        out.par_chunks_mut(row_len).enumerate().for_each(|(y, row)| {
-            let base = ((a.y + y) * w + a.x) * cpp;
-            for x in 0..a.width {
-                for s in 0..cpp {
-                    let v = src(base + x * cpp + s);
-                    let b = self.black.at(x, y, s, cpp);
-                    // a NaN or infinite sample (a float DNG's, or a black level a file got wrong)
-                    // reads as black, so the demosaic and every stage after it see numbers
-                    let n = (v - b) * scale[s];
-                    row[x * cpp + s] = if n.is_finite() { n } else { 0.0 };
+        out.par_chunks_mut(row_len)
+            .enumerate()
+            .for_each(|(y, row)| {
+                let base = ((a.y + y) * w + a.x) * cpp;
+                for x in 0..a.width {
+                    for s in 0..cpp {
+                        let v = src(base + x * cpp + s);
+                        let b = self.black.at(x, y, s, cpp);
+                        // a NaN or infinite sample (a float DNG's, or a black level a file got wrong)
+                        // reads as black, so the demosaic and every stage after it see numbers
+                        let n = (v - b) * scale[s];
+                        row[x * cpp + s] = if n.is_finite() { n } else { 0.0 };
+                    }
                 }
-            }
-        });
+            });
         let cfa = self.cfa.as_ref().map(|c| c.shifted(a.x, a.y));
-        opcodes::apply_list(&self.opcodes.list2, &mut out, a.width, a.height, cpp, cfa.as_ref(), 1.0);
-        Ok(Normalized { width: a.width, height: a.height, cpp, data: out, cfa })
+        opcodes::apply_list(
+            &self.opcodes.list2,
+            &mut out,
+            a.width,
+            a.height,
+            cpp,
+            cfa.as_ref(),
+            1.0,
+        );
+        Ok(Normalized {
+            width: a.width,
+            height: a.height,
+            cpp,
+            data: out,
+            cfa,
+        })
     }
 
     /// Full "raw → camera RGB" path: normalise, demosaic with `method`, apply `OpcodeList3`, then the default crop.
@@ -409,22 +472,36 @@ impl RawImage {
     pub fn develop_balanced(&self, method: Method, wb: [f32; 3]) -> Result<Rgb32f> {
         let mut craft = bridge::to_craft_raw_header(self);
         craft.data = self.data.clone();
-        craft_develop::sensor::RawDevelopExt::develop_balanced(&craft, method, wb).map(bridge::from_craft_rgb32f)
+        craft_develop::sensor::RawDevelopExt::develop_balanced(&craft, method, wb)
+            .map(bridge::from_craft_rgb32f)
     }
 
     /// [`Self::develop_balanced`] with a per-pixel sensor clip mask for [`highlight::reconstruct_masked`].
-    pub fn develop_balanced_masked(&self, method: Method, wb: [f32; 3], clip: f32) -> Result<(Rgb32f, Option<Vec<u8>>)> {
+    pub fn develop_balanced_masked(
+        &self,
+        method: Method,
+        wb: [f32; 3],
+        clip: f32,
+    ) -> Result<(Rgb32f, Option<Vec<u8>>)> {
         let mut craft = bridge::to_craft_raw_header(self);
         craft.data = self.data.clone();
-        let (rgb, mask) = craft_develop::sensor::RawDevelopExt::develop_balanced_masked(&craft, method, wb, clip)?;
+        let (rgb, mask) = craft_develop::sensor::RawDevelopExt::develop_balanced_masked(
+            &craft, method, wb, clip,
+        )?;
         Ok((bridge::from_craft_rgb32f(rgb), mask))
     }
 
     /// Like [`Self::develop_balanced_masked`], moving `self.data` temporarily to avoid cloning raw samples.
-    pub fn take_develop_balanced_masked(&mut self, method: Method, wb: [f32; 3], clip: f32) -> Result<(Rgb32f, Option<Vec<u8>>)> {
+    pub fn take_develop_balanced_masked(
+        &mut self,
+        method: Method,
+        wb: [f32; 3],
+        clip: f32,
+    ) -> Result<(Rgb32f, Option<Vec<u8>>)> {
         let mut craft = bridge::to_craft_raw_header(self);
         craft.data = std::mem::replace(&mut self.data, RawData::U16(Vec::new()));
-        let res = craft_develop::sensor::RawDevelopExt::develop_balanced_masked(&craft, method, wb, clip);
+        let res =
+            craft_develop::sensor::RawDevelopExt::develop_balanced_masked(&craft, method, wb, clip);
         self.data = craft.data;
         let (rgb, mask) = res?;
         Ok((bridge::from_craft_rgb32f(rgb), mask))
@@ -435,8 +512,11 @@ impl RawImage {
     pub fn finish_demosaiced(&self, mut rgb: Rgb32f) -> Rgb32f {
         opcodes::apply_list3(&self.opcodes.list3, &mut rgb);
         let c = self.develop_crop(rgb.width, rgb.height);
-        let rgb =
-            if c.x == 0 && c.y == 0 && c.width == rgb.width && c.height == rgb.height { rgb } else { rgb.into_crop(c.x, c.y, c.width, c.height) };
+        let rgb = if c.x == 0 && c.y == 0 && c.width == rgb.width && c.height == rgb.height {
+            rgb
+        } else {
+            rgb.into_crop(c.x, c.y, c.width, c.height)
+        };
         self.stretched(rgb)
     }
 
@@ -446,14 +526,23 @@ impl RawImage {
         if h == rgb.height {
             return rgb;
         }
-        lightcraft_raster::resample::resize(&rgb, rgb.width, h, lightcraft_raster::resample::Filter::Mitchell)
+        lightcraft_raster::resample::resize(
+            &rgb,
+            rgb.width,
+            h,
+            lightcraft_raster::resample::Filter::Mitchell,
+        )
     }
 
     /// The part of a `width × height` demosaiced picture (the active area) that [`Self::develop`] keeps: the default
     /// crop, or all of it when there is none.
     pub fn develop_crop(&self, width: usize, height: usize) -> Rect {
         let c = self.crop.clipped(width, height);
-        if c.width == 0 || c.height == 0 { Rect::new(0, 0, width, height) } else { c }
+        if c.width == 0 || c.height == 0 {
+            Rect::new(0, 0, width, height)
+        } else {
+            c
+        }
     }
 }
 

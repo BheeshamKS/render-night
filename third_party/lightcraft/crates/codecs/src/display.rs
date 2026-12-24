@@ -73,7 +73,11 @@ impl std::fmt::Debug for DisplayProfile {
 }
 
 fn opts() -> TransformOptions {
-    TransformOptions { intent: Intent::RelativeColorimetric, bpc: false, precise_float: true }
+    TransformOptions {
+        intent: Intent::RelativeColorimetric,
+        bpc: false,
+        precise_float: true,
+    }
 }
 
 /// Linear Rec.2020 → XYZ relative to D50 (the ICC PCS), Bradford-adapted.
@@ -84,7 +88,9 @@ fn rec2020_to_xyz_d50() -> Mat3 {
 /// Scale `m`'s columns so that (1, 1, 1) maps to (1, 1, 1): the display's white is the image's.
 fn white_balanced(m: Mat3) -> Option<Mat3> {
     let s = m.inverse()?.apply([1.0; 3]);
-    s.iter().all(|v| v.is_finite() && *v > 0.0).then(|| m.mul(&Mat3::diag(s[0], s[1], s[2])))
+    s.iter()
+        .all(|v| v.is_finite() && *v > 0.0)
+        .then(|| m.mul(&Mat3::diag(s[0], s[1], s[2])))
 }
 
 fn hash(bytes: &[u8]) -> u64 {
@@ -99,7 +105,10 @@ impl DisplayProfile {
     /// transforms. Errors say what is wrong with the file; nothing here panics.
     pub fn from_icc(bytes: &[u8]) -> Result<DisplayProfile, String> {
         if bytes.len() > MAX_PROFILE_BYTES {
-            return Err(format!("the profile is too large ({} MB)", bytes.len() >> 20));
+            return Err(format!(
+                "the profile is too large ({} MB)",
+                bytes.len() >> 20
+            ));
         }
         let p = Profile::parse(bytes).map_err(|_| "not a valid ICC profile")?;
         if p.color_space != ColorSpace::Rgb {
@@ -116,17 +125,23 @@ impl DisplayProfile {
             .filter(|d| !d.is_empty())
             .unwrap_or("Display profile")
             .to_string();
-        let has_lut = p.a2b[0].is_some() || p.a2b[1].is_some() || p.b2a[0].is_some() || p.b2a[1].is_some();
+        let has_lut =
+            p.a2b[0].is_some() || p.a2b[1].is_some() || p.b2a[0].is_some() || p.b2a[1].is_some();
         let srgb = Builtin::Srgb.profile().clone();
 
         // the primaries the pipeline renders into
         let (kind, to_xyz_d50, curves) = match &info.kind {
-            icc::IccKind::MatrixTrc { to_xyz_d50, trc } if !has_lut => (DisplayKind::MatrixTrc, *to_xyz_d50, Some(trc.clone())),
+            icc::IccKind::MatrixTrc { to_xyz_d50, trc } if !has_lut => {
+                (DisplayKind::MatrixTrc, *to_xyz_d50, Some(trc.clone()))
+            }
             icc::IccKind::MatrixTrc { to_xyz_d50, .. } => (DisplayKind::Lut, *to_xyz_d50, None),
             _ => (DisplayKind::Lut, measured_to_xyz_d50(&p)?, None),
         };
-        let to_rec2020 =
-            rec2020_to_xyz_d50().inverse().map(|m| m.mul(&to_xyz_d50)).and_then(white_balanced).ok_or("the profile's primaries are degenerate")?;
+        let to_rec2020 = rec2020_to_xyz_d50()
+            .inverse()
+            .map(|m| m.mul(&to_xyz_d50))
+            .and_then(white_balanced)
+            .ok_or("the profile's primaries are degenerate")?;
         if to_rec2020.0.iter().flatten().any(|v| !v.is_finite()) {
             return Err("the profile's primaries are degenerate".into());
         }
@@ -136,15 +151,26 @@ impl DisplayProfile {
         let mut proxy = Builtin::Srgb.profile().clone();
         proxy.matrix = Some(proxy_xyz);
 
-        let transform = |src: &Profile, dst: &Profile| Transform::with_options(src, dst, opts()).ok();
+        let transform =
+            |src: &Profile, dst: &Profile| Transform::with_options(src, dst, opts()).ok();
         let correction = match curves {
             Some(trc) if trc.iter().all(|t| t.approx_eq(&Trc::Srgb, 2e-4)) => Correction::None,
             Some(trc) => Correction::Curves(Box::new(curve_tables(&trc))),
-            None => Correction::Cms(Box::new(transform(&proxy, &p).ok_or("the profile's tables can't be applied")?)),
+            None => Correction::Cms(Box::new(
+                transform(&proxy, &p).ok_or("the profile's tables can't be applied")?,
+            )),
         };
         let from_srgb = transform(&srgb, &p).ok_or("can't convert sRGB to this profile")?;
         let to_srgb = transform(&proxy, &srgb).ok_or("can't convert this profile to sRGB")?;
-        Ok(DisplayProfile { description, id: hash(bytes), kind, to_rec2020, correction, from_srgb, to_srgb })
+        Ok(DisplayProfile {
+            description,
+            id: hash(bytes),
+            kind,
+            to_rec2020,
+            correction,
+            from_srgb,
+            to_srgb,
+        })
     }
 
     /// Does [`correct`](Self::correct) change anything (the display's curves aren't sRGB's)?
@@ -158,11 +184,20 @@ impl DisplayProfile {
         match &self.correction {
             Correction::None => Ok(()),
             Correction::Curves(t) => {
-                let map = |p: &mut [u8; 4]| *p = [t[0][p[0] as usize], t[1][p[1] as usize], t[2][p[2] as usize], p[3]];
+                let map = |p: &mut [u8; 4]| {
+                    *p = [
+                        t[0][p[0] as usize],
+                        t[1][p[1] as usize],
+                        t[2][p[2] as usize],
+                        p[3],
+                    ]
+                };
                 #[cfg(feature = "parallel")]
                 {
                     use rayon::prelude::*;
-                    img.data.par_chunks_mut(1 << 14).for_each(|c| c.iter_mut().for_each(map));
+                    img.data
+                        .par_chunks_mut(1 << 14)
+                        .for_each(|c| c.iter_mut().for_each(map));
                 }
                 #[cfg(not(feature = "parallel"))]
                 img.data.iter_mut().for_each(map);
@@ -190,10 +225,12 @@ impl DisplayProfile {
 /// (LUT-only profiles have no colorant tags).
 fn measured_to_xyz_d50(p: &Profile) -> Result<Mat3, String> {
     let lin = icc::linear_rec2020_profile();
-    let x = Transform::with_options(p, &lin, opts()).map_err(|_| "the profile's tables can't be applied")?;
+    let x = Transform::with_options(p, &lin, opts())
+        .map_err(|_| "the profile's tables can't be applied")?;
     let src = [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
     let mut dst = [0f32; 9];
-    x.convert_f32(&src, 3, &mut dst, 3, false).map_err(|_| "the profile's tables can't be applied")?;
+    x.convert_f32(&src, 3, &mut dst, 3, false)
+        .map_err(|_| "the profile's tables can't be applied")?;
     let c = |i: usize| [dst[i] as f64, dst[i + 3] as f64, dst[i + 6] as f64];
     // columns: each primary in linear Rec.2020
     let m = Mat3([c(0), c(1), c(2)]);
@@ -235,19 +272,27 @@ fn apply(x: &Transform, img: &mut Rgba8) -> Result<(), String> {
     let run = |src: &mut Vec<[u8; 4]>, dst: &mut [[u8; 4]]| {
         src.clear();
         src.extend_from_slice(dst);
-        x.convert_u8(src.as_flattened(), 4, dst.as_flattened_mut(), 4, true).is_ok()
+        x.convert_u8(src.as_flattened(), 4, dst.as_flattened_mut(), 4, true)
+            .is_ok()
     };
     #[cfg(feature = "parallel")]
     let ok = {
         use rayon::prelude::*;
-        img.data.par_chunks_mut(CHUNK).map_init(Vec::new, run).all(|ok| ok)
+        img.data
+            .par_chunks_mut(CHUNK)
+            .map_init(Vec::new, run)
+            .all(|ok| ok)
     };
     #[cfg(not(feature = "parallel"))]
     let ok = {
         let mut src = Vec::new();
         img.data.chunks_mut(CHUNK).all(|dst| run(&mut src, dst))
     };
-    if ok { Ok(()) } else { Err("display profile transform failed".into()) }
+    if ok {
+        Ok(())
+    } else {
+        Err("display profile transform failed".into())
+    }
 }
 
 #[cfg(test)]
@@ -257,7 +302,11 @@ mod tests {
     use lightcraft_color::{DISPLAY_P3, SRGB};
 
     fn img(px: &[[u8; 4]]) -> Rgba8 {
-        Rgba8 { width: px.len(), height: 1, data: px.to_vec() }
+        Rgba8 {
+            width: px.len(),
+            height: 1,
+            data: px.to_vec(),
+        }
     }
 
     fn close(a: [u8; 4], b: [u8; 4], tol: i32) -> bool {
@@ -275,7 +324,12 @@ mod tests {
                 assert!((row[k] - want[k]).abs() < 2e-3, "{:?}", d.to_rec2020);
             }
         }
-        let px = [[0, 0, 0, 255], [255, 255, 255, 255], [200, 30, 90, 128], [17, 140, 251, 7]];
+        let px = [
+            [0, 0, 0, 255],
+            [255, 255, 255, 255],
+            [200, 30, 90, 128],
+            [17, 140, 251, 7],
+        ];
         let mut a = img(&px);
         d.correct(&mut a).unwrap();
         assert_eq!(a.data, px);
@@ -295,16 +349,32 @@ mod tests {
         let want = DISPLAY_P3.to_space(&REC2020).0;
         for i in 0..3 {
             for k in 0..3 {
-                assert!((d.to_rec2020.0[i][k] - want[i][k]).abs() < 2e-3, "{:?}", d.to_rec2020);
+                assert!(
+                    (d.to_rec2020.0[i][k] - want[i][k]).abs() < 2e-3,
+                    "{:?}",
+                    d.to_rec2020
+                );
             }
         }
         let mut red = img(&[[255, 0, 0, 255], [128, 128, 128, 255]]);
         d.from_srgb(&mut red).unwrap();
-        assert!(red.data[0][0] < 245 && red.data[0][1] > 40, "{:?}", red.data[0]);
-        assert!(close(red.data[1], [128, 128, 128, 255], 1), "grey stays grey: {:?}", red.data[1]);
+        assert!(
+            red.data[0][0] < 245 && red.data[0][1] > 40,
+            "{:?}",
+            red.data[0]
+        );
+        assert!(
+            close(red.data[1], [128, 128, 128, 255], 1),
+            "grey stays grey: {:?}",
+            red.data[1]
+        );
         // the display's own pure green is outside sRGB: it clips there
         let srgb = d.to_srgb(&img(&[[0, 255, 0, 255]])).unwrap();
-        assert!(srgb.data[0][0] < 10 && srgb.data[0][1] == 255, "{:?}", srgb.data[0]);
+        assert!(
+            srgb.data[0][0] < 10 && srgb.data[0][1] == 255,
+            "{:?}",
+            srgb.data[0]
+        );
     }
 
     /// A gamma 2.2 display (Adobe RGB-like): the proxy's sRGB curve goes to the display's curve.
@@ -320,7 +390,11 @@ mod tests {
         for (k, v) in [10u8, 128, 240].into_iter().enumerate() {
             let lin = lightcraft_color::transfer::srgb_to_linear(v as f32 / 255.0);
             let want = (lin.powf(1.0 / 2.2) * 255.0).round() as i32;
-            assert!((a.data[2][k] as i32 - want).abs() <= 1, "{k}: {} vs {want}", a.data[2][k]);
+            assert!(
+                (a.data[2][k] as i32 - want).abs() <= 1,
+                "{k}: {} vs {want}",
+                a.data[2][k]
+            );
         }
         assert_eq!(a.data[2][3], 9, "alpha kept");
     }
@@ -351,8 +425,13 @@ mod tests {
         use craft_cms::pipeline::Stage;
         use craft_cms::profile::{Lut, LutKind};
         let m = crate::space::rgb_to_xyz_d50(&DISPLAY_P3).0;
-        let inv = crate::space::rgb_to_xyz_d50(&DISPLAY_P3).inverse().unwrap().0;
-        let flat = |m: [[f64; 3]; 3], scale: f64| -> Vec<f64> { m.iter().flatten().map(|&v| v * scale).collect() };
+        let inv = crate::space::rgb_to_xyz_d50(&DISPLAY_P3)
+            .inverse()
+            .unwrap()
+            .0;
+        let flat = |m: [[f64; 3]; 3], scale: f64| -> Vec<f64> {
+            m.iter().flatten().map(|&v| v * scale).collect()
+        };
         let curves = |g: f64| vec![Curve::Gamma(g), Curve::Gamma(g), Curve::Gamma(g)];
         let ident = || vec![Curve::Identity, Curve::Identity, Curve::Identity];
         let a2b = Lut {
@@ -361,7 +440,12 @@ mod tests {
             outputs: 3,
             stages: vec![
                 Stage::Curves(curves(2.2)),
-                Stage::Matrix { rows: 3, cols: 3, m: flat(m, 32768.0 / 65535.0), offset: vec![0.0; 3] },
+                Stage::Matrix {
+                    rows: 3,
+                    cols: 3,
+                    m: flat(m, 32768.0 / 65535.0),
+                    offset: vec![0.0; 3],
+                },
                 Stage::Curves(ident()),
             ],
         };
@@ -371,7 +455,12 @@ mod tests {
             outputs: 3,
             stages: vec![
                 Stage::Curves(ident()),
-                Stage::Matrix { rows: 3, cols: 3, m: flat(inv, 65535.0 / 32768.0), offset: vec![0.0; 3] },
+                Stage::Matrix {
+                    rows: 3,
+                    cols: 3,
+                    m: flat(inv, 65535.0 / 32768.0),
+                    offset: vec![0.0; 3],
+                },
                 Stage::Curves(curves(1.0 / 2.2)),
             ],
         };
@@ -390,7 +479,10 @@ mod tests {
     fn lut_profile_goes_through_the_cms() {
         let bytes = lut_only_p3_gamma22();
         let parsed = Profile::parse(&bytes).unwrap();
-        assert!(!parsed.is_matrix_shaper() && parsed.b2a[1].is_some(), "a LUT-only profile");
+        assert!(
+            !parsed.is_matrix_shaper() && parsed.b2a[1].is_some(),
+            "a LUT-only profile"
+        );
         let d = DisplayProfile::from_icc(&bytes).unwrap();
         assert_eq!(d.kind, DisplayKind::Lut);
         assert!(d.needs_correction());
@@ -398,20 +490,36 @@ mod tests {
         let want = DISPLAY_P3.to_space(&REC2020).0;
         for i in 0..3 {
             for k in 0..3 {
-                assert!((d.to_rec2020.0[i][k] - want[i][k]).abs() < 0.02, "{:?} vs {want:?}", d.to_rec2020);
+                assert!(
+                    (d.to_rec2020.0[i][k] - want[i][k]).abs() < 0.02,
+                    "{:?} vs {want:?}",
+                    d.to_rec2020
+                );
             }
         }
         // the correction is the gamma 2.2 curve; grey stays grey
         let mut a = img(&[[0, 0, 0, 255], [255, 255, 255, 255], [128, 128, 128, 200]]);
         d.correct(&mut a).unwrap();
-        assert!(close(a.data[0], [0, 0, 0, 255], 1) && close(a.data[1], [255, 255, 255, 255], 1), "{:?}", a.data);
+        assert!(
+            close(a.data[0], [0, 0, 0, 255], 1) && close(a.data[1], [255, 255, 255, 255], 1),
+            "{:?}",
+            a.data
+        );
         let lin = lightcraft_color::transfer::srgb_to_linear(128.0 / 255.0);
         let g = (lin.powf(1.0 / 2.2) * 255.0).round() as u8;
-        assert!(close(a.data[2], [g, g, g, 200], 2), "{:?} vs {g}", a.data[2]);
+        assert!(
+            close(a.data[2], [g, g, g, 200], 2),
+            "{:?} vs {g}",
+            a.data[2]
+        );
         // sRGB red → less than full red drive on a P3 panel
         let mut red = img(&[[255, 0, 0, 255]]);
         d.from_srgb(&mut red).unwrap();
-        assert!(red.data[0][0] < 245 && red.data[0][1] > 30, "{:?}", red.data[0]);
+        assert!(
+            red.data[0][0] < 245 && red.data[0][1] > 30,
+            "{:?}",
+            red.data[0]
+        );
     }
 
     #[test]

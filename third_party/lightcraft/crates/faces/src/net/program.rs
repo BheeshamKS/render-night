@@ -9,7 +9,10 @@
 
 use std::borrow::Cow;
 
-use super::{ConvJob, Data, HashMap, Net, NetError, Result, kernels, pads, pair, shape, shape_err, unsupported};
+use super::{
+    ConvJob, Data, HashMap, Net, NetError, Result, kernels, pads, pair, shape, shape_err,
+    unsupported,
+};
 
 /// Value 0 is the network's input.
 pub const INPUT: usize = 0;
@@ -51,18 +54,47 @@ pub enum Op<'a> {
     ChannelPrelu { channels: usize, plane: usize },
     /// Broadcasting over four dimensions: `dims` of the output, element strides of each operand (0 where it repeats).
     /// Args: `[a, b]`.
-    Binary { op: Binary, dims: [usize; 4], a: [usize; 4], b: [usize; 4] },
+    Binary {
+        op: Binary,
+        dims: [usize; 4],
+        a: [usize; 4],
+        b: [usize; 4],
+    },
     /// `out[n] = alpha · Σk x[k] · B(k, n) + bias[n]`, `B(k, n) = weights[n·k_len + k]` when `trans_b`, else
     /// `weights[k·n_len + n]`. Args: `[x, weights, bias]` (bias already times beta; zeros when the node has none).
-    Gemv { k: usize, n: usize, trans_b: bool, alpha: f32 },
+    Gemv {
+        k: usize,
+        n: usize,
+        trans_b: bool,
+        alpha: f32,
+    },
     /// The mean of each `plane`-sized run. Args: `[x]`.
     GlobalAverage { channels: usize, plane: usize },
     /// Unpadded max pooling. Args: `[x]`.
-    MaxPool { c: usize, h: usize, w: usize, kh: usize, kw: usize, sh: usize, sw: usize, oh: usize, ow: usize },
+    MaxPool {
+        c: usize,
+        h: usize,
+        w: usize,
+        kh: usize,
+        kw: usize,
+        sh: usize,
+        sw: usize,
+        oh: usize,
+        ow: usize,
+    },
     /// Nearest-neighbour upscale by whole numbers. Args: `[x]`.
-    Resize { c: usize, h: usize, w: usize, sh: usize, sw: usize },
+    Resize {
+        c: usize,
+        h: usize,
+        w: usize,
+        sh: usize,
+        sw: usize,
+    },
     /// `out` in its own order (`dims`), read from the input at `strides` (the input's strides, permuted). Args: `[x]`.
-    Transpose { dims: [usize; 4], strides: [usize; 4] },
+    Transpose {
+        dims: [usize; 4],
+        strides: [usize; 4],
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -116,15 +148,23 @@ impl Net {
     pub fn program(&self, input: &[usize]) -> Result<Option<Program<'_>>> {
         let g = &self.graph;
         let (shapes, _) = shape::infer_all(g, input)?;
-        let Some((input_name, _)) = g.inputs.first() else { return shape_err("the model has no input") };
+        let Some((input_name, _)) = g.inputs.first() else {
+            return shape_err("the model has no input");
+        };
         let mut lens = vec![shape::elements(input)?];
         let mut names: HashMap<&str, (usize, Vec<usize>)> = HashMap::new();
         names.insert(input_name.as_str(), (INPUT, input.to_vec()));
         let mut steps: Vec<Step> = Vec::new();
         for (i, node) in g.nodes.iter().enumerate() {
-            let Some(out_shape) = shapes.get(i) else { return shape_err("a node has no shape") };
-            let Some(out_name) = node.outputs.first() else { return shape_err("a node has no output") };
-            let value = |idx: usize| -> Option<&(usize, Vec<usize>)> { node.inputs.get(idx).and_then(|n| names.get(n.as_str())) };
+            let Some(out_shape) = shapes.get(i) else {
+                return shape_err("a node has no shape");
+            };
+            let Some(out_name) = node.outputs.first() else {
+                return shape_err("a node has no output");
+            };
+            let value = |idx: usize| -> Option<&(usize, Vec<usize>)> {
+                node.inputs.get(idx).and_then(|n| names.get(n.as_str()))
+            };
             let constant = |idx: usize| -> Option<(Cow<'_, [f32]>, &[usize])> {
                 let w = node.inputs.get(idx).and_then(|n| g.weights.get(n))?;
                 match &w.data {
@@ -133,25 +173,38 @@ impl Net {
                 }
             };
             let id = |k: usize| i * 4 + k;
-            let Some((x, x_shape)) = value(0).cloned() else { return Ok(None) };
+            let Some((x, x_shape)) = value(0).cloned() else {
+                return Ok(None);
+            };
             let (op, args) = match node.op.as_str() {
                 "Reshape" | "Flatten" | "Identity" | "Dropout" => {
                     names.insert(out_name.as_str(), (x, out_shape.clone()));
                     continue;
                 }
-                "Conv" => (Op::Conv(kernels::conv_job(i, node, &x_shape, &[], g)?), vec![Arg::Value(x)]),
+                "Conv" => (
+                    Op::Conv(kernels::conv_job(i, node, &x_shape, &[], g)?),
+                    vec![Arg::Value(x)],
+                ),
                 "Relu" => (Op::Unary(Unary::Relu), vec![Arg::Value(x)]),
                 "Sigmoid" => (Op::Unary(Unary::Sigmoid), vec![Arg::Value(x)]),
                 "BatchNormalization" => {
-                    let channels = *x_shape.get(1).ok_or_else(|| NetError::Shape("BatchNormalization rank".into()))?;
+                    let channels = *x_shape
+                        .get(1)
+                        .ok_or_else(|| NetError::Shape("BatchNormalization rank".into()))?;
                     let plane = shape::elements(x_shape.get(2..).unwrap_or(&[]))?;
-                    let (s, b, m, v) =
-                        (shape::floats(node, g, 1)?, shape::floats(node, g, 2)?, shape::floats(node, g, 3)?, shape::floats(node, g, 4)?);
+                    let (s, b, m, v) = (
+                        shape::floats(node, g, 1)?,
+                        shape::floats(node, g, 2)?,
+                        shape::floats(node, g, 3)?,
+                        shape::floats(node, g, 4)?,
+                    );
                     let eps = shape::float(node, "epsilon", 1e-5);
                     let mut scale = Vec::with_capacity(channels);
                     let mut offset = Vec::with_capacity(channels);
                     for c in 0..channels {
-                        let (Some(s), Some(b), Some(m), Some(v)) = (s.get(c), b.get(c), m.get(c), v.get(c)) else {
+                        let (Some(s), Some(b), Some(m), Some(v)) =
+                            (s.get(c), b.get(c), m.get(c), v.get(c))
+                        else {
                             return shape_err("short BatchNormalization parameters");
                         };
                         let k = s / (v + eps).sqrt();
@@ -160,16 +213,29 @@ impl Net {
                     }
                     (
                         Op::ChannelAffine { channels, plane },
-                        vec![Arg::Value(x), Arg::Const { id: id(1), data: scale.into() }, Arg::Const { id: id(2), data: offset.into() }],
+                        vec![
+                            Arg::Value(x),
+                            Arg::Const {
+                                id: id(1),
+                                data: scale.into(),
+                            },
+                            Arg::Const {
+                                id: id(2),
+                                data: offset.into(),
+                            },
+                        ],
                     )
                 }
                 "PRelu" => {
-                    let Some((slope, dims)) = constant(1) else { return Ok(None) };
+                    let Some((slope, dims)) = constant(1) else {
+                        return Ok(None);
+                    };
                     let channels = x_shape.get(1).copied().unwrap_or(1);
                     let plane = shape::elements(x_shape.get(2..).unwrap_or(&[]))?;
                     let mut expanded = vec![1; x_shape.len().saturating_sub(dims.len())];
                     expanded.extend_from_slice(dims);
-                    let per_channel = expanded.iter().enumerate().all(|(i, &d)| d == 1 || i == 1) && slope.len() == channels;
+                    let per_channel = expanded.iter().enumerate().all(|(i, &d)| d == 1 || i == 1)
+                        && slope.len() == channels;
                     let slope: Cow<[f32]> = if per_channel {
                         slope
                     } else if let [one] = slope.as_ref() {
@@ -177,7 +243,16 @@ impl Net {
                     } else {
                         return Ok(None);
                     };
-                    (Op::ChannelPrelu { channels, plane }, vec![Arg::Value(x), Arg::Const { id: id(1), data: slope }])
+                    (
+                        Op::ChannelPrelu { channels, plane },
+                        vec![
+                            Arg::Value(x),
+                            Arg::Const {
+                                id: id(1),
+                                data: slope,
+                            },
+                        ],
+                    )
                 }
                 "Add" | "Sub" | "Mul" => {
                     let op = match node.op.as_str() {
@@ -187,16 +262,38 @@ impl Net {
                     };
                     let (b, b_shape) = match (value(1), constant(1)) {
                         (Some((v, s)), _) => (Arg::Value(*v), s.clone()),
-                        (None, Some((data, dims))) => (Arg::Const { id: id(1), data }, dims.to_vec()),
+                        (None, Some((data, dims))) => {
+                            (Arg::Const { id: id(1), data }, dims.to_vec())
+                        }
                         _ => return Ok(None),
                     };
-                    let Some(dims) = rank4(out_shape) else { return Ok(None) };
-                    let (Some(sa), Some(sb)) = (broadcast_strides(dims, &x_shape), broadcast_strides(dims, &b_shape)) else { return Ok(None) };
-                    (Op::Binary { op, dims, a: sa, b: sb }, vec![Arg::Value(x), b])
+                    let Some(dims) = rank4(out_shape) else {
+                        return Ok(None);
+                    };
+                    let (Some(sa), Some(sb)) = (
+                        broadcast_strides(dims, &x_shape),
+                        broadcast_strides(dims, &b_shape),
+                    ) else {
+                        return Ok(None);
+                    };
+                    (
+                        Op::Binary {
+                            op,
+                            dims,
+                            a: sa,
+                            b: sb,
+                        },
+                        vec![Arg::Value(x), b],
+                    )
                 }
                 "Gemm" => {
-                    let Some((weights, wdims)) = constant(1) else { return Ok(None) };
-                    let ([1, k], [n_out]) = (x_shape.as_slice(), out_shape.get(1..).unwrap_or(&[])) else { return Ok(None) };
+                    let Some((weights, wdims)) = constant(1) else {
+                        return Ok(None);
+                    };
+                    let ([1, k], [n_out]) = (x_shape.as_slice(), out_shape.get(1..).unwrap_or(&[]))
+                    else {
+                        return Ok(None);
+                    };
                     if node.int("transA").unwrap_or(0) != 0 || out_shape.first() != Some(&1) {
                         return Ok(None);
                     }
@@ -217,13 +314,34 @@ impl Net {
                         }
                     }
                     (
-                        Op::Gemv { k: *k, n: *n_out, trans_b, alpha: shape::float(node, "alpha", 1.0) },
-                        vec![Arg::Value(x), Arg::Const { id: id(1), data: weights }, Arg::Const { id: id(2), data: bias.into() }],
+                        Op::Gemv {
+                            k: *k,
+                            n: *n_out,
+                            trans_b,
+                            alpha: shape::float(node, "alpha", 1.0),
+                        },
+                        vec![
+                            Arg::Value(x),
+                            Arg::Const {
+                                id: id(1),
+                                data: weights,
+                            },
+                            Arg::Const {
+                                id: id(2),
+                                data: bias.into(),
+                            },
+                        ],
                     )
                 }
                 "GlobalAveragePool" => {
                     let (c, h, w) = chw_of(&x_shape)?;
-                    (Op::GlobalAverage { channels: c, plane: h * w }, vec![Arg::Value(x)])
+                    (
+                        Op::GlobalAverage {
+                            channels: c,
+                            plane: h * w,
+                        },
+                        vec![Arg::Value(x)],
+                    )
                 }
                 "MaxPool" => {
                     let (c, h, w) = chw_of(&x_shape)?;
@@ -233,7 +351,20 @@ impl Net {
                         return Ok(None);
                     }
                     let (_, oh, ow) = chw_of(out_shape)?;
-                    (Op::MaxPool { c, h, w, kh, kw, sh, sw, oh, ow }, vec![Arg::Value(x)])
+                    (
+                        Op::MaxPool {
+                            c,
+                            h,
+                            w,
+                            kh,
+                            kw,
+                            sh,
+                            sw,
+                            oh,
+                            ow,
+                        },
+                        vec![Arg::Value(x)],
+                    )
                 }
                 "Resize" => {
                     let (c, h, w) = chw_of(&x_shape)?;
@@ -241,7 +372,16 @@ impl Net {
                     if oh % h != 0 || ow % w != 0 {
                         return shape_err("a Resize that is not by whole numbers");
                     }
-                    (Op::Resize { c, h, w, sh: oh / h, sw: ow / w }, vec![Arg::Value(x)])
+                    (
+                        Op::Resize {
+                            c,
+                            h,
+                            w,
+                            sh: oh / h,
+                            sw: ow / w,
+                        },
+                        vec![Arg::Value(x)],
+                    )
                 }
                 "Transpose" => {
                     let rank = x_shape.len();
@@ -252,17 +392,26 @@ impl Net {
                     }
                     let mut in_strides = vec![1usize; rank];
                     for a in (0..rank.saturating_sub(1)).rev() {
-                        let next = in_strides.get(a + 1).copied().unwrap_or(1) * x_shape.get(a + 1).copied().unwrap_or(1);
+                        let next = in_strides.get(a + 1).copied().unwrap_or(1)
+                            * x_shape.get(a + 1).copied().unwrap_or(1);
                         if let Some(s) = in_strides.get_mut(a) {
                             *s = next;
                         }
                     }
-                    let Some(dims) = rank4(out_shape) else { return Ok(None) };
+                    let Some(dims) = rank4(out_shape) else {
+                        return Ok(None);
+                    };
                     let mut strides = [0usize; 4];
                     for (j, p) in perm.iter().enumerate() {
-                        let p = usize::try_from(*p).map_err(|_| NetError::Shape("a negative permutation".into()))?;
-                        let s = in_strides.get(p).copied().ok_or_else(|| NetError::Shape("a bad permutation".into()))?;
-                        *strides.get_mut(4 - rank + j).ok_or_else(|| NetError::Shape("a bad permutation".into()))? = s;
+                        let p = usize::try_from(*p)
+                            .map_err(|_| NetError::Shape("a negative permutation".into()))?;
+                        let s = in_strides
+                            .get(p)
+                            .copied()
+                            .ok_or_else(|| NetError::Shape("a bad permutation".into()))?;
+                        *strides
+                            .get_mut(4 - rank + j)
+                            .ok_or_else(|| NetError::Shape("a bad permutation".into()))? = s;
                     }
                     (Op::Transpose { dims, strides }, vec![Arg::Value(x)])
                 }
@@ -271,13 +420,20 @@ impl Net {
             let out = lens.len();
             lens.push(shape::elements(out_shape)?);
             names.insert(out_name.as_str(), (out, out_shape.clone()));
-            steps.push(Step { op, args, out, free: Vec::new() });
+            steps.push(Step {
+                op,
+                args,
+                out,
+                free: Vec::new(),
+            });
         }
         let outputs = g
             .outputs
             .iter()
             .map(|name| {
-                let (v, s) = names.get(name.as_str()).ok_or_else(|| NetError::Shape(format!("output `{name}` was never computed")))?;
+                let (v, s) = names.get(name.as_str()).ok_or_else(|| {
+                    NetError::Shape(format!("output `{name}` was never computed"))
+                })?;
                 Ok((name.clone(), *v, s.clone()))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -303,13 +459,19 @@ impl Net {
                 step.free.push(v);
             }
         }
-        Ok(Some(Program { lens, steps, outputs }))
+        Ok(Some(Program {
+            lens,
+            steps,
+            outputs,
+        }))
     }
 }
 
 pub(super) fn chw_of(s: &[usize]) -> Result<(usize, usize, usize)> {
     match s {
         [1, c, h, w] => Ok((*c, *h, *w)),
-        s => unsupported(format!("a tensor of shape {s:?} (only [1, channels, height, width])")),
+        s => unsupported(format!(
+            "a tensor of shape {s:?} (only [1, channels, height, width])"
+        )),
     }
 }

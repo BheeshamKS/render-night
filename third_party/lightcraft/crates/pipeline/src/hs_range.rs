@@ -35,13 +35,19 @@ pub const H_SPAN_MAX: f32 = 8.0;
 /// Whether `s` uses the frame's range: process V18 with Highlights, globally or in a visible mask.
 pub fn wanted(s: &lightcraft_develop::DevelopSettings) -> bool {
     let v18 = s.process.process() >= Process::V18;
-    v18 && (s.light.highlights != 0.0 || s.masks.iter().any(|m| m.visible && !m.components.is_empty() && m.adjust.highlights != 0.0))
+    v18 && (s.light.highlights != 0.0
+        || s.masks
+            .iter()
+            .any(|m| m.visible && !m.components.is_empty() && m.adjust.highlights != 0.0))
 }
 
 impl FrameRange {
     /// The range after exposure `ev` (stops).
     pub fn shifted(self, ev: f32) -> FrameRange {
-        FrameRange { lo: self.lo + ev, hi: self.hi + ev }
+        FrameRange {
+            lo: self.lo + ev,
+            hi: self.hi + ev,
+        }
     }
 
     /// The range of base-layer values `base` (log₂ luminance before exposure `ev`), from every value above
@@ -73,7 +79,10 @@ impl FrameRange {
 
     pub(crate) fn highlight_curve(&self) -> HighlightCurve {
         let span = (self.hi - self.lo).clamp(0.1, H_SPAN_MAX);
-        HighlightCurve { amp: (H_AMP * (span / H_SPAN).powf(H_POW)).max(H_AMP_MIN), low: -1.0 - H_REACH * (span - H_SPAN).max(0.0) }
+        HighlightCurve {
+            amp: (H_AMP * (span / H_SPAN).powf(H_POW)).max(H_AMP_MIN),
+            low: -1.0 - H_REACH * (span - H_SPAN).max(0.0),
+        }
     }
 }
 
@@ -86,7 +95,11 @@ pub(crate) struct HighlightCurve {
 impl HighlightCurve {
     #[inline]
     pub(crate) fn apply(&self, highlights: f32, base: f32) -> f32 {
-        if highlights == 0.0 { 0.0 } else { highlights * self.amp * smooth(self.low, 2.8, base) }
+        if highlights == 0.0 {
+            0.0
+        } else {
+            highlights * self.amp * smooth(self.low, 2.8, base)
+        }
     }
 }
 
@@ -103,7 +116,10 @@ mod tests {
 
     /// Settings on process `p` with Highlights at `h` (−100..100).
     fn on(p: Process, h: f64) -> DevelopSettings {
-        let mut s = DevelopSettings { process: p.version(), ..Default::default() };
+        let mut s = DevelopSettings {
+            process: p.version(),
+            ..Default::default()
+        };
         s.light.highlights = h;
         s
     }
@@ -120,7 +136,10 @@ mod tests {
     fn the_range_is_the_2nd_to_99th_percentile_and_exposure_shifts_it() {
         let base: Vec<f32> = (0..7000).map(|i| (i % 1000) as f32 / 100.0 - 5.0).collect();
         let r = FrameRange::of(&base, 0.0).unwrap();
-        assert!((r.lo - -4.8).abs() < 0.05 && (r.hi - 4.9).abs() < 0.05, "{r:?}");
+        assert!(
+            (r.lo - -4.8).abs() < 0.05 && (r.hi - 4.9).abs() < 0.05,
+            "{r:?}"
+        );
         assert_eq!(FrameRange::of(&base, 1.0).unwrap(), r.shifted(1.0));
         assert!(FrameRange::of(&[f32::NAN], 0.0).is_none());
     }
@@ -129,10 +148,24 @@ mod tests {
     fn a_thin_bright_stripe_does_not_flip_the_range_as_it_moves() {
         // a 350 px wide frame with a 3 px bright stripe (under 1 % of it), one column apart
         let frame = |x0: usize| -> Vec<f32> {
-            (0..350 * 200).map(|i| if (x0..x0 + 3).contains(&(i % 350)) { 3.0 } else { (i % 350) as f32 / 350.0 * 4.0 - 4.0 }).collect()
+            (0..350 * 200)
+                .map(|i| {
+                    if (x0..x0 + 3).contains(&(i % 350)) {
+                        3.0
+                    } else {
+                        (i % 350) as f32 / 350.0 * 4.0 - 4.0
+                    }
+                })
+                .collect()
         };
-        let (a, b) = (FrameRange::of(&frame(140), 0.0).unwrap(), FrameRange::of(&frame(141), 0.0).unwrap());
-        assert!((a.hi - b.hi).abs() < 1e-3 && (a.lo - b.lo).abs() < 1e-3, "{a:?} {b:?}");
+        let (a, b) = (
+            FrameRange::of(&frame(140), 0.0).unwrap(),
+            FrameRange::of(&frame(141), 0.0).unwrap(),
+        );
+        assert!(
+            (a.hi - b.hi).abs() < 1e-3 && (a.lo - b.lo).abs() < 1e-3,
+            "{a:?} {b:?}"
+        );
     }
 
     #[test]
@@ -141,7 +174,10 @@ mod tests {
         let wide = FrameRange { lo: -6.0, hi: 2.0 };
         assert_eq!(narrow.highlights(0.0, 1.0), 0.0);
         // in the highlights
-        assert!(wide.highlights(-1.0, 2.0) < narrow.highlights(-1.0, 2.0) && narrow.highlights(-1.0, 2.0) < 0.0);
+        assert!(
+            wide.highlights(-1.0, 2.0) < narrow.highlights(-1.0, 2.0)
+                && narrow.highlights(-1.0, 2.0) < 0.0
+        );
         // below the narrow frame's reach (−1 stop), the wide frame's still acts
         assert_eq!(narrow.highlights(-1.0, -1.5), 0.0);
         assert!(wide.highlights(-1.0, -1.5) < 0.0);
@@ -151,9 +187,19 @@ mod tests {
     fn a_black_border_does_not_stretch_the_range() {
         // a 6-stop gradient, then the same with a third of the frame at `log_lum`'s floor for black
         let photo: Vec<f32> = (0..6000).map(|i| (i % 600) as f32 / 100.0 - 4.0).collect();
-        let bordered: Vec<f32> = photo.iter().copied().chain(std::iter::repeat_n(-20.8, 3000)).collect();
-        let (a, b) = (FrameRange::of(&photo, 0.0).unwrap(), FrameRange::of(&bordered, 0.0).unwrap());
-        assert!((a.lo - b.lo).abs() < 0.05 && (a.hi - b.hi).abs() < 0.05, "{a:?} {b:?}");
+        let bordered: Vec<f32> = photo
+            .iter()
+            .copied()
+            .chain(std::iter::repeat_n(-20.8, 3000))
+            .collect();
+        let (a, b) = (
+            FrameRange::of(&photo, 0.0).unwrap(),
+            FrameRange::of(&bordered, 0.0).unwrap(),
+        );
+        assert!(
+            (a.lo - b.lo).abs() < 0.05 && (a.hi - b.hi).abs() < 0.05,
+            "{a:?} {b:?}"
+        );
         assert!((a.highlights(-1.0, 0.0) - b.highlights(-1.0, 0.0)).abs() < 0.05);
         // an all-black frame still has a range
         assert!(FrameRange::of(&[-20.8; 100], 0.0).is_some());
@@ -164,9 +210,17 @@ mod tests {
         let widest = FrameRange { lo: -6.0, hi: 2.0 };
         let wider = FrameRange { lo: -18.0, hi: 2.0 };
         for base in [-4.0, -1.0, 0.0, 2.0] {
-            assert_eq!(wider.highlights(-1.0, base), widest.highlights(-1.0, base), "{base}");
+            assert_eq!(
+                wider.highlights(-1.0, base),
+                widest.highlights(-1.0, base),
+                "{base}"
+            );
         }
         // full Highlights leaves the midtones within a stop and a half, even on the widest frame
-        assert!(wider.highlights(-1.0, 0.0) > -1.5, "{}", wider.highlights(-1.0, 0.0));
+        assert!(
+            wider.highlights(-1.0, 0.0) > -1.5,
+            "{}",
+            wider.highlights(-1.0, 0.0)
+        );
     }
 }

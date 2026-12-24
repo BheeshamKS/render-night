@@ -92,8 +92,14 @@ impl SettingsGroup {
     pub fn expanded(groups: &[SettingsGroup]) -> Vec<SettingsGroup> {
         let mut out: Vec<SettingsGroup> = Vec::with_capacity(groups.len() + 1);
         for g in groups {
-            let parts: &[SettingsGroup] =
-                if *g == SettingsGroup::Negative { &[SettingsGroup::ConvertNegative, SettingsGroup::NegativeMeasurement] } else { &[*g] };
+            let parts: &[SettingsGroup] = if *g == SettingsGroup::Negative {
+                &[
+                    SettingsGroup::ConvertNegative,
+                    SettingsGroup::NegativeMeasurement,
+                ]
+            } else {
+                &[*g]
+            };
             for p in parts {
                 if !out.contains(p) {
                     out.push(*p);
@@ -109,7 +115,14 @@ impl SettingsGroup {
         SettingsGroup::ALL
             .into_iter()
             .filter(|g| {
-                !matches!(g, SettingsGroup::Crop | SettingsGroup::Masks | SettingsGroup::Spots | SettingsGroup::RedEye | SettingsGroup::LensBlur)
+                !matches!(
+                    g,
+                    SettingsGroup::Crop
+                        | SettingsGroup::Masks
+                        | SettingsGroup::Spots
+                        | SettingsGroup::RedEye
+                        | SettingsGroup::LensBlur
+                )
             })
             .collect()
     }
@@ -166,7 +179,9 @@ impl SettingsGroup {
             SettingsGroup::LensBlur => &["lens_blur"],
             SettingsGroup::ChannelMixer => &["channel_mixer"],
             SettingsGroup::Calibration => &["calibration"],
-            SettingsGroup::ConvertNegative | SettingsGroup::NegativeMeasurement | SettingsGroup::Negative => &["negative"],
+            SettingsGroup::ConvertNegative
+            | SettingsGroup::NegativeMeasurement
+            | SettingsGroup::Negative => &["negative"],
         }
     }
 }
@@ -186,11 +201,20 @@ pub fn extract_groups(s: &DevelopSettings, groups: &[SettingsGroup]) -> Value {
             }
         }
     }
-    let (conversion, measurement) = (groups.contains(&SettingsGroup::ConvertNegative), groups.contains(&SettingsGroup::NegativeMeasurement));
+    let (conversion, measurement) = (
+        groups.contains(&SettingsGroup::ConvertNegative),
+        groups.contains(&SettingsGroup::NegativeMeasurement),
+    );
     if let Some(Value::Object(n)) = full.get("negative").filter(|_| conversion || measurement) {
         let part: Map<String, Value> = n
             .iter()
-            .filter(|(k, _)| if MEASUREMENT_KEYS.contains(&k.as_str()) { measurement } else { conversion })
+            .filter(|(k, _)| {
+                if MEASUREMENT_KEYS.contains(&k.as_str()) {
+                    measurement
+                } else {
+                    conversion
+                }
+            })
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         if !part.is_empty() {
@@ -205,9 +229,17 @@ pub fn extract_groups(s: &DevelopSettings, groups: &[SettingsGroup]) -> Value {
 /// measurement, whether or not the conversion is on (an unset measurement would clear the one of the photo the preset
 /// is applied to, or the preset's own). The object goes when nothing is left.
 pub fn drop_unstated_negative(settings: &mut Value, s: &DevelopSettings) {
-    let Some(o) = settings.as_object_mut() else { return };
+    let Some(o) = settings.as_object_mut() else {
+        return;
+    };
     if let Some(Value::Object(n)) = o.get_mut("negative") {
-        n.retain(|k, _| if MEASUREMENT_KEYS.contains(&k.as_str()) { s.negative.measured.is_some() } else { s.negative.enabled });
+        n.retain(|k, _| {
+            if MEASUREMENT_KEYS.contains(&k.as_str()) {
+                s.negative.measured.is_some()
+            } else {
+                s.negative.enabled
+            }
+        });
         if n.is_empty() {
             o.remove("negative");
         }
@@ -252,7 +284,12 @@ pub fn apply_partial(s: &DevelopSettings, partial: &Value, amount: f64) -> Devel
         Cow::Borrowed(partial)
     } else {
         let base = blend_base(s);
-        Cow::Owned(Value::Object(partial.as_object().map(|p| interpolate_object(base.as_object(), p, amount, "")).unwrap_or_default()))
+        Cow::Owned(Value::Object(
+            partial
+                .as_object()
+                .map(|p| interpolate_object(base.as_object(), p, amount, ""))
+                .unwrap_or_default(),
+        ))
     };
     // (a white balance without a scale keeps its old meaning: `DevelopSettings::merged`)
     s.merged(&patch).unwrap_or_else(|_| s.clone())
@@ -291,7 +328,12 @@ const REPAIR_KEYS: [&str; 3] = ["masks", "spots", "red_eye"];
 /// photo's current value, edits included. Pixel repairs compose on the photo's own values, as they
 /// always have.
 /// When the settings do not merge, `current` is kept as it is, and the second value is `true`.
-fn compose_named(current: &DevelopSettings, original: &DevelopSettings, settings: &Value, amount: f64) -> (DevelopSettings, bool) {
+fn compose_named(
+    current: &DevelopSettings,
+    original: &DevelopSettings,
+    settings: &Value,
+    amount: f64,
+) -> (DevelopSettings, bool) {
     // At 100 % the preset's own values apply as they are, and `original` is not read. The presets
     // panel calls this for every visible row on every frame, so the scaling base is built below only
     // and nothing here logs.
@@ -330,13 +372,20 @@ pub(crate) fn with_measurement_border(settings: &Value) -> std::borrow::Cow<'_, 
     let needs = settings
         .get("negative")
         .and_then(Value::as_object)
-        .is_some_and(|n| n.get("measured").is_some_and(crate::settings::is_complete_measurement) && !n.contains_key("measure_border"));
+        .is_some_and(|n| {
+            n.get("measured")
+                .is_some_and(crate::settings::is_complete_measurement)
+                && !n.contains_key("measure_border")
+        });
     if !needs {
         return std::borrow::Cow::Borrowed(settings);
     }
     let mut s = settings.clone();
     if let Some(n) = s.get_mut("negative").and_then(Value::as_object_mut) {
-        n.insert("measure_border".to_string(), Value::from(crate::DEFAULT_MEASURE_BORDER));
+        n.insert(
+            "measure_border".to_string(),
+            Value::from(crate::DEFAULT_MEASURE_BORDER),
+        );
     }
     std::borrow::Cow::Owned(s)
 }
@@ -355,11 +404,24 @@ pub(crate) fn with_measurement_border(settings: &Value) -> std::borrow::Cow<'_, 
 ///   relative one, as [`DevelopSettings::merged`] reads it) are in other units and are never
 ///   blended: below half amount the base's numbers and scale apply, from half amount up the
 ///   preset's, as for any other choice.
-fn interpolate_object(base: Option<&Map<String, Value>>, patch: &Map<String, Value>, t: f64, path: &str) -> Map<String, Value> {
+fn interpolate_object(
+    base: Option<&Map<String, Value>>,
+    patch: &Map<String, Value>,
+    t: f64,
+    path: &str,
+) -> Map<String, Value> {
     let get = |k: &str| base.and_then(|b| b.get(k));
-    let choice_changed = patch.iter().any(|(k, pv)| (pv.is_string() || (k == "enabled" && pv.is_boolean())) && get(k) != Some(pv));
-    let scale_of = |o: Option<&Map<String, Value>>| o.and_then(|o| o.get("scale")).and_then(Value::as_str).unwrap_or("legacy").to_string();
-    let other_scale = (patch.contains_key("temp") || patch.contains_key("tint")) && scale_of(Some(patch)) != scale_of(base);
+    let choice_changed = patch.iter().any(|(k, pv)| {
+        (pv.is_string() || (k == "enabled" && pv.is_boolean())) && get(k) != Some(pv)
+    });
+    let scale_of = |o: Option<&Map<String, Value>>| {
+        o.and_then(|o| o.get("scale"))
+            .and_then(Value::as_str)
+            .unwrap_or("legacy")
+            .to_string()
+    };
+    let other_scale = (patch.contains_key("temp") || patch.contains_key("tint"))
+        && scale_of(Some(patch)) != scale_of(base);
     let mut out = Map::new();
     for (k, pv) in patch {
         if other_scale && matches!(k.as_str(), "temp" | "tint" | "scale") {
@@ -380,16 +442,35 @@ fn interpolate_object(base: Option<&Map<String, Value>>, patch: &Map<String, Val
             }
             // A model's id, version and digest are one discrete choice, and so is a negative's
             // measurement (a half-blended one would be a measurement nobody made).
-            Value::Object(_) if k == "denoise_model" || k == "measured" => interpolate_leaf(bv, pv, t),
+            Value::Object(_) if k == "denoise_model" || k == "measured" => {
+                interpolate_leaf(bv, pv, t)
+            }
             Value::Object(p) => {
-                let child = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
-                Some(Value::Object(interpolate_object(bv.and_then(Value::as_object), p, t, &child)))
+                let child = if path.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{path}.{k}")
+                };
+                Some(Value::Object(interpolate_object(
+                    bv.and_then(Value::as_object),
+                    p,
+                    t,
+                    &child,
+                )))
             }
             Value::Number(p) if hue_weight_key(path, k).is_some() => {
                 let w = hue_weight_key(path, k).unwrap_or_default();
-                let num = |m: Option<&Map<String, Value>>, k: &str| m.and_then(|m| m.get(k)).and_then(Value::as_f64);
+                let num = |m: Option<&Map<String, Value>>, k: &str| {
+                    m.and_then(|m| m.get(k)).and_then(Value::as_f64)
+                };
                 let b = bv.and_then(Value::as_f64);
-                blend_hue(b, p.as_f64().unwrap_or(0.0), t, num(base, &w), num(Some(patch), &w))
+                blend_hue(
+                    b,
+                    p.as_f64().unwrap_or(0.0),
+                    t,
+                    num(base, &w),
+                    num(Some(patch), &w),
+                )
             }
             _ => interpolate_leaf(bv, pv, t),
         };
@@ -403,11 +484,21 @@ fn interpolate_object(base: Option<&Map<String, Value>>, patch: &Map<String, Val
     // it states one, and a base without a measurement names none, so the photo keeps its own.
     if patch.contains_key("measured") {
         let side = if t >= 0.5 { Some(patch) } else { base };
-        let measured = side.and_then(|o| o.get("measured")).is_some_and(crate::settings::is_complete_measurement);
-        let stated = side.and_then(|o| o.get("measure_border")).filter(|v| v.is_number()).cloned();
+        let measured = side
+            .and_then(|o| o.get("measured"))
+            .is_some_and(crate::settings::is_complete_measurement);
+        let stated = side
+            .and_then(|o| o.get("measure_border"))
+            .filter(|v| v.is_number())
+            .cloned();
         // a base states its border also without a measurement: that border is nobody's, the photo's stays
-        let border = if t >= 0.5 { stated } else { stated.filter(|_| measured) };
-        let border = border.or_else(|| measured.then(|| Value::from(crate::DEFAULT_MEASURE_BORDER)));
+        let border = if t >= 0.5 {
+            stated
+        } else {
+            stated.filter(|_| measured)
+        };
+        let border =
+            border.or_else(|| measured.then(|| Value::from(crate::DEFAULT_MEASURE_BORDER)));
         if let Some(border) = border {
             out.insert("measure_border".to_string(), border);
         }
@@ -434,7 +525,10 @@ fn hue_weight_key(path: &str, key: &str) -> Option<String> {
         ("negative", "highlight_hue") => Some("highlight_amount".into()),
         ("negative", "shadow_hue") => Some("shadow_amount".into()),
         ("negative", "mid_hue") => Some("mid_amount".into()),
-        ("grading.shadows" | "grading.midtones" | "grading.highlights" | "grading.global", "hue") => Some("sat".into()),
+        (
+            "grading.shadows" | "grading.midtones" | "grading.highlights" | "grading.global",
+            "hue",
+        ) => Some("sat".into()),
         _ => None,
     }
 }
@@ -442,7 +536,13 @@ fn hue_weight_key(path: &str, key: &str) -> Option<String> {
 /// A hue (degrees) at `t` from `base` to `patch` along the shorter arc, wrapped into 0..360. A hue
 /// whose weight (amount or saturation) is 0 shows nothing, so the other side's hue is taken whole:
 /// a photo without a tint blends toward the preset's hue, not through the hues in between.
-fn blend_hue(base: Option<f64>, patch: f64, t: f64, base_weight: Option<f64>, patch_weight: Option<f64>) -> Option<Value> {
+fn blend_hue(
+    base: Option<f64>,
+    patch: f64,
+    t: f64,
+    base_weight: Option<f64>,
+    patch_weight: Option<f64>,
+) -> Option<Value> {
     let base_shows = base.is_some() && base_weight.is_some_and(|w| w != 0.0);
     let patch_shows = patch_weight.is_none_or(|w| w != 0.0);
     let hue = match base {
@@ -499,7 +599,12 @@ fn point_curve(v: &Value) -> Option<Vec<(f64, f64)>> {
 fn blend_curves(base: &[(f64, f64)], patch: &[(f64, f64)], t: f64) -> Value {
     use lightcraft_color::spline::MonotoneCurve;
     let (bc, pc) = (MonotoneCurve::new(base), MonotoneCurve::new(patch));
-    let mut xs: Vec<f64> = bc.points().into_iter().chain(pc.points()).map(|(x, _)| x.clamp(0.0, 1.0)).collect();
+    let mut xs: Vec<f64> = bc
+        .points()
+        .into_iter()
+        .chain(pc.points())
+        .map(|(x, _)| x.clamp(0.0, 1.0))
+        .collect();
     xs.sort_by(f64::total_cmp);
     xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     let points = xs
@@ -527,8 +632,21 @@ pub struct Preset {
 }
 
 impl Preset {
-    pub fn from_settings(id: &str, name: &str, group: &str, s: &DevelopSettings, groups: &[SettingsGroup]) -> Preset {
-        Preset { id: id.into(), name: name.into(), group: group.into(), settings: preset_settings(s, groups), favorite: false, builtin: false }
+    pub fn from_settings(
+        id: &str,
+        name: &str,
+        group: &str,
+        s: &DevelopSettings,
+        groups: &[SettingsGroup],
+    ) -> Preset {
+        Preset {
+            id: id.into(),
+            name: name.into(),
+            group: group.into(),
+            settings: preset_settings(s, groups),
+            favorite: false,
+            builtin: false,
+        }
     }
     /// Apply at `amount` (1.0 = 100 %), with `s` as both the photo's current and its original
     /// settings (see [`Preset::apply_on`]): right for the import default preset and for scratch
@@ -553,18 +671,33 @@ impl Preset {
     /// names take `original`'s values, so with `current` as the original nothing changes, and its
     /// masks are not added (a mask at no strength would only block applying the preset later); a
     /// NaN `amount` changes nothing.
-    pub fn apply_on(&self, current: &DevelopSettings, original: &DevelopSettings, amount: f64) -> DevelopSettings {
+    pub fn apply_on(
+        &self,
+        current: &DevelopSettings,
+        original: &DevelopSettings,
+        amount: f64,
+    ) -> DevelopSettings {
         self.apply_on_reporting(current, original, amount).0
     }
     /// [`Preset::apply_on`], also telling what fell back (settings that did not merge, masks that
     /// did not parse), for an explicit apply to report once. Logs nothing itself.
-    pub fn apply_on_reporting(&self, current: &DevelopSettings, original: &DevelopSettings, amount: f64) -> (DevelopSettings, PresetFallbacks) {
+    pub fn apply_on_reporting(
+        &self,
+        current: &DevelopSettings,
+        original: &DevelopSettings,
+        amount: f64,
+    ) -> (DevelopSettings, PresetFallbacks) {
         let mut fallbacks = PresetFallbacks::default();
         if amount.is_nan() {
             return (current.clone(), fallbacks);
         }
         let amount = amount.max(0.0);
-        let Some(masks) = self.settings.get("masks").and_then(Value::as_array).filter(|m| !m.is_empty()) else {
+        let Some(masks) = self
+            .settings
+            .get("masks")
+            .and_then(Value::as_array)
+            .filter(|m| !m.is_empty())
+        else {
             let (out, merge_failed) = compose_named(current, original, &self.settings, amount);
             fallbacks.merge_failed = merge_failed;
             return (out, fallbacks);
@@ -587,7 +720,8 @@ impl Preset {
 fn add_masks(out: &mut DevelopSettings, masks: &[Value], amount: f64) -> usize {
     // the masks by name, kept up to date: a preset of many masks compares each with its
     // namesakes only, not with every mask added before it
-    let mut by_name: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
+    let mut by_name: std::collections::HashMap<String, Vec<usize>> =
+        std::collections::HashMap::new();
     for (i, q) in out.masks.iter().enumerate() {
         by_name.entry(q.name.clone()).or_default().push(i);
     }
@@ -599,7 +733,13 @@ fn add_masks(out: &mut DevelopSettings, masks: &[Value], amount: f64) -> usize {
             skipped += 1;
             continue;
         };
-        if by_name.get(&m.name).is_some_and(|ix| ix.iter().any(|&i| out.masks.get(i).is_some_and(|q| q.components == m.components))) {
+        if by_name.get(&m.name).is_some_and(|ix| {
+            ix.iter().any(|&i| {
+                out.masks
+                    .get(i)
+                    .is_some_and(|q| q.components == m.components)
+            })
+        }) {
             continue;
         }
         // ids run on from the first free one, past any a mask already has (a scan for the
@@ -610,7 +750,10 @@ fn add_masks(out: &mut DevelopSettings, masks: &[Value], amount: f64) -> usize {
         m.id = next_id;
         used.insert(next_id);
         m.adjust.amount = (m.adjust.amount * amount).clamp(0.0, 200.0);
-        by_name.entry(m.name.clone()).or_default().push(out.masks.len());
+        by_name
+            .entry(m.name.clone())
+            .or_default()
+            .push(out.masks.len());
         out.masks.push(m);
     }
     skipped
@@ -630,13 +773,23 @@ mod tests {
         mixed.channel_mixer.red.blue = 100.0;
         let plain = DevelopSettings::default();
         let copied = extract_groups(&mixed, &[SettingsGroup::ChannelMixer]);
-        assert_eq!(apply_partial(&plain, &copied, 1.0).channel_mixer, mixed.channel_mixer);
+        assert_eq!(
+            apply_partial(&plain, &copied, 1.0).channel_mixer,
+            mixed.channel_mixer
+        );
         let untouched = extract_groups(&plain, &[SettingsGroup::ChannelMixer]);
         assert!(untouched.get("channel_mixer").is_some());
-        assert!(apply_partial(&mixed, &untouched, 1.0).channel_mixer.is_identity());
+        assert!(
+            apply_partial(&mixed, &untouched, 1.0)
+                .channel_mixer
+                .is_identity()
+        );
         // at half strength the mix blends halfway (both sides are numbers, so the preset isn't dropped)
         let half = apply_partial(&plain, &copied, 0.5);
-        assert_eq!((half.channel_mixer.red.red, half.channel_mixer.red.blue), (50.0, 50.0));
+        assert_eq!(
+            (half.channel_mixer.red.red, half.channel_mixer.red.blue),
+            (50.0, 50.0)
+        );
     }
 
     /// The channel mixer is in its own group and no other. A copied group always states the mixer (so an untouched
@@ -648,10 +801,20 @@ mod tests {
         mixed.channel_mixer.red.red = 0.0;
         mixed.channel_mixer.red.blue = 100.0;
         let plain = DevelopSettings::default();
-        for g in SettingsGroup::ALL.into_iter().filter(|g| *g != SettingsGroup::ChannelMixer) {
+        for g in SettingsGroup::ALL
+            .into_iter()
+            .filter(|g| *g != SettingsGroup::ChannelMixer)
+        {
             let copied = extract_groups(&plain, &[g]);
-            assert!(copied.get("channel_mixer").is_none(), "{g:?} carries the channel mixer");
-            assert_eq!(apply_partial(&mixed, &copied, 1.0).channel_mixer, mixed.channel_mixer, "{g:?} changed the channel mixer");
+            assert!(
+                copied.get("channel_mixer").is_none(),
+                "{g:?} carries the channel mixer"
+            );
+            assert_eq!(
+                apply_partial(&mixed, &copied, 1.0).channel_mixer,
+                mixed.channel_mixer,
+                "{g:?} changed the channel mixer"
+            );
         }
         // a plain Copy (the default groups) still takes it along
         assert!(SettingsGroup::default_copy().contains(&SettingsGroup::ChannelMixer));
@@ -690,11 +853,27 @@ mod tests {
     #[test]
     fn amount_blends_a_hue_to_the_preset_hue_when_the_photo_has_no_tint() {
         let base = DevelopSettings::default();
-        let out = apply_partial(&base, &json!({"negative": {"shadow_hue": 240.0, "shadow_amount": 40.0}}), 0.5);
-        assert!((out.negative.shadow_hue - 240.0).abs() < 1e-9, "{}", out.negative.shadow_hue);
+        let out = apply_partial(
+            &base,
+            &json!({"negative": {"shadow_hue": 240.0, "shadow_amount": 40.0}}),
+            0.5,
+        );
+        assert!(
+            (out.negative.shadow_hue - 240.0).abs() < 1e-9,
+            "{}",
+            out.negative.shadow_hue
+        );
         assert!((out.negative.shadow_amount - 20.0).abs() < 1e-9);
-        let out = apply_partial(&base, &json!({"grading": {"shadows": {"hue": 240.0, "sat": 40.0}}}), 0.5);
-        assert!((out.grading.shadows.hue - 240.0).abs() < 1e-9, "{}", out.grading.shadows.hue);
+        let out = apply_partial(
+            &base,
+            &json!({"grading": {"shadows": {"hue": 240.0, "sat": 40.0}}}),
+            0.5,
+        );
+        assert!(
+            (out.grading.shadows.hue - 240.0).abs() < 1e-9,
+            "{}",
+            out.grading.shadows.hue
+        );
     }
 
     #[test]
@@ -710,7 +889,11 @@ mod tests {
             assert!(h < 1e-9 || (360.0 - h) < 1e-9, "{h}");
         }
         let quarter = apply_partial(&base, &partial, 0.25);
-        assert!((quarter.negative.mid_hue - 355.0).abs() < 1e-9, "{}", quarter.negative.mid_hue);
+        assert!(
+            (quarter.negative.mid_hue - 355.0).abs() < 1e-9,
+            "{}",
+            quarter.negative.mid_hue
+        );
         // a 100 % blend is still in range, and a mixer hue (a linear shift) is not wrapped
         let mixer = apply_partial(&base, &json!({"mixer": {"red": {"hue": -40.0}}}), 0.5);
         assert!((mixer.mixer.red.hue + 20.0).abs() < 1e-9);
@@ -725,26 +908,49 @@ mod tests {
         a.grain.amount = 40.0;
         a.grain.seed = 12345;
         let p = Preset::from_settings("p", "P", "User", &a, &SettingsGroup::default_copy());
-        assert!(p.settings.pointer("/grain/seed").is_some_and(Value::is_u64), "the default copy groups include the grain seed");
+        assert!(
+            p.settings.pointer("/grain/seed").is_some_and(Value::is_u64),
+            "the default copy groups include the grain seed"
+        );
         let base = DevelopSettings::default();
         for (amount, seed) in [(0.3, 0), (0.5, 12345), (1.5, 12345), (2.0, 12345)] {
             let out = p.apply(&base, amount);
-            assert!((out.light.exposure - amount.min(5.0)).abs() < 1e-9, "{amount}: exposure {}", out.light.exposure);
-            assert!((out.grain.amount - (40.0 * amount).min(100.0)).abs() < 1e-9, "{amount}: grain {}", out.grain.amount);
+            assert!(
+                (out.light.exposure - amount.min(5.0)).abs() < 1e-9,
+                "{amount}: exposure {}",
+                out.light.exposure
+            );
+            assert!(
+                (out.grain.amount - (40.0 * amount).min(100.0)).abs() < 1e-9,
+                "{amount}: grain {}",
+                out.grain.amount
+            );
             assert_eq!(out.grain.seed, seed, "{amount}: seed");
         }
     }
 
     fn pts(v: &[(f64, f64)]) -> Vec<lightcraft_geom::Point> {
-        v.iter().map(|&(x, y)| lightcraft_geom::Point::new(x, y)).collect()
+        v.iter()
+            .map(|&(x, y)| lightcraft_geom::Point::new(x, y))
+            .collect()
     }
 
     fn eval(c: &[lightcraft_geom::Point], x: f64) -> f64 {
-        lightcraft_color::spline::MonotoneCurve::new(&c.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()).eval(x)
+        lightcraft_color::spline::MonotoneCurve::new(
+            &c.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>(),
+        )
+        .eval(x)
     }
 
     fn preset(settings: Value) -> Preset {
-        Preset { id: "p".into(), name: "P".into(), group: "G".into(), settings, favorite: false, builtin: false }
+        Preset {
+            id: "p".into(),
+            name: "P".into(),
+            group: "G".into(),
+            settings,
+            favorite: false,
+            builtin: false,
+        }
     }
 
     /// Issue #2669: a preset's tone curve did nothing below 50 % and all of it from 50 % up.
@@ -759,10 +965,16 @@ mod tests {
             let out = apply_partial(&base, &partial, t);
             let y = eval(&out.curve.master, 0.25);
             assert!((y - (0.25 - 0.10 * t)).abs() < 1e-9, "{t}: y(0.25) = {y}");
-            assert!(y < last + 1e-12, "{t}: the curve moves steadily towards the preset's");
+            assert!(
+                y < last + 1e-12,
+                "{t}: the curve moves steadily towards the preset's"
+            );
             last = y;
         }
-        assert!(apply_partial(&base, &partial, 0.0).curve.master.is_empty(), "0 % keeps the photo's curve");
+        assert!(
+            apply_partial(&base, &partial, 0.0).curve.master.is_empty(),
+            "0 % keeps the photo's curve"
+        );
         // 200 % goes twice as far, kept in 0..1
         let more = apply_partial(&base, &partial, 2.0);
         assert!((eval(&more.curve.master, 0.25) - 0.05).abs() < 1e-9);
@@ -793,10 +1005,19 @@ mod tests {
     fn amount_fades_in_a_new_profile() {
         let p = preset(json!({"profile": {"id": "lc.vivid", "amount": 150.0}}));
         let base = DevelopSettings::default();
-        for (t, id, amount) in [(0.3, "lc.color", 100.0), (0.5, "lc.vivid", 75.0), (0.8, "lc.vivid", 120.0), (1.0, "lc.vivid", 150.0)] {
+        for (t, id, amount) in [
+            (0.3, "lc.color", 100.0),
+            (0.5, "lc.vivid", 75.0),
+            (0.8, "lc.vivid", 120.0),
+            (1.0, "lc.vivid", 150.0),
+        ] {
             let out = p.apply_on(&base, &base, t);
             assert_eq!(out.profile.id, id, "{t}");
-            assert!((out.profile.amount - amount).abs() < 1e-9, "{t}: amount {}", out.profile.amount);
+            assert!(
+                (out.profile.amount - amount).abs() < 1e-9,
+                "{t}: amount {}",
+                out.profile.amount
+            );
         }
         assert_eq!(p.apply_on(&base, &base, 0.0), base, "0 % changes nothing");
         // the same profile: its amount blends from the original's (60 → 150 at 50 % is 105), not
@@ -809,7 +1030,11 @@ mod tests {
         for t in [0.3, 0.5] {
             let out = p.apply_on(&current, &original, t);
             assert_eq!(out.profile.id, "lc.vivid");
-            assert!((out.profile.amount - (60.0 + 90.0 * t)).abs() < 1e-9, "{t}: {}", out.profile.amount);
+            assert!(
+                (out.profile.amount - (60.0 + 90.0 * t)).abs() < 1e-9,
+                "{t}: {}",
+                out.profile.amount
+            );
         }
     }
 
@@ -832,19 +1057,40 @@ mod tests {
         current.light.exposure = 1.0;
         let low = p.apply_on(&current, &original, 0.25);
         assert!(!low.lens_blur.enabled);
-        assert_eq!(low.lens_blur.amount, 50.0, "below half the original's own amount");
+        assert_eq!(
+            low.lens_blur.amount, 50.0,
+            "below half the original's own amount"
+        );
         assert_eq!(low.treatment, original.treatment);
         assert!(low.optics.lens_profile);
-        assert_eq!((low.vignette.style, low.vignette.amount), (original.vignette.style, original.vignette.amount));
-        assert_eq!(low.light.exposure, 1.0, "a setting the preset doesn't name keeps the photo's value");
+        assert_eq!(
+            (low.vignette.style, low.vignette.amount),
+            (original.vignette.style, original.vignette.amount)
+        );
+        assert_eq!(
+            low.light.exposure, 1.0,
+            "a setting the preset doesn't name keeps the photo's value"
+        );
         let half = p.apply_on(&current, &original, 0.5);
         assert!(half.lens_blur.enabled);
-        assert!((half.lens_blur.amount - 40.0).abs() < 1e-9, "{}", half.lens_blur.amount);
+        assert!(
+            (half.lens_blur.amount - 40.0).abs() < 1e-9,
+            "{}",
+            half.lens_blur.amount
+        );
         assert_eq!(half.treatment, crate::Treatment::Bw);
         assert!(!half.optics.lens_profile);
         assert_eq!(half.vignette.style, crate::VignetteStyle::ColorPriority);
-        assert!((half.vignette.amount + 20.0).abs() < 1e-9, "{}", half.vignette.amount);
-        assert_eq!(p.apply_on(&current, &original, 0.0), current, "0 % changes nothing");
+        assert!(
+            (half.vignette.amount + 20.0).abs() < 1e-9,
+            "{}",
+            half.vignette.amount
+        );
+        assert_eq!(
+            p.apply_on(&current, &original, 0.0),
+            current,
+            "0 % changes nothing"
+        );
     }
 
     /// HDR is left out of the JSON while at its defaults; its numbers still blend from the original's.
@@ -854,10 +1100,18 @@ mod tests {
         let base = DevelopSettings::default();
         let out = p.apply_on(&base, &base, 0.5);
         assert!(out.hdr.enabled);
-        assert!((out.hdr.sdr_contrast - 20.0).abs() < 1e-9, "{}", out.hdr.sdr_contrast);
+        assert!(
+            (out.hdr.sdr_contrast - 20.0).abs() < 1e-9,
+            "{}",
+            out.hdr.sdr_contrast
+        );
         let out = apply_partial(&base, &p.settings, 0.3);
         assert!(!out.hdr.enabled);
-        assert!((out.hdr.sdr_contrast - 12.0).abs() < 1e-9, "{}", out.hdr.sdr_contrast);
+        assert!(
+            (out.hdr.sdr_contrast - 12.0).abs() < 1e-9,
+            "{}",
+            out.hdr.sdr_contrast
+        );
     }
 
     /// White balance on another scale (Kelvin against the older relative one) is in other units:
@@ -865,31 +1119,60 @@ mod tests {
     /// scale, never a blend of the two.
     #[test]
     fn amount_takes_white_balance_on_another_scale_whole() {
-        let kelvin = preset(json!({"wb": {"mode": "custom", "temp": 4200.0, "tint": 8.0, "scale": "kelvin"}}));
+        let kelvin = preset(
+            json!({"wb": {"mode": "custom", "temp": 4200.0, "tint": 8.0, "scale": "kelvin"}}),
+        );
         let photo = DevelopSettings::default(); // relative scale, 6500 / 0 = as shot
         for t in [0.01, 0.3, 0.49] {
             assert_eq!(kelvin.apply_on(&photo, &photo, t).wb, photo.wb, "{t}");
         }
         for t in [0.5, 0.7, 1.5] {
             let out = kelvin.apply_on(&photo, &photo, t);
-            assert_eq!((out.wb.scale, out.wb.temp, out.wb.tint), (crate::WbScale::Kelvin, 4200.0, 8.0), "{t}");
+            assert_eq!(
+                (out.wb.scale, out.wb.temp, out.wb.tint),
+                (crate::WbScale::Kelvin, 4200.0, 8.0),
+                "{t}"
+            );
         }
-        let wb = crate::WhiteBalance { mode: crate::WbMode::Custom, temp: 5000.0, tint: 0.0, scale: crate::WbScale::Kelvin };
-        let photo = DevelopSettings { wb, ..DevelopSettings::default() };
+        let wb = crate::WhiteBalance {
+            mode: crate::WbMode::Custom,
+            temp: 5000.0,
+            tint: 0.0,
+            scale: crate::WbScale::Kelvin,
+        };
+        let photo = DevelopSettings {
+            wb,
+            ..DevelopSettings::default()
+        };
         // a partial without a scale is on the relative scale
         let relative = preset(json!({"wb": {"temp": 7000.0, "tint": 10.0}}));
         assert_eq!(relative.apply_on(&photo, &photo, 0.3).wb, photo.wb);
         let out = relative.apply_on(&photo, &photo, 0.6);
-        assert_eq!((out.wb.scale, out.wb.temp, out.wb.tint), (crate::WbScale::Legacy, 7000.0, 10.0));
+        assert_eq!(
+            (out.wb.scale, out.wb.temp, out.wb.tint),
+            (crate::WbScale::Legacy, 7000.0, 10.0)
+        );
         // the same scale blends
         let out = kelvin.apply_on(&photo, &photo, 0.5);
-        assert_eq!((out.wb.scale, out.wb.temp, out.wb.tint), (crate::WbScale::Kelvin, 4600.0, 4.0));
+        assert_eq!(
+            (out.wb.scale, out.wb.temp, out.wb.tint),
+            (crate::WbScale::Kelvin, 4600.0, 4.0)
+        );
     }
 
     #[test]
     fn zero_amount_mask_preset_leaves_settings_unchanged_and_can_be_applied_later() {
-        let photo = DevelopSettings { masks: vec![crate::Mask { id: 9, name: "Existing".into(), ..Default::default() }], ..Default::default() };
-        let p = preset(json!({"light": {"exposure": 1.0}, "masks": [{"name": "New", "adjust": {"amount": 80.0}}]}));
+        let photo = DevelopSettings {
+            masks: vec![crate::Mask {
+                id: 9,
+                name: "Existing".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let p = preset(
+            json!({"light": {"exposure": 1.0}, "masks": [{"name": "New", "adjust": {"amount": 80.0}}]}),
+        );
         for amount in [0.0, -0.5, f64::NAN] {
             let unchanged = p.apply_on(&photo, &photo, amount);
             assert_eq!(unchanged, photo);
@@ -905,22 +1188,36 @@ mod tests {
         let mut current = photo.clone();
         current.light.exposure = 2.0;
         current.curve.master = pts(&[(0.0, 0.1), (1.0, 0.9)]);
-        let original = DevelopSettings { light: crate::Light { exposure: -0.5, ..Default::default() }, ..Default::default() };
-        let q =
-            preset(json!({"light": {"exposure": 1.0}, "curve": {"master": pts(&[(0.0, 0.0), (0.5, 0.7), (1.0, 1.0)])}, "masks": [{"name": "New"}]}));
+        let original = DevelopSettings {
+            light: crate::Light {
+                exposure: -0.5,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let q = preset(
+            json!({"light": {"exposure": 1.0}, "curve": {"master": pts(&[(0.0, 0.0), (0.5, 0.7), (1.0, 1.0)])}, "masks": [{"name": "New"}]}),
+        );
         let out = q.apply_on(&current, &original, 0.0);
         assert_eq!(out.light.exposure, -0.5);
-        assert!(out.curve.master.is_empty(), "the original's curve, point for point");
+        assert!(
+            out.curve.master.is_empty(),
+            "the original's curve, point for point"
+        );
         assert_eq!(out.masks, current.masks);
     }
 
     /// Every leaf of `v` that is not a number (and every list's length), by path.
     fn non_numbers(v: &Value, path: &str, out: &mut Vec<(String, Value)>) {
         match v {
-            Value::Object(o) => o.iter().for_each(|(k, v)| non_numbers(v, &format!("{path}/{k}"), out)),
+            Value::Object(o) => o
+                .iter()
+                .for_each(|(k, v)| non_numbers(v, &format!("{path}/{k}"), out)),
             Value::Array(a) => {
                 out.push((format!("{path}#len"), Value::from(a.len())));
-                a.iter().enumerate().for_each(|(i, v)| non_numbers(v, &format!("{path}/{i}"), out));
+                a.iter()
+                    .enumerate()
+                    .for_each(|(i, v)| non_numbers(v, &format!("{path}/{i}"), out));
             }
             Value::Number(_) => {}
             v => out.push((path.to_string(), v.clone())),
@@ -944,7 +1241,13 @@ mod tests {
         a.grain.seed = 777;
         a.vignette.style = crate::VignetteStyle::ColorPriority;
         a.vignette.amount = -25.0;
-        a.lens_blur = crate::LensBlur { enabled: true, amount: 60.0, focal_distance: 30.0, focal_range: 20.0, ..Default::default() };
+        a.lens_blur = crate::LensBlur {
+            enabled: true,
+            amount: 60.0,
+            focal_distance: 30.0,
+            focal_range: 20.0,
+            ..Default::default()
+        };
         a.optics.remove_ca = true;
         let groups = [SettingsGroup::default_copy(), vec![SettingsGroup::LensBlur]].concat();
         let p = Preset::from_settings("p", "P", "User", &a, &groups);
@@ -966,17 +1269,43 @@ mod tests {
             let out = p.apply_on(&current, &original, t);
             if i != 100 {
                 // (at exactly 100 % the preset is merged as it is: its own curve points)
-                assert_eq!(leaves(t), if t < 0.5 { below.clone() } else { above.clone() }, "{t}: a switch, choice or list moved off its side");
+                assert_eq!(
+                    leaves(t),
+                    if t < 0.5 {
+                        below.clone()
+                    } else {
+                        above.clone()
+                    },
+                    "{t}: a switch, choice or list moved off its side"
+                );
             }
             let want = (-0.4 + 1.2 * t).min(5.0);
-            assert!((out.light.exposure - want).abs() < 1e-9, "{t}: exposure {}", out.light.exposure);
-            let (profile, blur) =
-                if t < 0.5 { (original.profile.amount, original.lens_blur.amount) } else { ((140.0 * t).min(200.0), (60.0 * t).min(100.0)) };
-            assert!((out.profile.amount - profile).abs() < 1e-9, "{t}: profile amount {}", out.profile.amount);
-            assert!((out.lens_blur.amount - blur).abs() < 1e-9, "{t}: lens blur amount {}", out.lens_blur.amount);
+            assert!(
+                (out.light.exposure - want).abs() < 1e-9,
+                "{t}: exposure {}",
+                out.light.exposure
+            );
+            let (profile, blur) = if t < 0.5 {
+                (original.profile.amount, original.lens_blur.amount)
+            } else {
+                ((140.0 * t).min(200.0), (60.0 * t).min(100.0))
+            };
+            assert!(
+                (out.profile.amount - profile).abs() < 1e-9,
+                "{t}: profile amount {}",
+                out.profile.amount
+            );
+            assert!(
+                (out.lens_blur.amount - blur).abs() < 1e-9,
+                "{t}: lens blur amount {}",
+                out.lens_blur.amount
+            );
             let y = eval(&out.curve.master, 0.3);
             let want = (y0 + (0.2 - y0) * t).clamp(0.0, 1.0);
-            assert!((y - want).abs() < 1e-9, "{t}: curve y(0.3) {y}, want {want}");
+            assert!(
+                (y - want).abs() < 1e-9,
+                "{t}: curve y(0.3) {y}, want {want}"
+            );
         }
     }
 
@@ -999,9 +1328,18 @@ mod tests {
         };
         let out = p.apply_on(&current, &original, 1.0);
         assert_eq!(out.light.contrast, 12.0);
-        assert_eq!(out.light.exposure, 2.0, "a setting the preset doesn't name keeps the photo's value");
-        assert_eq!(out.light.blacks, -30.0, "a setting in the same group, not named, keeps the photo's value");
-        assert_eq!(out.effects.clarity, 30.0, "a group the preset doesn't name is untouched");
+        assert_eq!(
+            out.light.exposure, 2.0,
+            "a setting the preset doesn't name keeps the photo's value"
+        );
+        assert_eq!(
+            out.light.blacks, -30.0,
+            "a setting in the same group, not named, keeps the photo's value"
+        );
+        assert_eq!(
+            out.effects.clarity, 30.0,
+            "a group the preset doesn't name is untouched"
+        );
     }
 
     /// A merge now starts from [`DevelopSettings::to_json_for_merge`] (for the channel mixer, issue #2158), which
@@ -1018,21 +1356,53 @@ mod tests {
         off.enhance.denoise_on = Some(false);
         off.optics.ai_defringe = 0.0;
         off.optics.ai_defringe_on = Some(false);
-        let marks = |s: &DevelopSettings| (s.detail.nr_outliers, s.enhance.denoise_on, s.optics.ai_defringe, s.optics.ai_defringe_on);
-        let detail = |s: &DevelopSettings| extract_groups(s, &[SettingsGroup::Detail, SettingsGroup::Optics]);
+        let marks = |s: &DevelopSettings| {
+            (
+                s.detail.nr_outliers,
+                s.enhance.denoise_on,
+                s.optics.ai_defringe,
+                s.optics.ai_defringe_on,
+            )
+        };
+        let detail = |s: &DevelopSettings| {
+            extract_groups(s, &[SettingsGroup::Detail, SettingsGroup::Optics])
+        };
         // a paste that carries them sets them, either way
         assert_eq!(marks(&apply_partial(&on, &detail(&off), 1.0)), marks(&off));
         assert_eq!(marks(&apply_partial(&off, &detail(&on), 1.0)), marks(&on));
         // one that doesn't name them, or names only a neighbour, leaves the photo's own
-        let unnamed =
-            [json!({}), json!({"light": {"exposure": 0.5}}), json!({"detail": {"sharpen_amount": 20.0}}), json!({"enhance": {"denoise": 30.0}})];
+        let unnamed = [
+            json!({}),
+            json!({"light": {"exposure": 0.5}}),
+            json!({"detail": {"sharpen_amount": 20.0}}),
+            json!({"enhance": {"denoise": 30.0}}),
+        ];
         for photo in [&on, &off] {
             for partial in &unnamed {
-                assert_eq!(marks(&photo.merged(partial).unwrap()), marks(photo), "merging {partial}");
-                assert_eq!(marks(&apply_partial(photo, partial, 1.0)), marks(photo), "pasting {partial}");
-                let p = Preset { id: "p".into(), name: "P".into(), group: "G".into(), settings: partial.clone(), favorite: false, builtin: false };
+                assert_eq!(
+                    marks(&photo.merged(partial).unwrap()),
+                    marks(photo),
+                    "merging {partial}"
+                );
+                assert_eq!(
+                    marks(&apply_partial(photo, partial, 1.0)),
+                    marks(photo),
+                    "pasting {partial}"
+                );
+                let p = Preset {
+                    id: "p".into(),
+                    name: "P".into(),
+                    group: "G".into(),
+                    settings: partial.clone(),
+                    favorite: false,
+                    builtin: false,
+                };
                 for amount in [0.5, 1.0] {
-                    assert_eq!(marks(&p.apply_on(photo, photo, amount)), marks(photo), "{partial} at {amount}");
+                    assert_eq!(
+                        marks(&p.apply_on(photo, photo, amount)),
+                        marks(photo),
+                        "{partial} at {amount}"
+                    );
                 }
             }
         }
@@ -1057,7 +1427,10 @@ mod tests {
         };
         let out = p.apply_on(&current, &original, 1.0);
         assert_eq!(out.mixer.red.sat, 20.0, "a colour the preset doesn't name");
-        assert_eq!(out.mixer.blue.hue, 15.0, "a setting of a named colour that the preset doesn't name");
+        assert_eq!(
+            out.mixer.blue.hue, 15.0,
+            "a setting of a named colour that the preset doesn't name"
+        );
         assert_eq!((out.mixer.blue.sat, out.mixer.blue.lum), (15.0, -25.0));
     }
 
@@ -1097,9 +1470,17 @@ mod tests {
             favorite: false,
             builtin: false,
         };
-        assert_eq!(p.apply_on(&current, &current, 0.0), current, "amount 0 applies nothing");
+        assert_eq!(
+            p.apply_on(&current, &current, 0.0),
+            current,
+            "amount 0 applies nothing"
+        );
         let half = p.apply_on(&current, &current, 0.5);
-        assert!((half.light.exposure - 1.225).abs() < 1e-9, "{}", half.light.exposure);
+        assert!(
+            (half.light.exposure - 1.225).abs() < 1e-9,
+            "{}",
+            half.light.exposure
+        );
         assert_eq!(half.light.blacks, -30.0);
     }
 
@@ -1120,7 +1501,11 @@ mod tests {
         };
         for amount in [1.0, 0.5] {
             let out = p.apply_on(&current, &current, amount);
-            assert_eq!((out.profile.id.as_str(), out.profile.amount), ("lc.vivid", 60.0), "amount {amount}");
+            assert_eq!(
+                (out.profile.id.as_str(), out.profile.amount),
+                ("lc.vivid", 60.0),
+                "amount {amount}"
+            );
         }
     }
 
@@ -1140,7 +1525,11 @@ mod tests {
             builtin: false,
         };
         let out = p.apply_on(&current, &original, 0.5);
-        assert!((out.light.exposure - 0.225).abs() < 1e-9, "{}", out.light.exposure);
+        assert!(
+            (out.light.exposure - 0.225).abs() < 1e-9,
+            "{}",
+            out.light.exposure
+        );
     }
 
     /// Issue #2158: an original with the identity mixer (which stored JSON leaves out) is still the
@@ -1149,7 +1538,10 @@ mod tests {
     #[test]
     fn apply_on_scales_a_mixer_from_the_identity() {
         let original = DevelopSettings::default();
-        assert!(original.channel_mixer.is_identity() && original.to_json().get("channel_mixer").is_none());
+        assert!(
+            original.channel_mixer.is_identity()
+                && original.to_json().get("channel_mixer").is_none()
+        );
         let p = Preset {
             id: "swap".into(),
             name: "Swap".into(),
@@ -1160,10 +1552,18 @@ mod tests {
         };
         for (amount, own, swapped) in [(0.3, 70.0, 30.0), (0.7, 30.0, 70.0)] {
             let m = p.apply_on(&original, &original, amount).channel_mixer;
-            for (got, want) in [(m.red.red, own), (m.red.blue, swapped), (m.blue.red, swapped), (m.blue.blue, own)] {
+            for (got, want) in [
+                (m.red.red, own),
+                (m.red.blue, swapped),
+                (m.blue.red, swapped),
+                (m.blue.blue, own),
+            ] {
                 assert!((got - want).abs() < 1e-9, "at {amount}: {m:?}");
             }
-            assert_eq!(m.green.green, 100.0, "a row it doesn't name keeps its value");
+            assert_eq!(
+                m.green.green, 100.0,
+                "a row it doesn't name keeps its value"
+            );
         }
     }
 
@@ -1181,8 +1581,16 @@ mod tests {
             builtin: false,
         };
         let out = p.apply_on(&current, &DevelopSettings::default(), 0.25);
-        assert!((out.negative.exposure - 0.75).abs() < 1e-9, "{}", out.negative.exposure);
-        assert!(p.apply_on(&current, &DevelopSettings::default(), 0.0).negative.is_default());
+        assert!(
+            (out.negative.exposure - 0.75).abs() < 1e-9,
+            "{}",
+            out.negative.exposure
+        );
+        assert!(
+            p.apply_on(&current, &DevelopSettings::default(), 0.0)
+                .negative
+                .is_default()
+        );
     }
 
     /// A negative's measurement is one choice: below half amount a photo without one keeps none
@@ -1190,7 +1598,12 @@ mod tests {
     #[test]
     fn apply_on_takes_a_negative_measurement_whole() {
         let current = DevelopSettings::default();
-        let m = crate::NegativeMeasurement { base: [0.6, 0.5, 0.4], black: [0.5; 3], white: [0.1; 3], balance: [1.0; 3] };
+        let m = crate::NegativeMeasurement {
+            base: [0.6, 0.5, 0.4],
+            black: [0.5; 3],
+            white: [0.1; 3],
+            balance: [1.0; 3],
+        };
         let p = Preset {
             id: "p".into(),
             name: "P".into(),
@@ -1199,15 +1612,30 @@ mod tests {
             favorite: false,
             builtin: false,
         };
-        assert_eq!(p.apply_on(&current, &DevelopSettings::default(), 0.25).negative.measured, None);
-        assert_eq!(p.apply_on(&current, &DevelopSettings::default(), 0.75).negative.measured, Some(m));
+        assert_eq!(
+            p.apply_on(&current, &DevelopSettings::default(), 0.25)
+                .negative
+                .measured,
+            None
+        );
+        assert_eq!(
+            p.apply_on(&current, &DevelopSettings::default(), 0.75)
+                .negative
+                .measured,
+            Some(m)
+        );
     }
 
     /// The border a measurement was made with goes with it: the photo's own at a low amount, the
     /// preset's from half amount up, never a blend of the two.
     #[test]
     fn apply_on_takes_the_measurement_border_with_the_measurement() {
-        let m = crate::NegativeMeasurement { base: [0.6, 0.5, 0.4], black: [0.5; 3], white: [0.1; 3], balance: [1.0; 3] };
+        let m = crate::NegativeMeasurement {
+            base: [0.6, 0.5, 0.4],
+            black: [0.5; 3],
+            white: [0.1; 3],
+            balance: [1.0; 3],
+        };
         let mut current = DevelopSettings::default();
         current.negative.measure_border = 0.08;
         let p = Preset {
@@ -1218,7 +1646,12 @@ mod tests {
             favorite: false,
             builtin: false,
         };
-        for (t, border, measured) in [(0.0, 0.08, None), (0.25, 0.08, None), (0.75, 0.30, Some(m)), (1.0, 0.30, Some(m))] {
+        for (t, border, measured) in [
+            (0.0, 0.08, None),
+            (0.25, 0.08, None),
+            (0.75, 0.30, Some(m)),
+            (1.0, 0.30, Some(m)),
+        ] {
             let out = p.apply_on(&current, &DevelopSettings::default(), t);
             assert_eq!(out.negative.measure_border, border, "border at {t}");
             assert_eq!(out.negative.measured, measured, "measurement at {t}");
@@ -1226,8 +1659,15 @@ mod tests {
         // a preset measured at the default border leaves it out of its JSON: the photo's border doesn't stay with the
         // preset's measurement
         current.negative.measure_border = 0.30;
-        let p = Preset { settings: json!({"negative": {"enabled": true, "measured": m}}), ..p };
-        for (t, border, measured) in [(0.25, 0.30, None), (0.75, 0.08, Some(m)), (1.0, 0.08, Some(m))] {
+        let p = Preset {
+            settings: json!({"negative": {"enabled": true, "measured": m}}),
+            ..p
+        };
+        for (t, border, measured) in [
+            (0.25, 0.30, None),
+            (0.75, 0.08, Some(m)),
+            (1.0, 0.08, Some(m)),
+        ] {
             let out = p.apply_on(&current, &DevelopSettings::default(), t);
             assert_eq!(out.negative.measure_border, border, "default border at {t}");
             assert_eq!(out.negative.measured, measured, "measurement at {t}");
@@ -1236,10 +1676,16 @@ mod tests {
         current.negative.measure_border = 0.30;
         // (an empty measurement object, which reads as no measurement, clears it too)
         for cleared in [json!(null), json!({})] {
-            let clear = Preset { settings: json!({"negative": {"measured": cleared}}), ..p.clone() };
+            let clear = Preset {
+                settings: json!({"negative": {"measured": cleared}}),
+                ..p.clone()
+            };
             for t in [0.25, 0.75, 1.0] {
                 let out = clear.apply_on(&current, &DevelopSettings::default(), t);
-                assert_eq!(out.negative.measure_border, 0.30, "cleared measurement {cleared} keeps the border at {t}");
+                assert_eq!(
+                    out.negative.measure_border, 0.30,
+                    "cleared measurement {cleared} keeps the border at {t}"
+                );
             }
         }
         // below half amount the original's measurement comes back with the border it was made with
@@ -1247,13 +1693,26 @@ mod tests {
         original.negative.measured = Some(m);
         original.negative.measure_border = 0.20;
         let out = p.apply_on(&current, &original, 0.25);
-        assert_eq!((out.negative.measured, out.negative.measure_border), (Some(m), 0.20));
+        assert_eq!(
+            (out.negative.measured, out.negative.measure_border),
+            (Some(m), 0.20)
+        );
         original.negative.measure_border = crate::DEFAULT_MEASURE_BORDER;
         let out = p.apply_on(&current, &original, 0.25);
-        assert_eq!((out.negative.measured, out.negative.measure_border), (Some(m), crate::DEFAULT_MEASURE_BORDER));
-        let stated = Preset { settings: json!({"negative": {"measured": m, "measure_border": 0.30}}), ..p.clone() };
+        assert_eq!(
+            (out.negative.measured, out.negative.measure_border),
+            (Some(m), crate::DEFAULT_MEASURE_BORDER)
+        );
+        let stated = Preset {
+            settings: json!({"negative": {"measured": m, "measure_border": 0.30}}),
+            ..p.clone()
+        };
         let out = stated.apply_on(&current, &original, 0.25);
-        assert_eq!(out.negative.measure_border, crate::DEFAULT_MEASURE_BORDER, "base measured at the default border");
+        assert_eq!(
+            out.negative.measure_border,
+            crate::DEFAULT_MEASURE_BORDER,
+            "base measured at the default border"
+        );
     }
 
     /// Pixel repairs are the photo's own: a preset's are patched in, and one without them never
@@ -1275,7 +1734,11 @@ mod tests {
             builtin: false,
         };
         let out = none.apply_on(&current, &original, 1.0);
-        assert_eq!(out.spots.len(), 1, "the photo's spot survives a preset without spots");
+        assert_eq!(
+            out.spots.len(),
+            1,
+            "the photo's spot survives a preset without spots"
+        );
         let clearing = Preset {
             id: "q".into(),
             name: "Q".into(),
@@ -1285,7 +1748,11 @@ mod tests {
             builtin: false,
         };
         let out = clearing.apply_on(&current, &original, 1.0);
-        assert_eq!(out.spots.len(), 0, "a preset that names spots replaces them, as before");
+        assert_eq!(
+            out.spots.len(),
+            0,
+            "a preset that names spots replaces them, as before"
+        );
     }
 
     /// A null a preset writes into an option field (here a crop aspect: null is "free") is the
@@ -1305,9 +1772,17 @@ mod tests {
             builtin: false,
         };
         for amount in [1.0, 0.7, 0.5] {
-            assert_eq!(p.apply_on(&current, &original, amount).crop.aspect, None, "amount {amount}: the preset's null clears the aspect");
+            assert_eq!(
+                p.apply_on(&current, &original, amount).crop.aspect,
+                None,
+                "amount {amount}: the preset's null clears the aspect"
+            );
         }
-        assert_eq!(p.apply_on(&current, &original, 0.3).crop.aspect, None, "below half amount the import baseline (no aspect) applies");
+        assert_eq!(
+            p.apply_on(&current, &original, 0.3).crop.aspect,
+            None,
+            "below half amount the import baseline (no aspect) applies"
+        );
     }
 
     /// The import state has no aspect, and that null is the baseline below half amount (the amount
@@ -1326,8 +1801,16 @@ mod tests {
             favorite: false,
             builtin: false,
         };
-        assert_eq!(p.apply_on(&current, &original, 0.4).crop.aspect, None, "40 %: the import baseline (no aspect) applies");
-        assert_eq!(p.apply_on(&current, &original, 0.6).crop.aspect, Some((16, 9)), "60 %: the preset's aspect applies");
+        assert_eq!(
+            p.apply_on(&current, &original, 0.4).crop.aspect,
+            None,
+            "40 %: the import baseline (no aspect) applies"
+        );
+        assert_eq!(
+            p.apply_on(&current, &original, 0.6).crop.aspect,
+            Some((16, 9)),
+            "60 %: the preset's aspect applies"
+        );
     }
 
     #[test]
@@ -1339,7 +1822,14 @@ mod tests {
 
     #[test]
     fn preset_masks_get_unused_ids_after_a_mask_id_at_the_limit() {
-        let s = DevelopSettings { masks: vec![crate::Mask { id: u32::MAX, name: "Theirs".into(), ..Default::default() }], ..Default::default() };
+        let s = DevelopSettings {
+            masks: vec![crate::Mask {
+                id: u32::MAX,
+                name: "Theirs".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
         let p = Preset {
             id: "p".into(),
             name: "P".into(),
@@ -1359,8 +1849,15 @@ mod tests {
     #[test]
     fn preset_masks_skip_ids_an_existing_mask_has_after_the_first_free_one() {
         // the first free id is 1, and 2 is taken: the second added mask must not get 2
-        let theirs = |id| crate::Mask { id, name: format!("T{id}"), ..Default::default() };
-        let s = DevelopSettings { masks: vec![theirs(u32::MAX), theirs(2)], ..Default::default() };
+        let theirs = |id| crate::Mask {
+            id,
+            name: format!("T{id}"),
+            ..Default::default()
+        };
+        let s = DevelopSettings {
+            masks: vec![theirs(u32::MAX), theirs(2)],
+            ..Default::default()
+        };
         let p = Preset {
             id: "p".into(),
             name: "P".into(),

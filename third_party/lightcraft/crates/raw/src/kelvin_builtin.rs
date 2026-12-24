@@ -89,7 +89,11 @@ fn find_builtin(make: Option<&str>, model: &str) -> Option<&'static Builtin> {
             (Some(prefix), Some(rest)) if prefix.eq_ignore_ascii_case(b.make) => rest.trim_start(),
             _ => model,
         };
-        make.is_none_or(|m| m.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case(b.make))) && bare.eq_ignore_ascii_case(b.model)
+        make.is_none_or(|m| {
+            m.split_whitespace()
+                .next()
+                .is_some_and(|w| w.eq_ignore_ascii_case(b.make))
+        }) && bare.eq_ignore_ascii_case(b.model)
     })
 }
 
@@ -111,7 +115,12 @@ mod tests {
     #[test]
     fn every_builtin_makes_a_curve() {
         for b in BUILTINS {
-            assert!(find(Some(b.make), b.model).is_some(), "{} {}", b.make, b.model);
+            assert!(
+                find(Some(b.make), b.model).is_some(),
+                "{} {}",
+                b.make,
+                b.model
+            );
         }
     }
 
@@ -120,13 +129,22 @@ mod tests {
         let p = find(Some("NIKON CORPORATION"), "NIKON Z5_2").unwrap();
         // Natural Auto, not on the curve: the camera wrote 5030 K for it
         let (t, tint) = p.temp_tint([1.695_312_5, 1.0, 1.373_046_9]).unwrap();
-        assert!((1e6 / t - 1e6 / 5030.0).abs() < 10.0 && tint.abs() < 5.0, "{t} {tint}");
+        assert!(
+            (1e6 / t - 1e6 / 5030.0).abs() < 10.0 && tint.abs() < 5.0,
+            "{t} {tint}"
+        );
         // Flash (nominally 5410 K) sits near the curve on the daylight side
         let (t, tint) = p.temp_tint([1.916_015_6, 1.0, 1.164_062_5]).unwrap();
-        assert!((5000.0..7500.0).contains(&t) && tint.abs() < 10.0, "{t} {tint}");
+        assert!(
+            (5000.0..7500.0).contains(&t) && tint.abs() < 10.0,
+            "{t} {tint}"
+        );
         // the 5990 K Kelvin shot with a green-magenta fine-tune shift: daylight, clearly tinted
         let (t, tint) = p.temp_tint([1.531_25, 1.0, 1.074_218_8]).unwrap();
-        assert!((4000.0..7500.0).contains(&t) && tint.abs() > 20.0, "{t} {tint}");
+        assert!(
+            (4000.0..7500.0).contains(&t) && tint.abs() > 20.0,
+            "{t} {tint}"
+        );
     }
 
     #[test]
@@ -138,7 +156,10 @@ mod tests {
         let b = find_builtin(Some("NIKON CORPORATION"), "NIKON D90").unwrap();
         for &(k, r, blue) in &b.points {
             let (t, tint) = p.temp_tint([r, 1.0, blue]).unwrap();
-            assert!((t - k as f64).abs() < 1.0 && tint.abs() < 1.0, "{k}: {t} {tint}");
+            assert!(
+                (t - k as f64).abs() < 1.0 && tint.abs() < 1.0,
+                "{k}: {t} {tint}"
+            );
         }
         assert!(covers(None, "D90") && covers(Some("Nikon"), "nikon d90"));
     }
@@ -160,7 +181,10 @@ mod tests {
         let p = find(Some("NIKON CORPORATION"), "NIKON Z fc").unwrap();
         // the recorded Z fc shot at the 5000 K the camera wrote for it
         let (t, tint) = p.temp_tint([1.863_281_25, 1.0, 1.496_093_75]).unwrap();
-        assert!((1e6 / t - 1e6 / 5000.0).abs() < 10.0 && tint.abs() < 5.0, "{t} {tint}");
+        assert!(
+            (1e6 / t - 1e6 / 5000.0).abs() < 10.0 && tint.abs() < 5.0,
+            "{t} {tint}"
+        );
     }
 
     #[test]
@@ -169,7 +193,10 @@ mod tests {
         let p = find(Some("NIKON CORPORATION"), "NIKON Z fc").unwrap();
         // the recorded Z fc shot at the 5000 K the camera wrote for it
         let (t, tint) = p.temp_tint([1.863_281_25, 1.0, 1.496_093_75]).unwrap();
-        assert!((1e6 / t - 1e6 / 5000.0).abs() < 10.0 && tint.abs() < 5.0, "{t} {tint}");
+        assert!(
+            (1e6 / t - 1e6 / 5000.0).abs() < 10.0 && tint.abs() < 5.0,
+            "{t} {tint}"
+        );
     }
 
     #[test]
@@ -177,7 +204,10 @@ mod tests {
         let p = find(Some("NIKON CORPORATION"), "NIKON Z fc").unwrap();
         // Natural light auto (the camera wrote 5550 K, _EFF6750), not on the curve: daylight with a slight tint
         let (t, tint) = p.temp_tint([2.003_906_3, 1.0, 1.412_109_4]).unwrap();
-        assert!((1e6 / t - 1e6 / 5550.0).abs() < 15.0 && tint.abs() < 15.0, "{t} {tint}");
+        assert!(
+            (1e6 / t - 1e6 / 5550.0).abs() < 15.0 && tint.abs() < 15.0,
+            "{t} {tint}"
+        );
     }
 
     #[test]
@@ -186,22 +216,40 @@ mod tests {
         let b = find_builtin(Some("NIKON CORPORATION"), "NIKON Z fc").unwrap();
         for &(k, r, blue) in &b.points {
             let (t, tint) = p.temp_tint([r, 1.0, blue]).unwrap();
-            assert!((t - k as f64).abs() < 1.0 && tint.abs() < 1.0, "{k}: {t} {tint}");
+            assert!(
+                (t - k as f64).abs() < 1.0 && tint.abs() < 1.0,
+                "{k}: {t} {tint}"
+            );
         }
     }
 
     #[test]
     fn z_6_builtin_reads_5000k_shot_and_leaves_z_6ii_out() {
-        assert!(covers(Some("NIKON CORPORATION"), "NIKON Z 6") && !covers(Some("NIKON CORPORATION"), "NIKON Z 6_2"));
+        assert!(
+            covers(Some("NIKON CORPORATION"), "NIKON Z 6")
+                && !covers(Some("NIKON CORPORATION"), "NIKON Z 6_2")
+        );
         let p = find(Some("NIKON CORPORATION"), "NIKON Z 6").unwrap();
         // a Z 6 shot at the Kelvin setting 5000 K (fine-tune 0), not one of the table's points
         let (t, tint) = p.temp_tint([1.691_406_25, 1.0, 1.378_906_25]).unwrap();
-        assert!((1e6 / t - 1e6 / 5000.0).abs() < 10.0 && tint.abs() < 5.0, "{t} {tint}");
+        assert!(
+            (1e6 / t - 1e6 / 5000.0).abs() < 10.0 && tint.abs() < 5.0,
+            "{t} {tint}"
+        );
     }
 
     #[test]
     fn matching() {
-        assert!(covers(Some("NIKON CORPORATION"), "NIKON Z5_2") && covers(None, "Z5_2") && covers(Some("Nikon"), "nikon z5_2"));
-        assert!(!covers(Some("NIKON CORPORATION"), "NIKON Z5") && !covers(Some("SONY"), "Z5_2") && !covers(None, "") && !covers(None, "NIK"));
+        assert!(
+            covers(Some("NIKON CORPORATION"), "NIKON Z5_2")
+                && covers(None, "Z5_2")
+                && covers(Some("Nikon"), "nikon z5_2")
+        );
+        assert!(
+            !covers(Some("NIKON CORPORATION"), "NIKON Z5")
+                && !covers(Some("SONY"), "Z5_2")
+                && !covers(None, "")
+                && !covers(None, "NIK")
+        );
     }
 }

@@ -27,22 +27,42 @@ impl Analysis {
     pub fn from_base(base_linear: [f32; 3], gamma: [f32; 3]) -> Self {
         let mut white = [0.0; 3];
         for (w, g) in white.iter_mut().zip(gamma) {
-            let g = if g.is_finite() && g > 0.05 { g } else { crate::NEGATIVE_GAMMA };
+            let g = if g.is_finite() && g > 0.05 {
+                g
+            } else {
+                crate::NEGATIVE_GAMMA
+            };
             *w = libm::exp2f(g / crate::NEGATIVE_GAMMA * RANGE_STOPS);
         }
-        Self { base: base_linear, black: [1.0; 3], white }
+        Self {
+            base: base_linear,
+            black: [1.0; 3],
+            white,
+        }
     }
 
     /// Levels from three scan values per channel in the host encoding: the film base, the
     /// brightest value that still counts as exposed (black) and the darkest (white). `None`
     /// when a channel has no range between black and white.
-    pub fn from_scan_values(base: [f32; 3], black: [f32; 3], white: [f32; 3], enc: Encoding) -> Option<Self> {
-        let mut a = Self { base: [0.0; 3], black: [0.0; 3], white: [0.0; 3] };
+    pub fn from_scan_values(
+        base: [f32; 3],
+        black: [f32; 3],
+        white: [f32; 3],
+        enc: Encoding,
+    ) -> Option<Self> {
+        let mut a = Self {
+            base: [0.0; 3],
+            black: [0.0; 3],
+            white: [0.0; 3],
+        };
         for ch in 0..3 {
             a.base[ch] = enc.decode(base[ch]);
             a.black[ch] = film::exposure(enc.decode(black[ch]), a.base[ch]);
             a.white[ch] = film::exposure(enc.decode(white[ch]), a.base[ch]);
-            if !a.white[ch].is_finite() || !a.black[ch].is_finite() || a.white[ch] <= a.black[ch] * 1.0001 {
+            if !a.white[ch].is_finite()
+                || !a.black[ch].is_finite()
+                || a.white[ch] <= a.black[ch] * 1.0001
+            {
                 return None;
             }
         }
@@ -70,7 +90,10 @@ impl Default for ValueHistogram {
 
 impl ValueHistogram {
     pub const fn new() -> Self {
-        Self { bins: [[0; BINS]; 3], count: 0 }
+        Self {
+            bins: [[0; BINS]; 3],
+            count: 0,
+        }
     }
 
     /// Account for one sample (host encoding, 0..1 per channel).
@@ -89,12 +112,21 @@ impl ValueHistogram {
 
     /// The value below which a fraction `q` (0..1) of channel `ch` lies.
     pub fn quantile(&self, ch: usize, q: f32) -> Option<f32> {
-        self.bins.get(ch).and_then(|bins| quantile_bin(bins, self.count, q)).map(|b| b as f32 / (BINS - 1) as f32)
+        self.bins
+            .get(ch)
+            .and_then(|bins| quantile_bin(bins, self.count, q))
+            .map(|b| b as f32 / (BINS - 1) as f32)
     }
 
     /// The analysis of the pixels seen: the base at the `1 − base_clip` quantile, black at
     /// `1 − black_clip`, white at `white_clip` (all fractions, 0..1), for samples in `enc`.
-    pub fn analysis(&self, base_clip: f32, black_clip: f32, white_clip: f32, enc: Encoding) -> Option<Analysis> {
+    pub fn analysis(
+        &self,
+        base_clip: f32,
+        black_clip: f32,
+        white_clip: f32,
+        enc: Encoding,
+    ) -> Option<Analysis> {
         let (mut base, mut black, mut white) = ([0.0; 3], [0.0; 3], [0.0; 3]);
         for ch in 0..3 {
             base[ch] = self.quantile(ch, 1.0 - base_clip.clamp(0.0, 0.5))?;
@@ -107,7 +139,11 @@ impl ValueHistogram {
 
 /// The bin of a value in 0..1.
 fn bin(v: f32) -> usize {
-    if v.is_finite() { (v.clamp(0.0, 1.0) * (BINS - 1) as f32) as usize } else { 0 }
+    if v.is_finite() {
+        (v.clamp(0.0, 1.0) * (BINS - 1) as f32) as usize
+    } else {
+        0
+    }
 }
 
 /// The first bin at which the cumulative count reaches `q` of `count` (`None` when empty).
@@ -140,7 +176,10 @@ mod tests {
         bins[900] = big;
         let count = bins.iter().sum::<u64>();
         assert!(count > u64::from(u32::MAX));
-        let (dark, light) = (quantile_bin(&bins, count, 0.25), quantile_bin(&bins, count, 0.75));
+        let (dark, light) = (
+            quantile_bin(&bins, count, 0.25),
+            quantile_bin(&bins, count, 0.75),
+        );
         assert_eq!((dark, light), (Some(100), Some(900)));
     }
 
@@ -170,7 +209,10 @@ mod tests {
             assert!((a.white[ch] - 32.0).abs() / 32.0 < 0.05, "{a:?}");
         }
         let clipped = h.analysis(0.005, 0.1, 0.1, Encoding::Srgb).unwrap();
-        assert!(clipped.black[0] > a.black[0] * 1.2 && clipped.white[0] < a.white[0] * 0.8, "{clipped:?}");
+        assert!(
+            clipped.black[0] > a.black[0] * 1.2 && clipped.white[0] < a.white[0] * 0.8,
+            "{clipped:?}"
+        );
         // A flat band (all one value) has no range.
         let mut flat = ValueHistogram::new();
         flat.push([0.3; 3]);
@@ -182,7 +224,10 @@ mod tests {
         let a = Analysis::from_base(BASE, [0.6, 0.6, 0.72]);
         assert_eq!(a.white[0], a.white[1]);
         assert!(a.white[2] > a.white[0] * 1.5, "{a:?}");
-        assert_eq!(Analysis::from_base(BASE, [f32::NAN, 0.0, 0.6]).white, Analysis::manual(BASE).white);
+        assert_eq!(
+            Analysis::from_base(BASE, [f32::NAN, 0.0, 0.6]).white,
+            Analysis::manual(BASE).white
+        );
     }
 
     #[test]
@@ -190,8 +235,14 @@ mod tests {
         let a = Analysis::from_scan_values(BASE, BASE, [0.1, 0.1, 0.1], Encoding::Linear).unwrap();
         assert_eq!(a.base, BASE);
         assert_eq!(a.black, [1.0; 3]);
-        assert!(a.white[0] > a.white[2], "the same scan value is further below a brighter base: {a:?}");
-        assert_eq!(Analysis::from_scan_values(BASE, [0.1; 3], [0.1; 3], Encoding::Linear), None);
+        assert!(
+            a.white[0] > a.white[2],
+            "the same scan value is further below a brighter base: {a:?}"
+        );
+        assert_eq!(
+            Analysis::from_scan_values(BASE, [0.1; 3], [0.1; 3], Encoding::Linear),
+            None
+        );
     }
 
     #[test]

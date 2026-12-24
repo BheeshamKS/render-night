@@ -1,8 +1,11 @@
 # Manual verification - CachyOS, Quadro M5000M, Blender 5.3.0
 
-Status: **UNVERIFIED**. This file is the checklist. Fill in the results, add
-screenshots and logs under `docs/evidence/manual-2026-12-11/`, commit, and then
-change the matching rows in `docs/verification.md`.
+Status: **UNVERIFIED** (original checklist). The checks that were done on
+2026-12-22 are recorded in
+[hardware-verification-2026-12-22.md](hardware-verification-2026-12-22.md);
+this file stays as the checklist template. Fill in the results, add screenshots
+and logs under `docs/evidence/manual-2026-12-11/`, commit, and then change the
+matching rows in `docs/verification.md`.
 
 A claim gets VERIFIED only when this file and the evidence it links exist.
 
@@ -109,10 +112,10 @@ echo "$XDG_SESSION_TYPE $WAYLAND_DISPLAY $DISPLAY"
 
 ```bash
 sudo pacman -S --needed fuse2
-chmod +x Render-Night-0.1.0-alpha.7-x86_64.AppImage
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage
+chmod +x Render-Night-0.1.0-x86_64.AppImage
+./Render-Night-0.1.0-x86_64.AppImage
 # and without FUSE:
-./Render-Night-0.1.0-alpha.7-x86_64.AppImage --appimage-extract-and-run
+./Render-Night-0.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 - [ ] Both commands start the GUI.

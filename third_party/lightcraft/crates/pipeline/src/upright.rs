@@ -57,7 +57,11 @@ impl Segment {
 }
 
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -85,11 +89,14 @@ pub fn detect_segments(lum: &Plane) -> Vec<Segment> {
     let mut ang = vec![0.0f32; n]; // level-line angle (gradient + 90°), radians, mod π
     for y in 1..h - 1 {
         for x in 1..w - 1 {
-            let gx = (at(x + 1, y - 1) + 2.0 * at(x + 1, y) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2.0 * at(x - 1, y) + at(x - 1, y + 1));
-            let gy = (at(x - 1, y + 1) + 2.0 * at(x, y + 1) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2.0 * at(x, y - 1) + at(x + 1, y - 1));
+            let gx = (at(x + 1, y - 1) + 2.0 * at(x + 1, y) + at(x + 1, y + 1))
+                - (at(x - 1, y - 1) + 2.0 * at(x - 1, y) + at(x - 1, y + 1));
+            let gy = (at(x - 1, y + 1) + 2.0 * at(x, y + 1) + at(x + 1, y + 1))
+                - (at(x - 1, y - 1) + 2.0 * at(x, y - 1) + at(x + 1, y - 1));
             let m = gx.hypot(gy) / 8.0;
             mag[y * w + x] = m;
-            ang[y * w + x] = (gy.atan2(gx) + std::f32::consts::FRAC_PI_2).rem_euclid(std::f32::consts::PI);
+            ang[y * w + x] =
+                (gy.atan2(gx) + std::f32::consts::FRAC_PI_2).rem_euclid(std::f32::consts::PI);
         }
     }
     // adaptive threshold: strong edges relative to the image's own contrast
@@ -191,8 +198,14 @@ pub fn detect_segments(lum: &Plane) -> Vec<Segment> {
         if len < min_len || len / width < 5.0 {
             continue;
         }
-        let a = Point::new((mx + 0.5 + ux * lo - cx) / half_long, (my + 0.5 + uy * lo - cy) / half_long);
-        let b = Point::new((mx + 0.5 + ux * hi - cx) / half_long, (my + 0.5 + uy * hi - cy) / half_long);
+        let a = Point::new(
+            (mx + 0.5 + ux * lo - cx) / half_long,
+            (my + 0.5 + uy * lo - cy) / half_long,
+        );
+        let b = Point::new(
+            (mx + 0.5 + ux * hi - cx) / half_long,
+            (my + 0.5 + uy * hi - cy) / half_long,
+        );
         out.push(Segment { a, b });
     }
     out
@@ -209,7 +222,9 @@ pub(crate) fn vp_error(s: &Segment, v: [f64; 3]) -> f64 {
     if d < 1e-12 {
         return 0.0;
     }
-    let c = ((dx * sx + dy * sy) / (d * sx.hypot(sy).max(1e-12))).abs().min(1.0);
+    let c = ((dx * sx + dy * sy) / (d * sx.hypot(sy).max(1e-12)))
+        .abs()
+        .min(1.0);
     c.acos()
 }
 
@@ -252,7 +267,9 @@ fn smallest_eigvec(m: Mat3) -> [f64; 3] {
             row[q] = s * vp + c * vq;
         }
     }
-    let i = (0..3).min_by(|&i, &j| a[i][i].total_cmp(&a[j][j])).unwrap_or(0);
+    let i = (0..3)
+        .min_by(|&i, &j| a[i][i].total_cmp(&a[j][j]))
+        .unwrap_or(0);
     norm([v[0][i], v[1][i], v[2][i]])
 }
 
@@ -278,12 +295,19 @@ pub fn vanishing_point(segs: &[Segment]) -> Option<([f64; 3], f64)> {
 }
 
 /// [`vanishing_point`] among the candidate points `ok` accepts.
-fn vanishing_point_where(segs: &[Segment], ok: impl Fn([f64; 3]) -> bool) -> Option<([f64; 3], f64)> {
+fn vanishing_point_where(
+    segs: &[Segment],
+    ok: impl Fn([f64; 3]) -> bool,
+) -> Option<([f64; 3], f64)> {
     if segs.len() < 2 {
         return None;
     }
     let thr = 1.5f64.to_radians();
-    let score = |v: [f64; 3]| -> f64 { segs.iter().map(|s| if vp_error(s, v) < thr { s.len() } else { 0.0 }).sum() };
+    let score = |v: [f64; 3]| -> f64 {
+        segs.iter()
+            .map(|s| if vp_error(s, v) < thr { s.len() } else { 0.0 })
+            .sum()
+    };
     // deterministic pair sampling, longest segments first
     let mut idx: Vec<usize> = (0..segs.len()).collect();
     idx.sort_by(|&a, &b| segs[b].len().total_cmp(&segs[a].len()));
@@ -312,7 +336,11 @@ fn vanishing_point_where(segs: &[Segment], ok: impl Fn([f64; 3]) -> bool) -> Opt
     }
     // refined, the point must still be one `ok` accepts (else the candidate it came from stands)
     let v = Some(refine_vp(&inl)).filter(|r| ok(*r)).unwrap_or(v);
-    let total: f64 = segs.iter().filter(|s| vp_error(s, v) < thr * 2.0).map(|s| s.len()).sum();
+    let total: f64 = segs
+        .iter()
+        .filter(|s| vp_error(s, v) < thr * 2.0)
+        .map(|s| s.len())
+        .sum();
     let count = segs.iter().filter(|s| vp_error(s, v) < thr * 2.0).count();
     (count >= 2).then_some((v, total))
 }
@@ -345,7 +373,9 @@ fn rotation_between(a: [f64; 3], b: [f64; 3]) -> Mat3 {
 }
 
 fn rotation_angle(r: &Mat3) -> f64 {
-    ((r[0][0] + r[1][1] + r[2][2] - 1.0) / 2.0).clamp(-1.0, 1.0).acos()
+    ((r[0][0] + r[1][1] + r[2][2] - 1.0) / 2.0)
+        .clamp(-1.0, 1.0)
+        .acos()
 }
 
 /// Vertical correction: send the vertical vanishing direction to the image y axis.
@@ -380,7 +410,9 @@ fn focal_from_vps(v: [f64; 3], h: [f64; 3]) -> Option<f64> {
     }
     let (vx, vy, hx, hy) = (v[0] / v[2], v[1] / v[2], h[0] / h[2], h[1] / h[2]);
     let f2 = -(vx * hx + vy * hy);
-    (f2 > 0.0).then(|| f2.sqrt()).filter(|f| (0.5..=6.0).contains(f))
+    (f2 > 0.0)
+        .then(|| f2.sqrt())
+        .filter(|f| (0.5..=6.0).contains(f))
 }
 
 /// Pure rotation (degrees, clockwise +) that levels the dominant lines.
@@ -398,7 +430,12 @@ fn levels_by_vertical(vert: &[Segment], horiz: &[Segment]) -> bool {
     !(lh >= lv * 0.5 && lh > 0.0)
 }
 
-pub(crate) fn level_angle_within(vert: &[Segment], horiz: &[Segment], max: f64, min_lines: usize) -> Option<f64> {
+pub(crate) fn level_angle_within(
+    vert: &[Segment],
+    horiz: &[Segment],
+    max: f64,
+    min_lines: usize,
+) -> Option<f64> {
     let dev = |s: &Segment, vertical: bool| {
         let (dx, dy) = (s.b.x - s.a.x, s.b.y - s.a.y);
         // signed deviation in degrees of the segment from the axis
@@ -429,9 +466,13 @@ pub(crate) fn level_angle_within(vert: &[Segment], horiz: &[Segment], max: f64, 
     })?;
     // consensus: most of the line length must agree with the median within 2°, otherwise the "lines" are scene
     // texture (tree flanks, ridges) rather than a horizon or plumb lines
-    let agreeing: Vec<_> = v.iter().filter(|(d, _)| (d - median.0).abs() <= 2.0).collect();
+    let agreeing: Vec<_> = v
+        .iter()
+        .filter(|(d, _)| (d - median.0).abs() <= 2.0)
+        .collect();
     let agree: f64 = agreeing.iter().map(|x| x.1).sum();
-    (agree >= 0.5 * total && agreeing.len() >= min_lines && median.0.abs() <= max).then_some(-median.0)
+    (agree >= 0.5 * total && agreeing.len() >= min_lines && median.0.abs() <= max)
+        .then_some(-median.0)
 }
 
 fn rot_z_h(deg: f64) -> Homography {
@@ -480,9 +521,15 @@ impl Reject {
             Reject::TooShort => "the straight lines are too short",
             Reject::OneObject => "the straight lines are all on one object",
             Reject::Disagree => "the long lines lean different ways",
-            Reject::MeetInside => "the lines meet inside the photo (a floor or a road, not a tilted camera)",
-            Reject::TooSteep => "the lines lean too far to be a tilted camera (Vertical corrects them anyway)",
-            Reject::TooTilted => "the lines are tilted too far to be a levelling fix (Level corrects them anyway)",
+            Reject::MeetInside => {
+                "the lines meet inside the photo (a floor or a road, not a tilted camera)"
+            }
+            Reject::TooSteep => {
+                "the lines lean too far to be a tilted camera (Vertical corrects them anyway)"
+            }
+            Reject::TooTilted => {
+                "the lines are tilted too far to be a levelling fix (Level corrects them anyway)"
+            }
         }
     }
 }
@@ -518,7 +565,10 @@ fn reliable(segs: &[Segment], v: [f64; 3], vertical: bool) -> Result<(), Reject>
     let inl: Vec<&Segment> = segs.iter().filter(|s| vp_error(s, v) < thr).collect();
     let total: f64 = inl.iter().map(|s| s.len()).sum();
     let across = |s: &&Segment| if vertical { s.mid().x } else { s.mid().y };
-    let (lo, hi) = inl.iter().map(across).fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
+    let (lo, hi) = inl
+        .iter()
+        .map(across)
+        .fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
     // a camera-tilt vanishing point lies far outside the frame; one inside or near it is a scene feature
     // (sun rays, a road to the horizon), not perspective to correct
     if inside(v) {
@@ -535,8 +585,14 @@ fn reliable(segs: &[Segment], v: [f64; 3], vertical: bool) -> Result<(), Reject>
     }
     // real structure has long straight edges: at least two long lines, apart, agree (folds of a dress, hair
     // and foliage are short pieces that agree by chance)
-    let long: Vec<f64> = inl.iter().filter(|s| s.len() >= LONG_LINE).map(across).collect();
-    let spread = long.iter().fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(*x), hi.max(*x)));
+    let long: Vec<f64> = inl
+        .iter()
+        .filter(|s| s.len() >= LONG_LINE)
+        .map(across)
+        .collect();
+    let spread = long
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(*x), hi.max(*x)));
     if long.len() < 2 || spread.1 - spread.0 < LONG_APART {
         return Err(Reject::TooShort);
     }
@@ -549,8 +605,16 @@ fn reliable(segs: &[Segment], v: [f64; 3], vertical: bool) -> Result<(), Reject>
     // long posts among them still decide)
     let mut family: f64 = segs.iter().map(Segment::len).sum();
     // (judged on the long lines: a gown's many short folds don't outvote the posts around it)
-    let mut long_family: f64 = segs.iter().filter(|s| s.len() >= LONG_LINE).map(Segment::len).sum();
-    let long_total: f64 = inl.iter().filter(|s| s.len() >= LONG_LINE).map(|s| s.len()).sum();
+    let mut long_family: f64 = segs
+        .iter()
+        .filter(|s| s.len() >= LONG_LINE)
+        .map(Segment::len)
+        .sum();
+    let long_total: f64 = inl
+        .iter()
+        .filter(|s| s.len() >= LONG_LINE)
+        .map(|s| s.len())
+        .sum();
     let share = if tilt > HUGE_TILT { 0.6 } else { 0.5 };
     let big = tilt > BIG_TILT;
     // Lines that meet inside or near the photo are scene features (floorboards running to the horizon, the
@@ -559,19 +623,30 @@ fn reliable(segs: &[Segment], v: [f64; 3], vertical: bool) -> Result<(), Reject>
     // doesn't count them either.
     let mut rival = 0.0;
     if big || total < 0.6 * family {
-        let mut rest: Vec<Segment> = segs.iter().copied().filter(|s| vp_error(s, v) >= thr).collect();
+        let mut rest: Vec<Segment> = segs
+            .iter()
+            .copied()
+            .filter(|s| vp_error(s, v) >= thr)
+            .collect();
         for _ in 0..4 {
-            let Some((r, support)) = vanishing_point(&rest) else { break };
+            let Some((r, support)) = vanishing_point(&rest) else {
+                break;
+            };
             if !inside(r) {
                 rival = support;
                 break;
             }
-            let (scene, other): (Vec<Segment>, Vec<Segment>) = rest.iter().partition(|s| vp_error(s, r) < thr);
+            let (scene, other): (Vec<Segment>, Vec<Segment>) =
+                rest.iter().partition(|s| vp_error(s, r) < thr);
             if scene.is_empty() {
                 break;
             }
             family -= scene.iter().map(Segment::len).sum::<f64>();
-            long_family -= scene.iter().filter(|s| s.len() >= LONG_LINE).map(Segment::len).sum::<f64>();
+            long_family -= scene
+                .iter()
+                .filter(|s| s.len() >= LONG_LINE)
+                .map(Segment::len)
+                .sum::<f64>();
             rest = other;
         }
     }
@@ -662,8 +737,14 @@ fn fit_line(pieces: &[Segment]) -> Option<Segment> {
     let th = 0.5 * (2.0 * sxy).atan2(sxx - syy);
     let (ux, uy) = (th.cos(), th.sin());
     let t = |p: Point| (p.x - mx) * ux + (p.y - my) * uy;
-    let (lo, hi) = pieces.iter().flat_map(|s| [t(s.a), t(s.b)]).fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
-    Some(Segment { a: Point::new(mx + ux * lo, my + uy * lo), b: Point::new(mx + ux * hi, my + uy * hi) })
+    let (lo, hi) = pieces
+        .iter()
+        .flat_map(|s| [t(s.a), t(s.b)])
+        .fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+    Some(Segment {
+        a: Point::new(mx + ux * lo, my + uy * lo),
+        b: Point::new(mx + ux * hi, my + uy * hi),
+    })
 }
 
 /// One family's vanishing point, if [`reliable`], else why not.
@@ -678,9 +759,16 @@ fn family_vp(segs: &[Segment], vertical: bool) -> (Option<[f64; 3]>, Option<Reje
             // the strongest point may be one of many short pieces (foliage, folds) outweighing a few long posts:
             // the long lines alone get their say, judged against the whole family (a short-only family stays out)
             Err(Reject::TooShort) => {
-                let long: Vec<Segment> = segs.iter().copied().filter(|s| s.len() >= LONG_LINE).collect();
+                let long: Vec<Segment> = segs
+                    .iter()
+                    .copied()
+                    .filter(|s| s.len() >= LONG_LINE)
+                    .collect();
                 let again = (long.len() >= 2 && long.len() < segs.len())
-                    .then(|| vanishing_point_where(&long, |v| !inside(v)).or_else(|| vanishing_point(&long)))
+                    .then(|| {
+                        vanishing_point_where(&long, |v| !inside(v))
+                            .or_else(|| vanishing_point(&long))
+                    })
                     .flatten()
                     .filter(|(v, _)| reliable(segs, *v, vertical).is_ok());
                 match again {
@@ -696,21 +784,46 @@ fn family_vp(segs: &[Segment], vertical: bool) -> (Option<[f64; 3]>, Option<Reje
 /// Group segments into near-vertical / near-horizontal families and find their vanishing points (only reliable
 /// ones; see [`reliable`]).
 pub fn analyze(segs: &[Segment]) -> Analysis {
-    let vertical = merge_collinear(segs.iter().copied().filter(|s| s.tilt_from_vertical() < 30.0).collect());
-    let horizontal = merge_collinear(segs.iter().copied().filter(|s| s.tilt_from_vertical() > 60.0).collect());
+    let vertical = merge_collinear(
+        segs.iter()
+            .copied()
+            .filter(|s| s.tilt_from_vertical() < 30.0)
+            .collect(),
+    );
+    let horizontal = merge_collinear(
+        segs.iter()
+            .copied()
+            .filter(|s| s.tilt_from_vertical() > 60.0)
+            .collect(),
+    );
     let (vertical_vp, vertical_why) = family_vp(&vertical, true);
     let (horizontal_vp, horizontal_why) = family_vp(&horizontal, false);
-    Analysis { vertical, horizontal, vertical_vp, horizontal_vp, vertical_why, horizontal_why }
+    Analysis {
+        vertical,
+        horizontal,
+        vertical_vp,
+        horizontal_vp,
+        vertical_why,
+        horizontal_why,
+    }
 }
 
 /// Why `mode` corrects less than it asks for on this analysis: `None` when it does what it says (or it is Off,
 /// Guided or Auto with nothing to fix). In words for the user, after "No vertical correction: ".
 pub fn shortfall(mode: Upright, a: &Analysis) -> Option<&'static str> {
     match mode {
-        Upright::Vertical | Upright::Full if a.vertical_vp.is_none() => Some(a.vertical_why.unwrap_or(Reject::TooFew).message()),
-        Upright::Full if a.horizontal_vp.is_none() => Some(a.horizontal_why.unwrap_or(Reject::TooFew).message()),
+        Upright::Vertical | Upright::Full if a.vertical_vp.is_none() => {
+            Some(a.vertical_why.unwrap_or(Reject::TooFew).message())
+        }
+        Upright::Full if a.horizontal_vp.is_none() => {
+            Some(a.horizontal_why.unwrap_or(Reject::TooFew).message())
+        }
         Upright::Level if level_angle(&a.vertical, &a.horizontal).is_none() => {
-            let why = if a.vertical.is_empty() && a.horizontal.is_empty() { Reject::TooFew } else { Reject::Disagree };
+            let why = if a.vertical.is_empty() && a.horizontal.is_empty() {
+                Reject::TooFew
+            } else {
+                Reject::Disagree
+            };
             Some(why.message())
         }
         Upright::Auto => auto(a).err().map(Reject::message),
@@ -726,9 +839,12 @@ pub fn fallback(mode: Upright, a: &Analysis) -> Option<&'static str> {
     match mode {
         // verticals that already stand straight leave no correction to name
         Upright::Full if a.vertical_vp.is_some() && a.horizontal_vp.is_none() => {
-            (solve(Upright::Full, a) != Homography::IDENTITY).then_some("Straightened the vertical lines instead")
+            (solve(Upright::Full, a) != Homography::IDENTITY)
+                .then_some("Straightened the vertical lines instead")
         }
-        Upright::Vertical | Upright::Full if a.vertical_vp.is_none() && levels() => Some("Levelled the photo instead"),
+        Upright::Vertical | Upright::Full if a.vertical_vp.is_none() && levels() => {
+            Some("Levelled the photo instead")
+        }
         _ => None,
     }
 }
@@ -743,10 +859,14 @@ pub fn fallback(mode: Upright, a: &Analysis) -> Option<&'static str> {
 pub fn guided_hint(mode: Upright, a: &Analysis) -> &'static str {
     const VERTICAL: &str = "two lines along what should be vertical";
     match mode {
-        Upright::Full => "two lines along what should be vertical and two along what should be horizontal",
+        Upright::Full => {
+            "two lines along what should be vertical and two along what should be horizontal"
+        }
         Upright::Level => "a line along what should be level or upright",
         Upright::Auto => match auto(a) {
-            Err(Reject::TooTilted) if levels_by_vertical(&a.vertical, &a.horizontal) => "one line along what should be upright",
+            Err(Reject::TooTilted) if levels_by_vertical(&a.vertical, &a.horizontal) => {
+                "one line along what should be upright"
+            }
             Err(Reject::TooTilted) => "one line along what should be level",
             Err(Reject::TooSteep) => VERTICAL,
             _ => "two lines along what should be vertical, or one line along what should be level",
@@ -757,7 +877,11 @@ pub fn guided_hint(mode: Upright, a: &Analysis) -> &'static str {
 
 /// The Upright correction for `mode` from an analysis (lens-corrected → transformed, centred coordinates).
 pub fn solve(mode: Upright, a: &Analysis) -> Homography {
-    let level = || level_angle(&a.vertical, &a.horizontal).map(rot_z_h).unwrap_or(Homography::IDENTITY);
+    let level = || {
+        level_angle(&a.vertical, &a.horizontal)
+            .map(rot_z_h)
+            .unwrap_or(Homography::IDENTITY)
+    };
     let vertical = || a.vertical_vp.map(|v| solve_vertical(v, DEFAULT_FOCAL));
     let full = || {
         let (v, h) = (a.vertical_vp?, a.horizontal_vp?);
@@ -767,10 +891,14 @@ pub fn solve(mode: Upright, a: &Analysis) -> Homography {
     match mode {
         Upright::Off | Upright::Guided => Homography::IDENTITY,
         Upright::Level => level(),
-        Upright::Vertical => vertical().map(|r| recentre(&rotation_homography(&r, DEFAULT_FOCAL))).unwrap_or_else(level),
+        Upright::Vertical => vertical()
+            .map(|r| recentre(&rotation_homography(&r, DEFAULT_FOCAL)))
+            .unwrap_or_else(level),
         Upright::Full => match full() {
             Some((r, f)) => recentre(&rotation_homography(&r, f)),
-            None => vertical().map(|r| recentre(&rotation_homography(&r, DEFAULT_FOCAL))).unwrap_or_else(level),
+            None => vertical()
+                .map(|r| recentre(&rotation_homography(&r, DEFAULT_FOCAL)))
+                .unwrap_or_else(level),
         },
         Upright::Auto => auto(a).unwrap_or(Homography::IDENTITY),
     }
@@ -782,11 +910,21 @@ fn auto(a: &Analysis) -> Result<Homography, Reject> {
     // A vertical family that implies a camera roll must be confirmed by the horizontals (a real roll tilts
     // both); otherwise it is scene structure (e.g. the same-side flanks of many conical trees).
     if let Some(v) = a.vertical_vp {
-        let (x, y) = if v[1] < 0.0 { (-v[0], -v[1]) } else { (v[0], v[1]) };
+        let (x, y) = if v[1] < 0.0 {
+            (-v[0], -v[1])
+        } else {
+            (v[0], v[1])
+        };
         let roll = x.atan2(y).to_degrees();
-        let confirmed = roll.abs() <= 3.0 || level_angle(&[], &a.horizontal).is_some_and(|h| (h - roll).abs() <= 3.0);
+        let confirmed = roll.abs() <= 3.0
+            || level_angle(&[], &a.horizontal).is_some_and(|h| (h - roll).abs() <= 3.0);
         if !confirmed {
-            let weaker = Analysis { vertical_vp: None, horizontal_vp: None, vertical_why: Some(Reject::Disagree), ..a.clone() };
+            let weaker = Analysis {
+                vertical_vp: None,
+                horizontal_vp: None,
+                vertical_why: Some(Reject::Disagree),
+                ..a.clone()
+            };
             return auto(&weaker);
         }
     }
@@ -820,9 +958,22 @@ fn auto(a: &Analysis) -> Result<Homography, Reject> {
 /// Guided Upright from user guides (centred coordinates of the lens-corrected image). Guides closer to vertical
 /// define the vertical vanishing point, the others the horizontal one; one guide of a kind only levels.
 pub fn solve_guided(guides: &[Segment]) -> Homography {
-    let guides: Vec<Segment> = guides.iter().copied().filter(|g| g.len() > 1e-6).take(4).collect();
-    let vert: Vec<Segment> = guides.iter().copied().filter(|g| g.tilt_from_vertical() <= 45.0).collect();
-    let horiz: Vec<Segment> = guides.iter().copied().filter(|g| g.tilt_from_vertical() > 45.0).collect();
+    let guides: Vec<Segment> = guides
+        .iter()
+        .copied()
+        .filter(|g| g.len() > 1e-6)
+        .take(4)
+        .collect();
+    let vert: Vec<Segment> = guides
+        .iter()
+        .copied()
+        .filter(|g| g.tilt_from_vertical() <= 45.0)
+        .collect();
+    let horiz: Vec<Segment> = guides
+        .iter()
+        .copied()
+        .filter(|g| g.tilt_from_vertical() > 45.0)
+        .collect();
     let vp = |s: &[Segment]| -> Option<[f64; 3]> {
         if s.len() < 2 {
             return None;
@@ -836,11 +987,20 @@ pub fn solve_guided(guides: &[Segment]) -> Homography {
             let f = focal_from_vps(v, h).unwrap_or(DEFAULT_FOCAL);
             recentre(&rotation_homography(&solve_full(v, h, f), f))
         }
-        (Some(v), None) => recentre(&rotation_homography(&solve_vertical(v, DEFAULT_FOCAL), DEFAULT_FOCAL)),
+        (Some(v), None) => recentre(&rotation_homography(
+            &solve_vertical(v, DEFAULT_FOCAL),
+            DEFAULT_FOCAL,
+        )),
         (None, Some(_)) => {
             // two horizontal guides: make them parallel and horizontal (rotate the problem by 90°)
             let swap = |p: Point| Point::new(p.y, -p.x);
-            let hs: Vec<Segment> = horiz.iter().map(|s| Segment { a: swap(s.a), b: swap(s.b) }).collect();
+            let hs: Vec<Segment> = horiz
+                .iter()
+                .map(|s| Segment {
+                    a: swap(s.a),
+                    b: swap(s.b),
+                })
+                .collect();
             let refs: Vec<&Segment> = hs.iter().collect();
             let r = solve_vertical(refine_vp(&refs), DEFAULT_FOCAL);
             let inner = rotation_homography(&r, DEFAULT_FOCAL);
@@ -848,7 +1008,9 @@ pub fn solve_guided(guides: &[Segment]) -> Homography {
             let back = to.inverse().unwrap_or(Homography::IDENTITY);
             recentre(&back.mul(&inner).mul(&to))
         }
-        (None, None) => level_angle(&vert, &horiz).map(rot_z_h).unwrap_or(Homography::IDENTITY),
+        (None, None) => level_angle(&vert, &horiz)
+            .map(rot_z_h)
+            .unwrap_or(Homography::IDENTITY),
     }
 }
 
@@ -878,7 +1040,12 @@ pub fn analyze_source(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings) -> A
 }
 
 /// [`analysis_plane`] at `long` px on its long edge (the evaluation examples read a larger one).
-pub fn analysis_luminance(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, long: usize) -> Plane {
+pub fn analysis_luminance(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    long: usize,
+) -> Plane {
     // Raw decoding keeps negative channels (noise near black through the camera matrix). Resampled as they are,
     // they lower the luminance the segments are found in, so Upright would find a different correction than for
     // the same photo decoded with its channels clipped at zero; it analyses that clipped source, as it always has.
@@ -911,7 +1078,12 @@ pub fn analyze_plane(lum: &Plane) -> Analysis {
 pub fn analyze_plane_at(lum: &Plane, size: usize) -> Analysis {
     let long = lum.width.max(lum.height);
     if long > size {
-        let fit = lightcraft_raster::resample::fit(lum, size, size, lightcraft_raster::resample::Filter::Box);
+        let fit = lightcraft_raster::resample::fit(
+            lum,
+            size,
+            size,
+            lightcraft_raster::resample::Filter::Box,
+        );
         return analyze(&detect_segments(&fit));
     }
     analyze(&detect_segments(lum))
@@ -926,7 +1098,13 @@ pub(crate) fn analysis_key(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings)
     format!("{:?}", info.lens).hash(&mut more);
     s.section_enabled("optics").hash(&mut more);
     crate::optics::fingerprint(src)
-        ^ lightcraft_develop::DevelopSettings { optics: s.optics, orientation: s.orientation, ..Default::default() }.hash64().rotate_left(17)
+        ^ lightcraft_develop::DevelopSettings {
+            optics: s.optics,
+            orientation: s.orientation,
+            ..Default::default()
+        }
+        .hash64()
+        .rotate_left(17)
         ^ more.finish().rotate_left(29)
 }
 
@@ -945,7 +1123,12 @@ pub fn level_degrees(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings) -> Op
 }
 
 /// The automatic Upright correction for `mode` on `src` (identity for Off and Guided).
-pub fn auto_transform(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, mode: Upright) -> Homography {
+pub fn auto_transform(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &DevelopSettings,
+    mode: Upright,
+) -> Homography {
     if matches!(mode, Upright::Off | Upright::Guided) {
         return Homography::IDENTITY;
     }
@@ -956,11 +1139,17 @@ pub fn auto_transform(src: &Rgb32f, info: &SourceInfo, s: &DevelopSettings, mode
 /// render's input pixels. Its result can vary with source resolution.
 pub fn needs_resolution(s: &DevelopSettings) -> bool {
     let g = &s.geometry;
-    !matches!(g.upright, Upright::Off | Upright::Guided) && g.upright_transform.is_none() && s.section_enabled("geometry")
+    !matches!(g.upright, Upright::Off | Upright::Guided)
+        && g.upright_transform.is_none()
+        && s.section_enabled("geometry")
 }
 
 /// Fill in a missing automatic Upright transform (settings from XMP/CLI that name a mode but carry no analysis).
-pub fn resolve<'a>(src: &Rgb32f, info: &SourceInfo, s: &'a DevelopSettings) -> Cow<'a, DevelopSettings> {
+pub fn resolve<'a>(
+    src: &Rgb32f,
+    info: &SourceInfo,
+    s: &'a DevelopSettings,
+) -> Cow<'a, DevelopSettings> {
     if !needs_resolution(s) {
         return Cow::Borrowed(s);
     }
@@ -977,7 +1166,11 @@ pub fn homography(g: &Geometry, ow: f64, oh: f64) -> Homography {
         Upright::Guided => {
             let l = ow.max(oh) / 2.0;
             let c = |p: Point| Point::new((p.x * ow - ow / 2.0) / l, (p.y * oh - oh / 2.0) / l);
-            let segs: Vec<Segment> = g.guides.iter().map(|(a, b)| Segment { a: c(*a), b: c(*b) }).collect();
+            let segs: Vec<Segment> = g
+                .guides
+                .iter()
+                .map(|(a, b)| Segment { a: c(*a), b: c(*b) })
+                .collect();
             solve_guided(&segs)
         }
         _ => g.upright_transform.unwrap_or(Homography::IDENTITY),
@@ -992,14 +1185,30 @@ mod tests {
     /// lines are tried on their own when the strongest point has only short lines (CodeRabbit on #2966).
     #[test]
     fn short_pieces_outweighing_the_posts_do_not_hide_their_vanishing_point() {
-        let mut segs: Vec<Segment> = [-0.7, 0.0, 0.7].iter().map(|&x| Segment { a: Point::new(x, -0.8), b: Point::new(0.75 * x, 0.8) }).collect();
-        let (dx, dy) = (0.06 * 20f64.to_radians().sin(), 0.06 * 20f64.to_radians().cos());
+        let mut segs: Vec<Segment> = [-0.7, 0.0, 0.7]
+            .iter()
+            .map(|&x| Segment {
+                a: Point::new(x, -0.8),
+                b: Point::new(0.75 * x, 0.8),
+            })
+            .collect();
+        let (dx, dy) = (
+            0.06 * 20f64.to_radians().sin(),
+            0.06 * 20f64.to_radians().cos(),
+        );
         for i in 0..60 {
             let cx = -0.59 + 0.02 * i as f64;
-            segs.push(Segment { a: Point::new(cx - dx, -dy), b: Point::new(cx + dx, dy) });
+            segs.push(Segment {
+                a: Point::new(cx - dx, -dy),
+                b: Point::new(cx + dx, dy),
+            });
         }
         let a = analyze(&segs);
-        assert!(a.vertical_vp.is_some(), "the posts give a vertical vanishing point: {:?}", a.vertical_why);
+        assert!(
+            a.vertical_vp.is_some(),
+            "the posts give a vertical vanishing point: {:?}",
+            a.vertical_why
+        );
         // short pieces alone still give none
         let a = analyze(&segs[3..]);
         assert!(a.vertical_vp.is_none());
@@ -1015,7 +1224,10 @@ mod tests {
             .map(|(i, d)| {
                 let (c, s) = (0.4 * d.to_radians().cos(), 0.4 * d.to_radians().sin());
                 let y = -0.5 + 0.5 * i as f64;
-                Segment { a: Point::new(-c, y - s), b: Point::new(c, y + s) }
+                Segment {
+                    a: Point::new(-c, y - s),
+                    b: Point::new(c, y + s),
+                }
             })
             .collect();
         let a = analyze(&segs);
@@ -1029,14 +1241,28 @@ mod tests {
     fn a_refined_vanishing_point_the_test_refuses_falls_back_to_its_candidate() {
         // three near-vertical lines that nearly, not exactly, meet far above the photo
         let segs = [
-            Segment { a: Point::new(-0.5, -0.8), b: Point::new(-0.45, 0.8) },
-            Segment { a: Point::new(0.5, -0.8), b: Point::new(0.45, 0.8) },
-            Segment { a: Point::new(0.0, -0.8), b: Point::new(0.0003, 0.8) },
+            Segment {
+                a: Point::new(-0.5, -0.8),
+                b: Point::new(-0.45, 0.8),
+            },
+            Segment {
+                a: Point::new(0.5, -0.8),
+                b: Point::new(0.45, 0.8),
+            },
+            Segment {
+                a: Point::new(0.0, -0.8),
+                b: Point::new(0.0003, 0.8),
+            },
         ];
         // only the candidates made from two of the lines pass; the least-squares point of all three does not
         let candidates: Vec<[f64; 3]> = (0..3)
             .flat_map(|i| (i + 1..3).map(move |j| (i, j)))
-            .flat_map(|(i, j)| [norm(cross(segs[i].line(), segs[j].line())), norm(cross(segs[j].line(), segs[i].line()))])
+            .flat_map(|(i, j)| {
+                [
+                    norm(cross(segs[i].line(), segs[j].line())),
+                    norm(cross(segs[j].line(), segs[i].line())),
+                ]
+            })
             .collect();
         let ok = |v: [f64; 3]| candidates.contains(&v);
         let (v, _) = vanishing_point_where(&segs, ok).expect("a point");
@@ -1049,17 +1275,34 @@ mod tests {
     fn scene_lines_inside_the_photo_do_not_outvote_a_big_tilts_posts() {
         // three posts leaning to a point far above the photo: a camera tilt of about 15 degrees
         let v = norm([0.0, 5.6, 1.0]);
-        assert!(tilt_degrees(v) > BIG_TILT && tilt_degrees(v) < HUGE_TILT, "{}", tilt_degrees(v));
+        assert!(
+            tilt_degrees(v) > BIG_TILT && tilt_degrees(v) < HUGE_TILT,
+            "{}",
+            tilt_degrees(v)
+        );
         let toward = |x: f64, (px, py): (f64, f64), y1: f64| {
             let t = (y1 + 0.8) / (py + 0.8);
-            Segment { a: Point::new(x, -0.8), b: Point::new(x + (px - x) * t, y1) }
+            Segment {
+                a: Point::new(x, -0.8),
+                b: Point::new(x + (px - x) * t, y1),
+            }
         };
-        let mut segs: Vec<Segment> = [-0.8, 0.0, 0.8].iter().map(|&x| toward(x, (0.0, 5.6), 0.8)).collect();
+        let mut segs: Vec<Segment> = [-0.8, 0.0, 0.8]
+            .iter()
+            .map(|&x| toward(x, (0.0, 5.6), 0.8))
+            .collect();
         // six longer floor lines running to a point inside the photo, more length than the posts
-        segs.extend([-0.5, -0.35, -0.2, 0.2, 0.35, 0.5].iter().map(|&x| toward(x, (0.0, 0.9), 0.6)));
+        segs.extend(
+            [-0.5, -0.35, -0.2, 0.2, 0.35, 0.5]
+                .iter()
+                .map(|&x| toward(x, (0.0, 0.9), 0.6)),
+        );
         let posts: f64 = segs[..3].iter().map(Segment::len).sum();
         let floor: f64 = segs[3..].iter().map(Segment::len).sum();
-        assert!(posts < 0.5 * (posts + floor), "the floor lines must outweigh the posts: {posts} vs {floor}");
+        assert!(
+            posts < 0.5 * (posts + floor),
+            "the floor lines must outweigh the posts: {posts} vs {floor}"
+        );
         assert_eq!(reliable(&segs, v, true), Ok(()));
     }
 }
