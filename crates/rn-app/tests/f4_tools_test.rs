@@ -156,7 +156,10 @@ fn finished_video_job_offers_view_render_in_toast_and_row() {
         .expect("job completion toast")
         .clone();
     let labels: Vec<&str> = toast.actions.iter().map(|a| a.label.as_str()).collect();
-    assert_eq!(labels, vec!["Open Output Folder", "View Sequence", "View Video"]);
+    assert_eq!(
+        labels,
+        vec!["Open Output Folder", "View Sequence", "View Video"]
+    );
     assert!(toast
         .actions
         .iter()
