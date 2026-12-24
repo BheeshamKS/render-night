@@ -205,6 +205,12 @@ fn main() {
         // The queue engine is what actually renders; without attaching it
         // Start Queue only flipped flags in the UI.
         state.init_engine(Some(ui_sender.clone()));
+        // Find ffmpeg/ffprobe, or download a pinned static build into the app's
+        // own data folder. No package manager, no sudo, no prompt. Test mode
+        // never downloads: the e2e suites must not touch the network.
+        if std::env::var("RN_TEST_MODE").is_err() {
+            state.start_ffmpeg_setup_if_missing();
+        }
 
         #[cfg(unix)]
         let auto_sock = automation_socket.clone();

@@ -1,0 +1,71 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 9.8 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  3.6M	/home/bheeshamks/.cache/cargo-target/render-night/e2e
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  9.1G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     66 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+launch: /home/bheeshamks/.cache/cargo-target/render-night/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/docs/evidence/deps-auto/gui/gui/scratch/automation.sock (DISPLAY=:100)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot 01-tools-grid: captured on attempt 1
+shot 01-tools-grid.png mean=0.194 sd=0.071
+click btn-open-converter at screen (958,458) rect={'id': 'btn-open-converter', 'found': True, 'x': 529.0, 'y': 240.0, 'w': 137.0, 'h': 20.0}
+shot 02-converter-modal: captured on attempt 1
+shot 02-converter-modal.png mean=0.099 sd=0.076
+click btn-conv-input-folder at screen (776,564) rect={'id': 'btn-conv-input-folder', 'found': True, 'x': 355.0, 'y': 346.0, 'w': 123.0, 'h': 20.0}
+click btn-conv-output-folder at screen (776,622) rect={'id': 'btn-conv-output-folder', 'found': True, 'x': 355.0, 'y': 404.0, 'w': 123.0, 'h': 20.0}
+shot 03-form-filled: captured on attempt 1
+shot 03-form-filled.png mean=0.101 sd=0.079
+click btn-conv-add-start at screen (884,758) rect={'id': 'btn-conv-add-start', 'found': True, 'x': 475.0, 'y': 540.0, 'w': 99.0, 'h': 20.0}
+[PASS] convert job finished Done in the GUI queue: status=Done job_id=convert_1_1
+shot 04-queue-done: captured on attempt 1
+shot 04-queue-done.png mean=0.193 sd=0.064
+[PASS] ffprobe frame count is 6: frames=6
+[PASS] ffprobe fps is 24: fps=24.0
+click nav-history at screen (399,355) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot 05-history-entry: captured on attempt 1
+shot 05-history-entry.png mean=0.194 sd=0.067
+launch: /home/bheeshamks/.cache/cargo-target/render-night/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/docs/evidence/deps-auto/gui/gui-missing/scratch/automation.sock (DISPLAY=:100)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-converter at screen (958,458) rect={'id': 'btn-open-converter', 'found': True, 'x': 529.0, 'y': 240.0, 'w': 137.0, 'h': 20.0}
+shot 06-ffmpeg-missing: captured on attempt 1
+shot 06-ffmpeg-missing.png mean=0.105 sd=0.084
+[PASS] ffmpeg-missing modal captured: 06-ffmpeg-missing.png
+launch: /home/bheeshamks/.cache/cargo-target/render-night/debug/render-night-gui --automation /mnt/SSD_Storage/Coding/Render-Night/docs/evidence/deps-auto/gui/gui-toast/scratch/automation.sock (DISPLAY=:100)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+click btn-start-queue at screen (730,230) rect={'id': 'btn-start-queue', 'found': True, 'x': 312.0, 'y': 12.0, 'w': 115.0, 'h': 20.0}
+[PASS] finished render job toast has a Convert button: {'actions': ['Open Folder', 'View Frames', 'Convert to video'], 'id': 'toast_2', 'message': 'Finished: eevee-basic.blend', 'severity': 'Info'}
+shot 07-finished-toast: captured on attempt 1
+shot 07-finished-toast.png mean=0.194 sd=0.067
+click btn-toast-convert-2 at screen (1117,885) rect={'id': 'btn-toast-convert-2', 'found': True, 'x': 703.0, 'y': 666.0, 'w': 108.0, 'h': 22.0}
+[PASS] toast Convert button opens the converter: btn-conv-add-start=True
+shot 08-convert-from-toast: captured on attempt 1
+shot 08-convert-from-toast.png mean=0.100 sd=0.077
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/.cache/cargo-target/render-night = 9.8 GB
+  0	/home/bheeshamks/.cache/cargo-target/render-night/tmp
+  4.0K	/home/bheeshamks/.cache/cargo-target/render-night/CACHEDIR.TAG
+  36K	/home/bheeshamks/.cache/cargo-target/render-night/f4_display_scratch
+  60K	/home/bheeshamks/.cache/cargo-target/render-night/scratch_stage_f
+  296K	/home/bheeshamks/.cache/cargo-target/render-night/e2e_test_scratch
+  480K	/home/bheeshamks/.cache/cargo-target/render-night/bench_scratch_frames
+  3.6M	/home/bheeshamks/.cache/cargo-target/render-night/e2e
+  843M	/home/bheeshamks/.cache/cargo-target/render-night/release
+  9.1G	/home/bheeshamks/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     66 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
