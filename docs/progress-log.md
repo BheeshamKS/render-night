@@ -1,5 +1,32 @@
 # Phase F4 progress log
 
+## Overhaul — functional wiring, dead controls, docs (branch `rn/oh-wiring`, base `d65a2de`)
+
+- Settings page: every control wired to `AppState` and persisted in
+  `<data>/settings.json` (new `crates/rn-app/src/user_config.rs`). Renamed
+  `+ Locate Executable (rfd)` to `+ Locate Blender Executable…` and wired it to
+  `prompt_locate_blender`. Added `Close App` to the Settings post action and a
+  `Viewer Default Proxy` dropdown.
+- History: search field and status dropdown filter the list live.
+- Job Settings: every RNA All-Settings widget writes the job override map;
+  non-settable property types are disabled and labelled `read-only` with a
+  tooltip. Added a `Save as Preset…` row and a Frame Range Mode selector.
+- Render Presets Manager: Export/Import JSON use the native dialog; Delete needs
+  a second click. Top-bar warnings chip opens the Queue banner; `Start Queue` is
+  disabled with a tooltip on an empty queue. `Copy details` writes the reason
+  and log path to the real clipboard.
+- Stale copy: Preview dock says Sequence Viewer, the Queue first-run hint uses
+  the new text and its dismissal persists, the shortcut sheet no longer says
+  Sequence Player.
+- Old screenshots moved to `docs/evidence/archive/` with ARCHIVED notes in both
+  evidence folders; doc links updated. README and KNOWN_LIMITATIONS record what
+  is wired and what still depends on `rn/oh-perf`.
+- Tests: `crates/rn-app/tests/wiring_test.rs` (13 tests) plus 4 unit tests in
+  `user_config.rs`. `cargo fmt --check`, `cargo clippy -p rn-app --all-targets
+  -- -D warnings`, the new tests and the touched F4/Tools/History tests pass.
+  `tools/check-docs.sh` and `tools/check-quiet-rules.py` pass. All checks ran
+  headless; a live KDE desktop was not driven.
+
 ## Worker 5 — menus and tooltips (branch `rn/f4-menus`, base `a95d2d0`)
 
 - Reproduced BUG-11 on an unfixed build (`docs/evidence/f4-menus/repro/`):

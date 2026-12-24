@@ -33,8 +33,29 @@ Render Night runs background batch renders for Blender. It stays strictly headle
 - Bulk bar: set Cycles/EEVEE, samples, resolution, reset overrides, remove or deselect selected jobs. Built-in presets (*Draft Cycles*, *Final Quality Cycles*, *EEVEE Fast Preview*, *Print 300 DPI*) and custom JSON presets are managed from **Tools → Render Presets Manager**.
 - Crash recovery: after a Blender crash or out-of-memory failure, Render Night relaunches Blender, retries the failed frame, optionally falls back to CPU, and keeps the rest of the queue moving. Failed frames are isolated, not fatal.
 - Pre-flight checks warn about missing textures, unwritable paths, low disk space, missing cameras, newer file versions and video range violations, with one-click quick fixes. The default policy never hard-blocks; configurable modes are *Never Block*, *Ask with Countdown* and *Strict*.
-- Safe post-queue actions: Do Nothing, Sleep, Hibernate, Shutdown, Restart, Close App — always behind a 60-second cancel countdown that disarms on any keystroke.
+- Safe post-queue actions: Do Nothing, Sleep, Hibernate, Shutdown, Restart, Close App — always behind a configurable cancel countdown that disarms on any keystroke.
 - Completion sound (the synthesized "to-DUNG" chime) and undo toasts for removing jobs.
+- **Copy details** on the Basic Mode dialog puts the failure reason and the log file path on the real system clipboard (Wayland `wl-copy` or X11 `xclip`).
+- **Save as Preset…** in the Job Settings drawer stores the job's overrides as a reusable Render Preset; the Render Presets Manager exports and imports them through the native file dialog, and Delete asks for a second click.
+
+### Settings
+
+Every control on the Settings page is live and every value is written to
+`settings.json` in the app data folder, so it survives a restart:
+
+- **+ Locate Blender Executable…** opens the native file picker and registers the binary.
+- Default Samples (Cycles), Default Resolution %, Compute Device Preference and Crash Retry Policy.
+- Background Worker Threads and RAM Frame Cache Budget (GB).
+- Completion Volume and **Mute Audio Alerts**, live with **▶ Test Sound**.
+- Default Action When Queue Finishes, including **Close App** to match the top bar, and the Cancel Countdown Duration.
+- Pre-Flight Mode and **Clear Ignored** (drops every ignored code from every job).
+- **Viewer Default Proxy** (`Auto`, `Full`, `Half`, `Quarter`) for the Sequence Viewer.
+- The Queue first-run hint stays dismissed after the first close, across restarts.
+
+Controls that cannot act are not shown as live: `Start Queue` is disabled with
+the tooltip "Add at least one .blend file to start" while the queue is empty, and
+read-only RNA properties in **All Settings** are shown disabled with a read-only
+tooltip.
 
 ### Real Blender and mock-blender runs
 
@@ -76,7 +97,7 @@ Tools has two cards: **Sequence Viewer** and **Render Presets Manager**. There i
 - **Bottom control bar:** Play/Pause, J/K/L shuttle, Prev/Next stepping, Set In/Set Out on the left; the scrub timeline with filmstrip in the middle; timecode and frame/fps readout on the right. Keyboard stepping (Left/Right, Home/End) works too.
 - **Picture above the bar** with Fit / 100 % zoom, pan, Original, Side by Side, Split before/after, clipping overlay and histogram.
 - **Grade panel inside the viewer** uses the LightCraft engine (vendored 0.23.0, MIT OR Apache-2.0). Light, Color, Effects, Tone Curve, Detail and B&W controls, colour wheels, 8-band mixer, eyedropper, Auto, B&W toggle, A/B look slots, named versions stored in `.rn-grade/`, and 36 built-in presets plus user presets and favourites.
-- **Timeline and graded playback:** filmstrip thumbnails rendered with the current grade (or original), draggable playhead, In/Out markers, measured playback fps, and a **Cache graded preview** button with a 192 MiB RAM budget.
+- **Timeline and graded playback:** filmstrip thumbnails rendered with the current grade (or original), draggable playhead, In/Out markers, measured playback fps, and a **Cache graded preview** button. The RAM budget comes from **Settings → Performance & Memory → RAM Frame Cache Budget (GB)**.
 - Source frames are never modified. The grade sidecar and named versions stay in `.rn-grade/` inside the sequence folder.
 - The old Sequence Player screen remains only as a fallback for image formats the grader cannot decode (for example DPX). Video files opened with **View Render** are extracted to PNG frames with ffmpeg under the app data folder before viewing.
 

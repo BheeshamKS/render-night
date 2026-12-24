@@ -23,7 +23,7 @@ Prev/Next, Set In/Out), the scrub timeline in the middle, and timecode on the
 right. **Export…** exports graded frames, or **Video only** runs the ffmpeg
 converter on the source sequence.
 
-![Grade screen](evidence/grade-g6/screenshots/grade-edit.png)
+![Grade screen](evidence/archive/grade-g6/screenshots/grade-edit.png)
 
 ## Edit
 
@@ -64,7 +64,7 @@ Below the viewer is the timeline bar:
   renders the new look; the cache never rebuilds stale settings.
 - Timecode is shown as `HH:MM:SS:FF` at 24 fps.
 
-![Timeline with cached preview](evidence/grade-g6/screenshots/grade-timeline.png)
+![Timeline with cached preview](evidence/archive/grade-g6/screenshots/grade-timeline.png)
 
 ## Device choice (GPU vs CPU)
 
@@ -81,7 +81,7 @@ output.
 
 Click **Export…** in the Grade toolbar:
 
-![Grade export modal](evidence/grade-g6/screenshots/grade-export-modal.png)
+![Grade export modal](evidence/archive/grade-g6/screenshots/grade-export-modal.png)
 
 - **Output folder:** defaults to a sibling folder `<source>_graded`. The app
   refuses any folder equal to or inside the source folder.
@@ -99,7 +99,7 @@ Click **Export…** in the Grade toolbar:
   first missing output frame; frames already written are skipped and temporary
   `.part` files are never left as final frames.
 
-![Queue with grade job](evidence/grade-g6/screenshots/grade-export-queue.png)
+![Queue with grade job](evidence/archive/grade-g6/screenshots/grade-export-queue.png)
 
 ## CLI
 

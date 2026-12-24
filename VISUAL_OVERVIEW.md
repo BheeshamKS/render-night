@@ -64,7 +64,7 @@ TOP BAR:   same global toolbar as above
 MAIN AREA: "SEQUENCE PLAYER" screen; nav rail and dock hidden
 ```
 
-There is **no "Grade"**, **no "Converter"**, and **no "Sequence Player"** card in Tools anymore. Tools has exactly two cards: **Sequence Viewer** and **Render Presets Manager** (current baseline `tests/visual/baseline/tools-1280x800.png`). The old `docs/evidence/f4-tools/e2e/01b-tools-cards.png` screenshot still shows three old cards and is stale.
+There is **no "Grade"**, **no "Converter"**, and **no "Sequence Player"** card in Tools anymore. Tools has exactly two cards: **Sequence Viewer** and **Render Presets Manager** (current baseline `tests/visual/baseline/tools-1280x800.png`). The old `docs/evidence/archive/f4-tools/e2e/01b-tools-cards.png` screenshot still shows three old cards and is stale.
 
 ---
 
@@ -983,7 +983,7 @@ From `docs/KNOWN_LIMITATIONS.md` (curve section above the viewer merge is older 
   - Queue first-run hint still names the removed `Sequence Player` and `Converter`.
   - `Preview` dock preview fallback text still says `Click to open in Sequence Player`; it now opens the merged Sequence Viewer.
   - `Settings` `+ Locate Executable (rfd)` has no handler and exposes the toolkit name.
-- **Docs/screenshot drift (read old docs with care):** `README.md` still says to open Quick Grade from `Tools → Grade a Sequence…` and mentions a `Grade` toast action; those entry points do not exist now. Old screenshots under `docs/evidence/f4-tools/` show three Tools cards, a `Convert to video` toast action and job-row buttons `Folder` / `Frames` / `Convert`; current code uses two cards and `Folder` / `View Sequence` / `View Render`. The `docs/evidence/grade-g6/screenshots/grade-edit.png` and `grade-export-modal.png` show the older titles `Edit — <dir>` and `Grade export`; current code titles them `Sequence Viewer — <dir>` and `Export from Sequence Viewer`. Current truth is in `tests/visual/baseline/` and in the code.
+- **Docs/screenshot drift (read old docs with care):** `README.md` still says to open Quick Grade from `Tools → Grade a Sequence…` and mentions a `Grade` toast action; those entry points do not exist now. Old screenshots under `docs/evidence/f4-tools/` show three Tools cards, a `Convert to video` toast action and job-row buttons `Folder` / `Frames` / `Convert`; current code uses two cards and `Folder` / `View Sequence` / `View Render`. The `docs/evidence/archive/grade-g6/screenshots/grade-edit.png` and `grade-export-modal.png` show the older titles `Edit — <dir>` and `Grade export`; current code titles them `Sequence Viewer — <dir>` and `Export from Sequence Viewer`. Current truth is in `tests/visual/baseline/` and in the code.
 
 ---
 

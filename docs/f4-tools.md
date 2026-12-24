@@ -79,16 +79,16 @@ No real desktop and no GPU load.
 
 | Check | Proof |
 | --- | --- |
-| First-run Queue hint and Tools nav | [01-empty.png](evidence/f4-tools/e2e/01-empty.png) |
-| Tools cards, no Grade card | [01b-tools-cards.png](evidence/f4-tools/e2e/01b-tools-cards.png) |
-| Real PNG folder loaded, pattern `shot_####.png`, 8 frames | [01c-sequence-frame-1.png](evidence/f4-tools/e2e/01c-sequence-frame-1.png) |
-| Next / Prev step real frames | [01d-sequence-frame-2.png](evidence/f4-tools/e2e/01d-sequence-frame-2.png) |
-| Play advances frames 1..8, then Pause | [01e-sequence-playing.png](evidence/f4-tools/e2e/01e-sequence-playing.png) |
-| Preview dock opens the player; dock browse button works | [01f-preview-dock-player.png](evidence/f4-tools/e2e/01f-preview-dock-player.png) |
-| Completion toast actions | [04a-toast-actions.png](evidence/f4-tools/e2e/04a-toast-actions.png) |
-| Toast View Frames opens the rendered sequence | [04b-toast-view-frames-player.png](evidence/f4-tools/e2e/04b-toast-view-frames-player.png) |
-| History row View Frames opens the rendered sequence | [04c-history-view-frames-player.png](evidence/f4-tools/e2e/04c-history-view-frames-player.png) |
-| Finished job row Frames opens the rendered sequence | [04d-job-row-view-frames-player.png](evidence/f4-tools/e2e/04d-job-row-view-frames-player.png) |
+| First-run Queue hint and Tools nav | [01-empty.png](evidence/archive/f4-tools/e2e/01-empty.png) |
+| Tools cards, no Grade card | [01b-tools-cards.png](evidence/archive/f4-tools/e2e/01b-tools-cards.png) |
+| Real PNG folder loaded, pattern `shot_####.png`, 8 frames | [01c-sequence-frame-1.png](evidence/archive/f4-tools/e2e/01c-sequence-frame-1.png) |
+| Next / Prev step real frames | [01d-sequence-frame-2.png](evidence/archive/f4-tools/e2e/01d-sequence-frame-2.png) |
+| Play advances frames 1..8, then Pause | [01e-sequence-playing.png](evidence/archive/f4-tools/e2e/01e-sequence-playing.png) |
+| Preview dock opens the player; dock browse button works | [01f-preview-dock-player.png](evidence/archive/f4-tools/e2e/01f-preview-dock-player.png) |
+| Completion toast actions | [04a-toast-actions.png](evidence/archive/f4-tools/e2e/04a-toast-actions.png) |
+| Toast View Frames opens the rendered sequence | [04b-toast-view-frames-player.png](evidence/archive/f4-tools/e2e/04b-toast-view-frames-player.png) |
+| History row View Frames opens the rendered sequence | [04c-history-view-frames-player.png](evidence/archive/f4-tools/e2e/04c-history-view-frames-player.png) |
+| Finished job row Frames opens the rendered sequence | [04d-job-row-view-frames-player.png](evidence/archive/f4-tools/e2e/04d-job-row-view-frames-player.png) |
 | GUI e2e PASSED (all checks) | [e2e/gui.log](evidence/f4-tools/e2e/gui.log), [e2e/report.json](evidence/f4-tools/e2e/report.json) |
 | Visual regression PASSED after refreshing baselines | [verify/gui.log](evidence/f4-tools/verify/gui.log) — `VISUAL REGRESSION PASSED`; updated `tests/visual/baseline/{empty-queue,queued-jobs,job-editor,tools}-{1100x700,1280x800,1920x1080}.png` (toast-free canonical shots) |
 | Layout lint reduced matrix, 17 screens (includes `context-menu`, `tooltip`) | [layout-lint/gui.log](evidence/f4-tools/layout-lint/gui.log), [layout-lint/report.json](evidence/f4-tools/layout-lint/report.json) — 106 cells, 102 runs + 4 too-small checks, 0 issues |

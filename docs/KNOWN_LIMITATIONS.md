@@ -1,7 +1,61 @@
 # Known limitations
 
-Current truth for `main` (after the Phase F4 merge `e95e817`: `rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools` and `rn/f4-convert`) on 2026-12-23.
-Nothing here is a hidden stub: the UI does not show a button that does nothing.
+Current truth for `main` after the Phase F4 merge, plus the Dec 2026
+overhaul branches (`rn/oh-perf`, `rn/oh-viewer`, `rn/oh-wiring`).
+Nothing here is a hidden stub: every control in Settings, History, Queue, Job
+Settings, the Render Presets Manager and the top bar has a real handler, or is
+visibly disabled with a tooltip.
+
+## Wiring, dead controls and settings persistence (`rn/oh-wiring`)
+
+- **Settings page controls are wired and persist.** Every field writes
+  `settings.json` in the app data folder and is read on the next start:
+  Default Samples, Default Resolution %, Compute Device Preference, Crash
+  Retry Policy, Background Worker Threads, RAM Frame Cache Budget (GB),
+  Completion Volume, Mute Audio Alerts, Default Action When Queue Finishes
+  (including `Close App`), Cancel Countdown Duration, Pre-Flight Mode and the
+  new Viewer Default Proxy. `+ Locate Blender Executable…` opens the native
+  picker. Old values that no longer match a dropdown option fall back to a
+  valid one instead of showing an empty control.
+- **History search and status filter** filter the list live, and the
+  `N/M runs` chip and empty state follow the filtered set.
+- **All Settings (RNA)** widgets now write the job override map. ENUM
+  dropdowns, BOOLEAN checkboxes, INT/FLOAT fields and sliders, and STRING
+  fields each call `set_job_override`. A property whose RNA type is not a
+  settable scalar or enum (pointer, collection and similar) is shown disabled
+  and labelled `read-only`, with a tooltip that says Blender will not accept it
+  as an override. `Read-only` is inferred from the type because the inspect
+  schema does not carry a `read_only` flag.
+- **Frame Range mode** (Scene Default / Range / Single Frame) is now a visible
+  selector in the Job Settings drawer instead of a hidden enum path.
+- **Render Presets:** the Job Settings drawer has `Save as Preset…`; the Render
+  Presets Manager has working Export JSON and Import JSON through the native
+  file dialog, and Delete needs a second click (the button changes to
+  `Confirm delete`).
+- **Top bar:** the `! N warnings` chip switches to the Queue and opens the
+  pre-flight banner. `Start Queue` is disabled with an explanatory tooltip when
+  the queue is empty.
+- **Copy details** on the Basic Mode dialog writes the failure reason and log
+  path to the real system clipboard. It needs `wl-copy` or `xclip` on Linux;
+  when neither exists the toast says the clipboard was not reachable. The
+  Windows/macOS clipboard path is UNVERIFIED.
+- **Stale copy:** the Preview dock says "Click to open in Sequence Viewer"; the
+  Queue first-run hint is the new text and its dismissal persists; the
+  shortcut sheet says Sequence Viewer. The DPX fallback decoder is untouched.
+- Old screenshots in `docs/evidence/archive/f4-tools/e2e/` and
+  `docs/evidence/archive/grade-g6/screenshots/` moved to `docs/evidence/archive/`
+  because they show the pre-overhaul UI.
+- **Remaining honest gaps:**
+  - The Viewer Default Proxy value is stored and exposed; the decoder that
+    consumes it is Agent 1's work (`rn/oh-perf`) and is merged at integration
+    time. Until then the stored value has no effect on decoding.
+  - Likewise, Background Worker Threads and the RAM Frame Cache Budget are
+    stored; feeding the bounded worker pool and the frame caches is Agent 1's
+    work.
+  - Settings persistence was written before Agent 1's config fields landed. If
+    both branches touch `state.rs`, the merge keeps one field per setting.
+  - Every check for this branch ran headless (Xvfb) or as a unit/integration
+    test. A live KDE desktop was not driven for these controls.
 
 ## Sequence Viewer merge (branch `rn/one-viewer`)
 
@@ -222,7 +276,7 @@ Ground truth screenshots:
 | Preview dock showed a placeholder instead of the frame | **Fixed** on `rn/f4-display`, merged. The dock shows the last finished frame (PNG/JPEG/WebP/BMP/TGA/TIFF natively, EXR tone-mapped and labelled); video shows a waiting text then an ffmpeg thumbnail after completion. No live sample buffer during a render; the image updates when a frame finishes. | [PNG](evidence/f4-display/mock/preview-png.png), [EXR](evidence/f4-display/mock/preview-exr.png), [real Blender frame](evidence/f4-display/mock/real/real-blender-preview.png), [README](evidence/f4-display/README.md) |
 | Right-click context menu unreachable in BUI (BUG-11) | **Fixed** on `rn/f4-menus`, merged. | [evidence/f4-menus](evidence/f4-menus/README.md) |
 | Heavy UI clipping and overlapping on Linux | **Fixed** (`rn/f4-layout`, merged), lint-clean on Xvfb; real desktop UNVERIFIED. | [f4-layout README](evidence/f4-layout/README.md), [f4-repro.md](f4-repro.md) |
-| Tools page / grading page hard to find | **Tools fixed** (`rn/f4-tools`, merged: nav item, Queue hint, real card grid); grading is not in this build (no Grade screen, `rn/grade-g0` untouched). | [f4-tools.md](f4-tools.md), [Tools hint](evidence/f4-tools/e2e/01-empty.png), [Tools cards](evidence/f4-tools/e2e/01b-tools-cards.png) |
+| Tools page / grading page hard to find | **Tools fixed** (`rn/f4-tools`, merged: nav item, Queue hint, real card grid); grading is not in this build (no Grade screen, `rn/grade-g0` untouched). | [f4-tools.md](f4-tools.md), [Tools hint](evidence/archive/f4-tools/e2e/01-empty.png), [Tools cards](evidence/archive/f4-tools/e2e/01b-tools-cards.png) |
 
 ## Quick Grade (G2-G4, G6)
 
