@@ -1,5 +1,16 @@
 # Items needing a decision or follow-up (Phase F4)
 
+Status on 2026-12-24: Quick Grade (G2-G4, G6) is merged into `main` at
+`e85e64a`. Branch CI run [51501488245](https://github.com/BheeshamKS/render-night/actions/runs/51501488245)
+passed all 25 jobs. `main` CI run [51599199708](https://github.com/BheeshamKS/render-night/actions/runs/51599199708)
+passed every job except `Build Application (macos-latest)`, which the hosted
+macOS runner queue cancelled (recorded in `docs/verification.md` and
+`docs/KNOWN_LIMITATIONS.md`). The desktop app was rebuilt from `main` and
+relaunched (log `/tmp/render-night-gui-desktop.log`); real clicks on Tools →
+Grade a Sequence… opened the Grade screen. Open checks for the real desktop:
+real 24-frame EEVEE/Cycles grading, real Blender render → Grade export, and
+the GPU export path; see `docs/verification.md` section 8.
+
 Status on 2026-12-23 (lead, after merging `rn/f4-integrate` into `main`).
 Phase F4 was cut down after the laptop hit out-of-memory kills. All five
 branches (`rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools`,

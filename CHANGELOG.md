@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> Quick Grade (G2-G4, G6) is shipped on `main` in merge commit `e85e64a`
+> (`Merge rn/grade-g0: Quick Grade G2-G4, G6`). Branch CI run
+> [51501488245](https://github.com/BheeshamKS/render-night/actions/runs/51501488245)
+> passed all 25 jobs, including macOS. `main` CI run
+> [51599199708](https://github.com/BheeshamKS/render-night/actions/runs/51599199708)
+> passed every job except `Build Application (macos-latest)`, which the
+> hosted macOS runner queue cancelled. The desktop app was rebuilt from
+> `main` and relaunched.
+
 ### Added
 
 - **Quick Grade (G2/G3/G4/G6).** LightCraft 0.23.0 colour grader for rendered

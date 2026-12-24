@@ -454,3 +454,35 @@ including `Build Application (macos-latest)`.
   `grade-export-e2e.py`, `cargo fmt --all --check`, clippy workspace
   `-D warnings`, `cargo test -j 4 --workspace`, `tools/check-docs.sh`,
   `tools/check-quiet-rules.py`.
+
+## 2026-12-24 — Quick Grade shipped on `main` and app relaunched
+
+- Branch CI run [51501488245](https://github.com/BheeshamKS/render-night/actions/runs/51501488245)
+  on `rn/grade-g0` head `6794139`: all 25 jobs success, including the rerun
+  of `Build Application (macos-latest)` (the hosted macOS runner was
+  cancelled once by the queue, then passed on rerun).
+- Merged `rn/grade-g0` into `main` with `--no-ff`: merge commit `e85e64a`
+  (`Merge rn/grade-g0: Quick Grade G2-G4, G6`), pushed without force.
+- Local gates on `main` after the merge: `cargo fmt --all --check` OK,
+  `cargo clippy -j 4 --workspace --all-targets -- -D warnings` OK,
+  `cargo test -j 4 --workspace` 378 passed / 0 failed (the post-run disk
+  guard flagged `target/` at 14 GB; stale incremental and build-script
+  directories were removed and the guard passed at 6.7 GB),
+  `tools/check-docs.sh` OK, `tools/check-quiet-rules.py` OK.
+- `main` CI run [51599199708](https://github.com/BheeshamKS/render-night/actions/runs/51599199708)
+  on `e85e64a`: every job success except `Build Application (macos-latest)`,
+  which the hosted macOS runner queue cancelled again (the run conclusion is
+  `failure` only because of that cancelled job). This is recorded in
+  `docs/verification.md` and `docs/KNOWN_LIMITATIONS.md`; it was not chased.
+  `E2E Real Blender` run [51599199898](https://github.com/BheeshamKS/render-night/actions/runs/51599199898)
+  passed on the same push.
+- Rebuilt `main` in the repo `target/` through `tools/quiet-run.sh`:
+  `render-night-gui` and `rn-mock-blender`.
+- Relaunched on the real desktop (`DISPLAY=:0`, Wayland session) detached
+  with `setsid` and `RN_BLENDER_BIN=$PWD/target/debug/rn-mock-blender`, log
+  at `/tmp/render-night-gui-desktop.log`. The running process is alive and
+  the window `Render Night` is mapped. A short automation-enabled check on
+  the same desktop clicked the real Tools card and **Grade a Sequence…**
+  with `xdotool`; the Grade screen opened on a 6-frame test sequence with
+  36 presets and a preview. The final instance was then restarted clean
+  (no automation socket) and left running. No power-off was done.

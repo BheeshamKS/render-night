@@ -245,3 +245,10 @@ Ground truth screenshots:
   adapter and Auto decisions; they do not run a GPU render benchmark.
 - **GUI export e2e** runs on Xvfb with the CPU device and the mock Blender; the
   GPU export path and real desktop window are covered by local runs only.
+- **Hosted macOS runner queue cancellation.** On the `main` CI run
+  [51599199708](https://github.com/BheeshamKS/render-night/actions/runs/51599199708)
+  (merge `e85e64a`), `Build Application (macos-latest)` was cancelled again by
+  the hosted macOS runner queue. The same job passed on rerun in branch run
+  [51501488245](https://github.com/BheeshamKS/render-night/actions/runs/51501488245)
+  (25/25 jobs success), so this is a runner-availability limit, not a build
+  failure. It was not chased further.
