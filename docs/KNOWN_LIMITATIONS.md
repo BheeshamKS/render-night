@@ -3,6 +3,43 @@
 Current truth for `main` (after the Phase F4 merge `e95e817`: `rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools` and `rn/f4-convert`) on 2026-12-23.
 Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
+## Automatic ffmpeg/ffprobe setup (branch `rn/deps-auto`)
+
+The user installs nothing. On start the app resolves each tool in this order:
+`RN_FFMPEG_BIN` / `RN_FFPROBE_BIN` override, a working binary on `PATH`, then a
+pinned static build in its own data folder (`<data>/tools/ffmpeg-<version>/`).
+When nothing works, the converter modal shows a real button that downloads the
+build: it writes only into that folder, calls the system `curl`, never a package
+manager, never `sudo`.
+
+- Pinned assets (fixed URL + SHA-256 + size in
+  `crates/rn-core/src/deps/manifest.rs`): BtbN FFmpeg-Builds autobuild
+  `2026-12-23-12-40` (`N-130592-g2f9b44c128`, GPL, ffmpeg + ffprobe) for Linux
+  x86_64 and Windows x86_64; evermeet 9.1 for macOS x86_64; martin-riedl 9.1
+  for macOS arm64.
+- The download is verified against the pinned SHA-256 and unpacked into a
+  temporary folder that is renamed into place, so a partial or damaged
+  download never leaves a runnable-looking binary.
+- The download needs `curl`, which ships with Linux, macOS and Windows 10+.
+- Offline or a failed checksum: the modal says so in plain words, keeps a
+  Retry button, and keeps the `sudo pacman -S ffmpeg` line as the last resort.
+  Nothing fails silently.
+- Limitations:
+  - Only x86_64 Linux/Windows and x86_64/arm64 macOS are pinned. Any other
+    platform (for example arm64 Linux) gets a clear "install ffmpeg with your
+    package manager" message instead of a download.
+  - A working `ffmpeg` on `PATH` is trusted as is; the app does not re-verify
+    its version or its encoders beyond `ffmpeg -encoders`.
+  - The ffprobe step is best effort: when only ffprobe fails, ffmpeg still
+    works and only output probing is missing.
+  - CI never downloads (the pinned host is third-party). The resolver,
+    checksum, extraction and Retry states are unit-tested with a fake fetcher;
+    the real download is proven locally, see
+    [evidence/deps-auto](evidence/deps-auto/README.md).
+  - The native folder picker still depends on the desktop's dialog backend
+    (rfd/portal, zenity or kdialog). That is a system component and is not
+    downloaded by the app; the picker shows its install hint when none exists.
+
 ## Layout lint and clipping fixes (merged from `rn/f4-layout`)
 
 The 0.1.0 manual-test clipping on the user's KDE desktop was reproduced on
@@ -54,9 +91,10 @@ Limitations that remain:
 - The nightly full headless matrix job exists in `nightly.yml` but has not run
   yet. CI runs the reduced matrix.
 - Real ffmpeg tests skip when ffmpeg is not installed. CI runners do not ship
-  ffmpeg, so the real converter output (MP4 H.264/H.265, ProRes, WebM, 1280 px
-  proxy, stitch to MP4) is proven locally only; CI checks the code paths that
-  do not need ffmpeg.
+  ffmpeg and never download it, so the real converter output (MP4 H.264/H.265,
+  ProRes, WebM, 1280 px proxy, stitch to MP4) is proven locally only; CI checks
+  the code paths that do not need ffmpeg. The app's own download has its own
+  local proof in [evidence/deps-auto](evidence/deps-auto/README.md).
 - **Stitch to MP4 when finished** (optional, off by default) is fixed at
   24 fps, H.264, CRF 18. The converter modal exposes fps and CRF; the stitch
   post-step does not.
@@ -85,7 +123,7 @@ See [f4-tools.md](f4-tools.md) and [f4-tools-interface.md](f4-tools-interface.md
 The Tools tab shows Quick Grade and the presets manager, and names the two
 removed tools so the limit is visible in the app, not only here.
 | Sequence Player | **Real.** Native folder picker loads a frame folder; prefix/digit-width/suffix pattern detection; decode pool, ring buffer, RAM cache; step, play/pause, scrub timeline, HUD, Fit/100%. Opens from Tools, Preview dock (frame click at that frame, and Choose Frames Folder), completion toast View Frames, History row, finished job row. | Real desktop native dialog is UNVERIFIED (e2e uses `RN_TEST_FOLDER` / `RN_TEST_FILES`). |
-| Format & Proxy Converter | **Real.** ffmpeg job kind (`kind: convert`): MP4 H.264/H.265, ProRes, WebM and 1280 px H.264 proxy; native folder pickers (`pick_input_folder` / `pick_frame_folder`); progress and ETA; Stop cancels ffmpeg; persisted queue job; history entry; missing ffmpeg shows the distro install command (`sudo pacman -S ffmpeg`). The modal opens from the Tools card, the finish toast "Convert to video" and history Re-add. | Needs `ffmpeg` on PATH. The GUI offers only presets whose encoder the local ffmpeg lists. fps and CRF are the quality controls. Real desktop folder dialog is UNVERIFIED. |
+| Format & Proxy Converter | **Real.** ffmpeg job kind (`kind: convert`): MP4 H.264/H.265, ProRes, WebM and 1280 px H.264 proxy; native folder pickers (`pick_input_folder` / `pick_frame_folder`); progress and ETA; Stop cancels ffmpeg; persisted queue job; history entry; when no ffmpeg is found the modal offers its own pinned download (progress bar, Retry, distro command only as the last resort). The modal opens from the Tools card, the finish toast "Convert to video" and history Re-add. | Finds `ffmpeg` on PATH or downloads a pinned static build into the app data folder (see the automatic tools section above). The GUI offers only presets whose encoder the local ffmpeg lists. fps and CRF are the quality controls. Real desktop folder dialog is UNVERIFIED. |
 | Stitch to MP4 when finished | **Working, optional, off by default.** Job Settings toggle `btn-toggle-stitch-mp4`; after a Blender job renders its frames, the same converter code path makes `<project>.mp4` in the output folder before the job is Done. | Fixed at 24 fps, H.264, CRF 18 (not editable per job). |
 | Render Presets Manager | **Real.** Create, export, import and copy overrides, driven by `state.presets`. | Nothing. |
 

@@ -157,6 +157,83 @@ fn converter_without_ffmpeg_shows_the_exact_install_command() {
 }
 
 #[test]
+fn deps_setup_reports_progress_and_a_retryable_failure() {
+    use rn_app::state::{DepsMsg, DepsStatus};
+    use rn_core::deps::{DepsError, SetupStage, Tool};
+
+    let mut state =
+        AppState::new().with_app_data_dir(tempfile::tempdir().unwrap().path().to_path_buf());
+
+    state
+        .deps_setup
+        .tx
+        .send(DepsMsg::Stage(SetupStage::Downloading {
+            tool: Tool::Ffmpeg,
+            got: 5_000,
+            total: 10_000,
+        }))
+        .unwrap();
+    state.poll_deps_setup();
+    assert!(state.deps_setup.status.is_working());
+    assert_eq!(state.deps_setup.status.percent(), Some(50.0));
+
+    state
+        .deps_setup
+        .tx
+        .send(DepsMsg::Finished(Err(DepsError::Network {
+            message: "Could not resolve host".to_string(),
+        })))
+        .unwrap();
+    state.poll_deps_setup();
+    assert!(!state.deps_setup.running);
+    match &state.deps_setup.status {
+        DepsStatus::Failed { message, retryable } => {
+            assert!(*retryable, "a network error can be retried");
+            assert!(message.contains("Retry"), "{message}");
+        }
+        other => panic!("expected Failed, got {other:?}"),
+    }
+}
+
+#[test]
+fn deps_setup_worker_finds_an_override_without_downloading() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let prev_ff = std::env::var("RN_FFMPEG_BIN").ok();
+    let prev_probe = std::env::var("RN_FFPROBE_BIN").ok();
+    // An existing executable satisfies both lookups, so the worker finishes
+    // without a network request. This exercises the real thread and channel.
+    let exe = std::env::current_exe().unwrap();
+    std::env::set_var("RN_FFMPEG_BIN", &exe);
+    std::env::set_var("RN_FFPROBE_BIN", &exe);
+
+    let mut state =
+        AppState::new().with_app_data_dir(tempfile::tempdir().unwrap().path().to_path_buf());
+    state.start_ffmpeg_setup();
+    assert!(state.deps_setup.running);
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while state.deps_setup.running && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        state.poll_deps_setup();
+    }
+    state.poll_deps_setup();
+    assert!(!state.deps_setup.running, "the worker must finish");
+    match &state.deps_setup.status {
+        rn_app::state::DepsStatus::Ready { .. } => {}
+        other => panic!("expected Ready, got {other:?}"),
+    }
+
+    match prev_ff {
+        Some(v) => std::env::set_var("RN_FFMPEG_BIN", v),
+        None => std::env::remove_var("RN_FFMPEG_BIN"),
+    }
+    match prev_probe {
+        Some(v) => std::env::set_var("RN_FFPROBE_BIN", v),
+        None => std::env::remove_var("RN_FFPROBE_BIN"),
+    }
+}
+
+#[test]
 fn queue_with_only_a_convert_job_starts_without_blender() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let prev_bin = std::env::var("RN_BLENDER_BIN").ok();

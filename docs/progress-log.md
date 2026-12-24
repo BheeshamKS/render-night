@@ -385,3 +385,42 @@ with `rn/f4-tools` are in [needs-user.md](needs-user.md) section 8 and
 - Merged `rn/f4-integrate` into `main` with `--no-ff`: merge commit `e95e817`. Local gates on `main`: `cargo fmt --check`, `cargo clippy -j 4 --all-targets -- -D warnings`, `cargo test -j 4 --workspace` all pass.
 - Main CI run [51457539167](https://github.com/BheeshamKS/render-night/actions/runs/51457539167): attempt 1 failed only `GUI E2E + Visual Regression` on the known flake (`xdotool search --sync` first window timed out after 25 s on the runner); the other completed jobs were success and dependent jobs skipped. Attempt 2 (full rerun): 23 of 24 jobs success; `Build Application (macos-latest)` queued for a hosted macOS runner (capacity), same as earlier runs. Real Blender E2E run [51457538811](https://github.com/BheeshamKS/render-night/actions/runs/51457538811) on `e95e817`: success.
 - Docs follow-up `c244d22` on `main` (CI run [51461730666](https://github.com/BheeshamKS/render-night/actions/runs/51461730666)): 23 of 24 jobs success; `Build Application (macos-latest)` queued for runner capacity.
+
+## Automatic dependency setup (branch `rn/deps-auto`, 2026-12-23)
+
+Goal: the user installs nothing. The app finds or fetches ffmpeg/ffprobe by
+itself, with no package manager and no sudo, on Linux, Windows and macOS.
+
+- New `crates/rn-core/src/deps` module: resolution order `RN_FFMPEG_BIN` /
+  `RN_FFPROBE_BIN` → `PATH` → managed folder `<data>/tools/ffmpeg-<version>/`;
+  pinned manifest with fixed URL, SHA-256 and size per platform; download with
+  the system `curl`; SHA-256 check; unpack into a temporary folder and rename
+  into place; `INSTALL.txt` records version, URL and hash.
+- `convert::ffmpeg_bin()` / `ffprobe_bin()` now resolve through `deps`, so the
+  converter, the video thumbnail and the sequence-player proxy use the
+  downloaded build. The hardcoded `Command::new("ffmpeg")` calls in
+  `player/proxy.rs` and `state.rs` were replaced by that resolver.
+- GUI: new `DepsStatus` state and `start_ffmpeg_setup` / `poll_deps_setup`
+  worker (same channel pattern as inspection). The app starts the setup once at
+  launch when no ffmpeg is found (`RN_TEST_MODE` and `RN_AUTO_DEPS=off` skip
+  it). The converter modal shows the download button, a byte progress bar, the
+  plain failure text with Retry, and the distro command only as the last
+  resort.
+- Tests: 13 unit tests in `deps` (fake fetcher: override/PATH/managed order, one
+  archive for two tools, checksum mismatch leaves nothing, offline error is
+  retryable, no re-download, tar path fails cleanly, manifest table), two state
+  tests in `converter_ui_test.rs`, and `deps_real_download` (ignored; run once
+  locally) which downloaded the pinned BtbN build, verified the SHA-256,
+  unpacked it, ran `ffmpeg -version` and `ffprobe -version` and proved the
+  second call downloads nothing.
+- GUI e2e `tools/e2e/f4-converter-gui.py` re-run on this build: 6/6 checks
+  (real convert job, ffprobe frames/fps, missing-ffmpeg modal captured, toast
+  Convert). Layout lint `converter` and `converter-no-ffmpeg` at 1280x800:
+  0 issues each.
+- Docs: `KNOWN_LIMITATIONS.md` (new automatic tools section), `needs-user.md`
+  (nothing to install now), `verification.md`, `LICENSES.md` (corrected to the
+  Rust process-based use), evidence in `docs/evidence/deps-auto/`.
+
+Merged `rn/deps-auto` into `main` (`3b53502`, docs follow-up `c4d8147`). Branch
+CI run 51471782234 and main CI run 51475379519 are both 24/24 jobs success,
+including `Build Application (macos-latest)`.

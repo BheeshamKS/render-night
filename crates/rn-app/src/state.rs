@@ -29,6 +29,13 @@ use std::sync::Arc;
 static JOB_COUNTER: AtomicU64 = AtomicU64::new(1);
 static TOAST_COUNTER: AtomicU64 = AtomicU64::new(1);
 
+fn tool_name(tool: rn_core::deps::Tool) -> &'static str {
+    match tool {
+        rn_core::deps::Tool::Ffmpeg => "ffmpeg",
+        rn_core::deps::Tool::Ffprobe => "ffprobe",
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavItem {
     Queue,
@@ -95,6 +102,74 @@ impl ToastSeverity {
             ToastSeverity::Info => Some(std::time::Duration::from_secs(4)),
             ToastSeverity::Warning => Some(std::time::Duration::from_secs(8)),
             ToastSeverity::Error => None,
+        }
+    }
+}
+
+/// State of the automatic ffmpeg/ffprobe setup. The app finds a working
+/// binary, or downloads a pinned static build into its own data folder. No
+/// package manager and no sudo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DepsStatus {
+    /// Nothing needed yet (or a working ffmpeg is already available).
+    Idle,
+    /// Looking, downloading, verifying or unpacking.
+    Working { label: String, got: u64, total: u64 },
+    /// ffmpeg is usable.
+    Ready { version: String },
+    /// The automatic setup did not work. `message` is shown with a Retry.
+    Failed { message: String, retryable: bool },
+}
+
+impl DepsStatus {
+    /// 0..=100 for the progress bar, or None when there is no byte total yet.
+    pub fn percent(&self) -> Option<f64> {
+        match self {
+            DepsStatus::Working { got, total, .. } if *total > 0 => {
+                Some(((*got as f64 / *total as f64) * 100.0).clamp(0.0, 100.0))
+            }
+            _ => None,
+        }
+    }
+
+    pub fn is_working(&self) -> bool {
+        matches!(self, DepsStatus::Working { .. })
+    }
+}
+
+/// Messages from the ffmpeg setup worker thread.
+#[derive(Debug)]
+pub enum DepsMsg {
+    Stage(rn_core::deps::SetupStage),
+    Finished(Result<rn_core::deps::ToolPaths, rn_core::deps::DepsError>),
+}
+
+/// Worker channel for the ffmpeg setup.
+#[derive(Clone)]
+pub struct DepsSetupState {
+    pub status: DepsStatus,
+    pub running: bool,
+    pub tx: std::sync::mpsc::Sender<DepsMsg>,
+    pub rx: Arc<std::sync::Mutex<std::sync::mpsc::Receiver<DepsMsg>>>,
+}
+
+impl std::fmt::Debug for DepsSetupState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DepsSetupState")
+            .field("status", &self.status)
+            .field("running", &self.running)
+            .finish()
+    }
+}
+
+impl Default for DepsSetupState {
+    fn default() -> Self {
+        let (tx, rx) = std::sync::mpsc::channel();
+        Self {
+            status: DepsStatus::Idle,
+            running: false,
+            tx,
+            rx: Arc::new(std::sync::Mutex::new(rx)),
         }
     }
 }
@@ -340,6 +415,8 @@ pub struct AppState {
     /// Presets the detected ffmpeg can actually encode.
     pub converter_presets: Vec<ConvertPreset>,
     pub converter_ffmpeg_ok: bool,
+    /// Automatic ffmpeg/ffprobe setup (find, or download into the app folder).
+    pub deps_setup: DepsSetupState,
 
     // Services & Engine
     /// Where queue state, logs and history live. Injectable for tests.
@@ -661,6 +738,7 @@ impl AppState {
             grade_export: GradeExportForm::default(),
             converter_presets: Vec::new(),
             converter_ffmpeg_ok: rn_core::convert::ffmpeg_available(),
+            deps_setup: DepsSetupState::default(),
 
             // Services & Engine
             app_data_dir,
@@ -2848,6 +2926,130 @@ impl AppState {
         }
     }
 
+    /// Start the automatic ffmpeg/ffprobe setup when no working binary is
+    /// found. Safe to call on every start: it does nothing when ffmpeg works
+    /// or a setup is already running. `RN_AUTO_DEPS=off` turns it off (tests).
+    pub fn start_ffmpeg_setup_if_missing(&mut self) {
+        if self.converter_ffmpeg_ok || self.deps_setup.running {
+            return;
+        }
+        if std::env::var("RN_AUTO_DEPS").ok().as_deref() == Some("off") {
+            return;
+        }
+        self.start_ffmpeg_setup();
+    }
+
+    /// Download (or find) ffmpeg and ffprobe on a worker thread. Progress and
+    /// the result arrive through `poll_deps_setup`.
+    pub fn start_ffmpeg_setup(&mut self) {
+        if self.deps_setup.running {
+            return;
+        }
+        self.deps_setup.running = true;
+        self.deps_setup.status = DepsStatus::Working {
+            label: "Looking for ffmpeg…".to_string(),
+            got: 0,
+            total: 0,
+        };
+        let tx = self.deps_setup.tx.clone();
+        let frame_sender = self.frame_sender.clone();
+        crate::trace_event!("CORE_EVENT", "deps: starting ffmpeg setup worker");
+        let spawned = std::thread::Builder::new()
+            .name("rn-deps-setup".to_string())
+            .spawn(move || {
+                let stage_tx = tx.clone();
+                let mut progress = |stage: rn_core::deps::SetupStage| {
+                    let _ = stage_tx.send(DepsMsg::Stage(stage));
+                    if let Some(FrameSender(s)) = frame_sender.clone() {
+                        let _ = s.send(|app| app.notify_all());
+                    }
+                };
+                let result = rn_core::deps::ensure_tools(&mut progress);
+                let _ = tx.send(DepsMsg::Finished(result));
+                if let Some(FrameSender(s)) = frame_sender.clone() {
+                    let _ = s.send(|app| app.notify_all());
+                }
+            });
+        if let Err(e) = spawned {
+            self.deps_setup.running = false;
+            self.deps_setup.status = DepsStatus::Failed {
+                message: format!("Could not start the ffmpeg setup thread: {e}"),
+                retryable: true,
+            };
+        }
+    }
+
+    /// Drain setup messages once per frame.
+    pub fn poll_deps_setup(&mut self) {
+        let mut messages = Vec::new();
+        if let Ok(rx) = self.deps_setup.rx.try_lock() {
+            while let Ok(msg) = rx.try_recv() {
+                messages.push(msg);
+            }
+        }
+        for msg in messages {
+            match msg {
+                DepsMsg::Stage(stage) => self.deps_setup.status = Self::deps_stage_status(stage),
+                DepsMsg::Finished(result) => {
+                    self.deps_setup.running = false;
+                    match result {
+                        Ok(paths) => {
+                            let version = rn_core::deps::tool_version(&paths.ffmpeg.path)
+                                .unwrap_or_else(|_| String::from("ffmpeg"));
+                            crate::trace_event!(
+                                "CORE_EVENT",
+                                "deps: ffmpeg ready from {:?} ({})",
+                                paths.ffmpeg.source,
+                                paths.ffmpeg.path.display()
+                            );
+                            self.deps_setup.status = DepsStatus::Ready { version };
+                            self.refresh_converter_capabilities();
+                            self.converter.error = None;
+                            self.add_toast("ffmpeg is ready for the converter", None);
+                        }
+                        Err(err) => {
+                            crate::trace_event!(
+                                "CORE_EVENT",
+                                "deps: ffmpeg setup failed: {}",
+                                err.user_message()
+                            );
+                            self.deps_setup.status = DepsStatus::Failed {
+                                message: err.user_message(),
+                                retryable: err.retryable(),
+                            };
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn deps_stage_status(stage: rn_core::deps::SetupStage) -> DepsStatus {
+        use rn_core::deps::SetupStage;
+        match stage {
+            SetupStage::Checking => DepsStatus::Working {
+                label: "Looking for ffmpeg…".to_string(),
+                got: 0,
+                total: 0,
+            },
+            SetupStage::Downloading { tool, got, total } => DepsStatus::Working {
+                label: format!("Downloading {}…", tool_name(tool)),
+                got,
+                total,
+            },
+            SetupStage::Verifying { tool } => DepsStatus::Working {
+                label: format!("Checking the {} download…", tool_name(tool)),
+                got: 0,
+                total: 0,
+            },
+            SetupStage::Extracting { tool } => DepsStatus::Working {
+                label: format!("Unpacking {}…", tool_name(tool)),
+                got: 0,
+                total: 0,
+            },
+        }
+    }
+
     /// Open the Format & Proxy Converter modal from the Tools tab.
     pub fn open_converter(&mut self) {
         self.refresh_converter_capabilities();
@@ -2966,10 +3168,7 @@ impl AppState {
     /// something is missing or ffmpeg is not installed.
     pub fn build_convert_config(&self) -> Result<ConvertJobConfig, String> {
         if !self.converter_ffmpeg_ok {
-            return Err(format!(
-                "ffmpeg is not installed. Install it with: {}",
-                Self::converter_install_command()
-            ));
+            return Err(rn_core::convert::ffmpeg_missing_message());
         }
         let input_dir = self
             .converter
@@ -3778,7 +3977,9 @@ impl AppState {
             .name("rn-video-preview".to_string())
             .spawn(move || {
                 let _ = std::fs::remove_file(&thumb_path);
-                let status = std::process::Command::new("ffmpeg")
+                // Use the same ffmpeg the converter uses, including the one
+                // Render Night downloaded when nothing was on PATH.
+                let status = std::process::Command::new(rn_core::convert::ffmpeg_bin())
                     .args([
                         "-y",
                         "-v",

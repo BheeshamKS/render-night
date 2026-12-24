@@ -111,6 +111,7 @@ impl Render for AppView {
         self.state.prune_toasts();
         self.state.poll_file_picker();
         self.state.poll_inspect_results();
+        self.state.poll_deps_setup();
         self.state.poll_queue_events();
         self.state.poll_grade_preview();
         let grade_playing = self

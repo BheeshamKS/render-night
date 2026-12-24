@@ -263,6 +263,7 @@ fn test_failed_job_shows_resume_from_frame_n_and_disarms_post_actions() {
         missing_path_remaps: None,
         stitch_to_mp4: false,
         convert: None,
+        grade: None,
     };
 
     // User configured auto-shutdown when finished
@@ -359,6 +360,7 @@ fn test_unclean_shutdown_modal_flow() {
         missing_path_remaps: None,
         stitch_to_mp4: false,
         convert: None,
+        grade: None,
     };
     state.queue_state.jobs.push(job);
 

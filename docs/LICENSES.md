@@ -15,13 +15,14 @@ Render Night utilizes [FFmpeg](https://ffmpeg.org/) for image sequence inspectio
 
 ### Licensing Terms
 
-- FFmpeg is an open-source multimedia framework licensed under the **GNU Lesser General Public License (LGPL) version 2.1 or later**, or the **GNU General Public License (GPL) version 2 or later** depending on configuration and enabled external libraries.
-- Render Night does not statically or dynamically link proprietary code into FFmpeg. Instead, FFmpeg is executed strictly as an independent external process via standard command-line process invocation (`child_process.spawn` / `child_process.execFile`).
-- Render Night dynamically discovers FFmpeg through:
-  1. A user-selected custom binary path configured in preferences.
-  2. The system `PATH` environment variable (`which ffmpeg` / `where.exe ffmpeg`).
-  3. A fallback binary provided by the `ffmpeg-static` npm package.
-- Users can replace the FFmpeg binary at any time by specifying a custom binary path or installing their own build into their system `PATH`.
+- FFmpeg is an open-source multimedia framework licensed under the **GNU Lesser General Public License (LGPL) version 2.1 or later**, or the **GNU General Public License (GPL) version 2 or later** depending on configuration and enabled external libraries. The static builds Render Night can download are GPL builds (they include x264/x265).
+- Render Night does not link FFmpeg. FFmpeg runs as an independent external process (`std::process::Command`), so the licence of Render Night itself is unaffected.
+- Render Night discovers FFmpeg through, in this order:
+  1. The `RN_FFMPEG_BIN` / `RN_FFPROBE_BIN` environment variables.
+  2. The system `PATH` (for example a build installed by the user).
+  3. A pinned static build downloaded on demand into Render Night's own data folder. The download is off by default in the sense that a working `PATH` binary always wins; it never needs a package manager or root rights.
+- The downloaded binaries are not part of this repository and are not redistributed by Render Night. Each download records its source URL, version and SHA-256 in `INSTALL.txt` next to the binary.
+- Users can replace the binary at any time by setting the environment variable or installing their own build into `PATH`.
 - For more information on FFmpeg licensing and to obtain FFmpeg source code, visit [https://ffmpeg.org/legal.html](https://ffmpeg.org/legal.html).
 
 ---

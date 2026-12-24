@@ -16,7 +16,7 @@ check and the local ffmpeg setup on your machine (section 3 and section 4).
 | Right-click context menu and icon tooltips (BUG-11), Escape/outside dismiss, edge clamp | Fixed, proven locally | [menus evidence](evidence/f4-menus/README.md), [report.json](evidence/f4-menus/verify/report.json) |
 | Quiet harness and guards (`tools/quiet-run.sh`, `RN_AUDIO=off`, `RN_POWER_DRYRUN=1`, `RN_TEST_MODE` display guard, `quiet-rules` CI job) | Fixed, in CI | [f4-progress.md](f4-progress.md) |
 | `render-night-gui --layout-lint` (headless matrix, single screen, real-window mode) with rules a-f over 19 screen states, including `context-menu`, `tooltip`, `converter` and `converter-no-ffmpeg` | Fixed, proven locally; CI job `Layout Lint` runs the reduced matrix | [f4-layout README](evidence/f4-layout/README.md), [f4-tools layout-lint report](evidence/f4-tools/layout-lint/report.json), [converter layout-lint report](evidence/f4-convert/layout-lint-reduced-report.json) |
-| Format & Proxy Converter: real ffmpeg job kind (`kind: convert`) for MP4 H.264/H.265, ProRes, WebM and 1280 px proxy, progress/ETA, Stop cancels ffmpeg, persisted job, history entry, missing-ffmpeg hint with `sudo pacman -S ffmpeg`, modal from Tools card / finish toast Convert to video / History Re-add, native folder pickers (`pick_input_folder` and `pick_frame_folder`) | Fixed, proven locally (Xvfb + real ffmpeg); ffmpeg tests skip on CI runners because they lack ffmpeg | [f4-convert report](evidence/f4-convert/report.json), [converter_e2e.rs](../crates/rn-core/tests/converter_e2e.rs), [converter UI report](evidence/f4-convert/report.json) |
+| Format & Proxy Converter: real ffmpeg job kind (`kind: convert`) for MP4 H.264/H.265, ProRes, WebM and 1280 px proxy, progress/ETA, Stop cancels ffmpeg, persisted job, history entry, automatic ffmpeg download when none is found (progress, Retry, no sudo), modal from Tools card / finish toast Convert to video / History Re-add, native folder pickers (`pick_input_folder` and `pick_frame_folder`) | Fixed, proven locally (Xvfb + real ffmpeg); ffmpeg tests skip on CI runners because they lack ffmpeg | [f4-convert report](evidence/f4-convert/report.json), [converter_e2e.rs](../crates/rn-core/tests/converter_e2e.rs), [converter UI report](evidence/f4-convert/report.json) |
 | Optional "Stitch to MP4 when finished" toggle for Blender jobs, off by default; fixed at 24 fps / CRF 18 H.264 | Fixed, proven locally (mock Blender + ffprobe) | [converter_e2e.rs](../crates/rn-core/tests/converter_e2e.rs) `blender_job_with_stitch_to_mp4_produces_a_probed_mp4`, [converter_ui_test.rs](../crates/rn-app/tests/converter_ui_test.rs) |
 | Queue bulk bar wraps and no longer paints under the Job Settings drawer; queue/history lists and dock have `min_w/min_h(0)` | Fixed, proven by lint and screenshots | [1100x700 editor + dock](evidence/f4-layout/96dpi-1100x700/03-editor-and-dock.png), [1280x800 editor + dock](evidence/f4-layout/96dpi-1280x800/03-editor-and-dock.png) |
 | Toast moved to bottom-centre above the dock (no longer covers the bulk bar / top queue row) | Fixed, proven by lint and e2e | [1100x700 selected + toast](evidence/f4-layout/96dpi-1100x700/01-selected-toast.png) |
@@ -132,18 +132,26 @@ but nobody has looked at your KDE desktop yet.
   when you want that evidence: `tools/manual-verify.sh` (real audio + GPU
   render) and a tiny CPU render with `-t 2`.
 
-## 4. Install ffmpeg on this machine for the converter
+## 4. Nothing to install for ffmpeg any more
 
-The converter needs `ffmpeg` (and `ffprobe` for output checks) on `PATH`. On
-this CachyOS/Arch machine run:
+You do **not** need to install ffmpeg. Branch `rn/deps-auto` makes the app get
+its own copy:
 
-```bash
-sudo pacman -S ffmpeg
-ffmpeg -version | head -1
-```
+- It first uses `RN_FFMPEG_BIN` / `RN_FFPROBE_BIN` if you set them, then any
+  `ffmpeg` on `PATH`, then a pinned static build in its own data folder
+  (`~/.local/share/Render-Night/tools/`).
+- If nothing is found, the converter modal has a **Download ffmpeg
+automatically** button (Retry after a failure). It uses the system `curl`, needs
+  no admin rights, and writes only into that folder.
+- Offline: the modal says the download did not work and keeps the button.
+  `sudo pacman -S ffmpeg` stays only as the last-resort hint.
+- To check it yourself on this CachyOS machine: remove the cached tools folder,
+  open Tools -> Converter, press the button, and watch the progress bar. Full
+  steps: [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) automatic tools section.
 
-Without it, the GUI shows the install hint in the converter modal and CI skips
-the real ffmpeg tests. All other features do not need ffmpeg.
+The real download was proven once locally (log:
+[evidence/deps-auto/real-download.log](evidence/deps-auto/real-download.log)).
+CI never downloads because the pinned host is third-party.
 
 ## 5. Worker branches (all merged)
 

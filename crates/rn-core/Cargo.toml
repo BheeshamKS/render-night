@@ -24,6 +24,11 @@ rodio = { workspace = true }
 keepawake = { workspace = true }
 tempfile = { workspace = true }
 rn-grade = { path = "../rn-grade" }
+# Self-installing ffmpeg: checksum, archive extraction (see src/deps).
+sha2 = "0.10"
+tar = "0.4"
+lzma-rs = "0.3"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }

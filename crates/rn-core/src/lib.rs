@@ -1,5 +1,6 @@
 pub mod blender;
 pub mod convert;
+pub mod deps;
 pub mod diagnostics;
 pub mod error;
 pub mod grade;
