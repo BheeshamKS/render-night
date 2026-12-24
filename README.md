@@ -1,72 +1,104 @@
 # Render Night
 
-> A high-performance local render queue desktop app for Blender with a Blender-native look, realtime sequence player, and headless CLI. Built in pure Rust with BUI (`blenderui`).
+> A fast local render queue and render manager for Blender on Linux, Windows and macOS — with a Blender-native look, one **Sequence Viewer** for previewing, colour grading and video export, and headless CLI. Built in pure Rust with BUI (`blenderui`).
 
-Render Night enables seamless background batch rendering for Blender. It operates strictly headlessly—it **never** opens Blender's graphical interface to inspect or render, and **NEVER** modifies or saves your `.blend` files. All scene overrides, cameras, and device configurations are applied strictly in-memory during execution.
+Render Night runs background batch renders for Blender. It stays strictly headless: it **never** opens Blender's graphical interface to inspect or render, and it **never** modifies or saves your `.blend` files. Overrides, cameras and device settings are applied in memory during a run.
+
+![Render Night Queue screen](docs/screenshots/readme-queue.png)
+*The Queue: a completed render with Folder, View Sequence and View Render, plus queued jobs and the toolbar.*
 
 ---
 
-## Interface Overview
+## What Render Night does
 
-![Render Night - Active Batch Render Queue](docs/screenshots/04-job-rendering-1280x800.png)
-*Active batch render queue showing master-detail layout, device badges, real-time monitor dock, and frame sparkline.*
+- **Queue and render** `.blend` files in the background with per-frame progress, logs, pause/resume, stop and crash recovery.
+- **Inspect and edit** jobs in the Job Settings drawer with in-memory RNA overrides. The file on disk is never changed.
+- **Preview, grade and convert** finished sequences in one **Sequence Viewer** (formerly separate Sequence Player, Format & Proxy Converter and Quick Grade screens).
+- **Export** graded image sequences or an ffmpeg video from the viewer, straight into the same queue.
+- **Do it from the terminal** with `render-night` (queue, inspect, grade, view, doctor).
 
-| Slide-Over Job Settings Drawer | Interactive Components Showcase |
+---
+
+## Features
+
+### Job queue and Job Settings editor
+
+![Job Settings drawer](docs/screenshots/readme-editor.png)
+*Job Settings drawer on a completed job: essentials up front, schema-driven RNA tree below.*
+
+- Add one or many `.blend` files with the native file picker. Enable **Render Missing Frames Only** or configure frame ranges: Scene Default, Simple (start/end/step), Custom multi-range (for example `50-200, 200-300` or `1-50, 75, 120-240x2`) and Single Still.
+- Image formats accept discontinuous frame ranges; video formats (FFmpeg, AVI) require continuous frames, and pre-flight warns when they do not match.
+- **Essentials** in the Job Settings drawer: render engine, compute device, resolution and scale, frame range, Cycles/EEVEE samples, output folder and pattern, and an optional **Stitch to MP4 when finished** step.
+- **All Settings** expands the schema-driven property tree built from the inspected file. Dropdown options (engines, formats, codecs, view transforms, looks, devices) come from the file's RNA enums, not hardcoded lists.
+- Bulk bar: set Cycles/EEVEE, samples, resolution, reset overrides, remove or deselect selected jobs. Built-in presets (*Draft Cycles*, *Final Quality Cycles*, *EEVEE Fast Preview*, *Print 300 DPI*) and custom JSON presets are managed from **Tools → Render Presets Manager**.
+- Crash recovery: after a Blender crash or out-of-memory failure, Render Night relaunches Blender, retries the failed frame, optionally falls back to CPU, and keeps the rest of the queue moving. Failed frames are isolated, not fatal.
+- Pre-flight checks warn about missing textures, unwritable paths, low disk space, missing cameras, newer file versions and video range violations, with one-click quick fixes. The default policy never hard-blocks; configurable modes are *Never Block*, *Ask with Countdown* and *Strict*.
+- Safe post-queue actions: Do Nothing, Sleep, Hibernate, Shutdown, Restart, Close App — always behind a 60-second cancel countdown that disarms on any keystroke.
+- Completion sound (the synthesized "to-DUNG" chime) and undo toasts for removing jobs.
+
+### Real Blender and mock-blender runs
+
+- Real Blender runs drive Blender 3.6 LTS, 4.2 LTS and 4.x/5.x headlessly; device reporting and `BLENDER_EEVEE` / `BLENDER_EEVEE_NEXT` differences are handled.
+- `crates/rn-mock-blender` is a small mock Blender used by the unit, golden and end-to-end tests (`RN_BLENDER_BIN=/path/to/rn-mock-blender`). It writes PNG, JPEG and EXR frames, follows ranges and reports structured events, so the whole UI and queue can be tested without a GPU or a Blender install.
+
+### History
+
+![History screen](docs/screenshots/readme-history.png)
+*History keeps finished runs; each row can be re-added, revealed, opened in the file manager, or opened in the Sequence Viewer.*
+
+- Search by file, filter by status, reveal in the native file manager, re-add a finished job to the queue.
+- Append-only JSONL history with automatic rotation at 1,000 entries.
+- Finished rows offer **View Sequence** (frames) and **View Render** (video output) where they exist.
+
+### Layout-verified UI
+
+- `render-night-gui --layout-lint` checks screen states against a size and scale matrix for control overlap, clipping, text overflow, paint outside the window and floating-layer stacking.
+- The reduced matrix runs in CI; the full matrix runs nightly.
+- Visual baselines live in `tests/visual/baseline/` and are checked by `tools/e2e/gui-e2e.py --mode verify`.
+- Below 1000 × 640 logical pixels the window shows a clear "Window is too small" box instead of a broken layout.
+
+### Automatic dependency download (ffmpeg)
+
+- You install nothing by hand. On start the app looks for ffmpeg/ffprobe in this order: `RN_FFMPEG_BIN` / `RN_FFPROBE_BIN` override, a working binary on `PATH`, then a pinned static build in Render Night's own data folder.
+- When no ffmpeg is found, the export dialog offers a **Download ffmpeg automatically** button. It fetches a pinned URL, checks the pinned SHA-256 and size, and unpacks into Render Night's data folder with the system `curl`. No package manager, no `sudo`.
+- Failures are plain and retryable; the distro install command is shown only as a last resort.
+- `RN_AUTO_DEPS=off` turns automatic setup off (used by tests). `RN_FFMPEG_BIN` and `RN_FFPROBE_BIN` force specific binaries.
+- Pinned builds: BtbN FFmpeg-Builds for Linux x86_64 and Windows x86_64, evermeet for macOS x86_64, martin-riedl for macOS arm64. Other platforms get a clear "install ffmpeg with your package manager" message.
+
+### One Sequence Viewer: preview, grade, convert
+
+![Sequence Viewer](docs/screenshots/readme-viewer.png)
+*The Sequence Viewer on a 6-frame sequence: picture above, presets on the left, grade panel on the right, and the bottom control bar with transport, scrub timeline and timecode.*
+
+Tools has two cards: **Sequence Viewer** and **Render Presets Manager**. There is no separate Grade, Player or Converter card.
+
+- **Open a sequence or video** from Tools → Sequence Viewer → **Open Sequence…**, from **View Sequence** / **View Render** on a finished job row or finish toast, from the Preview dock frame, by passing a path to the GUI, from the desktop entry (`%F`), or with `render-night view <path>`.
+- **Bottom control bar:** Play/Pause, J/K/L shuttle, Prev/Next stepping, Set In/Set Out on the left; the scrub timeline with filmstrip in the middle; timecode and frame/fps readout on the right. Keyboard stepping (Left/Right, Home/End) works too.
+- **Picture above the bar** with Fit / 100 % zoom, pan, Original, Side by Side, Split before/after, clipping overlay and histogram.
+- **Grade panel inside the viewer** uses the LightCraft engine (vendored 0.23.0, MIT OR Apache-2.0). Light, Color, Effects, Tone Curve, Detail and B&W controls, colour wheels, 8-band mixer, eyedropper, Auto, B&W toggle, A/B look slots, named versions stored in `.rn-grade/`, and 36 built-in presets plus user presets and favourites.
+- **Timeline and graded playback:** filmstrip thumbnails rendered with the current grade (or original), draggable playhead, In/Out markers, measured playback fps, and a **Cache graded preview** button with a 192 MiB RAM budget.
+- Source frames are never modified. The grade sidecar and named versions stay in `.rn-grade/` inside the sequence folder.
+- The old Sequence Player screen remains only as a fallback for image formats the grader cannot decode (for example DPX). Video files opened with **View Render** are extracted to PNG frames with ffmpeg under the app data folder before viewing.
+
+### Export: graded images or video only
+
+| Graded images | Video only |
 | :---: | :---: |
-| ![Properties Panel](docs/screenshots/06-properties-editor-open-1280x800.png) | ![Components Showcase](docs/screenshots/13-components-showcase-1280x800.png) |
-| *Slide-over settings drawer with Essentials upfront and advanced RNA tree* | *Custom drag-to-scrub number fields, dropdowns, and toggles* |
+| ![Grade export modal, graded images](docs/screenshots/readme-export-images.png) | ![Export modal, video only](docs/screenshots/readme-export-video.png) |
+| *Graded frames: format, device, fps, quality, optional video.* | *Video only: ffmpeg converts the source sequence.* |
 
----
+- **Graded images** writes a new image sequence: PNG 8/16-bit, JPEG, TIFF 8/16-bit or EXR linear float, with deterministic triangular dither, a banding warning for strong 8-bit grades, and an optional **Also make a video file** step (MP4 H.264/H.265, ProRes 422, WebM, or 1280 px H.264 proxy).
+- **Video only** runs the ffmpeg converter on the source frames as a real `convert` queue job. To get a video of the grade, use **Graded images** with **Also make a video file**.
+- Both become normal queue jobs with progress, ETA, pause/resume, stop, persistence and history. An interrupted export resumes from the first missing frame. Output inside the source folder is refused.
 
-## Key Features
+### View Sequence and View Render on finished jobs
 
-- **Blender Discovery & Version Switching:**
-  - Auto-discovers Blender installations across Windows, macOS, Linux, Steam, Flatpak, Snap, and custom locations.
-  - Supports switching versions per queue or globally; locate custom binaries via native file picker (`rfd`).
-- **Headless In-Memory Inspection & RNA Diff Overrides:**
-  - Zero-GUI inspection extracting scenes, cameras, RNA metadata, and compute devices without modifying `.blend` files.
-  - Schema-driven property drawer with 30+ high-value pinned controls (Cycles, EEVEE, EEVEE-Next, Workbench).
-  - Engine-aware property tree hiding irrelevant controls.
-  - Copy and paste overrides across jobs with automatic engine compatibility validation and Skip Report dialogs.
-- **Production Presets:**
-  - Built-in presets: *Draft Cycles*, *Final Quality Cycles*, *EEVEE Fast Preview*, *Print 300 DPI*.
-  - Save, export, import, and apply custom RNA override presets as JSON.
-- **Frame Range Parser & Image vs. Video Rule:**
-  - Modes: *Scene Default*, *Simple* (start/end/step), *Custom*, and *Single Still*.
-  - Custom multi-range parser: e.g. `50-200, 200-300`, `1-50, 75, 120-240x2` with deduplication and sorting.
-  - **Rule**: Discontinuous multi-ranges are allowed for image formats. Video formats (FFmpeg, AVI) strictly require continuous sequential frames.
-  - *Render Missing Frames Only*: Scans the target folder and skips already-rendered frames.
-- **Crash Recovery & Resilience:**
-  - When Blender crashes (e.g., CUDA/OptiX out of memory), Render Night automatically relaunches Blender afresh, reloads the file, retries the failed frame, optionally falls back to CPU, and isolates failed frames without aborting the queue.
-  - Configurable retry limits and consecutive crash thresholds.
-  - Resilient session restore via `unclean-shutdown.lock` and resume-after-crash dialog.
-- **Pre-flight Validation & Quick Fixes:**
-  - Pre-render validation detecting missing textures/assets, unwritable paths, low disk space, missing cameras, newer file versions, and video range violations.
-  - One-click quick fixes (e.g., switch to continuous range, switch compute device to CPU).
-  - Configurable pre-flight modes: *Never Block*, *Ask with Countdown (30s)*, or *Strict*.
-- **Realtime Image Sequence Player (Pure Rust):**
-  - High-performance playback engine driven by a monotonic clock (`frame = start + floor(((now - t0)/1000) * fps * speed)`), never a timer-per-frame.
-  - Off-thread threadpool decoding supporting PNG, JPEG (`zune-jpeg`), and OpenEXR (`exr`) with bilinear downscaling at decode when source > display.
-  - Memory-budgeted LRU RAM cache (configurable budget, default min 4 GB / 40% free RAM) and adaptive read-ahead ring buffer (~2.0s lookahead, nearest-neighbor outward spiral during scrubbing).
-  - Realtime (drop frames to maintain temporal sync) vs. Every-frame playback toggle.
-  - Transport & shuttle controls (`J`/`K`/`L` for 1x, 2x, 4x, 8x), speed multipliers, loop toggle, and In/Out markers (`I`, `O`, `Alt+X`).
-  - Automated Intra-frame H.264 (GOP 1) video proxy fallback with sRGB tone-mapping when drop rate exceeds 5% or for heavy 32-bit EXR/HDR footage.
-  - Live folder watching (`notify`) extending the timeline as active renders output new frames.
-  - Zoom & pan (`F` to fit, `1` for 100%), checkerboard alpha background, and Performance HUD overlay (`S`).
-- **Safe Post-Queue Actions:**
-  - Selectable actions: *Do Nothing*, *Sleep*, *Hibernate*, *Shutdown*, *Restart*, *Close App*.
-  - **Hard Safety Rule**: Followed by a visible 60-second cancel countdown modal with disarm on any keystroke. Restored sessions strictly disarm post-actions.
-- **Audio Feedback:**
-  - Signature synthesized "to-DUNG" chime via `rodio` upon completion. Background playback works reliably across all platforms.
-- **History View:**
-  - Search, filter by status, reveal in native file manager, and re-add completed jobs to the queue.
-  - Append-only JSONL history logging with automatic rotation at 1,000 entries.
+- A finished job row offers **Folder**, **View Sequence** (frames) and, when the job produced a video, **View Render** (the video). The finish toast offers the same actions.
+- The viewer opens loaded with the grade panel ready. History rows offer the same entry points.
 
----
+### CLI (`render-night`)
 
-## Headless CLI (`render-night`)
-
-Render Night includes a zero-GUI standalone CLI compiled from `crates/rn-cli`:
+A standalone headless CLI is built from `crates/rn-cli`:
 
 ```bash
 # Run a render queue definition file
@@ -77,9 +109,18 @@ render-night inspect scene.blend [--blender <path|version|latest>]
 
 # List discovered local Blender installations
 render-night list-blenders
+
+# Print a copyable diagnostics report
+render-night --doctor
+
+# Grade a rendered sequence (same LightCraft engine as the viewer)
+render-night grade <input_dir> --settings v1 --out <dir> --format png16
+
+# Open a sequence folder or video file in the Sequence Viewer
+render-night view <folder-or-file>
 ```
 
-### CLI Options
+CLI options for `--queue`:
 
 - `--queue <path>`: Path to queue JSON file to execute.
 - `--blender <spec>`: Specify executable path, version (e.g. `4.2`), or `latest`.
@@ -88,22 +129,24 @@ render-night list-blenders
 - `--preset <name>`: Apply a preset to all jobs in the queue.
 - `--dry-run`: Run preflight checks and print terminal summary without launching Blender.
 
-Exit codes: `0` (Success), `1` (Render failed / error), `2` (Bad command line arguments).
+`render-night grade` takes `--settings <version|file.rngrade>`, `--out <dir>`, `--format png|png16|jpeg|tiff|tiff16|exr`, `--device auto|gpu|cpu`, `--fps`, `--jpeg-quality`, and optional `--video` with `--video-preset` and `--video-quality`. See [docs/grade-user-guide.md](docs/grade-user-guide.md) for the full guide.
+
+Exit codes: `0` (success), `1` (render/grade failed or cancelled), `2` (bad command line arguments).
 
 ---
 
 ## Blender Version Support
 
 Render Night supports:
-- **Blender 4.2 LTS** and **4.x / 5.x** (including new `BLENDER_EEVEE_NEXT` architecture).
-- **Blender 3.6 LTS** through **3.0** (with legacy `BLENDER_EEVEE` engine support).
-- Automatic forward and backward version compatibility checks with non-blocking warnings when files were saved in newer versions than the selected executable.
+- **Blender 4.2 LTS** and **4.x / 5.x** (including the `BLENDER_EEVEE_NEXT` engine).
+- **Blender 3.6 LTS** through **3.0** (legacy `BLENDER_EEVEE` engine).
+- Automatic version checks warn, without blocking, when a file was saved in a newer Blender version than the selected executable.
 
 ---
 
 ## Installation & Distribution Packages
 
-Automated release packages are built for Windows, Linux, and macOS:
+Automated release packages are built for Windows, Linux and macOS:
 
 | OS | Distribution Format | Architecture | Notes |
 |:---|:---|:---|:---|
@@ -131,6 +174,8 @@ The package declares the libraries it loads (`libx11-6`, `libasound2` or `libaso
 `libgl1`, `libxcursor1`, `libxi6`, `libxrandr2`, `libxinerama1`, and
 `xdg-desktop-portal | zenity`), so `apt` refuses an installation that could not start.
 `Recommends` adds `xdg-desktop-portal-gtk` (the native file chooser) and `ffmpeg`.
+If `ffmpeg` is missing, Render Night can download a pinned ffmpeg build itself (see
+**Automatic dependency download** above).
 
 AppImage:
 
@@ -175,7 +220,7 @@ Optional packages (`pacman -S --needed`):
 | `blender` | the renderer Render Night drives |
 | `zenity` / `kdialog` | native file picker on GTK / KDE |
 | `xdg-desktop-portal` + `xdg-desktop-portal-gtk` or `-kde` | native file picker through the portal |
-| `ffmpeg` | H.264 proxy for the sequence player |
+| `ffmpeg` | not required: the app can download a pinned build itself, or use one on `PATH` |
 | `pipewire-alsa` | audio output on a PipeWire session (needed for the completion sound) |
 | `xorg-xwayland` | run the GUI on a Wayland session |
 
@@ -237,7 +282,49 @@ Pre-built macOS binaries are signed ad-hoc. On first launch:
 1. Double-click the downloaded `.dmg` and drag `Render Night.app` into `Applications`.
 2. **Right-click** (or Control-click) `Render Night.app` in `/Applications` and select **Open**.
 3. In the Gatekeeper security dialog, click **Open**.
-4. Subsequent launches can be performed directly from Spotlight or Launchpad.
+4. Subsequent launches can occur directly from Spotlight or Launchpad.
+
+---
+
+## Settings
+
+![Settings screen](docs/screenshots/readme-settings.png)
+*Settings: Blender installs, rendering defaults, performance and memory, sound, and post-queue safety.*
+
+**Tools** holds two cards: **Sequence Viewer** and **Render Presets Manager**.
+
+![Tools screen](docs/screenshots/readme-tools.png)
+*Tools: the single Sequence Viewer card and Render Presets Manager.*
+
+---
+
+## Known limits
+
+Not everything is finished. The current list of limits and what is missing is in
+[docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md). Examples:
+
+- Grading G5 (masks, crop, Point Color, Calibration) is not included.
+- PPM and other non-previewable sequences cannot be opened in the Sequence Viewer; use PNG, JPEG, TIFF or EXR.
+- Drag-and-drop onto the window is not supported by the toolkit; use the picker, the desktop entry, `render-night view <path>`, or the finished job buttons.
+- The Windows and macOS GUI is build-only and not tested on real machines.
+- Exported video opened with View Render is extracted to PNG frames in the app data folder, with no cleanup yet.
+
+---
+
+## Quick Grade / Sequence Viewer guide
+
+The colour grader is the grade panel inside the Sequence Viewer. It uses the vendored
+LightCraft 0.23.0 engine (upstream commit
+`6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025`, MIT OR Apache-2.0) from
+`third_party/lightcraft/`; see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) and
+[NOTICE](NOTICE).
+
+- Open **Tools → Sequence Viewer → Open Sequence…** or a finished job's **View Sequence** / **View Render**.
+- Edit with presets, Light, Color, Effects, Tone Curve, Detail and B&W controls, colour wheels, A/B slots and named versions in `.rn-grade/`.
+- Export graded frames or a video through the **Export…** modal or the CLI (`render-night grade`).
+
+See [docs/grade-user-guide.md](docs/grade-user-guide.md) and
+[docs/grade-perf.md](docs/grade-perf.md) for the full guide and performance notes.
 
 ---
 
@@ -280,40 +367,14 @@ cargo run --bin render-night-gui
 cargo run --bin render-night -- list-blenders
 ```
 
----
-
-## Quick Grade
-
-Render Night includes **Quick Grade**, a LightCraft-based colour grader for
-rendered image sequences:
-
-- Open it from **Tools → Grade a Sequence…** or the **Grade** action on a finish
-  toast; pick the frames folder with the native picker.
-- Edit with Light, Color, Effects, Tone Curve, Detail and B&W controls, colour
-  wheels, presets (36 built-in after the G6 review, plus user presets and
-  favourites), A/B slots and named versions stored in `.rn-grade/`.
-- Timeline filmstrip with graded thumbnails, draggable playhead, In/Out
-  markers, timecode, stepping, J/K/L shuttle, graded playback with measured fps
-  and a RAM-budgeted **Cache graded preview** button.
-- Export a **Grade export** queue job (PNG 8/16-bit, JPEG, TIFF 8/16-bit, EXR,
-  optional video through the existing ffmpeg converter) or use the CLI:
-
-  ```bash
-  render-night grade <input_dir> --settings v1 --out <dir> --format png16
-  ```
-
-Source frames are never modified, output inside the source folder is refused,
-and an interrupted export resumes from the first missing frame. See
-[docs/grade-user-guide.md](docs/grade-user-guide.md) and
-[docs/grade-perf.md](docs/grade-perf.md).
-
-LightCraft 0.23.0 (upstream commit `6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025`,
-MIT OR Apache-2.0) is vendored under `third_party/lightcraft/`; see
-[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) and [NOTICE](NOTICE).
+For GUI end-to-end and visual tests, run through `tools/quiet-run.sh` on a private
+Xvfb display (see `tools/e2e/gui-e2e.py` and `tools/e2e/layout-lint.py`).
+`tools/e2e/readme-shots.py` captures the screenshots in this README from the real
+build.
 
 ---
 
 ## License
 
 Render Night is licensed under the [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE).
-Third-party component licensing terms (Blender and FFmpeg) are documented in [`docs/LICENSES.md`](docs/LICENSES.md).
+Third-party component licensing terms (Blender, FFmpeg, LightCraft) are documented in [`docs/LICENSES.md`](docs/LICENSES.md), [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) and [NOTICE](NOTICE).
