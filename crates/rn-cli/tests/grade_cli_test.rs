@@ -117,6 +117,7 @@ fn cli_grades_a_folder_and_refuses_output_inside_source() {
     assert_eq!(hashes(&src), before, "source frames unchanged");
 }
 
+#[cfg(unix)]
 #[test]
 fn cli_kill_9_then_resume_writes_first_missing_frame() {
     let tmp = tempfile::tempdir().unwrap();
