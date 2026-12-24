@@ -1,0 +1,197 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/g3-build.log
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  32M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+launch: /home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui --automation /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-g2/scratch/automation.sock (DISPLAY=:99)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (548,458) rect={'id': 'btn-open-grade', 'found': True, 'x': 115.0, 'y': 240.0, 'w': 146.0, 'h': 20.0}
+PASS panel opens from folder picker 
+PASS sequence discovery frames=6
+PASS 36 built-in presets loaded (5 hidden by G6 review) count=36
+PASS Light and Color sections open 
+PASS histogram present on top 
+PASS preview produced off the UI thread device=cpu elapsed=320.5 ms
+PASS left presets panel has grouped rows 
+PASS viewer and right controls have bounds 
+shot grade-e2e-01-open: captured on attempt 1
+shot grade-e2e-01-open.png mean=0.310 sd=0.221
+PASS slider drag changes Exposure 0.0 -> 2.49
+PASS one slider drag is one undo step undo=1
+PASS preview settled after drag elapsed=327.2 ms device=gpu
+INFO applying-visible-observed=True elapsed=320.5
+PASS Shift drag is fine (10% of a normal drag) exposure=0.07000000000000028
+PASS Shift drag is one undo step undo=2
+PASS double-click slider resets to default exposure=0.0
+PASS double-click reset records undo undo=4 before=2
+click grade-undo at screen (1357,290) rect={'id': 'grade-undo', 'found': True, 'x': 963.0, 'y': 72.0, 'w': 68.0, 'h': 20.0}
+click grade-undo at screen (1357,290) rect={'id': 'grade-undo', 'found': True, 'x': 963.0, 'y': 72.0, 'w': 68.0, 'h': 20.0}
+PASS Undo restores value before double-click reset exposure=0.07000000000000028 expected=0.07000000000000028
+click grade-redo at screen (1428,290) rect={'id': 'grade-redo', 'found': True, 'x': 1035.0, 'y': 72.0, 'w': 67.0, 'h': 20.0}
+PASS typed numeric value applies exposure=1.25
+PASS typed value is one undo step undo=4
+click grade-zoom-100 at screen (676,318) rect={'id': 'grade-zoom-100', 'found': True, 'x': 282.0, 'y': 100.0, 'w': 69.0, 'h': 20.0}
+PASS 100% button turns off Fit 
+PASS viewer drag pans pan=(58.0,27.0)
+PASS wheel zooms viewer zoom=1.254
+click grade-zoom-fit at screen (594,318) rect={'id': 'grade-zoom-fit', 'found': True, 'x': 204.0, 'y': 100.0, 'w': 60.0, 'h': 20.0}
+PASS Fit button restores fit and resets pan 
+click grade-before-after at screen (755,318) rect={'id': 'grade-before-after', 'found': True, 'x': 355.0, 'y': 100.0, 'w': 80.0, 'h': 20.0}
+PASS Original button shows before 
+PASS backslash toggles before/after show_original=False
+click grade-compare-y at screen (872,318) rect={'id': 'grade-compare-y', 'found': True, 'x': 460.0, 'y': 100.0, 'w': 105.0, 'h': 20.0}
+PASS Side by Side compare mode 
+click grade-compare-y at screen (841,318) rect={'id': 'grade-compare-y', 'found': True, 'x': 439.0, 'y': 100.0, 'w': 84.0, 'h': 20.0}
+PASS Side by Side toggles off 
+click grade-compare-split at screen (940,318) rect={'id': 'grade-compare-split', 'found': True, 'x': 548.0, 'y': 100.0, 'w': 63.0, 'h': 20.0}
+PASS Split compare mode 
+PASS Shift+Y toggles split off 
+click grade-clipping at screen (1038,318) rect={'id': 'grade-clipping', 'found': True, 'x': 636.0, 'y': 100.0, 'w': 83.0, 'h': 20.0}
+PASS Clipping button enables J overlay 
+PASS J toggles clipping off 
+click grade-auto at screen (1042,290) rect={'id': 'grade-auto', 'found': True, 'x': 650.0, 'y': 72.0, 'w': 64.0, 'h': 20.0}
+PASS Auto changes light/WB wb={'mode': 'custom', 'temp': 5863.047063817566, 'tint': 2.466453550495806} exposure=0.9299999999999997
+click grade-bw at screen (950,290) rect={'id': 'grade-bw', 'found': True, 'x': 558.0, 'y': 72.0, 'w': 65.0, 'h': 20.0}
+PASS B&W button sets treatment 
+click grade-bw at screen (940,290) rect={'id': 'grade-bw', 'found': True, 'x': 537.0, 'y': 72.0, 'w': 86.0, 'h': 20.0}
+PASS B&W button toggles back 
+click grade-wb-picker at screen (1584,758) rect={'id': 'grade-wb-picker', 'found': True, 'x': 1177.0, 'y': 540.0, 'w': 95.0, 'h': 20.0}
+PASS WB picker arms eyedropper 
+click grade-viewer at screen (921,601) rect={'id': 'grade-viewer', 'found': True, 'x': 198.0, 'y': 124.0, 'w': 726.0, 'h': 538.0}
+PASS eyedropper sets custom WB from pixel wb={'mode': 'custom', 'temp': 5608.239671520019, 'tint': 2.014294781699995}
+shot grade-e2e-02-eyedropper: captured on attempt 1
+shot grade-e2e-02-eyedropper.png mean=0.322 sd=0.263
+PASS wheel drag changes shadows hue/sat shadows={'hue': 26.56505117707799, 'lum': 0.0, 'sat': 72.34337615966797}
+click grade-wheel-eye-0 at screen (1375,803) rect={'id': 'grade-wheel-eye-0', 'found': True, 'x': 985.0, 'y': 585.0, 'w': 60.0, 'h': 20.0}
+PASS wheel eye hides wheel 
+click grade-wheel-eye-0 at screen (1375,803) rect={'id': 'grade-wheel-eye-0', 'found': True, 'x': 985.0, 'y': 585.0, 'w': 60.0, 'h': 20.0}
+PASS wheel eye shows wheel 
+shot grade-e2e-03-wheels: captured on attempt 1
+shot grade-e2e-03-wheels.png mean=0.324 sd=0.266
+PASS 8-band mixer Hue slider works red.hue=50.0
+click grade-section-header-curve at screen (1462,797) rect={'id': 'grade-section-header-curve', 'found': True, 'x': 933.0, 'y': 573.0, 'w': 339.0, 'h': 32.0}
+PASS Tone Curve section opens 
+PASS curve click adds a point points=[[0.0, 0.0], [0.24922119081020355, 0.699999988079071], [1.0, 1.0]]
+PASS curve point drag moves it point=[1.0, 1.0] before=[0.24922119081020355, 0.699999988079071]
+PASS double-click curve point deletes it points=[[0.0, 0.0], [1.0, 1.0]]
+click grade-curve-channel-1 at screen (1393,716) rect={'id': 'grade-curve-channel-1', 'found': True, 'x': 1004.0, 'y': 498.0, 'w': 58.0, 'h': 20.0}
+PASS curve channel tab switches to Red 
+click grade-section-reset-curve at screen (1576,467) rect={'id': 'grade-section-reset-curve', 'found': True, 'x': 1160.0, 'y': 249.0, 'w': 112.0, 'h': 20.0}
+PASS Tone Curve section reset works 
+shot grade-e2e-04-curve: captured on attempt 1
+shot grade-e2e-04-curve.png mean=0.340 sd=0.276
+click grade-section-header-effects at screen (1462,517) rect={'id': 'grade-section-header-effects', 'found': True, 'x': 933.0, 'y': 293.0, 'w': 339.0, 'h': 32.0}
+PASS Effects section opens 
+PASS Effects Texture slider works texture=41.0
+PASS Vignette style dropdown exists 
+PASS Vignette Amount works amount=50.0
+PASS Grain Amount works amount=80.0
+click grade-section-header-detail at screen (1462,849) rect={'id': 'grade-section-header-detail', 'found': True, 'x': 933.0, 'y': 625.0, 'w': 339.0, 'h': 32.0}
+PASS Detail section opens 
+PASS Detail typed Sharpen Amount works sharpen=50.0
+click grade-section-header-bw at screen (1462,869) rect={'id': 'grade-section-header-bw', 'found': True, 'x': 933.0, 'y': 645.0, 'w': 339.0, 'h': 32.0}
+PASS B&W section opens 
+click grade-bw-toggle at screen (1400,802) rect={'id': 'grade-bw-toggle', 'found': True, 'x': 997.0, 'y': 584.0, 'w': 87.0, 'h': 20.0}
+PASS B&W section treatment toggle sets B&W 
+PASS B&W mix red weight works red=60.0
+shot grade-e2e-05-bw: captured on attempt 1
+shot grade-e2e-05-bw.png mean=0.375 sd=0.288
+click grade-bw-toggle at screen (1422,802) rect={'id': 'grade-bw-toggle', 'found': True, 'x': 997.0, 'y': 584.0, 'w': 130.0, 'h': 20.0}
+PASS B&W section toggle returns to colour 
+click grade-preset-lc.warm-glow at screen (428,422) rect={'id': 'grade-preset-lc.warm-glow', 'found': True, 'x': 6.0, 'y': 202.0, 'w': 123.0, 'h': 24.0}
+PASS preset applies its settings last_preset=0
+PASS preset changes WB/Light values wb={'mode': 'custom', 'temp': 7200.0, 'tint': 8.0}
+PASS Preset Amount changes blend percentage amount=143.75
+click grade-preset-fav-lc.warm-glow at screen (521,422) rect={'id': 'grade-preset-fav-lc.warm-glow', 'found': True, 'x': 131.0, 'y': 204.0, 'w': 60.0, 'h': 20.0}
+PASS favourite toggle stores preset id 
+click grade-preset-save at screen (395,365) rect={'id': 'grade-preset-save', 'found': True, 'x': 8.0, 'y': 147.0, 'w': 54.0, 'h': 20.0}
+PASS Save adds a user preset count=37
+PASS user presets file persisted in app data /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-g2/scratch/data/render-night/grade_presets.json
+click grade-preset-export at screen (518,365) rect={'id': 'grade-preset-export', 'found': True, 'x': 128.0, 'y': 147.0, 'w': 61.0, 'h': 20.0}
+PASS preset export writes .lcpreset via picker /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-g2/exported.lcpreset
+PASS exported preset has LightCraft format 
+click grade-preset-import at screen (455,365) rect={'id': 'grade-preset-import', 'found': True, 'x': 65.0, 'y': 147.0, 'w': 60.0, 'h': 20.0}
+PASS preset import adds imported preset count=38
+click grade-reset at screen (1030,290) rect={'id': 'grade-reset', 'found': True, 'x': 627.0, 'y': 72.0, 'w': 85.0, 'h': 20.0}
+PASS Reset All returns defaults 
+PASS values set for copy test 
+click grade-copy-open at screen (1344,290) rect={'id': 'grade-copy-open', 'found': True, 'x': 946.0, 'y': 72.0, 'w': 77.0, 'h': 20.0}
+PASS copy popup starts with all groups {'bw', 'tone_curve', 'detail', 'effects', 'light', 'color'}
+click grade-group-color at screen (1000,571) rect={'id': 'grade-group-color', 'found': True, 'x': 488.0, 'y': 351.0, 'w': 304.0, 'h': 24.0}
+click grade-group-effects at screen (1000,603) rect={'id': 'grade-group-effects', 'found': True, 'x': 488.0, 'y': 383.0, 'w': 304.0, 'h': 24.0}
+click grade-group-tone_curve at screen (1000,635) rect={'id': 'grade-group-tone_curve', 'found': True, 'x': 488.0, 'y': 415.0, 'w': 304.0, 'h': 24.0}
+click grade-group-detail at screen (1000,667) rect={'id': 'grade-group-detail', 'found': True, 'x': 488.0, 'y': 447.0, 'w': 304.0, 'h': 24.0}
+click grade-group-bw at screen (1000,699) rect={'id': 'grade-group-bw', 'found': True, 'x': 488.0, 'y': 479.0, 'w': 304.0, 'h': 24.0}
+click grade-group-confirm at screen (1118,729) rect={'id': 'grade-group-confirm', 'found': True, 'x': 724.0, 'y': 511.0, 'w': 68.0, 'h': 20.0}
+PASS copy popup stores only Light group clipboard=['light']
+click grade-reset at screen (1088,290) rect={'id': 'grade-reset', 'found': True, 'x': 686.0, 'y': 72.0, 'w': 85.0, 'h': 20.0}
+click grade-paste-open at screen (1486,290) rect={'id': 'grade-paste-open', 'found': True, 'x': 1086.0, 'y': 72.0, 'w': 79.0, 'h': 20.0}
+click grade-group-confirm at screen (1118,737) rect={'id': 'grade-group-confirm', 'found': True, 'x': 723.0, 'y': 519.0, 'w': 69.0, 'h': 20.0}
+PASS paste restores copied Light group exposure=0.7999999999999998
+PASS paste does not touch non-copied groups saturation=0.0
+click grade-undo at screen (1258,290) rect={'id': 'grade-undo', 'found': True, 'x': 864.0, 'y': 72.0, 'w': 68.0, 'h': 20.0}
+PASS Undo after paste reverts Exposure exposure=0.0
+click grade-redo at screen (1330,290) rect={'id': 'grade-redo', 'found': True, 'x': 936.0, 'y': 72.0, 'w': 67.0, 'h': 20.0}
+PASS Redo restores Exposure exposure=0.7999999999999998
+PASS Undo/redo depths are populated undo=25 redo=0
+click grade-version-new at screen (534,290) rect={'id': 'grade-version-new', 'found': True, 'x': 129.0, 'y': 72.0, 'w': 90.0, 'h': 20.0}
+PASS + Version creates v2 versions=['v1', 'v2']
+click grade-slot-b at screen (744,290) rect={'id': 'grade-slot-b', 'found': True, 'x': 354.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+PASS B slot selected B
+click grade-slot-a at screen (679,290) rect={'id': 'grade-slot-a', 'found': True, 'x': 289.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+PASS A slot keeps its own exposure A exposure=0.40000000000000036
+click grade-slot-b at screen (744,290) rect={'id': 'grade-slot-b', 'found': True, 'x': 354.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+PASS B slot keeps its own exposure B exposure=-0.5999999999999996
+click grade-slot-a at screen (679,290) rect={'id': 'grade-slot-a', 'found': True, 'x': 289.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+click grade-version-v1 at screen (454,290) rect={'id': 'grade-version-v1', 'found': True, 'x': 64.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+PASS switch to v1 restores v1 v1 exposure=0.7999999999999998
+click grade-version-v2 at screen (519,290) rect={'id': 'grade-version-v2', 'found': True, 'x': 129.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+PASS switch to v2 restores v2 A v2 exposure=0.40000000000000036
+PASS no preview error after switching None
+PASS sidecar lives under .rn-grade/ /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-g2/fixtures/grade_frames/.rn-grade
+PASS sidecar has v1 and v2 
+PASS no extra files written beside frames 
+launch: /home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui --automation /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-g2/scratch/automation.sock (DISPLAY=:99)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (548,458) rect={'id': 'btn-open-grade', 'found': True, 'x': 115.0, 'y': 240.0, 'w': 146.0, 'h': 20.0}
+PASS restart reopens latest named version version=v2 versions=['v1', 'v2']
+PASS restart restores A slot exposure exposure=0.40000000000000036
+PASS restart keeps both named versions ['v1', 'v2']
+PASS restart keeps favourite ['lc.warm-glow']
+PASS restart keeps user/imported presets count=38
+click grade-slot-b at screen (744,290) rect={'id': 'grade-slot-b', 'found': True, 'x': 354.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+PASS restart restores B slot independently B exposure=-0.5999999999999996
+click grade-slot-a at screen (679,290) rect={'id': 'grade-slot-a', 'found': True, 'x': 289.0, 'y': 72.0, 'w': 60.0, 'h': 20.0}
+PASS source frames unchanged (sha256)
+QUICK GRADE E2E PASSED (90 checks, /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-g2)
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  16K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  33M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK

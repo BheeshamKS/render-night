@@ -4,6 +4,8 @@
 pub mod bulk_bar;
 pub mod context_menu;
 pub mod converter;
+pub mod grade_edit;
+pub mod grade_export;
 pub mod history_view;
 pub mod job_editor;
 pub mod job_row;
@@ -21,6 +23,7 @@ pub mod toolbar;
 pub mod tools_view;
 pub mod tooltip;
 
+use blenderui::events::KeyDownEvent;
 use blenderui::geometry::px;
 use blenderui::html::*;
 use blenderui::window::{Context, Render, Window};
@@ -110,6 +113,19 @@ impl Render for AppView {
         self.state.poll_inspect_results();
         self.state.poll_deps_setup();
         self.state.poll_queue_events();
+        self.state.poll_grade_preview();
+        let grade_playing = self
+            .state
+            .grade
+            .as_ref()
+            .map(|g| g.timeline.playing)
+            .unwrap_or(false);
+        if grade_playing {
+            if let Some(g) = self.state.grade.as_mut() {
+                g.tick_playback(std::time::Instant::now());
+            }
+            window.request_animation_frame();
+        }
         self.state.poll_preview_decode();
         // The Sequence Player advances on each repaint while it is open (the
         // repaint thread asks for a frame every 16 ms).
@@ -205,15 +221,17 @@ impl Render for AppView {
                     .flex_col()
                     .overflow_hidden()
                     .relative()
-                    .on_key_down(cx.listener(
-                        |this, e: &blenderui::events::KeyDownEvent, window, cx| {
-                            if e.keystroke.key == "Escape" && this.state.context_menu.is_some() {
-                                this.state.close_context_menu();
-                                window.refresh();
-                                cx.notify();
-                            }
-                        },
-                    ))
+                    .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                        // Keys are dispatched once from the root html listener
+                        // above (to state.handle_key_event -> grade.handle_key).
+                        // Do not handle grade keys here again or every key
+                        // would fire twice.
+                        if e.keystroke.key == "Escape" && this.state.context_menu.is_some() {
+                            this.state.close_context_menu();
+                            window.refresh();
+                            cx.notify();
+                        }
+                    }))
                     // A left click anywhere dismisses the context menu. Right
                     // clicks never produce a click event, and a click on a
                     // menu item runs its own handler first (it also closes).
@@ -233,8 +251,17 @@ impl Render for AppView {
                     }))
                     // Top Toolbar
                     .child(render_toolbar(&self.state, cx))
-                    // Center Work Area (Nav Rail + Queue / History / Tools / Settings OR Sequence Player)
-                    .child(if self.state.is_sequence_player_open {
+                    // Center Work Area (Quick Grade OR Sequence Player OR Nav Rail + views)
+                    .child(if self.state.grade.is_some() {
+                        div()
+                            .flex_1()
+                            .w_full()
+                            .min_h(px(0.0))
+                            .min_w(px(0.0))
+                            .flex()
+                            .overflow_hidden()
+                            .child(grade_edit::render_grade_view(&self.state, cx))
+                    } else if self.state.is_sequence_player_open {
                         div()
                             .flex_1()
                             .min_h(px(0.0))
@@ -259,8 +286,12 @@ impl Render for AppView {
                                 NavItem::Settings => render_settings_view(&self.state, cx),
                             })
                     })
-                    // Bottom Slim Monitor Bar or Full Dock
-                    .child(render_monitor_dock(&self.state, cx))
+                    // Bottom Slim Monitor Bar or Full Dock (hidden in Quick Grade)
+                    .child(if self.state.grade.is_some() {
+                        div()
+                    } else {
+                        render_monitor_dock(&self.state, cx)
+                    })
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state, cx.weak_entity()))
                     // Floating Toasts with Undo (if any)

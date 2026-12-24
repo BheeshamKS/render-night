@@ -328,6 +328,7 @@ pub async fn run_cli_queue(options: CliRunOptions) -> CliRunResult {
             missing_path_remaps: None,
             stitch_to_mp4: false,
             convert: None,
+            grade: None,
         };
         state_jobs.push(job);
     }

@@ -143,24 +143,26 @@ pub fn attach_tooltip(
     el: blenderui::element::Div,
     weak: WeakEntity<AppView>,
     target_id: impl Into<String>,
-    text: &'static str,
+    text: impl Into<String>,
 ) -> blenderui::element::Div {
     let target_id: String = target_id.into();
     let enter_id = target_id.clone();
     let leave_id = target_id;
+    let text: String = text.into();
     el.on_hover(move |hovered, _window, app| {
         if *hovered {
             let id = enter_id.clone();
+            let text = text.clone();
             weak.update(app, |this, cx| {
                 let already = this
                     .state
                     .hovered_tooltip
                     .as_ref()
-                    .is_some_and(|h| h.target_id == id);
+                    .is_some_and(|h| h.target_id == id && h.text == text);
                 if !already {
                     this.state.hovered_tooltip = Some(HoveredTooltip {
                         target_id: id,
-                        text: text.to_string(),
+                        text,
                         hover_started: Instant::now(),
                         target_seen: false,
                     });

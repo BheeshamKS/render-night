@@ -45,6 +45,7 @@ pub fn render_modal_overlay(state: &AppState, cx: &Context<AppView>) -> blenderu
             ModalState::ShortcutsCheatSheet => render_shortcuts_sheet(cx),
             ModalState::PresetsManager => render_presets_manager(state, cx),
             ModalState::Converter => super::converter::render_converter_modal(state, cx),
+            ModalState::GradeExport => super::grade_export::render_grade_export_modal(state, cx),
             ModalState::SkipReport { skipped } => render_skip_report(skipped, cx),
             ModalState::BasicModeDetails {
                 job_id,
@@ -337,6 +338,35 @@ fn render_shortcuts_sheet(cx: &Context<AppView>) -> blenderui::element::Div {
         ),
         ("Space", "Sequence Player play / pause toggle"),
         ("F / 1", "Sequence Player fit to window / 100% scale"),
+        (
+            "Space / K / L",
+            "Quick Grade: play-pause / stop / forward shuttle (1x, 2x, 4x)",
+        ),
+        (
+            "Shift + J / J while playing",
+            "Quick Grade: reverse shuttle (1x, 2x, 4x); J when stopped toggles clipping",
+        ),
+        (
+            "Left / Right, Home / End",
+            "Quick Grade: step one frame, jump to In / Out",
+        ),
+        (
+            "I / O / X",
+            "Quick Grade: set In point / set Out point / clear markers",
+        ),
+        ("\\", "Quick Grade: toggle before/after (original)"),
+        (
+            "Y / Shift + Y",
+            "Quick Grade: cycle compare mode / toggle split",
+        ),
+        (
+            "Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z",
+            "Quick Grade: undo / redo",
+        ),
+        (
+            "Ctrl/Cmd + 0",
+            "Quick Grade: fit viewer / 100% (Alt toggles)",
+        ),
     ];
 
     div()

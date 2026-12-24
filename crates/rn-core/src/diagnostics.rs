@@ -50,6 +50,19 @@ pub struct GpuDiagnostic {
     pub tool: Option<String>,
 }
 
+/// Quick Grade engine details for `--doctor` (G6).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default)]
+pub struct GradeDiagnostic {
+    /// rn-grade version and the pinned LightCraft upstream commit.
+    pub engine_version: String,
+    pub upstream_commit: String,
+    /// Vulkan/OpenGL adapter name seen by the GPU probe (`None` = CPU only).
+    pub gpu_adapter: Option<String>,
+    /// Device policy and any Auto benchmark decisions made in this process.
+    pub device_policy: String,
+    pub auto_decisions: Vec<String>,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct StorageDiagnostic {
     pub path: PathBuf,
@@ -69,6 +82,8 @@ pub struct DiagnosticReport {
     pub file_picker: FilePickerDiagnostic,
     pub audio: AudioDiagnostic,
     pub gpu: GpuDiagnostic,
+    #[serde(default)]
+    pub grade: GradeDiagnostic,
     pub storage: StorageDiagnostic,
 }
 
@@ -216,13 +231,39 @@ impl DiagnosticReport {
             md.push_str("- Space: Available\n");
         }
         md.push_str(&format!(
-            "- Write Permissions: {}\n",
+            "- Write Permissions: {}\n\n",
             if self.storage.is_writable {
                 "✓ Writable"
             } else {
                 "✗ Permission Denied"
             }
         ));
+
+        // 7. Quick Grade
+        md.push_str("## 7. Quick Grade\n");
+        md.push_str(&format!(
+            "- rn-grade version: {}\n",
+            self.grade.engine_version
+        ));
+        md.push_str(&format!(
+            "- LightCraft upstream pin: `{}`\n",
+            self.grade.upstream_commit
+        ));
+        md.push_str(&format!(
+            "- GPU adapter: {}\n",
+            self.grade
+                .gpu_adapter
+                .as_deref()
+                .unwrap_or("not detected (CPU only)")
+        ));
+        md.push_str(&format!("- Device choice: {}\n", self.grade.device_policy));
+        if self.grade.auto_decisions.is_empty() {
+            md.push_str("- Auto benchmark results: none yet in this process (Auto benchmarks on the first render at each size)\n");
+        } else {
+            for d in &self.grade.auto_decisions {
+                md.push_str(&format!("- Auto benchmark: {d}\n"));
+            }
+        }
 
         md
     }
@@ -375,6 +416,31 @@ pub fn run_diagnostics(target_out_dir: Option<&Path>) -> DiagnosticReport {
         is_writable,
     };
 
+    let auto_decisions = rn_grade::device_decisions()
+        .into_iter()
+        .map(|((w, h), d)| {
+            let gpu = d
+                .gpu_ms
+                .map(|ms| format!("{ms:.1} ms"))
+                .unwrap_or_else(|| d.reason.clone().unwrap_or_else(|| "unavailable".into()));
+            format!(
+                "{}x{} -> {} (cpu {:.1} ms, gpu {})",
+                w,
+                h,
+                d.device.as_str().to_uppercase(),
+                d.cpu_ms,
+                gpu
+            )
+        })
+        .collect();
+    let grade = GradeDiagnostic {
+        engine_version: rn_grade::UPSTREAM_VERSION.to_string(),
+        upstream_commit: rn_grade::UPSTREAM_COMMIT.to_string(),
+        gpu_adapter: gpu.name.clone(),
+        device_policy: "Auto (CPU on small frames, GPU from 1280x720 up; CPU fallback on GPU error; 16-bit/JPEG/TIFF/EXR use the CPU linear path). Override per export with auto/gpu/cpu.".to_string(),
+        auto_decisions,
+    };
+
     DiagnosticReport {
         timestamp: chrono::Utc::now().to_rfc3339(),
         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -384,6 +450,7 @@ pub fn run_diagnostics(target_out_dir: Option<&Path>) -> DiagnosticReport {
         file_picker,
         audio,
         gpu,
+        grade,
         storage,
     }
 }

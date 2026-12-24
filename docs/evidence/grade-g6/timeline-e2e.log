@@ -1,0 +1,81 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/g3-build.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  16K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  33M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+launch: /home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui --automation /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-timeline/scratch/automation.sock (DISPLAY=:99)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (548,458) rect={'id': 'btn-open-grade', 'found': True, 'x': 115.0, 'y': 240.0, 'w': 146.0, 'h': 20.0}
+PASS timeline canvas has bounds {'h': 86.0, 'w': 1280.0, 'x': 0.0, 'y': 714.0}
+PASS timecode readout present 00:00:00:01
+PASS graded thumbnails cover the sequence thumbs=6
+click grade-tl-graded at screen (1112,908) rect={'id': 'grade-tl-graded', 'found': True, 'x': 687.0, 'y': 690.0, 'w': 129.0, 'h': 20.0}
+PASS timeline toggle switches to Original thumbnails 
+click grade-tl-graded at screen (1112,908) rect={'id': 'grade-tl-graded', 'found': True, 'x': 687.0, 'y': 690.0, 'w': 130.0, 'h': 20.0}
+PASS timeline toggle switches back to Graded 
+PASS click on filmstrip moves playhead frame_index=2
+PASS timecode follows the playhead 00:00:00:03
+PASS dragging the playhead scrubs frames frame_index=4
+PASS dragging back scrubs to the first frame frame_index=0
+PASS scrubbing releases 
+PASS Right key steps forward frame_index=1
+click grade-tl-in at screen (797,908) rect={'id': 'grade-tl-in', 'found': True, 'x': 402.0, 'y': 690.0, 'w': 70.0, 'h': 20.0}
+PASS Set In marks frame 2 2
+PASS End jumps to the last frame frame_index=5
+click grade-tl-out at screen (878,908) rect={'id': 'grade-tl-out', 'found': True, 'x': 478.0, 'y': 690.0, 'w': 79.0, 'h': 20.0}
+PASS Set Out marks frame 6 5
+PASS Home jumps to In frame_index=2
+PASS Left stops at In marker frame_index=2
+PASS Right stops at Out marker frame_index=5
+PASS x clears in/out markers {'bounds': {'h': 86.0, 'w': 1280.0, 'x': 0.0, 'y': 714.0}, 'cache': {'budget_bytes': 201326592, 'building': False, 'bytes': 0, 'device': '', 'fallback': None, 'frames': 0, 'generation': 2, 'progress': 0, 'settings_hash': 3697054944499429342, 'total': 0}, 'dropped': 0, 'fps': 24.0, 'generation': 2, 'graded': True, 'in_index': None, 'measured_fps': 0.0, 'out_index': None, 'playing': False, 'presented': 9, 'scrubbing': False, 'settings_hash': 3697054944499429342, 'speed': 1.0, 'thumb_count': 6, 'timecode': '00:00:00:06', 'zoom': 1.0}
+PASS L starts graded playback 1.0
+PASS playback advances the playhead presented=14 before=10
+PASS playback measures presented fps measured_fps=3.6
+PASS J during playback reverses -1.0
+PASS K stops playback and resets speed 1.0
+click grade-tl-play at screen (399,908) rect={'id': 'grade-tl-play', 'found': True, 'x': 8.0, 'y': 690.0, 'w': 62.0, 'h': 20.0}
+PASS scrubbing during play stops playback False
+PASS scrub during play lands on the dragged frame frame_index=4
+click grade-cache-preview at screen (1259,908) rect={'id': 'grade-cache-preview', 'found': True, 'x': 820.0, 'y': 690.0, 'w': 158.0, 'h': 20.0}
+PASS Cache graded preview caches all frames {'budget_bytes': 201326592, 'building': False, 'bytes': 16787040, 'device': 'cpu', 'fallback': None, 'frames': 6, 'generation': 2, 'progress': 6, 'settings_hash': 3697054944499429342, 'total': 6}
+PASS cache respects the RAM budget 16787040 <= 201326592
+PASS cache records the render device cpu
+shot grade-timeline-e2e-01-cached: captured on attempt 1
+shot grade-timeline-e2e-01-cached.png mean=0.337 sd=0.262
+click grade-tl-play at screen (399,908) rect={'id': 'grade-tl-play', 'found': True, 'x': 8.0, 'y': 690.0, 'w': 62.0, 'h': 20.0}
+PASS slider change during playback bumps generation gen 2->11
+PASS stale cached frames are dropped {'budget_bytes': 201326592, 'building': False, 'bytes': 0, 'device': 'cpu', 'fallback': None, 'frames': 0, 'generation': 11, 'progress': 0, 'settings_hash': 7571164548725498846, 'total': 6}
+PASS cache stops building stale settings False
+shot grade-timeline-e2e-02-invalidated: captured on attempt 1
+shot grade-timeline-e2e-02-invalidated.png mean=0.293 sd=0.222
+PASS source frames unchanged (sha256)
+QUICK GRADE TIMELINE E2E PASSED (31 checks, /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-timeline)
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  16K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  36M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK

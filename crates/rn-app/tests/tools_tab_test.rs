@@ -1,4 +1,4 @@
-// Render Night - F4 Tools: every Tools card works, Grade card reserved
+// Render Night - F4 Tools: every Tools card works, including Quick Grade
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use rn_app::state::{AppState, ModalState};
@@ -65,11 +65,11 @@ fn every_tools_card_has_a_real_handler() {
 }
 
 #[test]
-fn no_grade_card_without_a_grade_screen() {
-    // Quick Grade lives on rn/grade-g0 and is not merged into this base.
-    // The entry point is reserved; no Grade card or button is shown.
-    assert!(!std::hint::black_box(QUICK_GRADE_ENTRY_AVAILABLE));
+fn grade_card_is_shown_and_uses_the_native_folder_picker() {
+    assert!(std::hint::black_box(QUICK_GRADE_ENTRY_AVAILABLE));
     let src = include_str!("../src/ui/tools_view.rs");
-    assert!(!src.contains("btn-open-grade"));
-    assert!(!src.contains("\"Grade\""));
+    assert!(src.contains("btn-open-grade"));
+    assert!(src.contains("prompt_grade_folder"));
+    let state_src = include_str!("../src/state.rs");
+    assert!(state_src.contains("pick_grade_sequence_folder"));
 }

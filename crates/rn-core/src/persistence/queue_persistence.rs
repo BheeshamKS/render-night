@@ -230,6 +230,7 @@ impl QueuePersistence {
             missing_path_remaps: None,
             stitch_to_mp4: false,
             convert: None,
+            grade: None,
         })
     }
 }

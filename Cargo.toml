@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/rn-core",
+    "crates/rn-grade",
     "crates/rn-mock-blender",
     "crates/rn-spike",
     "crates/rn-cli",
@@ -8,7 +9,7 @@ members = [
 ]
 resolver = "2"
 # The fuzz crate has its own workspace and nightly toolchain.
-exclude = ["fuzz"]
+exclude = ["fuzz", "third_party/lightcraft", "crates/rn-grade-spike"]
 
 # BUI 0.5.1 with a small introspection/clipping patch (see vendor/blenderui/PATCH.md).
 [patch.crates-io]
@@ -19,6 +20,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["BheeshamKS <bheeshamkumarsajnani3@gmail.com>"]
 license = "GPL-3.0-or-later"
+rust-version = "1.95"
 repository = "https://github.com/BheeshamKS/Render-Night"
 
 [workspace.dependencies]
@@ -66,6 +68,33 @@ incremental = false
 
 [profile.dev.package."*"]
 debug = false
+
+# LightCraft engine crates (third_party/lightcraft): per-pixel maths is slow at
+# opt-level 0, so keep them at 1 in dev and test builds (as upstream does).
+[profile.dev.package.lightcraft-pipeline]
+opt-level = 1
+[profile.dev.package.lightcraft-raster]
+opt-level = 1
+[profile.dev.package.lightcraft-color]
+opt-level = 1
+[profile.dev.package.lightcraft-develop]
+opt-level = 1
+[profile.dev.package.lightcraft-geom]
+opt-level = 1
+[profile.dev.package.lightcraft-codecs]
+opt-level = 1
+[profile.dev.package.lightcraft-gpu]
+opt-level = 1
+[profile.dev.package.lightcraft-film]
+opt-level = 1
+[profile.dev.package.lightcraft-raw]
+opt-level = 1
+[profile.dev.package.lightcraft-inpaint]
+opt-level = 1
+[profile.dev.package.lightcraft-meta]
+opt-level = 1
+[profile.dev.package.lightcraft-faces]
+opt-level = 1
 
 [workspace.lints.cargo]
 unused_dependencies = "allow"

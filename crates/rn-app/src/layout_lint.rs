@@ -70,6 +70,7 @@ pub enum LintScreen {
     Modal,
     Converter,
     ConverterNoFfmpeg,
+    Grade,
     Toast,
     SelectedToast,
 }
@@ -93,6 +94,7 @@ impl LintScreen {
         LintScreen::Modal,
         LintScreen::Converter,
         LintScreen::ConverterNoFfmpeg,
+        LintScreen::Grade,
         LintScreen::Toast,
         LintScreen::SelectedToast,
     ];
@@ -120,6 +122,7 @@ impl LintScreen {
             LintScreen::Modal => "modal",
             LintScreen::Converter => "converter",
             LintScreen::ConverterNoFfmpeg => "converter-no-ffmpeg",
+            LintScreen::Grade => "grade",
             LintScreen::Toast => "toast",
             LintScreen::SelectedToast => "selected-toast",
         }
@@ -282,6 +285,12 @@ impl LintScreen {
                 s.converter_presets.clear();
                 state = s;
             }
+            LintScreen::Grade => {
+                let dir = grade_lint_frames_dir();
+                if let Err(e) = state.open_grade_session(&dir) {
+                    eprintln!("layout-lint grade fixture failed: {e}");
+                }
+            }
             LintScreen::Toast => {
                 state.load_acceptance_scenario();
                 state.add_toast("Added 1 .blend file(s) to queue", None);
@@ -296,6 +305,23 @@ impl LintScreen {
         }
         state
     }
+}
+
+/// A tiny 8x8 PNG frame used by the `grade` lint screen. Written to a temp
+/// folder (never the repo), two frames so the session sees a sequence.
+const LINT_FRAME_PNG: &[u8] = &[
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 8, 0, 0, 0, 8, 8, 2, 0,
+    0, 0, 75, 109, 41, 220, 0, 0, 0, 17, 73, 68, 65, 84, 120, 156, 99, 56, 81, 161, 129, 21, 49,
+    12, 45, 9, 0, 82, 213, 90, 1, 95, 22, 225, 4, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
+
+fn grade_lint_frames_dir() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("rn-layout-grade-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    for i in 1..=2 {
+        let _ = std::fs::write(dir.join(format!("frame_{i:04}.png")), LINT_FRAME_PNG);
+    }
+    dir
 }
 
 fn sample_history() -> Vec<HistoryEntry> {

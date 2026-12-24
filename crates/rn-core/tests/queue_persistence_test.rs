@@ -76,6 +76,7 @@ async fn test_queue_engine_execution_and_events() {
         missing_path_remaps: None,
         stitch_to_mp4: false,
         convert: None,
+        grade: None,
     });
     persistence.save_state(&state).unwrap();
 

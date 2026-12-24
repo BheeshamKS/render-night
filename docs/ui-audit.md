@@ -149,3 +149,31 @@ Headless rendering verification at 1100×700, 1280×800, and 1920×1080 confirms
 | **Crash Recovery & Countdown Disarm** | Resume from last frame with post-actions strictly disarmed; keystroke aborts shutdown countdown modal. | **PASS** (`test_resume_after_crash_modal_flow`, `test_shutdown_countdown_and_disarm_on_keystroke`) |
 | **Keyboard Shortcuts & Toasts with Undo** | `Ctrl+O/Enter/D/C/V/A`, `Delete`, `?`; floating toast notification with instantaneous undo recovery. | **PASS** (`test_keyboard_shortcuts_and_undo_toasts`) |
 | **14-Screen Headless Visual Audit** | Off-screen headless capture for all 14 screens and modal states across 1100×700, 1280×800, and 1920×1080. | **PASS** (`test_full_headless_screenshots_audit`) |
+
+---
+
+## 6. Quick Grade Edit panel (G2, 2026-12-22)
+
+The Tools tab now includes a real Quick Grade card. The Edit panel is
+generated from the LightCraft control list and captured with the existing
+gui-e2e baseline suite at 1100x700, 1280x800 and 1920x1080. All three Edit
+and Copy Settings popup screenshots and the Tools screens were viewed.
+
+- Viewer toolbar wraps to two rows at 1100x700 so no button or status label
+  truncates.
+- Mixer label column widened to 106 px so "Orange Saturation", "Yellow
+  Saturation" and "Green Saturation" show in full.
+- The left preset list and right Edit panel scroll; the selected next row at
+  the viewport edge is normal scroll clipping.
+- Expired toast notifications are pruned on render, so a queue toast no
+  longer covers the bottom-right Edit controls.
+- Elapsed preview timing was removed from static labels so screenshots are
+  deterministic; automation still reports preview time.
+- `gui-e2e.py` now resizes to the requested size before capture (the earlier
+  1100/1920 baselines were 1280 captures) and uses deterministic fixture
+  frames. Tools, Quick Grade and Copy Settings baselines were updated at all
+  three sizes.
+
+Evidence: [docs/evidence/grade-g2/ui.md](evidence/grade-g2/ui.md),
+[three-size verify log](evidence/grade-g2/visual-verify.log) and
+`tests/visual/baseline/grade-*-*.png`.

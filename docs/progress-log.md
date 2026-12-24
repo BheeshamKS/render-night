@@ -424,3 +424,33 @@ itself, with no package manager and no sudo, on Linux, Windows and macOS.
 Merged `rn/deps-auto` into `main` (`3b53502`, docs follow-up `c4d8147`). Branch
 CI run 51471782234 and main CI run 51475379519 are both 24/24 jobs success,
 including `Build Application (macos-latest)`.
+
+## 2026-12-24 — Quick Grade G3/G4/G6 on `rn/grade-g0`
+
+- G3: timeline state (`grade/timeline.rs`), graded/original thumbnails, scrub,
+  In/Out, timecode, Space/J/K/L shuttle, wall-clock playback with measured fps
+  and dropped count, 192 MiB RAM cache for full `PreviewResultData`, cache
+  invalidation on edits/device, timeline JSON for automation, UI timeline bar
+  and e2e (`grade-timeline-e2e.py`); `grade_timeline_test.rs` 5 tests.
+- G4: `GradeJobConfig` / `load_grade_settings` / `run_grade_folder` in rn-core,
+  `JobKind::Grade` in the queue engine with recovery (Active→Pending on queue
+  start, skip existing outputs, `.part` then rename, real kill -9 resume test),
+  CLI `render-night grade`, GUI **Grade export** modal, job row "Grading",
+  optional video through `convert::ffmpeg_bin()`/`ffprobe_bin()`, GUI e2e
+  `grade-export-e2e.py` (modal → job Active→Done → 24 PNGs → source hashes
+  unchanged).
+- Merge `origin/main` (`3b53502`, `29c9e06`) into `rn/grade-g0`; kept both
+  ffmpeg auto-install and grade changes; resolved only `Cargo.lock` and
+  `crates/rn-core/Cargo.toml`.
+- G6: preset review test (`rn-grade/tests/preset_review.rs`, ignored manual
+  run; 41 presets × chart + 2 real fixtures; 20 flagged by conservative rule,
+  5 hidden with heavy chart clipping: teal-orange, blue-hour, moody, cinematic,
+  bw-high-contrast; built-in count now 36). Real-range slider tooltips,
+  shortcut sheet Grade entries, `--doctor` grade section, user guide, preset
+  review doc, KNOWN_LIMITATIONS, README, CHANGELOG, grade-perf update,
+  verification section, this log, needs-user, brain vault.
+- Checks (details in `docs/evidence/grade-g6/`): build, layout lint reduced,
+  baseline refresh + verify, `grade-e2e.py`, `grade-timeline-e2e.py`,
+  `grade-export-e2e.py`, `cargo fmt --all --check`, clippy workspace
+  `-D warnings`, `cargo test -j 4 --workspace`, `tools/check-docs.sh`,
+  `tools/check-quiet-rules.py`.

@@ -1,0 +1,34 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  31M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+   Compiling rn-app v0.1.0 (/home/bheeshamks/rn-worktrees/grade-g0/crates/rn-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.02s
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  31M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK

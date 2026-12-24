@@ -23,6 +23,7 @@ notify = { workspace = true }
 rodio = { workspace = true }
 keepawake = { workspace = true }
 tempfile = { workspace = true }
+rn-grade = { path = "../rn-grade" }
 # Self-installing ffmpeg: checksum, archive extraction (see src/deps).
 sha2 = "0.10"
 tar = "0.4"
@@ -36,6 +37,7 @@ libc = { workspace = true }
 chrono = { workspace = true }
 
 [dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
 proptest = { workspace = true }
 insta = { workspace = true }
 tempfile = { workspace = true }

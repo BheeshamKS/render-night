@@ -207,3 +207,23 @@ All are merged into `main`; no worker branch is left to merge.
   now waits for info toasts to clear before canonical shots.
 - **CI on `rn/**`** now triggers on push (CI workflow `push.branches` includes
   `rn/**`), so workers no longer need `gh workflow run`.
+
+## Quick Grade (G2-G4, G6) — 2026-12-24
+
+- **Relaunch:** the GUI on the desktop was rebuilt from `main` and relaunched
+  with `RN_BLENDER_BIN=$PWD/target/debug/rn-mock-blender`
+  `./target/debug/render-night-gui` after the merge (`rn/grade-g0` → `main`).
+  If you want real renders graded, start the app with your normal Blender
+  path instead of the mock.
+- **Nothing to install.** The optional Grade video uses the app's ffmpeg
+  resolver and auto-download already on `main`; Quick Grade itself needs no
+  extra tools.
+- **Manual checks still open (UNVERIFIED):** load a real 24-frame EEVEE/Cycles
+  render folder, scrub/play with Cache graded preview, export PNG 16-bit and
+  MP4, confirm source frame hashes are unchanged, and check `render-night
+  --doctor` shows the Quick Grade section. The repo has no real 24-frame
+  EEVEE fixture, so automated tests use a synthetic 24-frame sequence plus the
+  one real EEVEE/one real Cycles frame.
+- **Preset review:** 5 built-in presets are hidden in the UI after the G6
+  review (list and reasons in `docs/grade-preset-review.md`). If you want any
+  of them back or a different threshold, say which.

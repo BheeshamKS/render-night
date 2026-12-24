@@ -148,11 +148,7 @@ fn job_done_toast_shows_actions_and_view_frames_loads_sequence() {
     let labels: Vec<&str> = actions.iter().map(|a| a.label.as_str()).collect();
     assert_eq!(
         labels,
-        vec!["Open Folder", "View Frames", "Convert to video"]
-    );
-    assert!(
-        !actions.iter().any(|a| a.label.contains("Grade")),
-        "no Grade action until a Grade screen exists"
+        vec!["Open Folder", "View Frames", "Convert to video", "Grade"]
     );
 
     let view_idx = actions
@@ -189,6 +185,35 @@ fn job_done_toast_shows_actions_and_view_frames_loads_sequence() {
         state.converter.input_dir.as_deref(),
         Some(out_dir.as_path())
     );
+
+    // Grade action opens the Edit panel on the job's frames folder.
+    state.handle_queue_event(QueueEvent::JobDone {
+        job_id: job_id.clone(),
+        status: HistoryResult::Completed,
+        completed_frames: 2,
+        failed_frames: 0,
+    });
+    let grade_toast = state
+        .toasts
+        .iter()
+        .find(|t| t.message.starts_with("Finished:"))
+        .expect("third job completion toast")
+        .clone();
+    let grade_idx = grade_toast
+        .actions
+        .iter()
+        .position(|a| matches!(a.kind, ToastActionKind::Grade { .. }))
+        .expect("finish toast has a Grade action");
+    state.dispatch_toast_action(&grade_toast.id, grade_idx);
+    assert!(
+        state.grade.is_some(),
+        "Grade action must open the Edit panel"
+    );
+    assert_eq!(
+        state.grade.as_ref().unwrap().sequence_dir.as_path(),
+        out_dir.as_path()
+    );
+    state.close_grade_session();
 }
 
 #[test]

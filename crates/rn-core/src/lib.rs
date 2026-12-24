@@ -3,6 +3,7 @@ pub mod convert;
 pub mod deps;
 pub mod diagnostics;
 pub mod error;
+pub mod grade;
 pub mod history;
 pub mod overrides;
 pub mod persistence;

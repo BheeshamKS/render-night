@@ -62,3 +62,10 @@
 - BUG-03 residual: resume under the mock does not continue frames (mock ignores `control.json`); needs real Blender check.
 - UI-39 / UI-52 / UI-56–58: polish items (About clipping, monitor bar, type scale, radii, contrast).
 - UI-54 root: no minimum window size enforced (BUI 0.5.1 resize bug).
+
+## Quick Grade follow-ups (2026-12-24)
+
+- No real 24-frame EEVEE/Cycles sequence in repo; repeat preset review and
+  perf numbers on real animation. G5 features (masks, crop, Point Color,
+  Calibration) not built.
+- Manual desktop checks listed in `docs/needs-user.md` Quick Grade section.

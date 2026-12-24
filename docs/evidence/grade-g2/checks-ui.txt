@@ -1,0 +1,28 @@
+# G2 UI gates (rn/grade-g0), 2026-12-22
+
+## cargo fmt --check
+exit 0 (no diff)
+
+## cargo clippy --all-targets -- -D warnings
+exit 0, 0 warnings
+    Checking rn-app v0.1.0-alpha.7 (~/rn-worktrees/grade-g0/crates/rn-app)
+    Checking rn-cli v0.1.0-alpha.7 (~/rn-worktrees/grade-g0/crates/rn-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.75s
+
+## cargo test --workspace
+exit 0; full output: workspace-tests.log
+suites passed, passed tests: 267 failed: 0
+
+## tools/check-docs.sh
+check-docs: OK (26 files)
+
+## tools/disk-guard.sh
+== Render Night disk guard ==
+target dir:     ~/.cache/cargo-target/render-night = 11.8 GB
+  0	~/.cache/cargo-target/render-night/tmp
+  843M	~/.cache/cargo-target/render-night/release
+  12G	~/.cache/cargo-target/render-night/debug
+cargo registry: 1.6 GB
+free space:     71 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK

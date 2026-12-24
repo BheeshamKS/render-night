@@ -1,0 +1,5 @@
+adapter: Some("Quadro M5000M (Vulkan)")
+small 480x320 (1.8 MiB src): cpu cold 106.0 ms, warm min 35.3 ms | gpu cold 86.7 ms, warm min 40.4 ms | png encode 2.9 ms | auto first 129.0 ms -> cpu, next 37.2 ms; decision cpu (cpu 42.5 ms, gpu Some(45.639708) ms) | auto used stable
+preview 1280x720 (10.5 MiB src): cpu cold 198.0 ms, warm min 180.8 ms | gpu cold 62.3 ms, warm min 59.0 ms | png encode 16.8 ms | auto first 305.3 ms -> gpu, next 60.2 ms; decision gpu (cpu 186.2 ms, gpu Some(58.62379) ms) | auto used stable
+full 1920x1080 (23.7 MiB src): cpu cold 416.6 ms, warm min 402.2 ms | gpu cold 82.0 ms, warm min 76.5 ms | png encode 67.2 ms | auto first 551.0 ms -> gpu, next 84.8 ms; decision gpu (cpu 392.0 ms, gpu Some(75.057322) ms) | auto used stable
+full 3840x2160 (94.9 MiB src): cpu cold 1700.6 ms, warm min 1675.3 ms | gpu cold 288.5 ms, warm min 176.1 ms | png encode 285.9 ms | auto first 2100.2 ms -> gpu, next 170.7 ms; decision gpu (cpu 1769.1 ms, gpu Some(159.95701) ms) | auto used stable

@@ -1,0 +1,774 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 11.8 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  16K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  36M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  12G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     61 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+   Compiling rn-app v0.1.0 (/home/bheeshamks/rn-worktrees/grade-g0/crates/rn-app)
+   Compiling rn-cli v0.1.0 (/home/bheeshamks/rn-worktrees/grade-g0/crates/rn-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.38s
+     Running unittests src/lib.rs (target/debug/build/rn-app/72e1e2f0150e0d5a/out/rn_app-72e1e2f0150e0d5a)
+
+running 44 tests
+test automation::tests::get_layout_defaults_ids_to_empty ... ok
+test automation::tests::layout_rect_serializes_all_geometry ... ok
+test automation::tests::layout_response_omits_empty_fields ... ok
+test automation::tests::parses_every_documented_command ... ok
+test automation::tests::unknown_action_is_rejected ... ok
+test grade::tests::controls_come_from_upstream_with_expected_port_v1_counts ... ok
+test grade::timeline::tests::cache_budget_evicts_the_farthest_entry ... ok
+test grade::tests::settings_paths_round_trip ... ok
+test grade::timeline::tests::filmstrip_shows_the_whole_short_sequence_and_follows_the_playhead_when_zoomed ... ok
+test grade::timeline::tests::timecode_formats_hours_minutes_seconds_frames ... ok
+test guards::tests::test_guard_accepts_private_display ... ok
+test guards::tests::test_guard_is_noop_outside_test_mode ... ok
+test guards::tests::test_guard_rejects_real_display ... ok
+test guards::tests::test_guard_rejects_wayland_and_public_displays ... ok
+test layout_lint::tests::rule_a_flags_overlapping_controls_only ... ok
+test layout_lint::tests::rule_b_flags_child_outside_parent ... ok
+test layout_lint::tests::rule_c_flags_text_overflow_unless_wrapped_or_elided ... ok
+test layout_lint::tests::rule_d_flags_painting_outside_window ... ok
+test layout_lint::tests::rule_e_flags_control_painting_above_modal ... ok
+test layout_lint::tests::rule_e_toast_may_cover_queue_rows_but_not_dock ... ok
+test layout_lint::tests::rule_e_tooltip_must_not_cover_a_control ... ok
+test layout_lint::tests::rule_f_requires_resize_hint_below_minimum ... ok
+test player::scan::tests::expands_hash_runs_of_any_width ... ok
+test player::scan::tests::parses_frame_name_with_prefix_and_suffix ... ok
+test player::scan::tests::detects_the_largest_sequence_in_a_folder ... ok
+test player::scan::tests::returns_none_for_a_folder_without_images ... ok
+test state::deferred_start_tests::start_while_inspecting_is_deferred_then_dispatched ... ok
+test state::deferred_start_tests::stop_cancels_a_deferred_start ... ok
+test state::device_badge_tests::inspect_result_sets_the_real_gpu_name_on_the_badge ... ok
+test state::device_badge_tests::inspect_result_with_only_cpu_shows_cpu ... ok
+test state::double_click_stop_tests::pause_after_the_guard_window_pauses ... ok
+test state::double_click_stop_tests::pause_right_after_start_is_ignored ... ok
+test state::double_click_stop_tests::start_records_the_window ... ok
+test state::double_click_stop_tests::stop_after_the_guard_window_stops_the_queue ... ok
+test ui::context_menu::tests::menu_clamps_at_right_and_bottom_edges ... ok
+test state::double_click_stop_tests::stop_right_after_start_is_ignored ... ok
+test ui::context_menu::tests::menu_clamps_at_top_left_edges ... ok
+test ui::context_menu::tests::menu_keeps_inside_tiny_window ... ok
+test ui::tooltip::tests::tooltip_expires_after_visible_window ... ok
+test ui::tooltip::tests::tooltip_flips_above_near_bottom_edge ... ok
+test ui::tooltip::tests::tooltip_moves_beside_control_when_above_and_below_are_blocked ... ok
+test ui::tooltip::tests::tooltip_prefers_below_and_centers ... ok
+test ui::tooltip::tests::tooltip_size_is_clamped ... ok
+test ui::tooltip::tests::tooltip_stays_inside_at_right_edge ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/rn-app/ab3dc99104709dac/out/render_night_gui-ab3dc99104709dac)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/converter_ui_test.rs (target/debug/build/rn-app/eb3713e8e3a0c56a/out/converter_ui_test-eb3713e8e3a0c56a)
+
+running 10 tests
+test completion_toast_convert_action_opens_the_converter_on_the_job_frames ... ok
+test converter_form_adds_a_persisted_convert_job ... ok
+test converter_uses_native_pickers_for_input_and_output ... ok
+test deps_setup_reports_progress_and_a_retryable_failure ... ok
+test converter_without_ffmpeg_shows_the_exact_install_command ... ok
+test deps_setup_worker_finds_an_override_without_downloading ... ok
+test native_picker_uses_rn_test_env_in_automation_mode ... ok
+test queue_with_only_a_convert_job_starts_without_blender ... ok
+test rn_audio_off_silences_queue_completion_sound ... ok
+test stitch_to_mp4_is_off_by_default_and_toggles ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/f4_display_test.rs (target/debug/build/rn-app/383e9b1d0c768e49/out/f4_display_test-383e9b1d0c768e49)
+
+running 6 tests
+test info_warning_and_error_toasts_have_the_right_lifecycle ... ok
+test escape_dismisses_one_toast_at_a_time_and_stack_collapses ... ok
+test preview_starts_waiting_then_click_opens_the_sequence_player_at_that_frame ... ok
+test toast_actions_are_kept_and_undo_works_through_the_action_dispatch ... ok
+test png_jpeg_and_exr_frames_decode_off_the_ui_thread_into_the_preview ... ok
+test video_job_shows_waiting_then_extracts_a_thumbnail_with_ffmpeg ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/f4_tools_test.rs (target/debug/build/rn-app/362b5e8bf6b36e18/out/f4_tools_test-362b5e8bf6b36e18)
+
+running 7 tests
+test history_entry_opens_sequence_from_blend_relative_output_folder ... ok
+test converter_entry_point_uses_the_native_folder_picker ... ok
+test sequence_player_opens_from_folder_and_steps_real_pngs ... ok
+test job_done_toast_shows_actions_and_view_frames_loads_sequence ... ok
+test sequence_player_uses_the_native_folder_picker ... ok
+test toast_close_and_expiry_remove_toasts ... ok
+test sequence_player_uses_decode_pool_ring_buffer_and_cache ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/grade_timeline_test.rs (target/debug/build/rn-app/57cf3fddee013f35/out/grade_timeline_test-57cf3fddee013f35)
+
+running 5 tests
+test playback_advances_frames_and_reports_presented_frames ... ok
+test scrub_maps_x_to_frame_and_in_out_bounds_stepping ... ok
+test five_caching_loops_keep_memory_within_budget ... ok
+test timeline_and_versions_survive_reopening_the_session ... ok
+test slider_change_during_playback_invalidates_the_cache ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.70s
+
+     Running tests/history_persistence_test.rs (target/debug/build/rn-app/93cadef283e9dd89/out/history_persistence_test-93cadef283e9dd89)
+
+running 4 tests
+test a_finished_job_reaches_the_history_view ... ok
+test a_job_that_produced_nothing_is_marked_failed_not_done ... ok
+test clearing_history_empties_the_store_too ... ok
+test history_survives_a_restart_and_lists_newest_first ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/queue_status_test.rs (target/debug/build/rn-app/ff31fed2a61ffd48/out/queue_status_test-ff31fed2a61ffd48)
+
+running 2 tests
+test a_stale_running_event_does_not_undo_a_pause ... ok
+test a_real_idle_event_still_ends_the_queue ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/r2_verification_test.rs (target/debug/build/rn-app/0d65c1b9ad41618b/out/r2_verification_test-0d65c1b9ad41618b)
+
+running 10 tests
+test test_acceptance_scenario_clean_non_blocking_warnings ... ok
+test test_acceptance_criteria_drop_3_files_start_in_2_actions ... ok
+test test_core_events_dispatch_and_throttling ... ok
+test test_change_one_job_overrides_without_affecting_others ... ok
+test test_device_badge_and_progress_at_a_glance ... ok
+test test_long_and_non_latin_filenames ... ok
+test test_multi_selection_and_bulk_actions ... ok
+test test_preflight_non_modal_behavior ... ok
+test test_start_refuses_without_a_runnable_blender ... ok
+test test_headless_screenshots_1100x700_1280x800_1920x1080 ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.03s
+
+     Running tests/r3_verification_test.rs (target/debug/build/rn-app/663bf5b914fa2b15/out/r3_verification_test-663bf5b914fa2b15)
+
+running 10 tests
+test test_copy_paste_overrides_with_engine_compatibility_skip_report ... ok
+test test_confirm_quit_modal_flow ... ok
+test test_history_search_filter_and_readd ... ok
+test test_keyboard_shortcuts_and_undo_toasts ... ok
+test test_native_dialogs_and_reveal_and_confirm_quit_persistence ... ok
+test test_presets_crud_and_import_export ... ok
+test test_resume_after_crash_modal_flow ... ok
+test test_settings_and_sound_synthesis ... ok
+test test_shutdown_countdown_and_disarm_on_keystroke ... ok
+test test_full_headless_screenshots_audit has been running for over 60 seconds
+test test_full_headless_screenshots_audit ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.29s
+
+     Running tests/r4_sequence_player_test.rs (target/debug/build/rn-app/b71b89893e73ab13/out/r4_sequence_player_test-b71b89893e73ab13)
+
+running 11 tests
+test test_clock_loop_wrap_does_not_drop_frames ... ok
+test test_clock_math_monotonic_and_modes ... ok
+test test_downscale_algorithm ... ok
+test test_lru_cache_memory_budget_and_eviction ... ok
+test test_proxy_ffmpeg_hashes_and_thread_safe_status ... ok
+test test_proxy_manager_triggers_and_cache_key ... ok
+test test_read_ahead_priority_and_scrub_cancellation ... ok
+test test_benchmarks_zero_dropped_frames_and_sub_100ms_scrub ... ok
+test test_ring_buffer_loop_wrap_read_ahead ... ok
+test test_shuttle_controls_and_in_out_markers ... ok
+test test_real_frames_sequence_scrubbing_benchmark ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.76s
+
+     Running tests/runtime_ui_interaction_test.rs (target/debug/build/rn-app/9977a821a595b750/out/runtime_ui_interaction_test-9977a821a595b750)
+
+running 2 tests
+test test_all_interactive_buttons_wire_and_dispatch ... ok
+test test_window_full_height_and_no_white_background ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.15s
+
+     Running tests/stage_c_file_selection_test.rs (target/debug/build/rn-app/63f1cce1a9fca487/out/stage_c_file_selection_test-63f1cce1a9fca487)
+
+running 6 tests
+test test_locating_blender_uses_the_native_picker_only ... ok
+test test_cancelling_native_dialog_does_not_open_a_second_dialog ... ok
+test test_no_in_app_file_browser_exists ... ok
+test test_output_folder_picker_without_backend_shows_install_hint ... ok
+test test_tier_1_native_dialog_success_adds_files_directly ... ok
+test test_output_folder_picker_sets_the_job_folder ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/stage_d_inspect_pipeline_test.rs (target/debug/build/rn-app/b88b66946055189b/out/stage_d_inspect_pipeline_test-b88b66946055189b)
+
+running 7 tests
+test test_basic_mode_drawer_modal_open_and_close ... ok
+test test_child_environment_sanitization ... ok
+test test_blank_fixture_inspect_clean_zero_warnings ... ok
+test test_embedded_scripts_extraction_and_resolution ... ok
+test test_corrupt_blend_fallback_to_basic_mode ... ok
+test test_instant_row_insertion_under_100ms ... ok
+test test_inspect_crash_blend_fallback_to_basic_mode ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.12s
+
+     Running tests/stage_e_preflight_test.rs (target/debug/build/rn-app/00c1e03e2c671df3/out/stage_e_preflight_test-00c1e03e2c671df3)
+
+running 7 tests
+test test_banner_dismiss_clears_without_starting ... ok
+test test_ask_mode_shows_banner_with_countdown_and_render_anyway ... ok
+test test_job_row_actions_edit_and_remove ... ok
+test test_ignore_code_and_ignore_all_warnings ... ok
+test test_never_block_default_does_not_show_modal_or_block_queue ... ok
+test test_open_warnings_modal_and_ignore_issue ... ok
+test test_quick_fix_actions ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/stage_f_render_verification_test.rs (target/debug/build/rn-app/d2af0d6819cc2d8a/out/stage_f_render_verification_test-d2af0d6819cc2d8a)
+
+running 4 tests
+test test_failed_job_shows_resume_from_frame_n_and_disarms_post_actions ... ok
+test test_sound_synthesis_and_silent_fallback_never_crashes ... ok
+test test_unclean_shutdown_modal_flow ... ok
+test test_render_eevee_basic_10_frames_and_verify_png_headers ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/stage_g_anti_stuck_test.rs (target/debug/build/rn-app/047cca3a9941bf49/out/stage_g_anti_stuck_test-047cca3a9941bf49)
+
+running 5 tests
+test test_panic_hook_log_path ... ok
+test test_system_diagnostics_report_generation ... ok
+test test_gui_diagnostics_modal_flow ... ok
+test test_ui_watchdog_heartbeat ... ok
+Failed to connect to a Wayland server: No such file or directory
+Note: WAYLAND_DISPLAY is unset (falling back to wayland-0)
+Note: XDG_RUNTIME_DIR is set to /tmp/rn-quiet.ogmwt8/runtime
+Please check whether /tmp/rn-quiet.ogmwt8/runtime/wayland-0 socket exists and is accessible.
+test test_system_diagnostics_with_custom_target_dir ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests/tools_tab_test.rs (target/debug/build/rn-app/5c08a5ed7c9c5071/out/tools_tab_test-5c08a5ed7c9c5071)
+
+running 5 tests
+test converter_tool_opens_the_converter ... ok
+test every_tool_card_opens_its_modal_through_the_registry ... ok
+test every_tools_card_has_a_real_handler ... ok
+test grade_card_is_shown_and_uses_the_native_folder_picker ... ok
+test presets_tool_opens_the_presets_manager ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running unittests src/main.rs (target/debug/build/rn-cli/cbc5e82cdb99f178/out/render_night-cbc5e82cdb99f178)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli_integration.rs (target/debug/build/rn-cli/1bb8ac1e654eb206/out/cli_integration-1bb8ac1e654eb206)
+
+running 5 tests
+test test_cli_dry_run_validation ... ok
+test test_cli_help_and_version ... ok
+test test_cli_full_queue_execution_with_mock_blender ... ok
+test test_cli_missing_queue_file_returns_exit_code_2 ... ok
+test test_cli_list_blenders ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+     Running tests/grade_cli_test.rs (target/debug/build/rn-cli/71f72ca7931d7128/out/grade_cli_test-71f72ca7931d7128)
+
+running 2 tests
+test cli_grades_a_folder_and_refuses_output_inside_source ... ok
+test cli_kill_9_then_resume_writes_first_missing_frame ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.64s
+
+     Running tests/it/main.rs (target/debug/build/rn-cli/a0a9f4eca181a7b5/out/it-a0a9f4eca181a7b5)
+
+running 14 tests
+test cli_integration::test_cli_dry_run_validation ... ok
+test cli_integration::test_cli_help_and_version ... ok
+test cli_integration::test_cli_full_queue_execution_with_mock_blender ... ok
+test cli_integration::test_cli_missing_queue_file_returns_exit_code_2 ... ok
+test cli_integration::test_cli_list_blenders ... ok
+test parity_integration::test_parity_scenario_1_crash_114_gpu_recovery ... ok
+test parity_integration::test_parity_scenario_2_gpu_oom_recovery ... ok
+test parity_integration::test_kill_9_crash_simulation_orphans_safety_and_resume ... ok
+test parity_integration::test_parity_scenario_3_slow_control_stop ... ok
+test parity_integration::test_parity_scenario_4_missing_assets_inspection ... ok
+test real_blender_e2e_test::test_crash_recovery_modal_and_safety_disarm ... ok
+test parity_integration::test_parity_scenario_5_inspect_failure_handling ... ok
+/home/bheeshamks/rn-worktrees/grade-g0/tools/make-test-blend.py:122: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+Info: Saved as "cube_scene.blend"
+Successfully generated test blend file: /home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_pipeline/cube_scene.blend
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+
+Blender quit
+test real_blender_e2e_test::test_real_blender_e2e_render_pipeline ... ok
+/home/bheeshamks/rn-worktrees/grade-g0/tools/make-test-blend.py:122: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+00:01.678  image.read       | ERROR IMB_load_image_from_file_descriptor: couldn't get mapping for "/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/missing_used_texture.png"
+Info: Saved as "used.blend"
+Successfully generated test blend file: /home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/used.blend
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+
+Blender quit
+/home/bheeshamks/rn-worktrees/grade-g0/tools/make-test-blend.py:122: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+00:01.674  image.read       | ERROR IMB_load_image_from_file_descriptor: couldn't get mapping for "/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/missing_unused_texture.png"
+Info: Saved as "unused.blend"
+Successfully generated test blend file: /home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/unused.blend
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+
+Blender quit
+test real_blender_e2e_test::test_real_blender_preflight_missing_assets_classification ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.15s
+
+     Running tests/parity_integration.rs (target/debug/build/rn-cli/dcb1fb7c42dec974/out/parity_integration-dcb1fb7c42dec974)
+
+running 6 tests
+test test_parity_scenario_1_crash_114_gpu_recovery ... ok
+test test_parity_scenario_2_gpu_oom_recovery ... ok
+test test_parity_scenario_3_slow_control_stop ... ok
+test test_kill_9_crash_simulation_orphans_safety_and_resume ... ok
+test test_parity_scenario_4_missing_assets_inspection ... ok
+test test_parity_scenario_5_inspect_failure_handling ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.87s
+
+     Running tests/real_blender_e2e_test.rs (target/debug/build/rn-cli/84bf23f6b1937566/out/real_blender_e2e_test-84bf23f6b1937566)
+
+running 3 tests
+test test_crash_recovery_modal_and_safety_disarm ... ok
+/home/bheeshamks/rn-worktrees/grade-g0/tools/make-test-blend.py:122: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+Info: Saved as "cube_scene.blend"
+Successfully generated test blend file: /home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_pipeline/cube_scene.blend
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+
+Blender quit
+test test_real_blender_e2e_render_pipeline ... ok
+/home/bheeshamks/rn-worktrees/grade-g0/tools/make-test-blend.py:122: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+00:01.688  image.read       | ERROR IMB_load_image_from_file_descriptor: couldn't get mapping for "/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/missing_used_texture.png"
+Info: Saved as "used.blend"
+Successfully generated test blend file: /home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/used.blend
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+
+Blender quit
+/home/bheeshamks/rn-worktrees/grade-g0/tools/make-test-blend.py:122: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+00:01.668  image.read       | ERROR IMB_load_image_from_file_descriptor: couldn't get mapping for "/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/missing_unused_texture.png"
+Info: Saved as "unused.blend"
+Successfully generated test blend file: /home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch/e2e_preflight/unused.blend
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:31:17)
+
+Blender quit
+test test_real_blender_preflight_missing_assets_classification ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.83s
+
+     Running unittests src/lib.rs (target/debug/build/rn-core/53d034b41cdadba2/out/rn_core-53d034b41cdadba2)
+
+running 66 tests
+test blender::discovery::tests::test_candidate_paths_arch_aur_and_opt ... ok
+test blender::discovery::tests::test_candidate_paths_linux ... ok
+test blender::discovery::tests::test_candidate_paths_macos ... ok
+test blender::discovery::tests::test_candidate_paths_windows ... ok
+test blender::discovery::tests::test_arch_home_layouts_discovered ... ok
+test blender::discovery::tests::test_is_compatible_blender ... ok
+test blender::discovery::tests::test_parse_blender_version_output ... ok
+test blender::discovery::tests::test_sort_blenders_desc ... ok
+test blender::header_reader::tests::test_parse_blend_header_280 ... ok
+test blender::discovery::tests::test_mock_discovery_and_cli_resolver ... ok
+test blender::header_reader::tests::test_parse_blend_header_306_32bit_be ... ok
+test blender::header_reader::tests::test_parse_blend_header_402 ... ok
+test blender::header_reader::tests::test_parse_blend_header_500 ... ok
+test blender::header_reader::tests::test_parse_blend_header_errors ... ok
+test blender::version_compare::tests::test_compare_versions ... ok
+test blender::version_compare::tests::test_forward_compatibility ... ok
+test convert::tests::args_choose_the_preset_encoder ... ok
+test convert::tests::detects_a_numbered_ppm_sequence ... ok
+test convert::tests::preset_ids_round_trip ... ok
+test convert::tests::printf_conversion_handles_hash_patterns ... ok
+test deps::manifest::tests::every_platform_has_a_pinned_https_asset_with_a_sha256 ... ok
+test deps::manifest::tests::linux_and_windows_share_one_archive_for_both_tools ... ok
+test deps::manifest::tests::this_platform_is_known_or_explicitly_unsupported ... ok
+test deps::tests::a_missing_override_means_no_binary ... ok
+test deps::tests::a_wrong_checksum_leaves_nothing_installed ... ok
+test deps::tests::an_existing_install_is_not_downloaded_again ... ok
+test convert::tests::install_command_names_a_package_manager_command ... ok
+test deps::tests::ensure_tools_installs_into_the_managed_folder ... ok
+test deps::tests::error_messages_are_plain_and_actionable ... ok
+test deps::tests::ensure_tools_uses_the_existing_binary_and_writes_nothing ... ok
+test deps::tests::extract_reads_a_tar_archive ... ok
+test deps::tests::offline_download_reports_a_network_error ... ok
+test deps::tests::installs_both_binaries_from_one_archive ... ok
+test deps::tests::resolves_env_override_before_path_before_managed ... ok
+test diagnostics::tests::test_audio_backend_is_named ... ok
+test diagnostics::tests::test_describe_session ... ok
+test persistence::atomic_file::tests::test_atomic_file_write_and_read ... ok
+test history::history_store::tests::test_history_store_append_and_get ... ok
+test persistence::atomic_file::tests::test_atomic_json_write_and_read ... ok
+test persistence::queue_persistence::tests::test_queue_persistence_save_load ... ok
+test persistence::session_lock::tests::test_session_lock_acquire_and_release ... ok
+test persistence::queue_persistence::tests::test_legacy_queue_state_import ... ok
+test persistence::session_lock::tests::test_session_lock_dead_pid_detection ... ok
+test power::post_actions::tests::test_dry_run_backend_records_action_without_running_it ... ok
+test power::post_actions::tests::test_env_dry_run_selects_dry_run_backend ... ok
+test power::post_actions::tests::test_hard_safety_rule_restored_session_strictly_disarmed ... ok
+test power::post_actions::tests::test_power_dry_run_value_and_env ... ok
+test power::sleep_blocker::tests::test_sleep_blocker_ref_counting ... ok
+test preflight::checker::tests::test_preflight_missing_assets_relevance_classification ... ok
+test preflight::checker::tests::test_preflight_only_three_blocking_conditions ... ok
+test presets::preset_store::tests::test_preset_import ... ok
+test presets::preset_store::tests::test_preset_store_crud ... ok
+test ranges::missing_frames::tests::test_missing_frames_default_pattern ... ok
+test ranges::missing_frames::tests::test_missing_frames_mock ... ok
+test ranges::output_template::tests::context_project_is_the_blend_stem ... ok
+test ranges::output_template::tests::expands_every_known_token ... ok
+test ranges::output_template::tests::fails_on_unknown_token_instead_of_passing_it_to_blender ... ok
+test ranges::output_template::tests::frame_path_is_final_and_brace_free ... ok
+test ranges::output_template::tests::one_click_fix_removes_the_bad_token ... ok
+test ranges::output_template::tests::reports_unknown_tokens ... ok
+test ranges::output_template::tests::same_expansion_for_blender_36_42_and_5x ... ok
+test sound::sound_player::tests::test_audio_disabled_value ... ok
+test sound::sound_player::tests::test_rn_audio_off_opens_no_audio_device ... ok
+test sound::sound_player::tests::test_sound_player_config ... ok
+test sound::sound_player::tests::test_synthesize_todung_normalization_and_duration ... ok
+test power::post_actions::tests::test_countdown_cancel ... ok
+
+test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/blender_dedupe.rs (target/debug/build/rn-core/ae2716cd5713ed16/out/blender_dedupe-ae2716cd5713ed16)
+
+running 2 tests
+test different_binaries_stay_distinct ... ok
+test symlink_and_target_are_one_identity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/converter_e2e.rs (target/debug/build/rn-core/c1beae5961381cf7/out/converter_e2e-c1beae5961381cf7)
+
+running 5 tests
+test blender_job_with_stitch_to_mp4_produces_a_probed_mp4 ... ok
+test converter_cancel_token_kills_ffmpeg_and_removes_output ... ok
+test converter_missing_ffmpeg_reports_exact_install_command ... ok
+test converter_runs_real_ffmpeg_and_ffprobe_checks_output ... ok
+test engine_runs_convert_job_with_progress_history_and_persisted_state ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
+
+     Running tests/deps_real_download.rs (target/debug/build/rn-core/7742987c62b53ef0/out/deps_real_download-7742987c62b53ef0)
+
+running 2 tests
+test real_download_installs_a_working_ffmpeg ... ignored, downloads the pinned static ffmpeg build; run once locally with --ignored
+test the_install_record_names_the_version_and_checksum ... ignored, downloads the pinned static ffmpeg build; run once locally with --ignored
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine_restart.rs (target/debug/build/rn-core/2c43ad7b909e6c6b/out/engine_restart-2c43ad7b909e6c6b)
+
+running 1 test
+test test_engine_restarts_after_previous_queue_completed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/golden_fixtures.rs (target/debug/build/rn-core/427d43879baebc4f/out/golden_fixtures-427d43879baebc4f)
+
+running 7 tests
+test test_golden_frame_ranges ... ok
+test test_golden_override_diff ... ok
+test test_all_golden_json_fixtures_parse ... ok
+test test_golden_schema_fixtures ... ok
+test test_golden_token_expander ... ok
+test test_schemars_schema_contracts ... ok
+test test_golden_stdout_samples ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/grade_job_test.rs (target/debug/build/rn-core/abc2e1cd402f5916/out/grade_job_test-abc2e1cd402f5916)
+
+running 8 tests
+test all_image_formats_write_valid_files ... ok
+test grade_job_config_round_trips_through_queue_json ... ok
+test also_make_video_uses_converter_path_and_ffprobe_sees_it ... ok
+test output_inside_source_folder_is_refused ... ok
+test png8_export_equals_preview_pipeline_pixels ... ok
+test run_grades_gapped_non_ascii_sequence_and_resumes_from_first_missing_frame ... ok
+test settings_load_from_sidecar_rngrade_and_preset ... ok
+test identical_grade_is_stable_across_frames_no_temporal_flicker ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.44s
+
+     Running tests/it/main.rs (target/debug/build/rn-core/62ce4050aab284a6/out/it-62ce4050aab284a6)
+
+running 20 tests
+test golden_fixtures::test_all_golden_json_fixtures_parse ... ok
+test golden_fixtures::test_golden_frame_ranges ... ok
+test golden_fixtures::test_golden_override_diff ... ok
+test golden_fixtures::test_golden_schema_fixtures ... ok
+test golden_fixtures::test_golden_stdout_samples ... ok
+test golden_fixtures::test_golden_token_expander ... ok
+test golden_fixtures::test_schemars_schema_contracts ... ok
+test queue_persistence_test::test_queue_engine_execution_and_events ... ok
+test queue_persistence_test::test_unclean_shutdown_and_resume_detection ... ok
+test engine_restart::test_engine_restarts_after_previous_queue_completed ... ok
+test range_properties::test_custom_range_always_strictly_sorted_and_deduped ... ok
+test range_properties::huge_expansion_is_rejected ... ok
+test range_properties::test_custom_range_never_panics_on_arbitrary_string ... ok
+test range_properties::test_custom_range_single_segment_bounds ... ok
+test range_properties::test_custom_range_reverse_bounds_identical ... ok
+test supervisor_integration::test_supervisor_crash_114_gpu_recovery_to_cpu ... ok
+test supervisor_integration::test_supervisor_non_utf8_stdout_still_completes ... ok
+test supervisor_integration::test_supervisor_normal_render_mock_blender ... ok
+test supervisor_integration::test_supervisor_stop_cancellation ... ok
+test supervisor_integration::test_supervisor_huge_stdout_still_reports_every_frame ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.23s
+
+     Running tests/queue_persistence_test.rs (target/debug/build/rn-core/a1a59948bc13b255/out/queue_persistence_test-a1a59948bc13b255)
+
+running 2 tests
+test test_unclean_shutdown_and_resume_detection ... ok
+test test_queue_engine_execution_and_events ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/range_properties.rs (target/debug/build/rn-core/e4f662b3cac20cff/out/range_properties-e4f662b3cac20cff)
+
+running 5 tests
+test test_custom_range_always_strictly_sorted_and_deduped ... ok
+test huge_expansion_is_rejected ... ok
+test test_custom_range_never_panics_on_arbitrary_string ... ok
+test test_custom_range_single_segment_bounds ... ok
+test test_custom_range_reverse_bounds_identical ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/supervisor_integration.rs (target/debug/build/rn-core/aa722e6c6dd5af59/out/supervisor_integration-aa722e6c6dd5af59)
+
+running 8 tests
+test test_supervisor_crash_114_gpu_recovery_to_cpu ... ok
+test test_supervisor_frame_error_is_not_a_crash ... ok
+test test_supervisor_expands_tokens_before_blender ... ok
+test test_supervisor_non_utf8_stdout_still_completes ... ok
+test test_supervisor_normal_render_mock_blender ... ok
+test test_supervisor_rejects_unknown_token_before_blender ... ok
+test test_supervisor_stop_cancellation ... ok
+test test_supervisor_huge_stdout_still_reports_every_frame ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.92s
+
+     Running unittests src/lib.rs (target/debug/build/rn-grade/ff18f1793df4d9cf/out/rn_grade-ff18f1793df4d9cf)
+
+running 9 tests
+test export::tests::default_output_is_a_sibling_folder ... ok
+test export::tests::format_names_and_extensions_round_trip ... ok
+test export::tests::output_in_source_folder_is_refused ... ok
+test export::tests::output_names_keep_stem_and_numbering ... ok
+test export::tests::triangular_dither_is_deterministic_and_bounded ... ok
+test settings::tests::schema_declares_wrapper_fields ... ok
+test tests::input_kind_sniffs_exr_magic ... ok
+test tests::upstream_pin_is_recorded ... ok
+test builtin::tests::loads_41_builtin_presets_and_22_profiles ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/auto_device.rs (target/debug/build/rn-grade/885c4b74e111f88b/out/auto_device-885c4b74e111f88b)
+
+running 2 tests
+test auto_picks_faster_device_and_caches_per_resolution ... ok
+test auto_reports_cpu_fallback_when_gpu_is_disabled_and_clears_cache ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.92s
+
+     Running tests/engine.rs (target/debug/build/rn-grade/5b6a9e30fb3e3a59/out/engine-5b6a9e30fb3e3a59)
+
+running 9 tests
+test default_settings_identity_does_not_skip_when_a_plan_is_active ... ok
+test default_settings_identity_png_is_bit_exact ... ok
+test edited_settings_render_png ... ok
+test exr_can_enter_the_8bit_png_path ... ok
+test exr_input_is_converted_to_working_space_and_rendered ... ok
+test cpu_fallback_is_reported_when_gpu_is_disabled ... ok
+test render_to_png_helper_matches_upstream_encode ... ok
+test sequence_stable_plan_freezes_auto_white_balance ... ok
+test gpu_matches_cpu_when_available ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.77s
+
+     Running tests/export.rs (target/debug/build/rn-grade/a3de2fb386f4576c/out/export-a3de2fb386f4576c)
+
+running 7 tests
+test banding_warning_is_for_8bit_heavy_grades_only ... ok
+test export_settings_extension_reexports_are_stable ... ok
+test linear_export_matches_upstream_float_render ... ok
+test png16_round_trip_keeps_16_bit_precision ... ok
+test png8_export_equals_preview_pixels_exactly ... ok
+test every_format_produces_valid_output ... ok
+test tiff8_export_matches_preview_within_one_level ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/preset_review.rs (target/debug/build/rn-grade/bed1214f66e0b209/out/preset_review-bed1214f66e0b209)
+
+running 1 test
+test review_all_builtin_presets ... ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sequence_presets.rs (target/debug/build/rn-grade/c06eb1ec405701e7/out/sequence_presets-c06eb1ec405701e7)
+
+running 7 tests
+test discover_sequence_handles_gaps_odd_names_and_non_ascii ... ok
+test frame_numbers_and_extensions ... ok
+test lcpreset_round_trip_and_apply ... ok
+test flicker_sequence_stable_auto_wb_stays_below_threshold ... ok
+test rngrade_round_trip_and_migration ... ok
+test sidecar_lives_in_rn_grade_dir_and_source_frames_are_untouched ... ok
+test per_frame_grain_seed_is_deterministic_and_changes_per_frame ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.09s
+
+     Running tests/settings_sidecar.rs (target/debug/build/rn-grade/645107ac64c28331/out/settings_sidecar-645107ac64c28331)
+
+running 7 tests
+test grade_settings_file_round_trip ... ok
+test grade_settings_rejects_future_version_and_non_object ... ok
+test grade_settings_migrates_v0_bare_and_wrapper ... ok
+test grade_settings_round_trip_and_pin ... ok
+test sidecar_rejects_bad_names_and_future_versions ... ok
+test sidecar_migrates_legacy_v0_and_unversioned_ab ... ok
+test sidecar_versions_and_ab_round_trip ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/build/rn-mock-blender/c395783f8052f547/out/rn_mock_blender-c395783f8052f547)
+
+running 20 tests
+test args::tests::test_parse_inspect_flags ... ok
+test args::tests::test_parse_render_runner_flags ... ok
+test args::tests::test_parse_standard_render_flags ... ok
+test args::tests::test_parse_version ... ok
+test inspector::tests::test_inspect_corrupt_filename_trigger ... ok
+test inspector::tests::test_inspect_failure_scenario ... ok
+test inspector::tests::test_inspect_normal ... ok
+test inspector::tests::test_inspect_missing_assets ... ok
+test runner::tests::test_expand_hashes ... ok
+test inspector::tests::test_inspect_partial_output_is_truncated_json ... ok
+test runner::tests::test_render_runner_control_stop ... ok
+test runner::tests::test_render_runner_gpu_oom_vs_cpu ... ok
+test runner::tests::test_render_runner_crash_114 ... ok
+test runner::tests::test_unexpanded_token_fails_like_blender_5 ... ok
+test runner::tests::test_unknown_brace_token ... ok
+test scenarios::tests::test_crash_config_evaluation ... ok
+test scenarios::tests::test_new_scenarios_round_trip_through_display ... ok
+test scenarios::tests::test_scenario_from_str ... ok
+test scenarios::tests::test_scenario_resolution_priority ... ok
+test runner::tests::test_render_runner_normal ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/main.rs (target/debug/build/rn-mock-blender/c6061df7199d0be3/out/rn_mock_blender-c6061df7199d0be3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/it/main.rs (target/debug/build/rn-mock-blender/326b151080be13de/out/it-326b151080be13de)
+
+running 9 tests
+test scenarios_integration::test_cli_version ... ok
+test scenarios_integration::test_direct_render_flags ... ok
+test scenarios_integration::test_scenario_1_crash_114_via_env_var ... ok
+test scenarios_integration::test_scenario_1_crash_114_via_cli_flag ... ok
+test scenarios_integration::test_scenario_1_crash_114_via_payload_crash_config ... ok
+test scenarios_integration::test_scenario_3_slow_control_pause_and_stop ... ok
+test scenarios_integration::test_scenario_4_missing_assets_inspection ... ok
+test scenarios_integration::test_scenario_5_inspect_failure_via_scenario_and_corrupt_file ... ok
+test scenarios_integration::test_scenario_2_gpu_oom_and_cpu_fallback ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/scenarios_integration.rs (target/debug/build/rn-mock-blender/2220e247a32b5a30/out/scenarios_integration-2220e247a32b5a30)
+
+running 9 tests
+test test_cli_version ... ok
+test test_direct_render_flags ... ok
+test test_scenario_1_crash_114_via_env_var ... ok
+test test_scenario_1_crash_114_via_cli_flag ... ok
+test test_scenario_1_crash_114_via_payload_crash_config ... ok
+test test_scenario_3_slow_control_pause_and_stop ... ok
+test test_scenario_4_missing_assets_inspection ... ok
+test test_scenario_5_inspect_failure_via_scenario_and_corrupt_file ... ok
+test test_scenario_2_gpu_oom_and_cpu_fallback ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/main.rs (target/debug/build/rn-spike/eb6135e396701062/out/rn_spike-eb6135e396701062)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests rn_app
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests rn_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests rn_grade
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests rn_mock_blender
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 11.8 GB
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  16K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/f4_display_scratch
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  44K	/home/bheeshamks/rn-worktrees/grade-g0/target/tests-workspace.log
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  36M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  12G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     61 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+TESTS_EXIT=0

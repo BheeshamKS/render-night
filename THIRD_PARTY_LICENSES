@@ -1,0 +1,71 @@
+Render Night third-party licenses and notices
+=============================================
+
+Render Night itself is licensed under the GNU General Public License v3.0 or
+later (see LICENSE). Third-party components included in, or invoked by, Render
+Night are listed here and in docs/LICENSES.md. The machine-readable license
+policy for the Rust dependency tree is deny.toml (checked by cargo-deny in CI).
+
+1. LightCraft (vendored engine crates)
+--------------------------------------
+
+  Component:  LightCraft 0.23.0 (subset of crates, see below)
+  Source:     https://github.com/storytold/lightcraft
+  Commit:     6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025
+  Copyright:  Copyright (c) 2026 ArtCraft Team and the LightCraft contributors
+  License:    MIT OR Apache-2.0 (at your option)
+  License texts kept with the vendored tree:
+              third_party/lightcraft/LICENSE-MIT
+              third_party/lightcraft/LICENSE-APACHE
+  Upstream notices kept with the vendored tree:
+              third_party/lightcraft/NOTICE
+  Modifications: see third_party/lightcraft/PATCHES.md (vendoring trims and
+              patch 2, the GPU upload staging fix in lightcraft-gpu; no colour
+              or develop maths changes).
+  Location:   third_party/lightcraft/crates/{codecs,color,develop,faces,film,
+              geom,gpu,inpaint,meta,pipeline,raster,raw}
+
+  The vendored subset does not include LightCraft's app, engine, catalog, UI,
+  MCP, CLI or segment crates, nor its logo/wordmark/brand assets, showcase
+  photographs, Inter fonts or AI model weights. The ArtCraft name, wordmark
+  and logos are trademarks of the ArtCraft Team and are not used by Render
+  Night. Text attribution only.
+
+2. craft-libs (pinned git dependency of LightCraft)
+---------------------------------------------------
+
+  Source:     https://github.com/storytold/craft-libs
+  Rev:        ef61dfcc77558e2c2caea9664c19b35c31a54456
+  Copyright:  Copyright (c) 2026 ArtCraft Team and the craft-libs contributors
+  License:    MIT OR Apache-2.0 (at your option)
+  Usage:      Cargo git dependency (pinned rev), used by the vendored
+              lightcraft crates; vendored with `cargo vendor` for packaging.
+  License texts: LICENSE-MIT and LICENSE-APACHE in the craft-libs checkout;
+              also included in the cargo vendor directory for release builds.
+
+3. Rust crates from crates.io
+-----------------------------
+
+Render Night's Rust workspace and rn-grade's dependency graph use open-source
+crates from crates.io (for example exr, wgpu, serde, serde_json, thiserror and
+the LightCraft transitive graph). Their SPDX licenses are checked by
+`cargo deny check licenses` with deny.toml: allowed are MIT, Apache-2.0
+(incl. WITH LLVM-exception), BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0,
+Zlib, MPL-2.0, Unlicense, CC0-1.0, 0BSD and IJG. Reverse dependencies can be
+listed with `cargo metadata`/`cargo deny`; each crate's license text ships in
+its crates.io package and is included by `cargo vendor` in packaging builds.
+
+Notable notice: jpeg-encoder 0.6.1/0.7.x is (MIT OR Apache-2.0) AND IJG; the
+IJG notice is reproduced in third_party/lightcraft/NOTICE ("JPEG encoding").
+The exr crate is used for OpenEXR input/output in rn-grade.
+
+4. External programs (not linked, not bundled)
+----------------------------------------------
+
+  FFmpeg   LGPL-2.1-or-later / GPL-2.0-or-later depending on the build;
+           run as a separate executable. See docs/LICENSES.md.
+  Blender  GPL-3.0-or-later; launched as a separate executable. See
+           docs/LICENSES.md.
+
+Render Night does not bundle Blender or FFmpeg binaries, LightCraft brand
+assets, or model weights.

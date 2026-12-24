@@ -4,6 +4,7 @@
 #[cfg(unix)]
 pub mod automation;
 pub mod file_dialog;
+pub mod grade;
 pub mod guards;
 pub mod layout_lint;
 pub mod panic_hook;

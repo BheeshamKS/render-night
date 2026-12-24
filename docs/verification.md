@@ -133,6 +133,11 @@ These are covered by tests that ran in the CI run above (F4 rows: [CI run 511741
 | Tooltip and right-click context-menu clipping | VERIFIED (1280x800) | [evidence/f4-menus](evidence/f4-menus/README.md), [report.json](evidence/f4-menus/verify/report.json) — 24/24 real-click checks: menu on row body and Edit button, all items, actions, right-edge clamp, Escape/outside dismiss, tooltip delay/hide, no overlap, window bounds; unit tests cover flip placement and tiny windows |
 | Tooltip clears on click, focus loss, key press, removed control and a 5 s timeout (`153f6cc`) | VERIFIED — LOCAL-ONLY (Xvfb, 2026-12-23) | `ui::tooltip::tests::tooltip_expires_after_visible_window`, [menus report](evidence/f4-menus/verify/report.json) checks `tooltip clears on click` and `tooltip appears then times out without pointer motion` |
 | 48-feature parity matrix | UNVERIFIED | `docs/rust/parity.md` is a checklist, not evidence |
+| Quick Grade Edit panel real-input e2e (90 checks: presets, curve, wheels, effects, detail, B&W, copy/paste, undo/redo, A/B, sidecar, restart) | VERIFIED | [G2 UI evidence](evidence/grade-g2/ui.md), [e2e log](evidence/grade-g2/ui-e2e.log) |
+| Quick Grade visual baselines and verify at 1100x700, 1280x800, 1920x1080 (Tools, Edit, Copy Settings) | VERIFIED | [verify log](evidence/grade-g2/visual-verify.log), [G2 UI evidence](evidence/grade-g2/ui.md), `tests/visual/baseline/` |
+| G2 gates: `cargo fmt --check`, clippy `-D warnings`, `cargo test --workspace`, `tools/check-docs.sh`, disk guard | VERIFIED | [G2 gates](evidence/grade-g2/checks-ui.txt), [workspace tests](evidence/grade-g2/workspace-tests.log) |
+| Quick Grade live desktop folder/preset picker clicks | UNVERIFIED | headless e2e uses native-picker test seams |
+| Quick Grade GPU preview in the GUI | UNVERIFIED | headless preview ran on CPU; GPU covered by `rn-grade` tests |
 | Heavy UI clipping/overlap fixed (selected job + bulk bar + Job Settings + expanded dock; Render Metrics; modal over Settings kit controls; dock over Settings/editor) at 1100x700, 1280x800, 1920x1080, scale 1.0 and 1.25 | VERIFIED — LOCAL-ONLY (Xvfb `:99`-`:120`, 2026-12-23; `rn/f4-layout` merged into `rn/f4-integrate`); real desktop UNVERIFIED | [f4-layout README](evidence/f4-layout/README.md), [1100x700 editor + dock](evidence/f4-layout/96dpi-1100x700/03-editor-and-dock.png), [1280x800 shortcuts sheet](evidence/f4-layout/96dpi-1280x800/05-shortcuts-sheet.png), [120dpi-1536x960](evidence/f4-layout/120dpi-1536x960/03-editor-and-dock.png), [f4-repro.md](f4-repro.md) |
 | Automatic layout lint over the size/scale matrix (`render-night-gui --layout-lint`): headless single/matrix + real-window mode, 19 screen states (incl. `converter` and `converter-no-ffmpeg`), rules a-f with rule-e `e:tooltip-covers-control` and `e:menu-above-modal` | VERIFIED — LOCAL-ONLY (Xvfb, 2026-12-23; `rn/f4-convert` merged); reduced matrix 114 runs + 4 too-small checks, 0 issues; CI job `Layout Lint` runs the reduced matrix | [f4-layout README](evidence/f4-layout/README.md), [reduced report](evidence/f4-layout/headless-reduced-report.json) (96 runs + 4 too-small, 0 issues), [full report](evidence/f4-layout/headless-full-report.json) (320 runs + 8 too-small, 0 issues), [real-window reports](evidence/f4-layout/README.md) at Xft.dpi 96, 120, 144 and 192 (48 runs + 2 too-small each, 0 issues) |
 | Toast moved to bottom-centre above the monitor dock; no longer over bulk bar, toolbar, job row or Render Metrics | VERIFIED — LOCAL-ONLY (Xvfb, 2026-12-23; `rn/f4-layout` merged into `rn/f4-integrate`) | [1100x700 selected + toast](evidence/f4-layout/96dpi-1100x700/01-selected-toast.png), layout-lint `toast`/`selected-toast` states (0 issues), refreshed baselines in [tests/visual/baseline](../tests/visual/baseline) |
@@ -180,3 +185,33 @@ These are covered by tests that ran in the CI run above (F4 rows: [CI run 511741
 1. Produce evidence in CI (packaging job, container e2e, or an attached artifact).
 2. Save screenshots/logs under `docs/evidence/<stage>/` and link them relatively, or link the run URL.
 3. Change the row to VERIFIED and run `tools/check-docs.sh` locally before pushing.
+
+## 8. Quick Grade (G2-G4, G6)
+
+Status legend: **VERIFIED** = passed in automated CI or a recorded local run
+with evidence in the repo; **LOCAL-ONLY** = passed on the dev host, cannot run
+in CI (GPU, real Blender, desktop); **UNVERIFIED** = not checked yet.
+
+| Item | Status | Date / where | Evidence |
+| --- | --- | --- | --- |
+| G2 Grade screen, 41→36 presets, edit/undo/versions, real Engine (rn-grade tests + grade-e2e) | VERIFIED | CI + local Xvfb 2026-12-24 | [evidence/grade-g2](evidence/grade-g2/), [grade-e2e](evidence/grade-g6/grade-e2e.log) |
+| G3 timeline filmstrip, scrub, In/Out, playback clock, cache, key handling (`grade_timeline_test.rs`, 5 tests) | VERIFIED | local + CI unit/integration | [timeline e2e](evidence/grade-g3/), [tests](../crates/rn-app/tests/grade_timeline_test.rs) |
+| G3 GUI timeline e2e (graded thumbnails, scrub, play, cache fills, invalidation) | VERIFIED | local Xvfb 2026-12-24 | [evidence/grade-g3](evidence/grade-g3/) |
+| G4 grade job in queue engine (8 tests), CLI (2 tests incl. real `kill -9` resume) | VERIFIED | CI unit/integration | [export e2e](evidence/grade-g4/), [job tests](../crates/rn-core/tests/grade_job_test.rs), [CLI tests](../crates/rn-cli/tests/grade_cli_test.rs) |
+| G4 GUI export e2e: starts job from modal, progress, 24 PNGs, source bytes unchanged | VERIFIED | local Xvfb 2026-12-24 | [evidence/grade-g4](evidence/grade-g4/) |
+| G4 optional video uses `convert::ffmpeg_bin()`/`ffprobe_bin()` | VERIFIED | `grade_cli_test.rs` + code; CLI video test uses test ffmpeg | [grade.rs](../crates/rn-core/src/grade.rs), [CLI tests](../crates/rn-cli/tests/grade_cli_test.rs) |
+| G6 preset review (41 presets on chart + 2 real fixtures; 20 flagged, 5 hidden) | VERIFIED (manual ignored test) | local 2026-12-24 | [grade-preset-review.md](grade-preset-review.md), [preset-review.json](evidence/grade-g6/preset-review.json) |
+| G6 tooltips on grade sliders (real min/max/default), shortcut sheet Grade entries, `--doctor` grade lines | VERIFIED | local build + unit/diagnostics tests | [evidence/grade-g6](evidence/grade-g6/) |
+| G6 docs: user guide, limitations, README, CHANGELOG, licenses/deny | VERIFIED | docs | [user guide](grade-user-guide.md), [evidence/grade-g6](evidence/grade-g6/) |
+| Layout lint reduced, baseline refresh + verify, grade-e2e, grade-timeline-e2e, grade-export-e2e | VERIFIED | local Xvfb 2026-12-24 | [evidence/grade-g3](evidence/grade-g3/), [evidence/grade-g4](evidence/grade-g4/) |
+| `cargo fmt --all --check`, `cargo clippy -j 4 --workspace --all-targets -- -D warnings`, `cargo test -j 4 --workspace`, `tools/check-docs.sh`, `tools/check-quiet-rules.py` | VERIFIED | local 2026-12-24 + CI | [evidence/grade-g6](evidence/grade-g6/) |
+| GPU preview/export timing, real desktop window | LOCAL-ONLY | dev host (G2 numbers) | [grade-perf.md](grade-perf.md) |
+| Real 24-frame EEVEE/Cycles sequence grading | UNVERIFIED (no fixture in repo; synthetic 24-frame + one real frame each used) | — | see KNOWN_LIMITATIONS.md |
+| Real Blender render → Grade finish toast → export on the desktop | UNVERIFIED in this pass (mock Blender in e2e; real desktop relaunch checked separately) | — | manual checklist below |
+| 8-bit banding, 16-bit/EXR/JPG/TIFF outputs in GUI e2e (CLI tests cover formats) | LOCAL-ONLY / UNVERIFIED in GUI | `grade_job_test.rs`, `grade_cli_test.rs` | — |
+| Optional video in GUI export modal with real ffmpeg download | LOCAL-ONLY / UNVERIFIED in GUI (CLI test covers resolver path) | — | — |
+
+Manual checklist for the real desktop: open Tools → Grade a Sequence…, load a
+real render folder, scrub/play with Cache graded preview, export PNG 16-bit and
+an MP4 video, verify source folder hashes are unchanged, then `--doctor` and
+confirm the Quick Grade section appears.

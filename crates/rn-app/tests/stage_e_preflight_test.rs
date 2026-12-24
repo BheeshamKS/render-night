@@ -53,6 +53,7 @@ fn create_dummy_job(id: &str, name: &str) -> Job {
         missing_path_remaps: None,
         stitch_to_mp4: false,
         convert: None,
+        grade: None,
     }
 }
 

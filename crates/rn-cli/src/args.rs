@@ -88,4 +88,39 @@ pub enum Commands {
         #[arg(long)]
         target_dir: Option<String>,
     },
+    /// Grade a folder of rendered frames with Quick Grade
+    Grade {
+        /// Folder with the source frame sequence (never modified)
+        input_dir: String,
+        /// Grade settings: a sidecar version name (v1, v2, ...) or a .rngrade file
+        #[arg(long)]
+        settings: String,
+        /// Apply a built-in preset by id or name on top of the settings
+        #[arg(long)]
+        preset: Option<String>,
+        /// Output folder (default: sibling <source>_graded; never inside source)
+        #[arg(long)]
+        out: Option<String>,
+        /// Output format: png, png16, jpeg, tiff, tiff16, exr
+        #[arg(long, default_value = "png")]
+        format: String,
+        /// JPEG quality (1-100)
+        #[arg(long, default_value_t = 92)]
+        jpeg_quality: u8,
+        /// Render device: auto, gpu, cpu
+        #[arg(long, default_value = "auto")]
+        device: String,
+        /// Also make a video file with ffmpeg (value: mp4, mov or webm)
+        #[arg(long)]
+        video: Option<String>,
+        /// Video preset: mp4_h264, mp4_h265, prores, webm, proxy
+        #[arg(long)]
+        video_preset: Option<String>,
+        /// Video CRF quality (lower is better)
+        #[arg(long, default_value_t = 18)]
+        video_quality: u32,
+        /// Video frame rate
+        #[arg(long, default_value_t = 24.0)]
+        fps: f64,
+    },
 }

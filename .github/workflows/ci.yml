@@ -40,6 +40,18 @@ jobs:
       - name: Check Formatting
         run: cargo fmt --check
 
+  deny:
+    name: Licenses, Bans and Sources (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Licenses, Bans and Sources
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans sources
+
   docs:
     name: Documentation Evidence Rules
     runs-on: ubuntu-latest

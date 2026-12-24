@@ -11,10 +11,8 @@ use super::theme;
 use crate::state::AppState;
 use crate::AppView;
 
-/// Quick Grade (Edit panel, branch `rn/grade-g0`) is not merged into this
-/// base branch, so no Grade card is shown. The entry point is reserved in
-/// [`AppState::open_converter`]'s docs and in docs/f4-tools.md.
-pub const QUICK_GRADE_ENTRY_AVAILABLE: bool = false;
+/// Quick Grade (Edit panel) is available on this branch.
+pub const QUICK_GRADE_ENTRY_AVAILABLE: bool = true;
 
 pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let preset_count = state.presets.len();
@@ -50,7 +48,7 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                     div()
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
-                        .child("Sequence Player, Converter and Presets Manager. Every card here has a working handler."),
+                        .child("Quick Grade, Sequence Player, Converter and Presets Manager. Every card here has a working handler."),
                 ),
         )
         // Card grid: wraps to as many columns as the window fits.
@@ -61,6 +59,28 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .flex_row()
                 .flex_wrap()
                 .gap(px(14.0))
+                // Quick Grade Edit panel: non-destructive LightCraft grading.
+                .child(
+                    render_tool_card(
+                        "GRADE",
+                        theme::ACCENT_BLUE_LIGHT,
+                        "Quick Grade",
+                        "Grade a sequence folder in the Edit panel: presets, curves, wheels, mixer, clipping, before/after and A/B versions. Source frames are never modified; settings stay in a sidecar under .rn-grade/.",
+                    )
+                    .child(
+                        Button()
+                            .id("btn-open-grade")
+                            .child("Grade a Sequence…")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                crate::trace_event!(
+                                    "UI_EVENT",
+                                    "click -> node: btn-open-grade -> handler: prompt_grade_folder [HANDLED]"
+                                );
+                                this.state.prompt_grade_folder();
+                                cx.notify();
+                            })),
+                    ),
+                )
                 // Sequence Player
                 .child(
                     render_tool_card(

@@ -66,6 +66,7 @@ pub enum ModalState {
     ShortcutsCheatSheet,
     PresetsManager,
     Converter,
+    GradeExport,
     SkipReport {
         skipped: Vec<SkippedOverride>,
     },
@@ -198,6 +199,32 @@ impl Default for ConvertForm {
             fps: 24.0,
             preset: ConvertPreset::Mp4H264,
             quality: 18,
+            error: None,
+        }
+    }
+}
+
+/// Form state of the Quick Grade "Grade export" modal (G4).
+#[derive(Debug, Clone)]
+pub struct GradeExportForm {
+    pub output_dir: Option<PathBuf>,
+    pub format: rn_grade::ExportFormat,
+    pub jpeg_quality: u8,
+    pub device: String,
+    pub also_video: bool,
+    pub video_preset: ConvertPreset,
+    pub error: Option<String>,
+}
+
+impl Default for GradeExportForm {
+    fn default() -> Self {
+        Self {
+            output_dir: None,
+            format: rn_grade::ExportFormat::Png,
+            jpeg_quality: 92,
+            device: "auto".to_string(),
+            also_video: false,
+            video_preset: ConvertPreset::Mp4H264,
             error: None,
         }
     }
@@ -366,6 +393,8 @@ pub struct AppState {
     pub sequence_player: Option<crate::player::SequencePlayer>,
     pub is_sequence_player_open: bool,
 
+    // Quick Grade Edit panel session (G2)
+    pub grade: Option<crate::grade::GradeSession>,
     // Phase F4 Preview dock
     pub preview: PreviewDockState,
     pub preview_decode_pool: Option<crate::player::DecodePool>,
@@ -381,6 +410,8 @@ pub struct AppState {
     pub sequence_tick_stop: Option<Arc<AtomicBool>>,
     // Phase F4 Format & Proxy Converter
     pub converter: ConvertForm,
+    /// Quick Grade export modal form (G4).
+    pub grade_export: GradeExportForm,
     /// Presets the detected ffmpeg can actually encode.
     pub converter_presets: Vec<ConvertPreset>,
     pub converter_ffmpeg_ok: bool,
@@ -417,11 +448,16 @@ pub enum PickerResultMsg {
         job_id: Option<String>,
         path: Option<PathBuf>,
     },
+    GradeFolder {
+        path: Option<PathBuf>,
+    },
     FrameFolder(Option<PathBuf>),
     ConvertInputFolder(Option<PathBuf>),
     ConvertOutputFolder(Option<PathBuf>),
     /// Converter entry point: pick a frames folder for the converter.
     ConverterFolder(Option<PathBuf>),
+    /// Output folder chosen in the Grade export modal.
+    GradeExportFolder(Option<PathBuf>),
 }
 
 pub type PickerReceiver = Arc<std::sync::Mutex<std::sync::mpsc::Receiver<PickerResultMsg>>>;
@@ -688,6 +724,8 @@ impl AppState {
             sequence_player: None,
             is_sequence_player_open: false,
 
+            // Quick Grade defaults
+            grade: None,
             // Phase F4 defaults
             preview: PreviewDockState::default(),
             preview_decode_pool: None,
@@ -697,6 +735,7 @@ impl AppState {
             sequence_tick_stop: None,
             // Phase F4 Converter defaults (lazy encoder probe in open_converter)
             converter: ConvertForm::default(),
+            grade_export: GradeExportForm::default(),
             converter_presets: Vec::new(),
             converter_ffmpeg_ok: rn_core::convert::ffmpeg_available(),
             deps_setup: DepsSetupState::default(),
@@ -816,6 +855,7 @@ impl AppState {
             missing_path_remaps: None,
             stitch_to_mp4: false,
             convert: None,
+            grade: None,
         };
 
         self.queue_state.jobs.push(job);
@@ -2267,7 +2307,25 @@ impl AppState {
                     self.add_toast("Converter: no frames folder for this job.", None);
                 }
             }
-            ToastActionKind::Grade { .. } => {}
+            ToastActionKind::Grade { job_id } => {
+                let dir = self
+                    .queue_state
+                    .jobs
+                    .iter()
+                    .find(|j| j.id == job_id)
+                    .map(Self::frames_dir_for_job)
+                    .or_else(|| self.last_frames_dir.clone());
+                if let Some(dir) = dir {
+                    if let Err(e) = self.open_grade_session(&dir) {
+                        self.add_toast(
+                            &format!("Quick Grade could not open the folder: {e}"),
+                            None,
+                        );
+                    }
+                } else {
+                    self.add_toast("Quick Grade: no frames folder for this job.", None);
+                }
+            }
         }
         self.dismiss_toast(toast_id);
     }
@@ -2452,6 +2510,43 @@ impl AppState {
                 }
             })
             .ok();
+    }
+
+    /// Open the native folder picker for a Quick Grade frame sequence.
+    pub fn prompt_grade_folder(&mut self) {
+        self.start_picker(
+            "rn-grade-folder-picker",
+            PickerResultMsg::GradeFolder { path: None },
+            |dialog| PickerResultMsg::GradeFolder {
+                path: dialog.pick_grade_sequence_folder(),
+            },
+        );
+    }
+
+    /// Open a Quick Grade Edit session for a sequence folder.
+    pub fn open_grade_session(&mut self, dir: &std::path::Path) -> Result<(), String> {
+        let ui_sender = self.frame_sender.as_ref().map(|FrameSender(s)| s.clone());
+        let session = crate::grade::GradeSession::open(
+            dir,
+            &self.app_data_dir,
+            self.file_dialog.clone(),
+            ui_sender,
+        )?;
+        self.grade = Some(session);
+        self.editing_job_id = None;
+        self.active_modal = None;
+        Ok(())
+    }
+
+    pub fn close_grade_session(&mut self) {
+        self.grade = None;
+    }
+
+    /// Drain the preview worker result once per frame.
+    pub fn poll_grade_preview(&mut self) {
+        if let Some(g) = self.grade.as_mut() {
+            g.poll_preview();
+        }
     }
 
     /// Prompt user to add .blend files via file dialog service
@@ -2652,6 +2747,14 @@ impl AppState {
                 );
             }
             PickerResultMsg::OutputFolder { .. } => {}
+            PickerResultMsg::GradeFolder { path: Some(dir) } => {
+                if let Err(e) = self.open_grade_session(&dir) {
+                    self.add_toast(&format!("Quick Grade could not open the folder: {e}"), None);
+                }
+            }
+            PickerResultMsg::GradeFolder { path: None } => {
+                self.add_toast("No frame sequence folder selected.", None);
+            }
             PickerResultMsg::FrameFolder(Some(dir)) => {
                 self.open_sequence_folder(&dir);
             }
@@ -2678,6 +2781,17 @@ impl AppState {
             }
             PickerResultMsg::ConverterFolder(None) => {
                 self.add_toast("No frames folder selected.", None);
+            }
+            PickerResultMsg::GradeExportFolder(Some(dir)) => {
+                self.grade_export.output_dir = Some(dir);
+                self.grade_export.error = None;
+            }
+            PickerResultMsg::GradeExportFolder(None) => {
+                let hint = Self::native_dialog_install_hint();
+                self.add_toast(
+                    &format!("No native folder dialog found. Install one: {hint}"),
+                    None,
+                );
             }
         }
     }
@@ -3164,6 +3278,7 @@ impl AppState {
             missing_path_remaps: None,
             stitch_to_mp4: false,
             convert: Some(cfg),
+            grade: None,
         };
         self.queue_state.jobs.push(job);
         let _ = self.persist_queue();
@@ -3215,6 +3330,129 @@ impl AppState {
             PickerResultMsg::ConvertOutputFolder(None),
             |dialog| PickerResultMsg::ConvertOutputFolder(dialog.pick_output_folder()),
         );
+    }
+
+    /// Open the Quick Grade "Grade export" modal for the current sequence.
+    pub fn open_grade_export(&mut self) {
+        let Some(g) = self.grade.as_ref() else {
+            return;
+        };
+        self.grade_export.output_dir =
+            Some(rn_core::grade::default_grade_output_dir(&g.sequence_dir));
+        self.grade_export.error = None;
+        self.active_modal = Some(ModalState::GradeExport);
+    }
+
+    /// Native folder picker for the Grade export output folder.
+    pub fn prompt_grade_export_folder(&mut self) {
+        self.start_picker(
+            "rn-grade-export-picker",
+            PickerResultMsg::GradeExportFolder(None),
+            |dialog| PickerResultMsg::GradeExportFolder(dialog.pick_output_folder()),
+        );
+    }
+
+    /// Add a "Grade export" job (`kind == grade`) to the existing queue.
+    pub fn add_grade_export_job(&mut self) -> Option<String> {
+        let g = self.grade.as_ref()?;
+        let input_dir = g.sequence_dir.clone();
+        let settings = g.settings.clone();
+        let frame_count = g.frames.len();
+        let out_dir = match self.grade_export.output_dir.clone() {
+            Some(dir) => dir,
+            None => {
+                self.grade_export.error = Some("Choose an output folder.".to_string());
+                return None;
+            }
+        };
+        if let Err(e) = rn_grade::export::validate_output_dir(&input_dir, &out_dir) {
+            let msg = e.to_string();
+            self.grade_export.error = Some(msg.clone());
+            self.add_toast(&msg, None);
+            return None;
+        }
+        let cfg = rn_core::grade::GradeJobConfig {
+            input_dir: input_dir.to_string_lossy().to_string(),
+            settings,
+            output_dir: out_dir.to_string_lossy().to_string(),
+            format: self.grade_export.format.as_str().to_string(),
+            jpeg_quality: self.grade_export.jpeg_quality,
+            device: self.grade_export.device.clone(),
+            also_video: self.grade_export.also_video,
+            video_preset: self.grade_export.video_preset,
+            video_quality: 18,
+            fps: 24.0,
+        };
+        let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let job_id = format!("grade_{}_{}", self.queue_state.jobs.len() + 1, seq);
+        let name = format!(
+            "{} ({})",
+            input_dir
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("sequence"),
+            self.grade_export.format.label()
+        );
+        let range = SimpleRange {
+            start: 1,
+            end: frame_count.max(1) as i32,
+            step: 1,
+        };
+        let job = Job {
+            id: job_id.clone(),
+            kind: JobKind::Grade,
+            blend_path: cfg.input_dir.clone(),
+            name: name.clone(),
+            status: JobStatus::Pending,
+            range: range.clone(),
+            range_config: Some(FrameRangeConfig {
+                mode: FrameRangeMode::Simple,
+                simple: Some(range),
+                custom_expression: None,
+                single_still_frame: None,
+            }),
+            crash_policy: None,
+            render_missing_only: false,
+            failed_frames: Vec::new(),
+            overrides: OverrideMap::new(),
+            presets: Vec::new(),
+            output_dir: Some(cfg.output_dir.clone()),
+            output_pattern: None,
+            device: Some("LightCraft".to_string()),
+            engine: Some(format!("grade:{}", self.grade_export.format.as_str())),
+            created_at: chrono::Utc::now().timestamp_millis() as u64,
+            started_at: None,
+            completed_at: None,
+            error: None,
+            progress: 0.0,
+            last_frame: None,
+            inspect: None,
+            pre_render_hook: None,
+            is_basic_mode: Some(false),
+            basic_mode_reason: None,
+            ignore_all_warnings: Some(true),
+            ignored_warning_codes: Some(Vec::new()),
+            ignored_warning_ids: Some(Vec::new()),
+            missing_path_remaps: None,
+            stitch_to_mp4: false,
+            convert: None,
+            grade: Some(cfg),
+        };
+        self.queue_state.jobs.push(job);
+        let _ = self.persist_queue();
+        self.add_toast(&format!("Added Grade export job \"{name}\" to queue"), None);
+        self.grade_export.error = None;
+        self.active_modal = None;
+        self.active_nav_item = NavItem::Queue;
+        self.run_preflight_check();
+        Some(job_id)
+    }
+
+    /// Add the Grade export job and start the queue right away.
+    pub fn start_grade_export_job(&mut self) -> Option<String> {
+        let id = self.add_grade_export_job()?;
+        self.start_queue();
+        Some(id)
     }
 
     /// Toggle the optional "stitch to MP4 when finished" post-step of a job.
@@ -3487,6 +3725,21 @@ impl AppState {
 
     /// Handle keyboard shortcut events
     pub fn handle_key_event(&mut self, key: &str, ctrl: bool, shift: bool, alt: bool) {
+        // Quick Grade Edit panel shortcuts first.
+        if let Some(g) = self.grade.as_mut() {
+            let key_char = if key.chars().count() == 1 {
+                Some(key)
+            } else {
+                None
+            };
+            if g.handle_key(key, key_char, ctrl, shift, alt) {
+                return;
+            }
+            if key == "Escape" {
+                self.grade = None;
+                return;
+            }
+        }
         // If sequence player is open, route shortcuts to sequence player
         if self.is_sequence_player_open {
             if key == "Escape" {
@@ -3900,6 +4153,13 @@ impl AppState {
                                     job_id: job_id.clone(),
                                 },
                             },
+                            ToastAction {
+                                id: "grade".to_string(),
+                                label: "Grade".to_string(),
+                                kind: ToastActionKind::Grade {
+                                    job_id: job_id.clone(),
+                                },
+                            },
                         ],
                     );
                 }
@@ -3940,7 +4200,14 @@ impl AppState {
                                     id: "convert".to_string(),
                                     label: "Convert to video".to_string(),
                                     kind: ToastActionKind::ConvertToVideo {
-                                        job_id: job_id_for_action,
+                                        job_id: job_id_for_action.clone(),
+                                    },
+                                },
+                                ToastAction {
+                                    id: "grade".to_string(),
+                                    label: "Grade".to_string(),
+                                    kind: ToastActionKind::Grade {
+                                        job_id: job_id_for_action.clone(),
                                     },
                                 },
                             ],
@@ -3983,6 +4250,19 @@ impl AppState {
                 );
             }
             return "Format & Proxy Converter".to_string();
+        }
+        if job.kind == JobKind::Grade {
+            if let Some(cfg) = &job.grade {
+                return format!(
+                    "Quick Grade · {} · {} · {}{} · Output: {}",
+                    job.range.end - job.range.start + 1,
+                    cfg.format,
+                    cfg.device,
+                    if cfg.also_video { " · + video" } else { "" },
+                    cfg.output_dir
+                );
+            }
+            return "Quick Grade export".to_string();
         }
         if job.status == JobStatus::Inspecting {
             return "Analyzing scenes, frame ranges, and asset dependencies...".to_string();

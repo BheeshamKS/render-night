@@ -70,6 +70,10 @@ pub enum AutomationCommand {
     },
     StartQueue,
     StopQueue,
+    OpenGrade {
+        path: String,
+    },
+    GetGrade,
     /// Configure a job from the headless test driver (output pattern,
     /// overrides, frame range). No effect on the normal mouse-driven UI.
     ConfigureJob {
@@ -106,6 +110,8 @@ pub struct AutomationResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<LayoutWindow>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub grade: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub toasts: Option<Vec<serde_json::Value>>,
@@ -115,6 +121,111 @@ pub struct AutomationResponse {
     /// History entries for end-to-end tests.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub history: Option<Vec<serde_json::Value>>,
+}
+/// Serialize the Quick Grade session for e2e assertions (no pixels).
+fn timeline_json(g: &crate::grade::GradeSession) -> serde_json::Value {
+    let cache = g.timeline.cache.lock().ok().map(|c| {
+        serde_json::json!({
+            "building": c.building,
+            "progress": c.progress,
+            "total": c.total,
+            "bytes": c.bytes,
+            "budget_bytes": c.budget_bytes,
+            "frames": c.entries.len(),
+            "generation": c.generation,
+            "settings_hash": c.settings_hash,
+            "device": c.device_used,
+            "fallback": c.fallback_reason,
+        })
+    });
+    let bounds = g.cached_bounds("grade-timeline").map(|b| {
+        serde_json::json!({
+            "x": b.origin.x,
+            "y": b.origin.y,
+            "w": b.size.width,
+            "h": b.size.height,
+        })
+    });
+    let thumbs = g
+        .timeline
+        .thumbnail_worker
+        .thumbs
+        .lock()
+        .map(|t| t.len())
+        .unwrap_or(0);
+    serde_json::json!({
+        "playing": g.timeline.playing,
+        "speed": g.timeline.speed,
+        "measured_fps": g.timeline.measured_fps,
+        "presented": g.timeline.presented,
+        "dropped": g.timeline.dropped,
+        "in_index": g.timeline.in_index,
+        "out_index": g.timeline.out_index,
+        "zoom": g.timeline.zoom,
+        "graded": g.timeline.graded,
+        "scrubbing": g.timeline.scrubbing,
+        "timecode": g.frame_timecode(),
+        "fps": g.frame_fps(),
+        "generation": g.timeline.generation,
+        "settings_hash": g.timeline.settings_hash,
+        "thumb_count": thumbs,
+        "cache": cache,
+        "bounds": bounds,
+    })
+}
+
+fn grade_json(state: &crate::state::AppState) -> Option<serde_json::Value> {
+    let g = state.grade.as_ref()?;
+    let mut out = serde_json::json!({
+        "open": true,
+        "sequence_dir": g.sequence_dir.to_string_lossy(),
+        "frame": g.current_frame_label(),
+        "frame_index": g.frame_index,
+        "frames": g.frames.len(),
+        "gaps": g.gaps.len(),
+        "settings": g.settings,
+        "undo_depth": g.undo.len(),
+        "redo_depth": g.redo.len(),
+        "version": g.version_name,
+        "versions": g.versions,
+        "slot": format!("{:?}", g.slot),
+        "compare": format!("{:?}", g.compare),
+        "show_original": g.show_original,
+        "show_clipping": g.show_clipping,
+        "show_histogram": g.show_histogram,
+        "eyedropper": g.eyedropper,
+        "preview_pending": g.preview_pending,
+        "applying": g.applying_visible(),
+        "elapsed_ms": g.preview_elapsed_ms,
+        "device": g.preview_device,
+        "fallback": g.preview_fallback,
+        "error": g.preview_error,
+        "status": g.status_message,
+        "open_sections": g.open_sections.iter().collect::<Vec<_>>(),
+        "group_popup": g.group_popup.as_ref().map(|p| serde_json::json!({
+            "paste": p.paste,
+            "selected": p.selected,
+        })),
+        "clipboard": g.clipboard.as_ref().map(|(_, gs)| gs.iter().map(|x| x.key()).collect::<Vec<_>>()),
+        "preset_count": g.presets.len(),
+        "favorites": g.favorites.iter().collect::<Vec<_>>(),
+        "preset_amount": g.preset_amount,
+        "last_preset": g.last_preset.as_ref().map(|(i, _)| *i),
+        "zoom": g.zoom,
+        "fit": g.fit,
+        "pan_x": g.pan_x,
+        "pan_y": g.pan_y,
+        "wheel_eye": g.wheel_eye,
+        "profile": g.profile.id,
+        "active_curve": g.active_curve,
+        "curve_points": g.active_curve_points(),
+        "has_preview": g.graded.is_some(),
+        "has_histogram": g.histogram.is_some(),
+    });
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("timeline".to_string(), timeline_json(g));
+    }
+    Some(out)
 }
 
 /// Starts the IPC automation socket server listening for external test drivers
@@ -198,6 +309,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 jobs: None,
                 layout: None,
                 window: None,
+                grade: None,
                 preview: None,
                 toasts: None,
                 sequence: None,
@@ -293,6 +405,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: Some(jobs),
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: Some(preview_json),
                             toasts: Some(toasts_json),
                             sequence,
@@ -315,6 +428,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -331,6 +445,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -395,6 +510,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: Some(rects),
                         window,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -414,6 +530,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -430,6 +547,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -459,6 +577,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -481,6 +600,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -497,6 +617,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -523,6 +644,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -545,6 +667,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -561,6 +684,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -587,6 +711,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -609,6 +734,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -625,6 +751,70 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
+                    }
+                }
+            }
+            Ok(AutomationCommand::GetGrade) => {
+                let (tx, rx) = mpsc::channel();
+                let weak = *weak_view;
+                let sent = sender.send(move |app: &mut App| {
+                    let resp = weak.update(app, |view, _cx| {
+                        let grade = grade_json(&view.state);
+                        AutomationResponse {
+                            ok: true,
+                            error: None,
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
+                        }
+                    });
+                    let _ = tx.send(resp);
+                });
+                if sent {
+                    rx.recv_timeout(std::time::Duration::from_secs(2))
+                        .unwrap_or(None)
+                        .unwrap_or_else(|| AutomationResponse {
+                            ok: false,
+                            error: Some("Grade state unavailable".to_string()),
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
+                        })
+                } else {
+                    AutomationResponse {
+                        ok: false,
+                        error: Some("Failed to dispatch to UI thread".to_string()),
+                        latency_ms: None,
+                        jobs_count: None,
+                        queue_status: None,
+                        when_finished: None,
+                        jobs: None,
+                        layout: None,
+                        window: None,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -684,6 +874,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -705,6 +896,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                             jobs: None,
                             layout: None,
                             window: None,
+                            grade: None,
                             preview: None,
                             toasts: None,
                             sequence: None,
@@ -721,6 +913,72 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
+                        preview: None,
+                        toasts: None,
+                        sequence: None,
+                        history: None,
+                    }
+                }
+            }
+            Ok(AutomationCommand::OpenGrade { path }) => {
+                let (tx, rx) = mpsc::channel();
+                let weak = *weak_view;
+                let sent = sender.send(move |app: &mut App| {
+                    let resp = weak.update(app, |view, cx| {
+                        let result = view.state.open_grade_session(Path::new(&path));
+                        cx.notify();
+                        let grade = grade_json(&view.state);
+                        AutomationResponse {
+                            ok: result.is_ok(),
+                            error: result.err(),
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
+                        }
+                    });
+                    let _ = tx.send(resp);
+                });
+                if sent {
+                    rx.recv_timeout(std::time::Duration::from_secs(5))
+                        .unwrap_or(None)
+                        .unwrap_or_else(|| AutomationResponse {
+                            ok: false,
+                            error: Some("Open grade dispatch timed out".to_string()),
+                            latency_ms: None,
+                            jobs_count: None,
+                            queue_status: None,
+                            when_finished: None,
+                            jobs: None,
+                            layout: None,
+                            window: None,
+                            grade: None,
+                            preview: None,
+                            toasts: None,
+                            sequence: None,
+                            history: None,
+                        })
+                } else {
+                    AutomationResponse {
+                        ok: false,
+                        error: Some("Failed to dispatch to UI thread".to_string()),
+                        latency_ms: None,
+                        jobs_count: None,
+                        queue_status: None,
+                        when_finished: None,
+                        jobs: None,
+                        layout: None,
+                        window: None,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -742,6 +1000,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                         jobs: None,
                         layout: None,
                         window: None,
+                        grade: None,
                         preview: None,
                         toasts: None,
                         sequence: None,
@@ -761,6 +1020,7 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 jobs: None,
                 layout: None,
                 window: None,
+                grade: None,
                 preview: None,
                 toasts: None,
                 sequence: None,
@@ -796,6 +1056,8 @@ mod tests {
             ),
             (r#"{"action":"start_queue"}"#, "start_queue"),
             (r#"{"action":"stop_queue"}"#, "stop_queue"),
+            (r#"{"action":"get_grade"}"#, "get_grade"),
+            (r#"{"action":"open_grade","path":"/tmp/seq"}"#, "open_grade"),
             (r#"{"action":"quit"}"#, "quit"),
             (
                 r#"{"action":"add_blend","path":"/tmp/a.blend"}"#,
@@ -812,6 +1074,8 @@ mod tests {
                 AutomationCommand::AddBlend { .. } => "add_blend",
                 AutomationCommand::StartQueue => "start_queue",
                 AutomationCommand::StopQueue => "stop_queue",
+                AutomationCommand::OpenGrade { .. } => "open_grade",
+                AutomationCommand::GetGrade => "get_grade",
                 AutomationCommand::ConfigureJob { .. } => "configure_job",
                 AutomationCommand::Quit => "quit",
             };
@@ -846,6 +1110,7 @@ mod tests {
             jobs: None,
             layout: None,
             window: None,
+            grade: None,
             preview: None,
             toasts: None,
             sequence: None,

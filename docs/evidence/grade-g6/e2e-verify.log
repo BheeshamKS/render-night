@@ -1,0 +1,145 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-layout-lint.log
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/g3-build.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  21M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+launch: /home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui --automation /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/g3-verify/1100x700/scratch/automation.sock (DISPLAY=:101)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot empty-queue: captured on attempt 1
+shot empty-queue.png mean=0.190 sd=0.059
+shot queued-jobs: captured on attempt 1
+shot queued-jobs.png mean=0.191 sd=0.056
+click btn-edit-job-job_1_1 at screen (1384,326) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1004.0, 'y': 107.0, 'w': 41.0, 'h': 22.0}
+shot job-editor: captured on attempt 1
+shot job-editor.png mean=0.195 sd=0.078
+click nav-history at screen (399,355) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history: captured on attempt 1
+shot history.png mean=0.186 sd=0.048
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools: captured on attempt 1
+shot tools.png mean=0.200 sd=0.091
+click nav-settings at screen (399,483) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings: captured on attempt 1
+shot settings.png mean=0.197 sd=0.090
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (548,458) rect={'id': 'btn-open-grade', 'found': True, 'x': 115.0, 'y': 240.0, 'w': 146.0, 'h': 20.0}
+shot grade-edit: captured on attempt 1
+shot grade-edit.png mean=0.300 sd=0.215
+click grade-copy-open at screen (1324,290) rect={'id': 'grade-copy-open', 'found': True, 'x': 926.0, 'y': 72.0, 'w': 77.0, 'h': 20.0}
+shot grade-popup: captured on attempt 1
+shot grade-popup.png mean=0.116 sd=0.102
+click grade-group-cancel at screen (948,679) rect={'id': 'grade-group-cancel', 'found': True, 'x': 550.0, 'y': 461.0, 'w': 76.0, 'h': 20.0}
+click grade-close at screen (403,266) rect={'id': 'grade-close', 'found': True, 'x': 10.0, 'y': 48.0, 'w': 66.0, 'h': 20.0}
+click nav-queue at screen (399,291) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1100x700.png: 0 pixels differ
+compare queued-jobs-1100x700.png: 0 pixels differ
+compare job-editor-1100x700.png: 0 pixels differ
+compare history-1100x700.png: 0 pixels differ
+compare tools-1100x700.png: 0 pixels differ
+compare settings-1100x700.png: 0 pixels differ
+compare grade-edit-1100x700.png: 0 pixels differ
+compare grade-popup-1100x700.png: 0 pixels differ
+launch: /home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui --automation /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/g3-verify/1280x800/scratch/automation.sock (DISPLAY=:101)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot empty-queue: captured on attempt 1
+shot empty-queue.png mean=0.189 sd=0.052
+shot queued-jobs: captured on attempt 1
+shot queued-jobs.png mean=0.189 sd=0.049
+click btn-edit-job-job_1_1 at screen (1564,326) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1184.0, 'y': 107.0, 'w': 41.0, 'h': 22.0}
+shot job-editor: captured on attempt 1
+shot job-editor.png mean=0.193 sd=0.069
+click nav-history at screen (399,355) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history: captured on attempt 1
+shot history.png mean=0.185 sd=0.042
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools: captured on attempt 1
+shot tools.png mean=0.197 sd=0.079
+click nav-settings at screen (399,483) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings: captured on attempt 1
+shot settings.png mean=0.194 sd=0.083
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (548,458) rect={'id': 'btn-open-grade', 'found': True, 'x': 115.0, 'y': 240.0, 'w': 146.0, 'h': 20.0}
+shot grade-edit: captured on attempt 1
+shot grade-edit.png mean=0.310 sd=0.221
+click grade-copy-open at screen (1504,290) rect={'id': 'grade-copy-open', 'found': True, 'x': 1106.0, 'y': 72.0, 'w': 77.0, 'h': 20.0}
+shot grade-popup: captured on attempt 1
+shot grade-popup.png mean=0.119 sd=0.102
+click grade-group-cancel at screen (1038,729) rect={'id': 'grade-group-cancel', 'found': True, 'x': 640.0, 'y': 511.0, 'w': 76.0, 'h': 20.0}
+click grade-close at screen (403,266) rect={'id': 'grade-close', 'found': True, 'x': 10.0, 'y': 48.0, 'w': 66.0, 'h': 20.0}
+click nav-queue at screen (399,291) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1280x800.png: 0 pixels differ
+compare queued-jobs-1280x800.png: 0 pixels differ
+compare job-editor-1280x800.png: 0 pixels differ
+compare history-1280x800.png: 0 pixels differ
+compare tools-1280x800.png: 0 pixels differ
+compare settings-1280x800.png: 0 pixels differ
+compare grade-edit-1280x800.png: 0 pixels differ
+compare grade-popup-1280x800.png: 0 pixels differ
+launch: /home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui --automation /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/g3-verify/1920x1080/scratch/automation.sock (DISPLAY=:101)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+shot empty-queue: captured on attempt 1
+shot empty-queue.png mean=0.187 sd=0.038
+shot queued-jobs: captured on attempt 1
+shot queued-jobs.png mean=0.188 sd=0.036
+click btn-edit-job-job_1_1 at screen (1923,233) rect={'id': 'btn-edit-job-job_1_1', 'found': True, 'x': 1824.0, 'y': 107.0, 'w': 41.0, 'h': 22.0}
+shot job-editor: captured on attempt 1
+shot job-editor.png mean=0.189 sd=0.050
+click nav-history at screen (118,262) rect={'id': 'nav-history', 'found': True, 'x': 6.0, 'y': 118.0, 'w': 66.0, 'h': 58.0}
+shot history: captured on attempt 1
+shot history.png mean=0.185 sd=0.031
+click nav-tools at screen (118,326) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+shot tools: captured on attempt 1
+shot tools.png mean=0.191 sd=0.056
+click nav-settings at screen (118,390) rect={'id': 'nav-settings', 'found': True, 'x': 6.0, 'y': 246.0, 'w': 66.0, 'h': 58.0}
+shot settings: captured on attempt 1
+shot settings.png mean=0.189 sd=0.066
+click nav-tools at screen (118,326) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (267,365) rect={'id': 'btn-open-grade', 'found': True, 'x': 115.0, 'y': 240.0, 'w': 146.0, 'h': 20.0}
+shot grade-edit: captured on attempt 1
+shot grade-edit.png mean=0.366 sd=0.232
+click grade-copy-open at screen (1223,197) rect={'id': 'grade-copy-open', 'found': True, 'x': 1106.0, 'y': 72.0, 'w': 77.0, 'h': 20.0}
+shot grade-popup: captured on attempt 1
+shot grade-popup.png mean=0.139 sd=0.099
+click grade-group-cancel at screen (1077,776) rect={'id': 'grade-group-cancel', 'found': True, 'x': 960.0, 'y': 651.0, 'w': 76.0, 'h': 20.0}
+click grade-close at screen (122,173) rect={'id': 'grade-close', 'found': True, 'x': 10.0, 'y': 48.0, 'w': 66.0, 'h': 20.0}
+click nav-queue at screen (118,198) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+compare empty-queue-1920x1080.png: 0 pixels differ
+compare queued-jobs-1920x1080.png: 0 pixels differ
+compare job-editor-1920x1080.png: 0 pixels differ
+compare history-1920x1080.png: 0 pixels differ
+compare tools-1920x1080.png: 0 pixels differ
+compare settings-1920x1080.png: 0 pixels differ
+compare grade-edit-1920x1080.png: 0 pixels differ
+compare grade-popup-1920x1080.png: 0 pixels differ
+VISUAL REGRESSION PASSED
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-layout-lint.log
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/g3-build.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  21M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+VERIFY_EXIT=0

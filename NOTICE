@@ -1,0 +1,28 @@
+Render Night
+Copyright (c) 2026 BheeshamKS
+
+Render Night is licensed under the GNU General Public License v3.0 or later
+(LICENSE).
+
+This product includes a vendored subset of LightCraft 0.23.0
+(https://github.com/storytold/lightcraft, commit
+6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025), Copyright (c) 2026 ArtCraft Team and
+the LightCraft contributors, licensed under the MIT License or the Apache
+License, Version 2.0, at your option. The upstream license texts and notice are
+kept at:
+  third_party/lightcraft/LICENSE-MIT
+  third_party/lightcraft/LICENSE-APACHE
+  third_party/lightcraft/NOTICE
+Modifications are recorded in third_party/lightcraft/PATCHES.md.
+
+LightCraft's dependencies from craft-libs
+(https://github.com/storytold/craft-libs, rev
+ef61dfcc77558e2c2caea9664c19b35c31a54456), Copyright (c) 2026 ArtCraft Team and
+the craft-libs contributors, are licensed under MIT OR Apache-2.0.
+
+Third-party Rust crates are used under their respective open-source licenses
+(see THIRD_PARTY_LICENSES and deny.toml). FFmpeg and Blender are invoked as
+separate programs and are not bundled (see docs/LICENSES.md).
+
+The ArtCraft name, wordmark and logos are trademarks of the ArtCraft Team and
+are not used by Render Night.

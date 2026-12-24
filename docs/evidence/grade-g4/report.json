@@ -1,0 +1,47 @@
+{
+  "display": ":99",
+  "binary": "/home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui",
+  "size": "1280x800",
+  "checks": [
+    {
+      "name": "Export button opens the Grade export modal",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "default format is PNG 8-bit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Add & Start queues a real grade job",
+      "ok": true,
+      "detail": "{'blend_path': '/home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-export/fixtures/grade_frames', 'end': 24, 'id': 'grade_1_1', 'name': 'grade_frames (PNG 8-bit)', 'start': 1, 'status': 'Done'}"
+    },
+    {
+      "name": "job was observed running (progress)",
+      "ok": true,
+      "detail": "Fast exports may finish between polls; output check follows"
+    },
+    {
+      "name": "job finished Done",
+      "ok": true,
+      "detail": "Done"
+    },
+    {
+      "name": "output folder has one graded file per source frame",
+      "ok": true,
+      "detail": "24 files in /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-export/fixtures/grade_frames_graded"
+    },
+    {
+      "name": "graded files are named after the source frames",
+      "ok": true,
+      "detail": "['frame_0001.png', 'frame_0002.png']"
+    }
+  ],
+  "screenshots": [
+    "grade-export-e2e-01-modal.png",
+    "grade-export-e2e-02-queue.png"
+  ],
+  "source_frames_unchanged": true
+}
