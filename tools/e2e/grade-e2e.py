@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 # Render Night - Quick Grade Edit panel end-to-end driver (Phase G2)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Drive the real Quick Grade Edit panel with real X11 input on Xvfb.
+"""Drive the real Sequence Viewer (player-first) and its Color Grade workspace
+with real X11 input on Xvfb.
 
-All interactions use xdotool at window coordinates reported by the app's own
-`get_layout` command. State assertions come from `get_grade`. The native
-folder/preset pickers are replaced only by the documented automation env vars
-(RN_TEST_GRADE_DIR, RN_TEST_PRESET_IMPORT, RN_TEST_PRESET_EXPORT); the clicks
-that open them are real.
+The merged viewer opens in VLC-style Player mode. This driver clicks the
+`viewer-mode-grade` toggle, then opens the collapsible sections it needs
+(`grade-section-header-*`, `grade-sub-*`) with real clicks, scrolling the
+edit panel as required. All interactions use xdotool at window coordinates
+reported by the app's own `get_layout`/`get_grade` automation calls. The
+native folder/preset pickers are replaced only by the documented automation
+env vars (RN_TEST_FOLDER, RN_TEST_PRESET_IMPORT, RN_TEST_PRESET_EXPORT); the
+clicks that open them are real.
 
 Example:
   tools/e2e/xvfb-session.sh --display :99 -- \
@@ -185,11 +189,39 @@ class GradeDriver(Driver):
         py = wy + round(sr["y"] + sr["h"] * 0.6)
         top_min = 200 if side == "right" else 158
         last = None
+        # A control above the current scroll position is "not found" and the
+        # loop below only scrolls down. Start from the top so any section can
+        # be reached after a later section was opened.
+        r0 = (self.layout([test_id]).get("layout") or [{}])[0]
+        # Bounds are stale for nodes scrolled out of view: they still carry
+        # the position from before the scroll. Trust `found` only when the
+        # rect sits inside the scroll container.
+        in_view = (
+            r0.get("found")
+            and r0["y"] >= sr["y"] - 2
+            and r0["y"] + r0["h"] <= sr["y"] + sr["h"] + 2
+        )
+        if not in_view:
+            self.xdo("mousemove", "--sync", px, py)
+            for _ in range(50):
+                self.xdo("click", "4")
+                time.sleep(0.04)
+            time.sleep(0.3)
         for _ in range(max_steps):
             res = self.layout([test_id])
             r = (res.get("layout") or [{}])[0]
             last = r
             if r.get("found"):
+                # A control that is fully inside the window is usable even
+                # when it sits above the sliders' scroll margin (collapsible
+                # section headers do).
+                if (
+                    r["y"] >= 0
+                    and r["y"] + r["h"] <= self.height - 4
+                    and r["x"] >= 0
+                    and r["x"] + r["w"] <= self.width
+                ):
+                    return r
                 top_ok = r["y"] >= top_min
                 # The viewer control bar (transport, timeline, timecode)
                 # occupies the bottom strip; use the timeline canvas top as the
@@ -213,6 +245,65 @@ class GradeDriver(Driver):
     def scroll_click(self, test_id, side="right"):
         self.scroll_to(test_id, side=side)
         self.click(test_id)
+
+    def section_click(self, test_id):
+        """Click a section header that is already fully on screen, else scroll
+        it into view first. Collapsible headers can sit just above the
+        timeline, outside the sliders' scroll margin."""
+        r = (self.layout([test_id])["layout"] or [{}])[0]
+        if not (r.get("found") and r["y"] >= 0 and r["y"] + r["h"] <= self.height - 4):
+            self.scroll_to(test_id)
+            r = (self.layout([test_id])["layout"] or [{}])[0]
+        # A header near the bottom edge can be clipped by the panel, so the
+        # click misses. Wheel the panel down once and read the bounds again.
+        if r.get("found") and r["y"] > self.height - 96:
+            sr = self.rect("grade-edit-scroll")
+            wx, wy = self.geometry()
+            px = wx + round(sr["x"] + 3)
+            py = wy + round(sr["y"] + sr["h"] * 0.6)
+            self.xdo("mousemove", "--sync", px, py)
+            for _ in range(6):
+                self.xdo("click", "5")
+                time.sleep(0.07)
+            time.sleep(0.25)
+            r = (self.layout([test_id])["layout"] or [{}])[0]
+        if r.get("found"):
+            x, y = self.screen_xy(r["x"] + r["w"] / 2.0, r["y"] + 6)
+            self.click_point(x, y)
+        else:
+            self.scroll_click(test_id)
+        time.sleep(0.3)
+
+    def scroll_panel_top(self, side="right"):
+        """Wheel the edit panel (or preset list) back to the top."""
+        sid = "grade-presets-list" if side == "left" else "grade-edit-scroll"
+        sr = self.rect(sid)
+        wx, wy = self.geometry()
+        px = wx + round(sr["x"] + 3)
+        py = wy + round(sr["y"] + sr["h"] * 0.6)
+        self.xdo("mousemove", "--sync", px, py)
+        for _ in range(60):
+            self.xdo("click", "4")
+            time.sleep(0.02)
+        time.sleep(0.3)
+
+    def open_section(self, key):
+        """Open a collapsible section and wait for the state to show it.
+
+        Always restart from the top: the last layout of a scrolled-off header
+        keeps stale bounds, so a click would land on whatever is there now.
+        """
+        for _ in range(4):
+            if key in (self.grade().get("open_sections") or []):
+                return
+            self.scroll_panel_top()
+            self.section_click(f"grade-section-header-{key}")
+            time.sleep(0.35)
+        self.shot(f"debug-{key}")
+        r = (self.layout([f"grade-section-header-{key}"])["layout"] or [{}])[0]
+        raise Failure(
+            f"could not open the {key} section; sections={self.grade().get('open_sections')} rect={r}"
+        )
 
     def grade_click(self, test_id, side="right"):
         self.scroll_click(test_id, side=side)
@@ -247,6 +338,14 @@ class GradeDriver(Driver):
             lambda st: st.get("viewer_mode") == "grade",
             timeout=10,
             desc="grade mode after the mode toggle",
+        )
+        # Grade mode opens with Light expanded; open Color too so the
+        # grouped controls the checks expect are on screen.
+        self.open_section("color")
+        self.wait_grade(
+            lambda st: {"light", "color"} <= set(st.get("open_sections") or []),
+            timeout=10,
+            desc="Light and Color sections open",
         )
         time.sleep(0.4)
 
@@ -381,6 +480,8 @@ class GradeDriver(Driver):
 
         # ---- colour wheel drag + eye toggle ------------------------------
         u = g["undo_depth"]
+        # Wheels sit in the collapsible Grading sub-section.
+        self.section_click("grade-sub-color-grading")
         self.scroll_to("grade-wheel-0")
         self.drag_id("grade-wheel-0", 0.5, 0.5, 0.7, 0.35)
         g = self.wait_idle_preview()
@@ -393,15 +494,17 @@ class GradeDriver(Driver):
         self.shot("grade-e2e-03-wheels")
 
         # ---- mixer drag --------------------------------------------------
+        self.section_click("grade-sub-color-mixer")
         self.scroll_to("grade-slider-mixer.red.hue")
         self.drag_from_frac_to_frac("grade-slider-mixer.red.hue", 0.5, 0.75)
         g = self.wait_idle_preview()
         check("8-band mixer Hue slider works", abs(g["settings"]["mixer"]["red"]["hue"]) > 1.0, f"red.hue={g['settings']['mixer']['red']['hue']}")
 
         # ---- curve editor ------------------------------------------------
-        self.scroll_click("grade-section-header-curve")
+        self.open_section("curve")
         g = self.grade()
         check("Tone Curve section opens", "curve" in g["open_sections"])
+        self.section_click("grade-sub-point-curve")
         self.scroll_to("grade-curve")
         r = self.rect("grade-curve")
         # Click 25% / 70% (inside padded plot) to add a point.
@@ -435,30 +538,33 @@ class GradeDriver(Driver):
         self.shot("grade-e2e-04-curve")
 
         # ---- effects, detail, B&W sections -------------------------------
-        self.scroll_click("grade-section-header-effects")
+        self.open_section("effects")
         check("Effects section opens", "effects" in self.grade()["open_sections"])
         self.scroll_to("grade-slider-effects.texture")
         self.drag_from_frac_to_frac("grade-slider-effects.texture", 0.5, 0.7)
         g = self.wait_idle_preview()
         check("Effects Texture slider works", abs(g["settings"]["effects"]["texture"]) > 1.0, f"texture={g['settings']['effects']['texture']}")
+        self.section_click("grade-sub-vignette")
         self.check("Vignette style dropdown exists", self.layout(["grade-vignette-style"])["layout"][0]["found"])
         self.scroll_to("grade-slider-vignette.amount")
         self.drag_from_frac_to_frac("grade-slider-vignette.amount", 0.5, 0.75)
         g = self.wait_idle_preview()
         check("Vignette Amount works", g["settings"]["vignette"]["amount"] > 5.0, f"amount={g['settings']['vignette']['amount']}")
+        self.section_click("grade-sub-grain")
         self.scroll_to("grade-slider-grain.amount")
         self.drag_from_frac_to_frac("grade-slider-grain.amount", 0.5, 0.8)
         g = self.wait_idle_preview()
         check("Grain Amount works", g["settings"]["grain"]["amount"] > 5.0, f"amount={g['settings']['grain']['amount']}")
 
-        self.scroll_click("grade-section-header-detail")
+        self.open_section("detail")
         check("Detail section opens", "detail" in self.grade()["open_sections"])
+        self.section_click("grade-sub-sharpen")
         self.scroll_to("grade-value-detail.sharpenAmount")
         self.type_value("grade-value-detail.sharpenAmount", "50")
         g = self.wait_idle_preview()
         check("Detail typed Sharpen Amount works", abs(g["settings"]["detail"]["sharpen_amount"] - 50.0) < 0.6, f"sharpen={g['settings']['detail']['sharpen_amount']}")
 
-        self.scroll_click("grade-section-header-bw")
+        self.open_section("bw")
         check("B&W section opens", "bw" in self.grade()["open_sections"])
         self.scroll_to("grade-bw-toggle")
         self.click("grade-bw-toggle")
@@ -479,7 +585,10 @@ class GradeDriver(Driver):
         g = self.wait_idle_preview()
         check("preset applies its settings", g["settings"] != before_p and g["last_preset"] is not None, f"last_preset={g['last_preset']}")
         check("preset changes WB/Light values", abs(g["settings"]["wb"]["temp"] - 7200.0) < 1e-6 or abs(g["settings"]["light"]["contrast"]) > 1.0, f"wb={g['settings']['wb']}")
-        # Amount slider: drag the native range thumb from 50% to 75%.
+        # Amount slider: it lives at the top of the edit panel (scroll to it
+        # first). Range is 0-200, so 100% sits mid-track; drag the thumb right.
+        self.scroll_panel_top()
+        self.scroll_to("grade-preset-amount")
         self.drag_id("grade-preset-amount", 0.5, 0.5, 0.75, 0.5)
         time.sleep(0.3)
         g = self.wait_idle_preview()
