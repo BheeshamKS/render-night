@@ -455,7 +455,24 @@ including `Build Application (macos-latest)`.
   `-D warnings`, `cargo test -j 4 --workspace`, `tools/check-docs.sh`,
   `tools/check-quiet-rules.py`.
 
-## 2026-12-24 — One Sequence Viewer (`rn/one-viewer`)
+## 2026-12-24 — One Sequence Viewer (`rn/one-viewer`) merged to `main`
+
+- Branch CI run [51620284135](https://github.com/BheeshamKS/render-night/actions/runs/51620284135)
+  on `5481049`: all jobs success (incl. workspace tests, clippy, GUI E2E +
+  visual regression, layout lint, CLI E2E, ubuntu/windows builds, Arch package)
+  except `Build Application (macos-latest)`, which stayed queued on the hosted
+  macOS runner (same runner-queue issue as the Quick Grade run).
+- Merged `rn/one-viewer` into `main` with `--no-ff`: merge commit `60d6654`
+  (`Merge rn/one-viewer: one Sequence Viewer (view, grade, convert)`), pushed
+  without force. Main CI run
+  [51623294857](https://github.com/BheeshamKS/render-night/actions/runs/51623294857).
+- Rebuilt `main` binaries in `target/debug` through `tools/quiet-run.sh`,
+  stopped the old app (PID 22678) only, and relaunched on the real desktop
+  (`DISPLAY=:0`) detached with `setsid`,
+  `RN_BLENDER_BIN=$PWD/target/debug/rn-mock-blender`, log at
+  `/tmp/render-night-gui-desktop.log` (empty). New PID 75436 alive, window
+  `Render Night` id 16777217 mapped. `render-night view <missing>` exits 2
+  with a clear error. No power-off was done.
 
 - Merged the three sequence UIs into one **Sequence Viewer** on the Grade
   session screen: One tool card in Tools (`btn-open-sequence`) plus Presets;

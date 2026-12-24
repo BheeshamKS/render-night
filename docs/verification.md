@@ -197,6 +197,8 @@ These are covered by tests that ran in the CI run above (F4 rows: [CI run 511741
 | Video-only export path runs a real convert job and ffmpeg output | VERIFIED — `f4-converter-gui.py` (needs ffmpeg on the machine) | `target/e2e/` report |
 | Layout lint with merged viewer and export modal screens (20 screens, 124 cells) | VERIFIED — reduced matrix, 0 issues | `target/e2e/layout-lint/report.json` |
 | Folder/file dropped onto the window | NOT IMPLEMENTED in toolkit — folder picker, desktop `%F`, positional arg and `render-night view <path>` cover the same input | `docs/KNOWN_LIMITATIONS.md` |
+| Branch `rn/one-viewer` CI (run [51620284135](https://github.com/BheeshamKS/render-night/actions/runs/51620284135), head `5481049`) | All jobs success except `Build Application (macos-latest)` queued on the hosted macOS runner | 2026-12-24 | [progress-log](progress-log.md) |
+| Merged to `main` (`60d6654`) and desktop app relaunched | New PID 75436 alive, window `Render Night` mapped, log empty; main CI run [51623294857](https://github.com/BheeshamKS/render-night/actions/runs/51623294857) | 2026-12-24 | this log |
 
 ## 8. Quick Grade (G2-G4, G6)
 

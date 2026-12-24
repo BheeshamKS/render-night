@@ -76,8 +76,10 @@
 - Layout lint screens: `viewer`, `viewer-export`, `viewer-export-video`,
   `viewer-export-no-ffmpeg` replace `sequence-player`, `converter`,
   `converter-no-ffmpeg`, `grade`.
-- Branch `rn/one-viewer`; evidence in docs/progress-log.md and
-  docs/verification.md §8a.
+- Merged to `main` with `--no-ff` at merge commit `60d6654`; app rebuilt from
+  `main` and relaunched on the desktop (PID 75436, window mapped). Branch CI
+  51620284135 all green except hosted macOS runner queued; main CI
+  51623294857. Evidence in docs/progress-log.md and docs/verification.md §8a.
 
 ## 2026-12-24 Quick Grade G2-G4, G6 (`rn/grade-g0`)
 
