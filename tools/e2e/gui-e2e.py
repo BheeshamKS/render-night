@@ -140,6 +140,9 @@ class Driver:
         self.grade_folder = None
         self.preset_export = None
         self.preset_import = None
+        # Folder the merged Sequence Viewer's native picker returns
+        # (overrides RN_TEST_FOLDER when set).
+        self.viewer_picker_dir = None
 
     # ---- process -----------------------------------------------------------
     def env(self):
@@ -155,6 +158,8 @@ class Driver:
         # Native folder picker target for the Sequence Player / Converter.
         # A caller (f4-converter-gui.py) can set its own output folder.
         env.setdefault("RN_TEST_FOLDER", str(self.frames_dir))
+        if self.viewer_picker_dir is not None:
+            env["RN_TEST_FOLDER"] = str(self.viewer_picker_dir)
         if self.blender:
             env["RN_BLENDER_BIN"] = str(self.blender)
         elif self.mock:
@@ -512,22 +517,11 @@ class Driver:
             time.sleep(0.5)
             shot(name)
             shutil.copyfile(self.out / f"{name}.png", dest / f"{name}-{w}x{h}.png")
-        # Quick Grade Edit panel screens
+        # Sequence Viewer screens (grade panel inside the merged viewer)
         if self.grade_folder:
-            self.click("nav-tools")
-            time.sleep(0.4)
-            self.click("btn-open-grade")
-            deadline = time.time() + 3
-            opened = False
-            while time.time() < deadline:
-                g = (self.rpc({"action": "get_grade"}).get("grade") or {})
-                if g.get("open"):
-                    opened = True
-                    break
-                time.sleep(0.25)
-            if not opened:
-                log("btn-open-grade click did not open the panel; opening via automation")
-                self.rpc({"action": "open_grade", "path": str(self.grade_folder)})
+            # RN_TEST_FOLDER points at the render fixture, so open the grade
+            # fixture through the same automation action the UI uses.
+            self.rpc({"action": "open_grade", "path": str(self.grade_folder)})
             deadline = time.time() + 15
             while time.time() < deadline:
                 g = (self.rpc({"action": "get_grade"}).get("grade") or {})
@@ -615,6 +609,24 @@ class Driver:
             time.sleep(0.15)
         raise Failure(f"sequence state did not match within {timeout}s (last {last!r})")
 
+    def wait_grade(self, pred, timeout=20, desc="grade state"):
+        """Wait for the merged Sequence Viewer snapshot to satisfy pred(g)."""
+        deadline = time.time() + timeout
+        last = None
+        while time.time() < deadline:
+            last = self.rpc({"action": "get_grade"}).get("grade") or {}
+            if pred(last):
+                return last
+            time.sleep(0.15)
+        raise Failure(f"grade state did not match within {timeout}s ({desc}; last {last!r})")
+
+    def key(self, key):
+        run(
+            ["xdotool", "key", "--clearmodifiers", key],
+            env=dict(os.environ, DISPLAY=self.display),
+        )
+        time.sleep(0.2)
+
     def wait_layout(self, test_id, timeout=8):
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -679,52 +691,84 @@ class Driver:
         self.click("btn-open-tools-hint")
         cards = {
             r["id"]: r["found"]
-            for r in self.layout(["btn-open-grade", "btn-open-sequence-player", "btn-open-converter", "btn-open-presets"])["layout"]
+            for r in self.layout(["btn-open-sequence", "btn-open-presets"])["layout"]
         }
-        check("Tools page shows Grade, Sequence Player, Converter and Presets cards", all(cards.values()), str(cards))
+        old_cards = {
+            r["id"]: r["found"]
+            for r in self.layout(["btn-open-grade", "btn-open-sequence-player", "btn-open-converter"])["layout"]
+        }
+        check("Tools page shows one Sequence Viewer card and Presets", all(cards.values()), str(cards))
+        check("old Grade/Player/Converter cards are gone", not any(old_cards.values()), str(old_cards))
         self.shot("01b-tools-cards")
 
-        self.click("btn-open-sequence-player")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
-        check("Tools Sequence Player card loads real PNG folder", seq.get("start") == 1 and seq.get("end") == 8, str(seq))
-        check("frames folder and pattern detected", seq.get("pattern") == "shot_####.png" and Path(seq.get("dir", "")) == self.frames_dir, str(seq))
-        self.shot("01c-sequence-frame-1")
-        self.click("btn-seq-next")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("frame") == 2)
-        check("Sequence Player steps to frame 2", seq.get("frame") == 2, str(seq))
-        self.shot("01d-sequence-frame-2")
-        self.click("btn-seq-prev")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("frame") == 1)
-        check("Sequence Player steps back to frame 1", seq.get("frame") == 1, str(seq))
-        self.click("btn-seq-play")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("playing") is True)
-        frames_seen = {seq.get("frame")}
-        for _ in range(10):
-            time.sleep(0.06)
-            cur = (self.state().get("sequence") or {}).get("frame")
-            frames_seen.add(cur)
-        check(
-            "Sequence Player plays through frames",
-            len([f for f in frames_seen if f is not None]) >= 2,
-            f"frames seen={sorted(frames_seen)}",
+        self.click("btn-open-sequence")
+        g = self.wait_grade(
+            lambda s: bool(s) and s.get("open") and s.get("frames") == 8 and s.get("has_preview"),
+            desc="Tools card opens the merged Sequence Viewer",
         )
-        self.shot("01e-sequence-playing")
-        self.click("btn-seq-play")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("playing") is False)
-        check("Sequence Player pauses", seq.get("playing") is False, str(seq))
-        self.click("btn-seq-close")
-        self.wait_sequence(lambda s: s is None)
-        check("Sequence Player closes back to the app", True)
+        check("Tools Sequence Viewer card loads the real PNG folder", g.get("frames") == 8, str(g))
+        check("viewer opens on the picked frames folder", Path(g.get("sequence_dir", "")) == self.frames_dir, str(g))
+        lay_ids = {
+            r["id"]: r["found"]
+            for r in self.layout(["grade-tl-play", "grade-timeline", "grade-timecode", "grade-tl-next", "grade-tl-prev", "grade-export-open"])["layout"]
+        }
+        check("viewer bottom bar has transport, timeline and timecode", all(lay_ids.values()), str(lay_ids))
+        self.shot("01c-viewer-frame-1")
+        self.click("grade-tl-next")
+        g = self.wait_grade(lambda s: s.get("frame_index") == 1, desc="next step")
+        check("Next steps to frame 2", g.get("frame_index") == 1, str(g.get("frame")))
+        self.shot("01d-viewer-frame-2")
+        self.click("grade-tl-prev")
+        g = self.wait_grade(lambda s: s.get("frame_index") == 0, desc="prev step")
+        check("Prev steps back to frame 1", g.get("frame_index") == 0, str(g.get("frame")))
+        # Keyboard transport: Right steps forward, Left back, Space toggles play.
+        self.key("Right")
+        g = self.wait_grade(lambda s: s.get("frame_index") == 1, desc="Right key step")
+        check("Right arrow steps the viewer", g.get("frame_index") == 1, str(g.get("frame")))
+        self.key("Left")
+        self.wait_grade(lambda s: s.get("frame_index") == 0, desc="Left key step")
+        self.click("grade-tl-play")
+        g = self.wait_grade(lambda s: (s.get("timeline") or {}).get("playing") is True, desc="play")
+        frames_seen = {g.get("frame_index")}
+        for _ in range(8):
+            time.sleep(0.07)
+            cur = (self.rpc({"action": "get_grade"}).get("grade") or {}).get("frame_index")
+            frames_seen.add(cur)
+        check("viewer plays through frames", len([f for f in frames_seen if f is not None]) >= 2, f"seen={sorted(frames_seen)}")
+        self.shot("01e-viewer-playing")
+        self.click("grade-tl-play")
+        g = self.wait_grade(lambda s: (s.get("timeline") or {}).get("playing") is False, desc="pause")
+        check("viewer pauses", (g.get("timeline") or {}).get("playing") is False, str(g.get("timeline")))
+
+        # Timeline scrub with a real click on the grader timeline canvas.
+        tl = self.wait_layout("grade-timeline")
+        wx, wy = self.geometry()
+        tx = wx + tl["x"] + tl["w"] * 0.8
+        ty = wy + tl["y"] + tl["h"] * 0.5
+        run(["xdotool", "mousemove", "--sync", str(round(tx)), str(round(ty)), "click", "1"], env=dict(os.environ, DISPLAY=self.display))
+        g = self.wait_grade(lambda s: s.get("frame_index", 0) >= 5, desc="timeline scrub")
+        check("timeline scrub jumps to a later frame", g.get("frame_index", 0) >= 5, str(g.get("frame_index")))
+        self.shot("01f-viewer-scrubbed")
+        self.click("grade-export-open")
+        self.wait_layout("btn-grade-export-add-start")
+        self.shot("01g-viewer-export-modal")
+        self.click("btn-grade-export-close")
+        self.click("grade-close")
+        self.wait_grade(lambda s: not s.get("open"), desc="viewer close")
+        check("Sequence Viewer closes back to the app", True)
 
         # Preview dock entry point: expand dock, click Choose Frames Folder.
         self.click("btn-toggle-dock")
         self.wait_layout("btn-preview-choose-frames")
         self.click("btn-preview-choose-frames")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
-        check("Preview dock opens Sequence Player", seq.get("start") == 1, str(seq))
-        self.shot("01f-preview-dock-player")
-        self.click("btn-seq-close")
-        self.wait_sequence(lambda s: s is None)
+        g = self.wait_grade(
+            lambda s: bool(s) and s.get("open") and s.get("frames") == 8,
+            desc="Preview dock opens the viewer",
+        )
+        check("Preview dock opens Sequence Viewer", g.get("frames") == 8, str(g))
+        self.shot("01h-preview-dock-viewer")
+        self.click("grade-close")
+        self.wait_grade(lambda s: not s.get("open"), desc="viewer close")
         self.click("btn-toggle-dock")
         self.click("nav-queue")
 
@@ -753,16 +797,20 @@ class Driver:
         self.wait_layout("btn-toast-view-frames-1")
         toast_ids = {
             r["id"]: r["found"]
-            for r in self.layout(["btn-toast-open-folder-0", "btn-toast-view-frames-1", "btn-toast-convert-2"])["layout"]
+            for r in self.layout(["btn-toast-open-folder-0", "btn-toast-view-frames-1"])["layout"]
         }
-        check("completion toast shows Open Folder / View Frames / Convert", all(toast_ids.values()), str(toast_ids))
+        check("completion toast shows Open Folder / View Sequence", all(toast_ids.values()), str(toast_ids))
         self.shot("04a-toast-actions")
         self.click("btn-toast-view-frames-1")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
-        check("toast View Frames opens the rendered sequence", Path(seq.get("dir", "")) != self.frames_dir, str(seq))
-        self.shot("04b-toast-view-frames-player")
-        self.click("btn-seq-close")
-        self.wait_sequence(lambda s: s is None)
+        g = self.wait_grade(
+            lambda s: bool(s) and s.get("open") and s.get("has_preview") and Path(s.get("sequence_dir", "")) != self.frames_dir,
+            desc="toast View Sequence opens the rendered output in the viewer",
+        )
+        check("toast View Sequence opens the viewer on the render", Path(g.get("sequence_dir", "")) != self.frames_dir, str(g))
+        check("grade panel is ready inside the viewer", bool(g.get("preset_count", 0)) and bool(g.get("has_preview")), str(g))
+        self.shot("04b-toast-view-sequence-viewer")
+        self.click("grade-close")
+        self.wait_grade(lambda s: not s.get("open"), desc="viewer close")
 
         # History row actions (real clicks).
         self.click("nav-history")
@@ -774,16 +822,18 @@ class Driver:
             for r in self.layout([
                 f"btn-history-open-folder-{entry_id}",
                 f"btn-history-view-frames-{entry_id}",
-                f"btn-history-convert-{entry_id}",
             ])["layout"]
         }
-        check("History row shows Open Folder / View Frames / Convert", all(hist_ids.values()), str(hist_ids))
+        check("History row shows Open Folder / View Sequence", all(hist_ids.values()), str(hist_ids))
         self.click(f"btn-history-view-frames-{entry_id}")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
-        check("History View Frames opens Sequence Player", Path(seq.get("dir", "")) != self.frames_dir, str(seq))
-        self.shot("04c-history-view-frames-player")
-        self.click("btn-seq-close")
-        self.wait_sequence(lambda s: s is None)
+        g = self.wait_grade(
+            lambda s: bool(s) and s.get("open") and Path(s.get("sequence_dir", "")) != self.frames_dir,
+            desc="history View Sequence opens the viewer",
+        )
+        check("History View Sequence opens Sequence Viewer", Path(g.get("sequence_dir", "")) != self.frames_dir, str(g))
+        self.shot("04c-history-view-sequence-viewer")
+        self.click("grade-close")
+        self.wait_grade(lambda s: not s.get("open"), desc="viewer close")
         self.click("nav-queue")
 
         # Finished job row actions.
@@ -793,16 +843,18 @@ class Driver:
             for r in self.layout([
                 f"btn-job-open-folder-{done_job}",
                 f"btn-job-view-frames-{done_job}",
-                f"btn-job-convert-{done_job}",
             ])["layout"]
         }
-        check("finished job row shows Folder / Frames / Convert", all(row_ids.values()), str(row_ids))
+        check("finished job row shows Folder / View Sequence", all(row_ids.values()), str(row_ids))
         self.click(f"btn-job-view-frames-{done_job}")
-        seq = self.wait_sequence(lambda s: bool(s) and s.get("open") and s.get("has_frame"))
-        check("job row Frames opens Sequence Player", Path(seq.get("dir", "")) != self.frames_dir, str(seq))
-        self.shot("04d-job-row-view-frames-player")
-        self.click("btn-seq-close")
-        self.wait_sequence(lambda s: s is None)
+        g = self.wait_grade(
+            lambda s: bool(s) and s.get("open") and s.get("has_preview") and Path(s.get("sequence_dir", "")) != self.frames_dir,
+            desc="job row View Sequence opens the viewer on the output",
+        )
+        check("job row View Sequence opens Sequence Viewer on the render", Path(g.get("sequence_dir", "")) != self.frames_dir, str(g))
+        self.shot("04d-job-row-view-sequence-viewer")
+        self.click("grade-close")
+        self.wait_grade(lambda s: not s.get("open"), desc="viewer close")
 
         # A finished queue must start again: add a job and press Start once.
         self.add_blend(expected=2)

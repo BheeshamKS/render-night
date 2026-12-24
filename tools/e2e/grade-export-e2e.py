@@ -52,6 +52,15 @@ class ExportDriver(GradeDriver):
         out_dir = Path(frames).parent / (Path(frames).name + "_graded")
         shutil.rmtree(out_dir, ignore_errors=True)
 
+        import hashlib
+
+        def source_hashes():
+            return {
+                p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in sorted(Path(frames).glob("*.png"))
+            }
+
+        hashes_before = source_hashes()
         self.open_grade()
         self.click("grade-export-open")
         time.sleep(0.3)
@@ -59,10 +68,14 @@ class ExportDriver(GradeDriver):
             "Export button opens the Grade export modal",
             self.layout(["btn-grade-export-add-start"])["layout"][0]["found"],
         )
-        check(
-            "default format is PNG 8-bit",
+        check("default format is PNG 8-bit",
             self.layout(["grade-export-format-png"])["layout"][0]["found"],
         )
+        modes = {
+            r["id"]: r["found"]
+            for r in self.layout(["grade-export-mode-images", "grade-export-mode-video"])["layout"]
+        }
+        check("export modal offers graded images and Video only modes", all(modes.values()), str(modes))
         self.shot("grade-export-e2e-01-modal")
 
         self.click("btn-grade-export-add-start")
@@ -94,6 +107,7 @@ class ExportDriver(GradeDriver):
             f"{len(files)} files in {out_dir}",
         )
         check("graded files are named after the source frames", files and files[0] == "frame_0001.png", str(files[:2]))
+        check("source frames stay byte-identical", source_hashes() == hashes_before, "source hashes changed")
         time.sleep(0.3)
         # Grade is a full-screen view with no nav rail; close it first so the
         # Queue screen with the new grade job can be inspected.

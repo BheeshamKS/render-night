@@ -19,6 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **One Sequence Viewer (`rn/one-viewer`).** Sequence Player, Format & Proxy
+  Converter and Quick Grade are merged into one **Sequence Viewer** tool:
+  bottom control bar (transport left, scrub timeline middle, timecode right),
+  grade panel inside the viewer, and an export modal that exports graded frames
+  or runs a **Video only** ffmpeg convert job on the source sequence. Finished
+  job rows and finish toasts offer **View Sequence** (and **View Render** for a
+  video output); the Preview dock, History, folder picker, a positional GUI
+  path and `render-night view <path>` open the same viewer. The separate Grade,
+  Sequence Player and Converter cards are removed from Tools. Old player and
+  converter screens remain behind the scenes only as fallbacks.
+  - Consequence: the interactive video converter form is no longer reachable
+    from the UI; video conversion is done from the viewer's export modal.
+
 - **Quick Grade (G2/G3/G4/G6).** LightCraft 0.23.0 colour grader for rendered
   frame sequences:
   - Edit panel with Light, Color, Effects, Tone Curve, Detail, B&W, colour

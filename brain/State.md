@@ -63,6 +63,22 @@
 
 - M1–M7: DONE / parity signed off; `PROJECT.md` now says so and points at the honesty notes.
 
+## 2026-12-24 One Sequence Viewer (`rn/one-viewer`)
+
+- Tools now has one sequence tool: **Sequence Viewer** (`btn-open-sequence`)
+  plus Presets. It merges view + grade + convert: bottom control bar (transport
+  left, grade timeline middle, timecode right), grade panel inside, export modal
+  with Graded images or Video only (ffmpeg convert job).
+- Finished job row/toast: **View Sequence**, and **View Render** for video
+  output. History, Preview dock, folder picker, GUI path arg, CLI
+  `render-night view <path>`. Video files extract frames with ffmpeg first.
+- Old player/converter screens stay behind the scenes as fallback only.
+- Layout lint screens: `viewer`, `viewer-export`, `viewer-export-video`,
+  `viewer-export-no-ffmpeg` replace `sequence-player`, `converter`,
+  `converter-no-ffmpeg`, `grade`.
+- Branch `rn/one-viewer`; evidence in docs/progress-log.md and
+  docs/verification.md §8a.
+
 ## 2026-12-24 Quick Grade G2-G4, G6 (`rn/grade-g0`)
 
 - Grade (LightCraft 0.23.0 vendored) is in the app: Tools → Grade a Sequence…,

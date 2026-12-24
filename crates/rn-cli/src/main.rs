@@ -61,6 +61,33 @@ async fn main() -> ExitCode {
                 println!("{}", report.to_markdown());
                 ExitCode::from(0)
             }
+            Commands::View { path } => {
+                let target = Path::new(&path);
+                if !target.exists() {
+                    eprintln!("Error: path not found: {}", target.display());
+                    return ExitCode::from(2);
+                }
+                let current_exe =
+                    std::env::current_exe().expect("Failed to get current executable path");
+                let parent_dir = current_exe
+                    .parent()
+                    .expect("Failed to get parent directory");
+                let gui_path =
+                    parent_dir.join(format!("render-night-gui{}", std::env::consts::EXE_SUFFIX));
+                if !gui_path.exists() {
+                    eprintln!("Error: GUI binary not found at {}", gui_path.display());
+                    return ExitCode::from(1);
+                }
+                let status = std::process::Command::new(&gui_path).arg(target).status();
+                match status {
+                    Ok(s) if s.success() => ExitCode::from(0),
+                    Ok(s) => ExitCode::from(s.code().unwrap_or(1) as u8),
+                    Err(e) => {
+                        eprintln!("Error: could not launch {}: {e}", gui_path.display());
+                        ExitCode::from(1)
+                    }
+                }
+            }
             Commands::Grade {
                 input_dir,
                 settings,

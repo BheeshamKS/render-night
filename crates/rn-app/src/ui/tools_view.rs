@@ -11,9 +11,6 @@ use super::theme;
 use crate::state::AppState;
 use crate::AppView;
 
-/// Quick Grade (Edit panel) is available on this branch.
-pub const QUICK_GRADE_ENTRY_AVAILABLE: bool = true;
-
 pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     let preset_count = state.presets.len();
     let last_frames = state
@@ -48,7 +45,7 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                     div()
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
-                        .child("Quick Grade, Sequence Player, Converter and Presets Manager. Every card here has a working handler."),
+                        .child("Sequence Viewer (view, grade, convert and video export in one place) and Render Presets Manager. Every card here has a working handler."),
                 ),
         )
         // Card grid: wraps to as many columns as the window fits.
@@ -59,68 +56,25 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .flex_row()
                 .flex_wrap()
                 .gap(px(14.0))
-                // Quick Grade Edit panel: non-destructive LightCraft grading.
+                // Sequence Viewer: one tool for viewing, grading, converting
+                // and video export.
                 .child(
                     render_tool_card(
-                        "GRADE",
+                        "VIEW",
                         theme::ACCENT_BLUE_LIGHT,
-                        "Quick Grade",
-                        "Grade a sequence folder in the Edit panel: presets, curves, wheels, mixer, clipping, before/after and A/B versions. Source frames are never modified; settings stay in a sidecar under .rn-grade/.",
+                        "Sequence Viewer",
+                        "Open a rendered frame sequence or video: timeline, transport, graded preview, LightCraft grade panel, and export to graded frames or a video (ffmpeg). Source frames are never modified; settings stay in a sidecar under .rn-grade/.",
                     )
                     .child(
                         Button()
-                            .id("btn-open-grade")
-                            .child("Grade a Sequence…")
+                            .id("btn-open-sequence")
+                            .child("Open Sequence…")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 crate::trace_event!(
                                     "UI_EVENT",
-                                    "click -> node: btn-open-grade -> handler: prompt_grade_folder [HANDLED]"
-                                );
-                                this.state.prompt_grade_folder();
-                                cx.notify();
-                            })),
-                    ),
-                )
-                // Sequence Player
-                .child(
-                    render_tool_card(
-                        "PLAY",
-                        theme::ACCENT_BLUE,
-                        "Sequence Player",
-                        "Step and play a rendered frame sequence from any folder: decode pool, read-ahead ring buffer and RAM frame cache. Opens from History rows, finished job rows, the Preview dock and completion toasts too.",
-                    )
-                    .child(
-                        Button()
-                            .id("btn-open-sequence-player")
-                            .child("Choose Frames Folder…")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                crate::trace_event!(
-                                    "UI_EVENT",
-                                    "click -> node: btn-open-sequence-player -> handler: prompt_sequence_folder [HANDLED]"
+                                    "click -> node: btn-open-sequence -> handler: prompt_sequence_folder [HANDLED]"
                                 );
                                 this.state.prompt_sequence_folder();
-                                cx.notify();
-                            })),
-                    ),
-                )
-                // Converter (worker 4's converter, job kind `rn.f4-convert`)
-                .child(
-                    render_tool_card(
-                        "CONVERT",
-                        theme::ACCENT_ORANGE,
-                        "Converter",
-                        "Turn a rendered frame sequence into a video file. Routes through job kind rn.f4-convert; pick the frames folder to hand it to the converter.",
-                    )
-                    .child(
-                        Button()
-                            .id("btn-open-converter")
-                            .child("Convert to Video…")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                crate::trace_event!(
-                                    "UI_EVENT",
-                                    "click -> node: btn-open-converter -> handler: open_converter [HANDLED]"
-                                );
-                                this.state.open_converter();
                                 cx.notify();
                             })),
                     ),
@@ -165,7 +119,7 @@ pub fn render_tools_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 .child(
                     Button()
                         .id("btn-tools-view-last-frames")
-                        .child("View Frames")
+                        .child("View Sequence")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(d) = this.state.last_frames_dir.clone() {
                                 this.state.open_sequence_folder(&d);

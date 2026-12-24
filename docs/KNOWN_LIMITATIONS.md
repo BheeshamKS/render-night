@@ -3,6 +3,29 @@
 Current truth for `main` (after the Phase F4 merge `e95e817`: `rn/f4-menus`, `rn/f4-display`, `rn/f4-layout`, `rn/f4-tools` and `rn/f4-convert`) on 2026-12-23.
 Nothing here is a hidden stub: the UI does not show a button that does nothing.
 
+## Sequence Viewer merge (branch `rn/one-viewer`)
+
+- Tools has exactly two cards: **Sequence Viewer** and **Render Presets
+  Manager**. There is no separate Grade, Player or Converter entry point.
+- The old player screen is only a fallback for image formats the grader cannot
+  decode (for example DPX, scanned with `dpx` but not previewed by the viewer).
+- PPM and other non-previewable sequences cannot be opened in the viewer; use
+  PNG/JPEG/TIFF/EXR for view, grade and video export.
+- Video files opened as **View Render** or from `render-night view <file>` are
+  first extracted to PNG frames with ffmpeg under `<data>/viewer/`; a long
+  video takes time to prepare and leaves those extracted frames in the app data
+  folder (no cleanup yet). Without ffmpeg the app shows its normal missing-ffmpeg
+  toast.
+- Folder/file drop onto the window has no toolkit drag-drop event. The same
+  input works through the folder picker, the desktop entry (`%F`), a positional
+  GUI argument, `render-night view <path>`, and from finished job rows/toasts.
+- The export modal's **Video only** mode runs ffmpeg on the **source** frames
+  (not graded frames); to get a video of the grade use **Graded images** with
+  **Also make a video file**.
+- The interactive converter form (`ModalState::Converter`) and the old
+  Sequence Player remain in code behind the scenes; their UI entry points are
+  gone. Their unit tests still guard the job/player logic.
+
 ## Automatic ffmpeg/ffprobe setup (branch `rn/deps-auto`)
 
 The user installs nothing. On start the app resolves each tool in this order:

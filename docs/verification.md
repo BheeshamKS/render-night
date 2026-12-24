@@ -186,6 +186,18 @@ These are covered by tests that ran in the CI run above (F4 rows: [CI run 511741
 2. Save screenshots/logs under `docs/evidence/<stage>/` and link them relatively, or link the run URL.
 3. Change the row to VERIFIED and run `tools/check-docs.sh` locally before pushing.
 
+## 8a. One Sequence Viewer (branch `rn/one-viewer`)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Tools shows one Sequence Viewer card + Presets; old Grade/Player/Converter cards gone | VERIFIED — unit tests + real-click `gui-e2e.py` | `tools_tab_test.rs`, `f4_tools_test.rs`, `target/e2e/gui-one-viewer/` |
+| Viewer opens from Tools, Preview dock, finish toast, History row, finished job row | VERIFIED — real clicks on Xvfb (`gui-e2e.py --mode e2e` PASSED) | `target/e2e/gui-one-viewer/` |
+| Bottom bar transport / timeline / timecode; transport keys and timeline scrub | VERIFIED — real clicks/keys in `gui-e2e.py` e2e flow | `target/e2e/gui-one-viewer/` |
+| Grade export from the viewer writes one file per source frame and leaves source bytes identical | VERIFIED — `grade-export-e2e.py` | `target/e2e/grade-export/` |
+| Video-only export path runs a real convert job and ffmpeg output | VERIFIED — `f4-converter-gui.py` (needs ffmpeg on the machine) | `target/e2e/` report |
+| Layout lint with merged viewer and export modal screens (20 screens, 124 cells) | VERIFIED — reduced matrix, 0 issues | `target/e2e/layout-lint/report.json` |
+| Folder/file dropped onto the window | NOT IMPLEMENTED in toolkit — folder picker, desktop `%F`, positional arg and `render-night view <path>` cover the same input | `docs/KNOWN_LIMITATIONS.md` |
+
 ## 8. Quick Grade (G2-G4, G6)
 
 Status legend: **VERIFIED** = passed in automated CI or a recorded local run

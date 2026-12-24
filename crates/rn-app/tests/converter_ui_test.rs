@@ -13,6 +13,18 @@ use rn_core::schemas::queue_state::{JobKind, JobStatus};
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
+fn write_png_frames(dir: &Path, count: u32) {
+    std::fs::create_dir_all(dir).unwrap();
+    for n in 1..=count {
+        let img = image::RgbaImage::from_pixel(16, 16, image::Rgba([200, (n * 40) as u8, 10, 255]));
+        img.save_with_format(
+            dir.join(format!("shot_{n:04}.png")),
+            image::ImageFormat::Png,
+        )
+        .unwrap();
+    }
+}
+
 fn write_ppm_frames(dir: &Path, count: u32) {
     std::fs::create_dir_all(dir).unwrap();
     for n in 1..=count {
@@ -387,11 +399,11 @@ fn rn_audio_off_silences_queue_completion_sound() {
 }
 
 #[test]
-fn completion_toast_convert_action_opens_the_converter_on_the_job_frames() {
+fn completion_toast_view_sequence_opens_viewer_and_video_export_adds_convert_job() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let temp = tempfile::tempdir().unwrap();
     let frames = temp.path().join("frames");
-    write_ppm_frames(&frames, 3);
+    write_png_frames(&frames, 3);
     let mut state = AppState::new().with_app_data_dir(temp.path().join("app"));
     let id = state.add_job(
         "scene.blend",
@@ -418,26 +430,41 @@ fn completion_toast_convert_action_opens_the_converter_on_the_job_frames() {
         .toasts
         .iter()
         .find(|t| t.message.starts_with("Finished:"))
-        .expect("finish toast with Convert action");
+        .expect("finish toast");
+    assert!(
+        !toast.actions.iter().any(|a| matches!(
+            a.kind,
+            rn_app::state::ToastActionKind::ConvertToVideo { .. }
+        )),
+        "no separate Convert action: conversion lives in the viewer"
+    );
     let idx = toast
         .actions
         .iter()
-        .position(|a| {
-            a.kind == rn_app::state::ToastActionKind::ConvertToVideo { job_id: id.clone() }
-        })
-        .expect("Convert button on the finish toast");
+        .position(|a| matches!(a.kind, rn_app::state::ToastActionKind::ViewFrames { .. }))
+        .expect("View Sequence on the finish toast");
     let toast_id = toast.id.clone();
 
     state.dispatch_toast_action(&toast_id, idx);
-    assert_eq!(
-        state.active_modal,
-        Some(rn_app::state::ModalState::Converter)
-    );
-    assert_eq!(state.converter.input_dir.as_deref(), Some(frames.as_path()));
-    assert_eq!(state.converter.frame_count, 3);
-    assert!(state
-        .converter
-        .input_pattern
-        .as_deref()
-        .is_some_and(|p| p.ends_with(".ppm")));
+    assert!(state.grade.is_some(), "View Sequence opens the viewer");
+    assert_eq!(state.grade.as_ref().unwrap().frames.len(), 3);
+
+    // Video-only export from the same viewer adds a real convert job.
+    state.open_grade_export();
+    state.grade_export.video_only = true;
+    let out = temp.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    state.grade_export.output_dir = Some(out.clone());
+    let job_id = state.add_grade_export_job().expect("video-only export job");
+    let job = state
+        .queue_state
+        .jobs
+        .iter()
+        .find(|j| j.id == job_id)
+        .expect("queued convert job");
+    assert_eq!(job.kind, JobKind::Convert);
+    let cfg = job.convert.as_ref().expect("convert config");
+    assert_eq!(cfg.frame_count, 3);
+    assert_eq!(cfg.preset, ConvertPreset::Mp4H264);
+    assert!(cfg.output_path.ends_with("frames.mp4"));
 }

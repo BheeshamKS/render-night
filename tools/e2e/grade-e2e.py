@@ -49,6 +49,8 @@ class GradeDriver(Driver):
         self.grade_folder = frames
         self.preset_export = export
         self.preset_import = imp
+        # The merged Sequence Viewer's folder picker uses RN_TEST_FOLDER.
+        self.viewer_picker_dir = frames
         self.checks = []
 
     # ---- automation -------------------------------------------------------
@@ -189,9 +191,12 @@ class GradeDriver(Driver):
             last = r
             if r.get("found"):
                 top_ok = r["y"] >= top_min
-                # The G3 timeline bar occupies the bottom 86 px of the Grade
-                # screen; leave a small margin above it.
-                bot_ok = r["y"] + r["h"] <= self.height - 88
+                # The viewer control bar (transport, timeline, timecode)
+                # occupies the bottom strip; use the timeline canvas top as the
+                # visible bottom edge of the edit panel.
+                tl = self.layout(["grade-timeline"]).get("layout") or [{}]
+                bottom_edge = tl[0]["y"] - 12 if tl[0].get("found") else self.height - 160
+                bot_ok = r["y"] + r["h"] <= bottom_edge
                 x_ok = r["x"] >= 0 and r["x"] + r["w"] <= self.width
                 if top_ok and bot_ok and x_ok:
                     return r
@@ -224,7 +229,7 @@ class GradeDriver(Driver):
     def open_grade(self):
         self.click("nav-tools")
         time.sleep(0.4)
-        self.click("btn-open-grade")
+        self.click("btn-open-sequence")
         self.wait_grade(
             lambda g: g.get("open") and not g.get("preview_pending") and g.get("has_preview"),
             timeout=20,

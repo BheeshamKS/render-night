@@ -474,34 +474,39 @@ pub fn render_job_row(
                                         app.notify_all();
                                     }),
                             );
-                            let view_dir = out_dir.clone();
-                            actions = actions.child(
-                                Button()
-                                    .id(format!("btn-job-view-frames-{}", job.id))
-                                    .child("Frames")
-                                    .on_click(move |_e, _window, app| {
-                                        let dir = view_dir.clone();
-                                        weak.update(app, |this, cx| {
-                                            this.state.open_sequence_folder(&dir);
-                                            cx.notify();
-                                        });
-                                        app.notify_all();
-                                    }),
-                            );
-                            let convert_dir = out_dir;
-                            actions = actions.child(
-                                Button()
-                                    .id(format!("btn-job-convert-{}", job.id))
-                                    .child("Convert")
-                                    .on_click(move |_e, _window, app| {
-                                        let dir = convert_dir.clone();
-                                        weak.update(app, |this, _cx| {
-                                            this.state.open_converter_for_folder(&dir);
-                                        });
-                                        app.notify_all();
-                                    }),
-                            );
-                            let _ = jid;
+                            let has_video = AppState::video_file_for_job(job).is_some();
+                            {
+                                let view_id = jid.clone();
+                                actions = actions.child(
+                                    Button()
+                                        .id(format!("btn-job-view-frames-{}", job.id))
+                                        .child("View Sequence")
+                                        .on_click(move |_e, _window, app| {
+                                            let id = view_id.clone();
+                                            weak.update(app, |this, cx| {
+                                                this.state.open_sequence_for_job(&id);
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        }),
+                                );
+                            }
+                            if has_video {
+                                actions = actions.child(
+                                    Button()
+                                        .id(format!("btn-job-view-render-{}", job.id))
+                                        .child("View Render")
+                                        .on_click(move |_e, _window, app| {
+                                            let id = jid.clone();
+                                            weak.update(app, |this, cx| {
+                                                this.state.open_render_for_job(&id);
+                                                cx.notify();
+                                            });
+                                            app.notify_all();
+                                        }),
+                                );
+                            }
+                            let _ = out_dir;
                             actions
                         } else {
                             div()
