@@ -14,7 +14,7 @@ use blenderui::{ParentElement, Styled};
 
 use super::theme;
 use super::AppView;
-use crate::state::AppState;
+use crate::state::{AppState, DepsStatus};
 use rn_core::schemas::convert::ConvertPreset;
 use rn_core::schemas::queue_state::JobKind;
 use rn_grade::export::ExportFormat;
@@ -52,6 +52,55 @@ pub fn render_grade_export_modal(
                 .child(format!("Source: {}", dir.display())),
         );
     }
+
+    // Output mode: graded frames (plus optional video) or video only.
+    body = body.child(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(
+                span()
+                    .text_xs()
+                    .font_medium()
+                    .text_color(theme::TEXT_SECONDARY)
+                    .child("Output"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap(px(6.0))
+                    .child(
+                        Button()
+                            .id("grade-export-mode-images")
+                            .child(if f.video_only {
+                                "Graded images"
+                            } else {
+                                "● Graded images"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.state.grade_export.video_only = false;
+                                this.state.grade_export.error = None;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button()
+                            .id("grade-export-mode-video")
+                            .child(if f.video_only {
+                                "● Video only (ffmpeg)"
+                            } else {
+                                "Video only (ffmpeg)"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.state.grade_export.video_only = true;
+                                this.state.grade_export.error = None;
+                                cx.notify();
+                            })),
+                    ),
+            ),
+    );
 
     // Output folder
     let out_text = f
@@ -95,77 +144,86 @@ pub fn render_grade_export_modal(
             ),
     );
 
-    // Format
-    body = body.child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(4.0))
-            .child(
-                span()
-                    .text_xs()
-                    .font_medium()
-                    .text_color(theme::TEXT_SECONDARY)
-                    .child("Format"),
-            )
-            .child(div().flex().flex_row().flex_wrap().gap(px(6.0)).children(
-                ExportFormat::ALL.into_iter().map(|fmt| {
-                    let selected = f.format == fmt;
-                    Button()
-                        .id(format!("grade-export-format-{}", fmt.as_str()))
-                        .child(if selected {
-                            format!("● {}", fmt.label())
-                        } else {
-                            fmt.label().to_string()
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.state.grade_export.format = fmt;
-                            this.state.grade_export.error = None;
-                            cx.notify();
-                        }))
-                }),
-            )),
-    );
+    if !f.video_only {
+        // Format
+        body = body.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(
+                    span()
+                        .text_xs()
+                        .font_medium()
+                        .text_color(theme::TEXT_SECONDARY)
+                        .child("Format"),
+                )
+                .child(div().flex().flex_row().flex_wrap().gap(px(6.0)).children(
+                    ExportFormat::ALL.into_iter().map(|fmt| {
+                        let selected = f.format == fmt;
+                        Button()
+                            .id(format!("grade-export-format-{}", fmt.as_str()))
+                            .child(if selected {
+                                format!("● {}", fmt.label())
+                            } else {
+                                fmt.label().to_string()
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.state.grade_export.format = fmt;
+                                this.state.grade_export.error = None;
+                                cx.notify();
+                            }))
+                    }),
+                )),
+        );
 
-    // Device
-    body = body.child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(4.0))
-            .child(
-                span()
-                    .text_xs()
-                    .font_medium()
-                    .text_color(theme::TEXT_SECONDARY)
-                    .child("Render device"),
-            )
-            .child(div().flex().flex_row().gap(px(6.0)).children(
-                ["auto", "gpu", "cpu"].into_iter().map(|dev| {
-                    let selected = f.device == dev;
-                    Button()
-                        .id(format!("grade-export-device-{dev}"))
-                        .child(if selected {
-                            format!("● {}", dev.to_uppercase())
-                        } else {
-                            dev.to_uppercase()
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.state.grade_export.device = dev.to_string();
-                            cx.notify();
-                        }))
-                }),
-            )),
-    );
+        // Device
+        body = body.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(
+                    span()
+                        .text_xs()
+                        .font_medium()
+                        .text_color(theme::TEXT_SECONDARY)
+                        .child("Render device"),
+                )
+                .child(div().flex().flex_row().gap(px(6.0)).children(
+                    ["auto", "gpu", "cpu"].into_iter().map(|dev| {
+                        let selected = f.device == dev;
+                        Button()
+                            .id(format!("grade-export-device-{dev}"))
+                            .child(if selected {
+                                format!("● {}", dev.to_uppercase())
+                            } else {
+                                dev.to_uppercase()
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.state.grade_export.device = dev.to_string();
+                                cx.notify();
+                            }))
+                    }),
+                )),
+        );
+    }
 
-    // Also make a video file (existing ffmpeg converter path)
+    // Video options (existing ffmpeg converter path)
     let video_preset = f.video_preset;
+    let show_video = f.video_only || f.also_video;
     body = body.child(
         div()
             .flex()
             .flex_col()
-            .gap(px(4.0))
-            .child(
+            .gap(px(6.0))
+            .child(if f.video_only {
+                div()
+                    .text_xs()
+                    .font_medium()
+                    .text_color(theme::TEXT_SECONDARY)
+                    .child("Video format (ffmpeg converts the source frames)")
+            } else {
                 div().flex().flex_row().items_center().gap(px(6.0)).child(
                     Button()
                         .id("grade-export-also-video")
@@ -179,11 +237,11 @@ pub fn render_grade_export_modal(
                                 !this.state.grade_export.also_video;
                             cx.notify();
                         })),
-                ),
-            )
+                )
+            })
             .child(div().flex().flex_row().flex_wrap().gap(px(6.0)).children(
                 ConvertPreset::ALL.into_iter().map(|p| {
-                    let selected = video_preset == p && f.also_video;
+                    let selected = video_preset == p && (f.video_only || f.also_video);
                     Button()
                         .id(format!("grade-export-video-{}", p.id()))
                         .child(if selected {
@@ -197,8 +255,123 @@ pub fn render_grade_export_modal(
                             cx.notify();
                         }))
                 }),
-            )),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap(px(16.0))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .child(
+                                span()
+                                    .text_xs()
+                                    .font_medium()
+                                    .text_color(theme::TEXT_SECONDARY)
+                                    .child("FPS"),
+                            )
+                            .child(
+                                NumberField()
+                                    .id("num-grade-export-fps")
+                                    .value(format!("{}", f.fps))
+                                    .on_change(cx.listener(
+                                        |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            if let Ok(v) = e.value.trim().parse::<f64>() {
+                                                if v.is_finite() && v > 0.0 {
+                                                    this.state.grade_export.fps = v;
+                                                    cx.notify();
+                                                }
+                                            }
+                                        },
+                                    )),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .child(
+                                span()
+                                    .text_xs()
+                                    .font_medium()
+                                    .text_color(theme::TEXT_SECONDARY)
+                                    .child("Video quality (CRF, lower is better)"),
+                            )
+                            .child(
+                                NumberField()
+                                    .id("num-grade-export-quality")
+                                    .value(f.quality.to_string())
+                                    .on_change(cx.listener(
+                                        |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            if let Ok(v) = e.value.trim().parse::<u32>() {
+                                                this.state.grade_export.quality = v.min(51);
+                                                cx.notify();
+                                            }
+                                        },
+                                    )),
+                            ),
+                    ),
+            ),
     );
+
+    // ffmpeg availability for the video step.
+    if show_video && !state.converter_ffmpeg_ok {
+        let status = &state.deps_setup.status;
+        let failed = matches!(status, DepsStatus::Failed { .. });
+        let title = match status {
+            DepsStatus::Failed { .. } => "ffmpeg could not be downloaded.",
+            DepsStatus::Working { .. } => "Getting ffmpeg ready…",
+            _ => "ffmpeg was not found. Render Night can download it for the video step.",
+        };
+        let mut panel = div()
+            .p(px(10.0))
+            .rounded_sm()
+            .bg(theme::WARNING_BG)
+            .border_1()
+            .border_color(theme::WARNING_BORDER)
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .child(
+                div()
+                    .text_xs()
+                    .font_bold()
+                    .text_color(theme::WARNING_TEXT)
+                    .child(title),
+            );
+        if let DepsStatus::Failed { message, .. } = status {
+            panel = panel.child(
+                div()
+                    .text_xs()
+                    .text_color(theme::STATUS_FAILED_TEXT)
+                    .child(message.clone()),
+            );
+        }
+        if !status.is_working() {
+            panel = panel.child(
+                Button()
+                    .id(if failed {
+                        "btn-grade-export-ffmpeg-retry"
+                    } else {
+                        "btn-grade-export-ffmpeg-download"
+                    })
+                    .child(if failed {
+                        "Retry download"
+                    } else {
+                        "Download ffmpeg automatically"
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.state.start_ffmpeg_setup();
+                        cx.notify();
+                    })),
+            );
+        }
+        body = body.child(panel);
+    }
 
     if let Some(err) = &f.error {
         body = body.child(
@@ -252,6 +425,16 @@ pub fn render_grade_export_modal(
                         this.state.start_grade_export_job();
                         cx.notify();
                     })),
+            )
+            .child(
+                Button()
+                    .id("btn-grade-export-close")
+                    .child("Close")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.state.active_modal = None;
+                        this.state.grade_export.error = None;
+                        cx.notify();
+                    })),
             ),
     );
 
@@ -277,7 +460,11 @@ pub fn render_grade_export_modal(
                         .text_base()
                         .font_bold()
                         .text_color(theme::TEXT_PRIMARY)
-                        .child("Grade export"),
+                        .child(if f.video_only {
+                            "Export video from Sequence Viewer"
+                        } else {
+                            "Export from Sequence Viewer"
+                        }),
                 )
                 .child(
                     Button()

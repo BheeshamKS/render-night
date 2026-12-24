@@ -1,24 +1,24 @@
-// Render Night - Tool card registry and job-kind interface for the Tools grid
+// Render Night - Tool card registry for the Tools grid
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Tools grid renders one card per entry in `TOOL_SPECS`. Each card opens a
-// real modal through `AppState::open_tool(kind)`. The converter modal adds real
-// `JobKind::Convert` entries to the queue engine (`rn_core::convert`); the
-// presets modal edits `state.presets`. Nothing here draws its own handler.
+// real handler through `AppState::open_tool(kind)`. There is one sequence tool
+// (the merged Sequence Viewer: view, grade, convert and video export); the
+// preset manager edits `state.presets`. Nothing here draws its own handler.
 
 use crate::state::{AppState, ModalState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
-    /// Format & Proxy Converter: real ffmpeg jobs (`JobKind::Convert`).
-    Converter,
+    /// Sequence Viewer: view, grade and convert a sequence in one screen.
+    SequenceViewer,
     /// Render Presets Manager: create/export/import presets.
     Presets,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolModal {
-    Converter,
+    SequenceViewer,
     Presets,
 }
 
@@ -36,13 +36,13 @@ pub struct ToolSpec {
 
 pub const TOOL_SPECS: [ToolSpec; 2] = [
     ToolSpec {
-        kind: ToolKind::Converter,
-        badge: "MEDIA",
-        title: "Format & Proxy Converter",
-        description: "Convert an image sequence to MP4 (H.264/H.265), ProRes, WebM or a 1280 px H.264 proxy with real ffmpeg. Jobs run in the queue with progress, ETA, cancel and history.",
-        button_id: "btn-open-converter",
-        button_label: "Open Converter",
-        modal: ToolModal::Converter,
+        kind: ToolKind::SequenceViewer,
+        badge: "VIEW",
+        title: "Sequence Viewer",
+        description: "Open a rendered frame sequence or video: scrub the timeline, play with transport keys, grade with LightCraft, and export graded frames or a video with ffmpeg. One tool for viewing, grading and converting.",
+        button_id: "btn-open-sequence",
+        button_label: "Open Sequence…",
+        modal: ToolModal::SequenceViewer,
     },
     ToolSpec {
         kind: ToolKind::Presets,
@@ -56,29 +56,28 @@ pub const TOOL_SPECS: [ToolSpec; 2] = [
 ];
 
 impl AppState {
-    /// Open the modal for a tool card. This is the single entry point the
+    /// Open the handler for a tool card. This is the single entry point the
     /// Tools grid calls for every card.
     pub fn open_tool(&mut self, kind: ToolKind) {
         match kind {
-            ToolKind::Converter => self.open_converter(),
+            ToolKind::SequenceViewer => self.prompt_sequence_folder(),
             ToolKind::Presets => self.open_presets_manager(),
         }
     }
 
-    /// Open a tool modal from its `ToolModal` descriptor.
+    /// Open a tool from its `ToolModal` descriptor.
     pub fn open_tool_modal(&mut self, modal: ToolModal) {
         match modal {
-            ToolModal::Converter => self.open_converter(),
+            ToolModal::SequenceViewer => self.prompt_sequence_folder(),
             ToolModal::Presets => self.open_presets_manager(),
         }
     }
 
-    /// True when the modal for this tool is open.
+    /// True when the handler for this tool is open.
     pub fn tool_modal_is_open(&self, modal: ToolModal) -> bool {
-        matches!(
-            (&self.active_modal, modal),
-            (Some(ModalState::Converter), ToolModal::Converter)
-                | (Some(ModalState::PresetsManager), ToolModal::Presets)
-        )
+        match modal {
+            ToolModal::SequenceViewer => self.grade.is_some() || self.is_sequence_player_open,
+            ToolModal::Presets => matches!(self.active_modal, Some(ModalState::PresetsManager)),
+        }
     }
 }

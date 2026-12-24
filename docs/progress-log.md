@@ -455,6 +455,46 @@ including `Build Application (macos-latest)`.
   `-D warnings`, `cargo test -j 4 --workspace`, `tools/check-docs.sh`,
   `tools/check-quiet-rules.py`.
 
+## 2026-12-24 — One Sequence Viewer (`rn/one-viewer`)
+
+- Merged the three sequence UIs into one **Sequence Viewer** on the Grade
+  session screen: One tool card in Tools (`btn-open-sequence`) plus Presets;
+  removed the Grade, Sequence Player and Converter cards. The viewer shows a
+  bottom control bar (transport left, timeline middle, timecode right),
+  `Open Sequence…`, and the grade panel.
+- Entry points: finished job row and finish toast **View Sequence** / **View
+  Render**, History, Preview dock frame/button, folder picker, positional GUI
+  path, and CLI `render-night view <path>`. Video files are extracted to PNG
+  frames with ffmpeg in the background and then open in the viewer.
+- Export modal: **Graded images** (existing grade job, format/device/also-video,
+  fps/quality) or **Video only** (real `convert` job via `convert::ffmpeg_bin()`),
+  plus ffmpeg download/retry panel and a Close button; no dead controls.
+- Layout lint: removed `sequence-player`, `converter`, `converter-no-ffmpeg`,
+  `grade`; added `viewer`, `viewer-export`, `viewer-export-video`,
+  `viewer-export-no-ffmpeg` (20 screens). Reduced matrix: 124 cells, 120 runs,
+  4 too-small checks, 0 issues.
+- Tests/e2e: updated `tools_tab_test`, `f4_tools_test`, `f4_display_test`,
+  `converter_ui_test`; added video-job View Render test; `gui-e2e.py` flow now
+  drives the viewer (Tools, Preview dock, toast, History, job row, transport,
+  timeline scrub, export modal); `grade-e2e.py`, `grade-export-e2e.py`,
+  `f4-converter-gui.py` and `f4-display-e2e.py` updated for the merged tool.
+- Local verification on the branch: `cargo fmt --all --check` OK; clippy
+  `-j 4 --workspace --all-targets -- -D warnings` OK; `cargo test -j 4
+  --workspace` all targets passed; `tools/check-docs.sh` OK;
+  `tools/check-quiet-rules.py` OK; layout lint reduced PASSED (0 issues);
+  `gui-e2e.py --mode e2e` PASSED (real clicks: Tools → Sequence Viewer,
+  transport buttons + arrow keys, play/pause, timeline scrub, export modal,
+  Preview dock, finish toast View Sequence, History, finished job row);
+  `grade-e2e.py` PASSED (90 checks, source frames sha256 unchanged);
+  `grade-timeline-e2e.py` PASSED (31 checks, source frames unchanged);
+  `grade-export-e2e.py` PASSED (9 checks, graded file count + source sha256
+  unchanged); `f4-converter-gui.py` PASSED (Video only export → real convert
+  job Done, ffprobe 6 frames at 24 fps, ffmpeg-missing download panel, toast
+  View Sequence opens viewer). Baselines refreshed only for `tools-*`,
+  `grade-edit-*` and `grade-popup-*`; `gui-e2e.py --mode verify` PASSED.
+- Docs: grade user guide, CHANGELOG, KNOWN_LIMITATIONS, verification, this log,
+  brain vault; `resources/render-night.desktop` uses `%F`.
+
 ## 2026-12-24 — Quick Grade shipped on `main` and app relaunched
 
 - Branch CI run [51501488245](https://github.com/BheeshamKS/render-night/actions/runs/51501488245)

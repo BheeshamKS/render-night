@@ -88,6 +88,11 @@ pub enum Commands {
         #[arg(long)]
         target_dir: Option<String>,
     },
+    /// Open a rendered sequence folder, image or video in the Sequence Viewer
+    View {
+        /// Sequence folder, single frame, or video file
+        path: String,
+    },
     /// Grade a folder of rendered frames with Quick Grade
     Grade {
         /// Folder with the source frame sequence (never modified)

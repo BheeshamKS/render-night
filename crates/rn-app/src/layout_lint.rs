@@ -22,13 +22,11 @@ use blenderui::window::{Application, WindowBounds, WindowOptions};
 use blenderui::LayoutNode;
 use serde::Serialize;
 
-use crate::player::SequencePlayer;
 use crate::state::{
     AppState, ConsoleLogLine, ContextMenuState, DockTab, FrameTimeSample, HoveredTooltip,
     ModalState, NavItem,
 };
 use crate::ui::AppView;
-use rn_core::schemas::convert::ConvertPreset;
 use rn_core::schemas::history::{HistoryEntry, HistoryResult};
 
 /// Minimum usable window size. Below this, the app shows a resize hint.
@@ -66,11 +64,11 @@ pub enum LintScreen {
     Tools,
     ContextMenu,
     Tooltip,
-    SequencePlayer,
     Modal,
-    Converter,
-    ConverterNoFfmpeg,
-    Grade,
+    Viewer,
+    ViewerExport,
+    ViewerExportVideo,
+    ViewerExportNoFfmpeg,
     Toast,
     SelectedToast,
 }
@@ -90,11 +88,11 @@ impl LintScreen {
         LintScreen::Tools,
         LintScreen::ContextMenu,
         LintScreen::Tooltip,
-        LintScreen::SequencePlayer,
         LintScreen::Modal,
-        LintScreen::Converter,
-        LintScreen::ConverterNoFfmpeg,
-        LintScreen::Grade,
+        LintScreen::Viewer,
+        LintScreen::ViewerExport,
+        LintScreen::ViewerExportVideo,
+        LintScreen::ViewerExportNoFfmpeg,
         LintScreen::Toast,
         LintScreen::SelectedToast,
     ];
@@ -118,11 +116,11 @@ impl LintScreen {
             LintScreen::Tools => "tools",
             LintScreen::ContextMenu => "context-menu",
             LintScreen::Tooltip => "tooltip",
-            LintScreen::SequencePlayer => "sequence-player",
             LintScreen::Modal => "modal",
-            LintScreen::Converter => "converter",
-            LintScreen::ConverterNoFfmpeg => "converter-no-ffmpeg",
-            LintScreen::Grade => "grade",
+            LintScreen::Viewer => "viewer",
+            LintScreen::ViewerExport => "viewer-export",
+            LintScreen::ViewerExportVideo => "viewer-export-video",
+            LintScreen::ViewerExportNoFfmpeg => "viewer-export-no-ffmpeg",
             LintScreen::Toast => "toast",
             LintScreen::SelectedToast => "selected-toast",
         }
@@ -244,11 +242,6 @@ impl LintScreen {
                     target_seen: true,
                 });
             }
-            LintScreen::SequencePlayer => {
-                state.load_acceptance_scenario();
-                state.sequence_player = Some(SequencePlayer::new(1, 250, 24.0));
-                state.is_sequence_player_open = true;
-            }
             LintScreen::Modal => {
                 state.load_acceptance_scenario();
                 state.active_modal = Some(ModalState::ResumeAfterCrash {
@@ -258,38 +251,32 @@ impl LintScreen {
                     last_frame: 114,
                 });
             }
-            LintScreen::Converter => {
-                let mut s = AppState::new();
-                s.converter_ffmpeg_ok = true;
-                s.converter_presets = vec![
-                    ConvertPreset::Mp4H264,
-                    ConvertPreset::Mp4H265,
-                    ConvertPreset::ProRes,
-                    ConvertPreset::WebM,
-                    ConvertPreset::Proxy,
-                ];
-                s.converter.input_dir = Some(PathBuf::from("/renders/shot_010/frames"));
-                s.converter.input_pattern = Some("frame_%04d.png".to_string());
-                s.converter.start_number = 1;
-                s.converter.frame_count = 120;
-                s.converter.output_dir = Some(PathBuf::from("/renders/shot_010"));
-                s.converter.fps = 24.0;
-                s.converter.preset = ConvertPreset::Mp4H264;
-                s.converter.quality = 18;
-                s.active_modal = Some(ModalState::Converter);
-                state = s;
-            }
-            LintScreen::ConverterNoFfmpeg => {
-                let mut s = LintScreen::Converter.build();
-                s.converter_ffmpeg_ok = false;
-                s.converter_presets.clear();
-                state = s;
-            }
-            LintScreen::Grade => {
+            LintScreen::Viewer => {
                 let dir = grade_lint_frames_dir();
                 if let Err(e) = state.open_grade_session(&dir) {
-                    eprintln!("layout-lint grade fixture failed: {e}");
+                    eprintln!("layout-lint viewer fixture failed: {e}");
                 }
+            }
+            LintScreen::ViewerExport => {
+                let mut s = LintScreen::Viewer.build();
+                s.open_grade_export();
+                s.converter_ffmpeg_ok = true;
+                state = s;
+            }
+            LintScreen::ViewerExportVideo => {
+                let mut s = LintScreen::Viewer.build();
+                s.open_grade_export();
+                s.converter_ffmpeg_ok = true;
+                s.grade_export.video_only = true;
+                s.grade_export.also_video = true;
+                state = s;
+            }
+            LintScreen::ViewerExportNoFfmpeg => {
+                let mut s = LintScreen::Viewer.build();
+                s.open_grade_export();
+                s.converter_ffmpeg_ok = false;
+                s.grade_export.also_video = true;
+                state = s;
             }
             LintScreen::Toast => {
                 state.load_acceptance_scenario();

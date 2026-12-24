@@ -262,11 +262,11 @@ fn preview_starts_waiting_then_click_opens_the_sequence_player_at_that_frame() {
     );
 
     state.open_preview_in_sequence_player(None);
-    assert!(state.is_sequence_player_open);
-    let player = state.sequence_player.as_ref().expect("sequence player");
-    assert_eq!(player.clock.current_frame, 2);
-    assert_eq!(player.sequence_dir.as_deref(), Some(frames_dir.as_path()));
-    assert!(player.current_frame_data.is_some());
+    let g = state.grade.as_ref().expect("merged Sequence Viewer");
+    assert!(!state.is_sequence_player_open);
+    assert_eq!(g.sequence_dir.as_path(), frames_dir.as_path());
+    assert_eq!(g.frames.len(), 3);
+    assert_eq!(g.frame_index, 1, "viewer opens on preview frame 2");
 }
 
 #[test]

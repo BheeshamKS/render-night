@@ -114,6 +114,7 @@ impl Render for AppView {
         self.state.poll_deps_setup();
         self.state.poll_queue_events();
         self.state.poll_grade_preview();
+        self.state.poll_video_open();
         let grade_playing = self
             .state
             .grade

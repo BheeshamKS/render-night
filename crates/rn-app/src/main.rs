@@ -166,6 +166,35 @@ fn main() {
         .find(|w| w[0] == "--automation")
         .map(|w| std::path::PathBuf::from(&w[1]));
 
+    // Positional path (or `--view <path>`, used by the CLI) opens the merged
+    // Sequence Viewer on a folder, frame or video.
+    let mut view_arg: Option<std::path::PathBuf> = None;
+    let mut idx = 1;
+    while idx < args.len() {
+        let a = args[idx].as_str();
+        if matches!(
+            a,
+            "--automation" | "--out" | "--matrix" | "--screen" | "--size" | "--scale"
+        ) {
+            idx += 2;
+            continue;
+        }
+        if a == "--view" {
+            if let Some(p) = args.get(idx + 1) {
+                view_arg = Some(std::path::PathBuf::from(p));
+            }
+            idx += 2;
+            continue;
+        }
+        if !a.starts_with('-') && !a.ends_with(".blend") && view_arg.is_none() {
+            view_arg = Some(std::path::PathBuf::from(a));
+        }
+        idx += 1;
+    }
+    if let Some(path) = view_arg {
+        state.open_viewer_path(&path);
+    }
+
     let blend_args: Vec<std::path::PathBuf> = args
         .iter()
         .skip(1)

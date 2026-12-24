@@ -212,7 +212,11 @@ pub struct GradeExportForm {
     pub jpeg_quality: u8,
     pub device: String,
     pub also_video: bool,
+    /// Video only: skip graded frames and convert the source sequence with ffmpeg.
+    pub video_only: bool,
     pub video_preset: ConvertPreset,
+    pub fps: f64,
+    pub quality: u32,
     pub error: Option<String>,
 }
 
@@ -224,9 +228,27 @@ impl Default for GradeExportForm {
             jpeg_quality: 92,
             device: "auto".to_string(),
             also_video: false,
+            video_only: false,
             video_preset: ConvertPreset::Mp4H264,
+            fps: 24.0,
+            quality: 18,
             error: None,
         }
+    }
+}
+
+/// A video file being turned into viewable frames for the Sequence Viewer.
+#[derive(Clone)]
+pub struct VideoOpenRequest {
+    pub target: PathBuf,
+    pub rx: std::sync::Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Result<PathBuf, String>>>>,
+}
+
+impl std::fmt::Debug for VideoOpenRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VideoOpenRequest")
+            .field("target", &self.target)
+            .finish()
     }
 }
 
@@ -240,6 +262,7 @@ pub enum ToastActionKind {
     ViewFrames { frame: Option<i32> },
     ConvertToVideo { job_id: String },
     Grade { job_id: String },
+    ViewRender { job_id: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -392,6 +415,8 @@ pub struct AppState {
     // Phase R4 Sequence Player
     pub sequence_player: Option<crate::player::SequencePlayer>,
     pub is_sequence_player_open: bool,
+    /// Video file extraction for View Render (ffmpeg worker result).
+    pub pending_video_open: Option<VideoOpenRequest>,
 
     // Quick Grade Edit panel session (G2)
     pub grade: Option<crate::grade::GradeSession>,
@@ -723,6 +748,7 @@ impl AppState {
             // Phase R4 defaults
             sequence_player: None,
             is_sequence_player_open: false,
+            pending_video_open: None,
 
             // Quick Grade defaults
             grade: None,
@@ -2294,6 +2320,9 @@ impl AppState {
                     self.open_sequence_folder(&dir);
                 }
             }
+            ToastActionKind::ViewRender { job_id } => {
+                self.open_render_for_job(&job_id);
+            }
             ToastActionKind::ConvertToVideo { job_id } => {
                 let dir = self
                     .queue_state
@@ -2302,9 +2331,9 @@ impl AppState {
                     .find(|j| j.id == job_id)
                     .map(Self::frames_dir_for_job);
                 if let Some(dir) = dir {
-                    self.open_converter_for_folder(&dir);
+                    self.open_sequence_folder(&dir);
                 } else {
-                    self.add_toast("Converter: no frames folder for this job.", None);
+                    self.add_toast("Sequence Viewer: no frames folder for this job.", None);
                 }
             }
             ToastActionKind::Grade { job_id } => {
@@ -2316,14 +2345,9 @@ impl AppState {
                     .map(Self::frames_dir_for_job)
                     .or_else(|| self.last_frames_dir.clone());
                 if let Some(dir) = dir {
-                    if let Err(e) = self.open_grade_session(&dir) {
-                        self.add_toast(
-                            &format!("Quick Grade could not open the folder: {e}"),
-                            None,
-                        );
-                    }
+                    self.open_sequence_folder(&dir);
                 } else {
-                    self.add_toast("Quick Grade: no frames folder for this job.", None);
+                    self.add_toast("Sequence Viewer: no frames folder for this job.", None);
                 }
             }
         }
@@ -2523,9 +2547,11 @@ impl AppState {
         );
     }
 
-    /// Open a Quick Grade Edit session for a sequence folder.
+    /// Open the Sequence Viewer on a sequence folder (Quick Grade session).
+    /// The old Sequence Player is closed so there is one viewer.
     pub fn open_grade_session(&mut self, dir: &std::path::Path) -> Result<(), String> {
         let ui_sender = self.frame_sender.as_ref().map(|FrameSender(s)| s.clone());
+        self.close_sequence_player();
         let session = crate::grade::GradeSession::open(
             dir,
             &self.app_data_dir,
@@ -2536,6 +2562,125 @@ impl AppState {
         self.editing_job_id = None;
         self.active_modal = None;
         Ok(())
+    }
+
+    /// Open the Sequence Viewer from a path: a frames folder, an image file
+    /// (its folder), or a video file (frames are extracted with ffmpeg).
+    pub fn open_viewer_path(&mut self, path: &Path) -> bool {
+        if path.is_dir() {
+            return self.open_sequence_folder(path);
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if matches!(
+            ext.as_str(),
+            "mp4" | "mkv" | "avi" | "mov" | "webm" | "ogv" | "mpeg" | "mpg"
+        ) {
+            self.open_video_file(path);
+            return true;
+        }
+        if matches!(
+            ext.as_str(),
+            "png" | "jpg" | "jpeg" | "tif" | "tiff" | "exr" | "dpx"
+        ) {
+            if let Some(parent) = path.parent() {
+                return self.open_sequence_folder(parent);
+            }
+        }
+        self.add_toast(
+            &format!("Cannot open {} in the Sequence Viewer.", path.display()),
+            None,
+        );
+        false
+    }
+
+    /// Video file -> temp frames folder -> Sequence Viewer (background ffmpeg).
+    pub fn open_video_file(&mut self, path: &Path) {
+        if !rn_core::convert::ffmpeg_available() {
+            self.add_toast(&rn_core::convert::ffmpeg_missing_message(), None);
+            return;
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let stem: String = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("video")
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        let dir = self
+            .app_data_dir
+            .join("viewer")
+            .join(format!("{stem}-{stamp}"));
+        let _ = std::fs::create_dir_all(&dir);
+        let target = path.to_path_buf();
+        let out_dir = dir.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("rn-video-viewer".to_string())
+            .spawn(move || {
+                let ffmpeg = rn_core::convert::ffmpeg_bin();
+                let out = out_dir.join("frame_%06d.png");
+                let status = std::process::Command::new(&ffmpeg)
+                    .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+                    .arg(&target)
+                    .arg("-start_number")
+                    .arg("1")
+                    .arg(&out)
+                    .status();
+                let result = match status {
+                    Ok(s) if s.success() => Ok(out_dir),
+                    Ok(s) => Err(format!("ffmpeg exited with {s}")),
+                    Err(e) => Err(format!("could not start ffmpeg: {e}")),
+                };
+                let _ = tx.send(result);
+            })
+            .ok();
+        self.pending_video_open = Some(VideoOpenRequest {
+            target: path.to_path_buf(),
+            rx: std::sync::Arc::new(std::sync::Mutex::new(rx)),
+        });
+        self.add_toast(&format!("Preparing {} for viewing…", path.display()), None);
+    }
+
+    /// Poll the background video extraction and open the viewer when ready.
+    pub fn poll_video_open(&mut self) {
+        let Some(req) = self.pending_video_open.as_ref() else {
+            return;
+        };
+        let target = req.target.clone();
+        let received = match req.rx.lock() {
+            Ok(rx) => rx.try_recv(),
+            Err(_) => Err(std::sync::mpsc::TryRecvError::Disconnected),
+        };
+        match received {
+            Ok(Ok(dir)) => {
+                self.pending_video_open = None;
+                if let Err(e) = self.open_grade_session(&dir) {
+                    self.add_toast(
+                        &format!("Could not open video {}: {e}", target.display()),
+                        None,
+                    );
+                }
+            }
+            Ok(Err(e)) => {
+                self.pending_video_open = None;
+                self.add_toast(
+                    &format!("Could not read video {}: {e}", target.display()),
+                    None,
+                );
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.pending_video_open = None;
+            }
+        }
     }
 
     pub fn close_grade_session(&mut self) {
@@ -3069,7 +3214,7 @@ impl AppState {
     /// toast Convert button). Usually the output folder itself; some writers
     /// add a subfolder (the mock Blender writes `render/...` inside it), so
     /// look one level down for a numbered sequence before giving up.
-    fn frames_dir_for_job(job: &Job) -> PathBuf {
+    pub(crate) fn frames_dir_for_job(job: &Job) -> PathBuf {
         let dir = Self::job_output_dir(job);
         if rn_core::convert::detect_sequence(&dir).is_some() {
             return dir;
@@ -3220,6 +3365,14 @@ impl AppState {
                 return None;
             }
         };
+        let id = self.push_convert_job(cfg)?;
+        self.converter.error = None;
+        Some(id)
+    }
+
+    /// Push a real `convert` job built from a config (shared by the converter
+    /// form and the Sequence Viewer export modal).
+    fn push_convert_job(&mut self, cfg: ConvertJobConfig) -> Option<String> {
         let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
         let job_id = format!("convert_{}_{}", self.queue_state.jobs.len() + 1, seq);
         let name = std::path::Path::new(&cfg.output_path)
@@ -3282,8 +3435,7 @@ impl AppState {
         };
         self.queue_state.jobs.push(job);
         let _ = self.persist_queue();
-        self.add_toast(&format!("Added converter job \"{name}\" to queue"), None);
-        self.converter.error = None;
+        self.add_toast(&format!("Added video job \"{name}\" to queue"), None);
         self.active_modal = None;
         self.active_nav_item = NavItem::Queue;
         self.run_preflight_check();
@@ -3332,13 +3484,15 @@ impl AppState {
         );
     }
 
-    /// Open the Quick Grade "Grade export" modal for the current sequence.
+    /// Open the Sequence Viewer export modal (graded frames and/or video).
     pub fn open_grade_export(&mut self) {
+        self.refresh_converter_capabilities();
         let Some(g) = self.grade.as_ref() else {
             return;
         };
         self.grade_export.output_dir =
             Some(rn_core::grade::default_grade_output_dir(&g.sequence_dir));
+        self.grade_export.video_only = false;
         self.grade_export.error = None;
         self.active_modal = Some(ModalState::GradeExport);
     }
@@ -3352,8 +3506,65 @@ impl AppState {
         );
     }
 
-    /// Add a "Grade export" job (`kind == grade`) to the existing queue.
+    /// Video-only export from the Sequence Viewer export modal: a real
+    /// `convert` job (ffmpeg) on the source sequence.
+    fn add_video_only_job(&mut self) -> Option<String> {
+        let g = self.grade.as_ref()?;
+        let input_dir = g.sequence_dir.clone();
+        let Some(seq) = rn_core::convert::detect_sequence(&input_dir) else {
+            let msg = format!(
+                "No numbered image sequence found in {}",
+                input_dir.display()
+            );
+            self.grade_export.error = Some(msg.clone());
+            self.add_toast(&msg, None);
+            return None;
+        };
+        let out_dir = match self.grade_export.output_dir.clone() {
+            Some(dir) => dir,
+            None => {
+                self.grade_export.error = Some("Choose an output folder.".to_string());
+                return None;
+            }
+        };
+        if let Err(e) = rn_grade::export::validate_output_dir(&input_dir, &out_dir) {
+            let msg = e.to_string();
+            self.grade_export.error = Some(msg.clone());
+            self.add_toast(&msg, None);
+            return None;
+        }
+        if !(self.grade_export.fps.is_finite() && self.grade_export.fps > 0.0) {
+            self.grade_export.error = Some("FPS must be a positive number.".to_string());
+            return None;
+        }
+        let stem = input_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("sequence");
+        let preset = self.grade_export.video_preset;
+        let output_path = out_dir.join(format!("{stem}.{}", preset.extension()));
+        let cfg = ConvertJobConfig {
+            input_dir: input_dir.to_string_lossy().to_string(),
+            input_pattern: seq.pattern,
+            start_number: seq.start_number,
+            frame_count: seq.frame_count,
+            fps: self.grade_export.fps,
+            preset,
+            quality: self.grade_export.quality.min(51),
+            output_path: output_path.to_string_lossy().to_string(),
+        };
+        let id = self.push_convert_job(cfg)?;
+        self.grade_export.error = None;
+        Some(id)
+    }
+
+    /// Add a "Grade export" job (`kind == grade`) to the existing queue, or a
+    /// `convert` job when the export modal is in Video only mode.
     pub fn add_grade_export_job(&mut self) -> Option<String> {
+        if self.grade_export.video_only {
+            return self.add_video_only_job();
+        }
         let g = self.grade.as_ref()?;
         let input_dir = g.sequence_dir.clone();
         let settings = g.settings.clone();
@@ -3371,6 +3582,10 @@ impl AppState {
             self.add_toast(&msg, None);
             return None;
         }
+        if !(self.grade_export.fps.is_finite() && self.grade_export.fps > 0.0) {
+            self.grade_export.error = Some("FPS must be a positive number.".to_string());
+            return None;
+        }
         let cfg = rn_core::grade::GradeJobConfig {
             input_dir: input_dir.to_string_lossy().to_string(),
             settings,
@@ -3380,8 +3595,8 @@ impl AppState {
             device: self.grade_export.device.clone(),
             also_video: self.grade_export.also_video,
             video_preset: self.grade_export.video_preset,
-            video_quality: 18,
-            fps: 24.0,
+            video_quality: self.grade_export.quality.min(51),
+            fps: self.grade_export.fps,
         };
         let seq = JOB_COUNTER.fetch_add(1, Ordering::SeqCst);
         let job_id = format!("grade_{}_{}", self.queue_state.jobs.len() + 1, seq);
@@ -3533,6 +3748,24 @@ impl AppState {
         let (start, end, fps) = job
             .map(|j| (j.range.start, j.range.end.max(j.range.start), job_fps(j)))
             .unwrap_or((frame, frame, 24.0));
+        // The merged Sequence Viewer is the single viewer. Open the preview's
+        // sequence folder in it; fall back to the old player only for formats
+        // the grader cannot decode.
+        if self.open_grade_session(&dir).is_ok() {
+            if let Some(g) = self.grade.as_mut() {
+                let idx = g
+                    .frames
+                    .iter()
+                    .position(|f| {
+                        f.frame_number
+                            .map(|n| n == frame.max(0) as u64)
+                            .unwrap_or(false)
+                    })
+                    .unwrap_or(0);
+                g.set_frame_index(idx);
+            }
+            return;
+        }
         let mut player = crate::player::SequencePlayer::new(start, end, fps);
         player.load_sequence(&dir, &pattern, start, end, fps);
         player.seek_and_load(frame.clamp(start, end));
@@ -3545,55 +3778,159 @@ impl AppState {
     /// (decode pool, read-ahead ring buffer, LRU frame cache). Returns false
     /// and shows a message when the folder has no image frames.
     pub fn open_sequence_folder(&mut self, dir: &Path) -> bool {
-        let Some(seq) = crate::player::scan::detect_sequence(dir) else {
-            self.add_toast(&format!("No image frames found in {}", dir.display()), None);
-            return false;
-        };
-        let fps = 24.0;
-        let mut player = crate::player::SequencePlayer::new(seq.start, seq.end, fps);
-        player.load_sequence(dir, &seq.pattern, seq.start, seq.end, fps);
-        self.sequence_player = Some(player);
-        self.is_sequence_player_open = true;
-        self.start_sequence_tick_thread();
-        crate::trace_event!(
-            "UI_EVENT",
-            "Sequence Player loaded dir='{}' pattern='{}' frames {}..{} ({})",
-            dir.display(),
-            seq.pattern,
-            seq.start,
-            seq.end,
-            seq.frame_count
-        );
+        // The merged Sequence Viewer (grade session) is the one viewer.
+        if let Err(e) = self.open_grade_session(dir) {
+            // Fall back to the old player for formats the grader cannot
+            // decode (for example DPX), so no folder is a dead end.
+            let Some(seq) = crate::player::scan::detect_sequence(dir) else {
+                self.add_toast(
+                    &format!("No image frames found in {} ({e})", dir.display()),
+                    None,
+                );
+                return false;
+            };
+            let fps = 24.0;
+            let mut player = crate::player::SequencePlayer::new(seq.start, seq.end, fps);
+            player.load_sequence(dir, &seq.pattern, seq.start, seq.end, fps);
+            self.sequence_player = Some(player);
+            self.is_sequence_player_open = true;
+            self.start_sequence_tick_thread();
+            return true;
+        }
+        crate::trace_event!("UI_EVENT", "Sequence Viewer opened dir='{}'", dir.display());
         true
     }
 
-    /// Open the Sequence Player on a finished job's output folder.
+    /// Video file that a job produced, if any.
+    pub fn video_file_for_job(job: &Job) -> Option<PathBuf> {
+        if let Some(cfg) = &job.convert {
+            let p = PathBuf::from(&cfg.output_path);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        let dir = Self::job_output_dir(job);
+        let scan = |d: &Path| -> Option<PathBuf> {
+            let mut files: Vec<PathBuf> = std::fs::read_dir(d)
+                .map(|rd| {
+                    rd.flatten()
+                        .map(|e| e.path())
+                        .filter(|p| {
+                            p.is_file()
+                                && matches!(
+                                    p.extension()
+                                        .and_then(|e| e.to_str())
+                                        .map(|e| e.to_ascii_lowercase())
+                                        .as_deref(),
+                                    Some("mp4" | "mkv" | "mov" | "webm" | "avi")
+                                )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            files.sort();
+            files.into_iter().next()
+        };
+        if let Some(v) = scan(&dir) {
+            return Some(v);
+        }
+        // Some writers put the video one level down.
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect()
+            })
+            .unwrap_or_default();
+        dirs.sort();
+        dirs.into_iter().find_map(|d| scan(&d))
+    }
+
+    /// Open the Sequence Viewer on a finished job's frames, or on its video
+    /// output when the job produced a video file.
     pub fn open_sequence_for_job(&mut self, job_id: &str) -> bool {
-        let Some(dir) = self
+        let Some(job) = self
             .queue_state
             .jobs
             .iter()
             .find(|j| j.id == job_id)
-            .map(Self::output_dir_for_job)
+            .cloned()
         else {
             self.add_toast("Job not found.", None);
             return false;
         };
-        self.open_sequence_folder(&dir)
+        let dir = Self::frames_dir_for_job(&job);
+        if rn_core::convert::detect_sequence(&dir).is_some() {
+            return self.open_sequence_folder(&dir);
+        }
+        if let Some(video) = Self::video_file_for_job(&job) {
+            self.open_video_file(&video);
+            return true;
+        }
+        self.add_toast("No frames or video found for this job.", None);
+        false
     }
 
-    /// Open the Sequence Player on a History entry's output folder.
+    /// Open the video output of a finished job in the Sequence Viewer.
+    pub fn open_render_for_job(&mut self, job_id: &str) -> bool {
+        let Some(job) = self
+            .queue_state
+            .jobs
+            .iter()
+            .find(|j| j.id == job_id)
+            .cloned()
+        else {
+            self.add_toast("Job not found.", None);
+            return false;
+        };
+        if let Some(video) = Self::video_file_for_job(&job) {
+            self.open_video_file(&video);
+            return true;
+        }
+        self.add_toast("No video output found for this job.", None);
+        false
+    }
+
+    /// Open the Sequence Viewer on a History entry's frames or video.
     pub fn open_sequence_for_history(&mut self, entry_id: &str) -> bool {
-        let Some(dir) = self
+        let Some(entry) = self
             .history_entries
             .iter()
             .find(|e| e.id == entry_id)
-            .map(Self::output_dir_for_history)
+            .cloned()
         else {
             self.add_toast("History entry not found.", None);
             return false;
         };
-        self.open_sequence_folder(&dir)
+        let dir = Self::output_dir_for_history(&entry);
+        if rn_core::convert::detect_sequence(&dir).is_some() {
+            return self.open_sequence_folder(&dir);
+        }
+        let mut videos: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        p.is_file()
+                            && matches!(
+                                p.extension()
+                                    .and_then(|e| e.to_str())
+                                    .map(|e| e.to_ascii_lowercase())
+                                    .as_deref(),
+                                Some("mp4" | "mkv" | "mov" | "webm" | "avi")
+                            )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        videos.sort();
+        if let Some(v) = videos.into_iter().next() {
+            self.open_video_file(&v);
+            return true;
+        }
+        self.add_toast("No frames or video found for this history entry.", None);
+        false
     }
 
     /// Resolve `raw` (Blender `//` paths included) against the .blend folder.
@@ -4130,45 +4467,44 @@ impl AppState {
                     }
                 }
                 self.current_sample = None;
-                if let Some((name, dir)) = done_info {
-                    self.last_frames_dir = Some(dir.clone());
-                    let dir_str = dir.to_string_lossy().to_string();
-                    self.add_toast_with_actions(
-                        &format!("Finished: {name}"),
-                        vec![
-                            ToastAction {
-                                id: "open-folder".to_string(),
-                                label: "Open Folder".to_string(),
-                                kind: ToastActionKind::OpenFolder { path: dir_str },
-                            },
-                            ToastAction {
-                                id: "view-frames".to_string(),
-                                label: "View Frames".to_string(),
-                                kind: ToastActionKind::ViewFrames { frame: None },
-                            },
-                            ToastAction {
-                                id: "convert".to_string(),
-                                label: "Convert to video".to_string(),
-                                kind: ToastActionKind::ConvertToVideo {
-                                    job_id: job_id.clone(),
-                                },
-                            },
-                            ToastAction {
-                                id: "grade".to_string(),
-                                label: "Grade".to_string(),
-                                kind: ToastActionKind::Grade {
-                                    job_id: job_id.clone(),
-                                },
-                            },
-                        ],
-                    );
-                }
                 let job = self
                     .queue_state
                     .jobs
                     .iter()
                     .find(|j| j.id == job_id)
                     .cloned();
+                if let Some((name, dir)) = done_info {
+                    self.last_frames_dir = Some(dir.clone());
+                    let frames_dir = job
+                        .as_ref()
+                        .map(Self::frames_dir_for_job)
+                        .unwrap_or_else(|| dir.clone());
+                    let has_frames = rn_core::convert::detect_sequence(&frames_dir).is_some();
+                    let has_video = job.as_ref().and_then(Self::video_file_for_job).is_some();
+                    let mut actions = vec![ToastAction {
+                        id: "open-folder".to_string(),
+                        label: "Open Folder".to_string(),
+                        kind: ToastActionKind::OpenFolder {
+                            path: dir.to_string_lossy().to_string(),
+                        },
+                    }];
+                    let _ = has_frames;
+                    actions.push(ToastAction {
+                        id: "view-frames".to_string(),
+                        label: "View Sequence".to_string(),
+                        kind: ToastActionKind::ViewFrames { frame: None },
+                    });
+                    if has_video {
+                        actions.push(ToastAction {
+                            id: "view-render".to_string(),
+                            label: "View Render".to_string(),
+                            kind: ToastActionKind::ViewRender {
+                                job_id: job_id.clone(),
+                            },
+                        });
+                    }
+                    self.add_toast_with_actions(&format!("Finished: {name}"), actions);
+                }
                 if let Some(job) = job {
                     if self.preview.job_id.as_deref() == Some(job.id.as_str())
                         && completed_frames > 0
@@ -4177,41 +4513,6 @@ impl AppState {
                         self.preview.is_video = true;
                         self.preview.video_finished = true;
                         self.start_video_preview(&job);
-                    }
-                    // Completion toast: finished image-sequence jobs offer a
-                    // one-click Convert button (opens the converter on the
-                    // job's frames folder).
-                    let can_convert = job.kind == JobKind::Blender
-                        && job.status == JobStatus::Done
-                        && completed_frames > 0;
-                    if can_convert {
-                        let dir = Self::job_output_dir(&job).to_string_lossy().to_string();
-                        let name = job.name.clone();
-                        let job_id_for_action = job.id.clone();
-                        self.add_toast_with_actions(
-                            &format!("Finished: {name}"),
-                            vec![
-                                ToastAction {
-                                    id: "open-folder".to_string(),
-                                    label: "Open Folder".to_string(),
-                                    kind: ToastActionKind::OpenFolder { path: dir },
-                                },
-                                ToastAction {
-                                    id: "convert".to_string(),
-                                    label: "Convert to video".to_string(),
-                                    kind: ToastActionKind::ConvertToVideo {
-                                        job_id: job_id_for_action.clone(),
-                                    },
-                                },
-                                ToastAction {
-                                    id: "grade".to_string(),
-                                    label: "Grade".to_string(),
-                                    kind: ToastActionKind::Grade {
-                                        job_id: job_id_for_action.clone(),
-                                    },
-                                },
-                            ],
-                        );
                     }
                 }
             }

@@ -372,16 +372,24 @@ def run_format_checks(drv, report, out_dir, formats):
             "evidence": f"preview-{ext}.png",
         })
 
-    # Click the preview frame: opens the Sequence Player at that frame.
+    # Click the preview frame: opens the merged Sequence Viewer at that frame.
     first_job = drv.state()["jobs"][0]["id"]
     _ = first_job
     if drv.layout(["preview-frame"]).get("preview-frame", {}).get("found"):
         drv.click("preview-frame")
-        time.sleep(0.8)
+        deadline = time.time() + 8
+        opened = False
+        while time.time() < deadline:
+            g = drv.rpc({"action": "get_grade"}).get("grade") or {}
+            if g.get("open"):
+                opened = True
+                break
+            time.sleep(0.2)
+        time.sleep(0.4)
         drv.shot("preview-sequence-player-open.png")
         report["checks"].append({
-            "name": "click on preview opens Sequence Player",
-            "ok": True,
+            "name": "click on preview opens Sequence Viewer",
+            "ok": bool(opened),
             "evidence": "preview-sequence-player-open.png",
         })
 

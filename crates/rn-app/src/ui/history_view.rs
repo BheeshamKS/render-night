@@ -387,26 +387,16 @@ fn render_history_row(entry: &HistoryEntry, weak: WeakEntity<AppView>) -> blende
                     let id = entry.id.clone();
                     Button()
                         .id(format!("btn-history-view-frames-{}", entry.id))
-                        .child("View Frames")
+                        .child(if entry.engine.starts_with("convert:") {
+                            "View Render"
+                        } else {
+                            "View Sequence"
+                        })
                         .on_click(move |_e, _w, app| {
                             let id = id.clone();
                             weak.update(app, |view, cx| {
                                 view.state.open_sequence_for_history(&id);
                                 cx.notify();
-                            });
-                            app.notify_all();
-                        })
-                })
-                .child({
-                    let entry_c = entry.clone();
-                    Button()
-                        .id(format!("btn-history-convert-{}", entry.id))
-                        .child("Convert")
-                        .on_click(move |_e, _w, app| {
-                            let entry_c = entry_c.clone();
-                            weak.update(app, |view, _cx| {
-                                let dir = AppState::output_dir_for_history(&entry_c);
-                                view.state.open_converter_for_folder(&dir);
                             });
                             app.notify_all();
                         })

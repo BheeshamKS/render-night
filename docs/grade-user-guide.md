@@ -7,11 +7,21 @@ graded image sequence (plus an optional video) through the normal queue.
 
 ## Open it
 
-1. Go to **Tools** and click **Grade a Sequence…** (the Grade card), or click
-   **Grade** on the finish toast of a finished Blender render.
+Quick Grade lives inside the merged **Sequence Viewer** (one tool for viewing,
+grading and converting; there is no separate Grade, Player or Converter card).
+
+1. Go to **Tools → Sequence Viewer → Open Sequence…**, or click **View Sequence**
+   (or **View Render** for a video output) on a finished job row or its finish
+   toast, or click the Preview dock frame. From a terminal use
+   `render-night view <folder-or-file>`.
 2. Pick the folder that holds the rendered frames with the native folder
    picker. Quick Grade discovers the numbered sequence and reports missing
    frames (gaps) without touching the source files.
+
+The viewer has a bottom control bar: transport on the left (Play/Pause, J/K/L,
+Prev/Next, Set In/Out), the scrub timeline in the middle, and timecode on the
+right. **Export…** exports graded frames, or **Video only** runs the ffmpeg
+converter on the source sequence.
 
 ![Grade screen](evidence/grade-g6/screenshots/grade-edit.png)
 

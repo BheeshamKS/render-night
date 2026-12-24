@@ -2,7 +2,7 @@
 Name=Render Night
 GenericName=Blender Batch Render Queue
 Comment=Fast local render queue desktop app for Blender with a Blender-native look and headless CLI
-Exec=render-night-gui %U
+Exec=render-night-gui %F
 Icon=render-night
 Type=Application
 Terminal=false
