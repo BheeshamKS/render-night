@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use blenderui::geometry::Bounds;
-use rn_app::state::AppState;
 use rn_app::grade::ViewerMode;
+use rn_app::state::AppState;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -25,7 +25,10 @@ fn write_frames(dir: &Path, count: usize) {
             *pixel = image::Rgb([(f * 3) as u8, 90, 140]);
         }
         image::DynamicImage::ImageRgb8(img)
-            .save_with_format(dir.join(format!("shot_{f:04}.png")), image::ImageFormat::Png)
+            .save_with_format(
+                dir.join(format!("shot_{f:04}.png")),
+                image::ImageFormat::Png,
+            )
             .expect("write png");
     }
 }
@@ -52,7 +55,10 @@ fn perf_settings_apply_without_a_restart_and_persist_to_config_json() {
     assert!(state.ui_config.ram_cache_budget_gb <= 2.0);
 
     state.set_viewer_default_proxy("quarter");
-    assert_eq!(state.viewer_proxy_mode(), rn_app::state::ViewerProxy::Quarter);
+    assert_eq!(
+        state.viewer_proxy_mode(),
+        rn_app::state::ViewerProxy::Quarter
+    );
     assert_eq!(state.ui_config.viewer_default_proxy.key(), "quarter");
 
     // config.json holds the same values (the live viewer/splitter store).
