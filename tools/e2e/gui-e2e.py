@@ -732,6 +732,18 @@ class Driver:
         )
         check("Tools Sequence Viewer card loads the real PNG folder", g.get("frames") == 8, str(g))
         check("viewer opens on the picked frames folder", Path(g.get("sequence_dir", "")) == self.frames_dir, str(g))
+        check(
+            "viewer opens in player mode (VLC-first)",
+            g.get("viewer_mode") == "player",
+            str(g.get("viewer_mode")),
+        )
+        # The timeline and the edit controls live in the Grade workspace.
+        self.click("viewer-mode-grade")
+        self.wait_grade(lambda s: s.get("viewer_mode") == "grade", desc="grade mode")
+        # The timeline canvas lives in the filmstrip drawer.
+        self.click("viewer-filmstrip")
+        self.wait_layout("grade-timeline")
+        time.sleep(0.3)
         lay_ids = {
             r["id"]: r["found"]
             for r in self.layout(["grade-tl-play", "grade-timeline", "grade-timecode", "grade-tl-next", "grade-tl-prev", "grade-export-open"])["layout"]
