@@ -41,7 +41,13 @@ pub const FULL_SIZES: &[(f32, f32)] = &[
     (1920.0, 1080.0),
 ];
 
-pub const REDUCED_SIZES: &[(f32, f32)] = &[(1100.0, 700.0), (1280.0, 800.0), (1920.0, 1080.0)];
+pub const REDUCED_SIZES: &[(f32, f32)] = &[
+    // 1000x640 is the minimum usable window; it must stay in the matrix.
+    (1000.0, 640.0),
+    (1100.0, 700.0),
+    (1280.0, 800.0),
+    (1920.0, 1080.0),
+];
 
 pub const FULL_SCALES: &[f32] = &[1.0, 1.25, 1.5, 2.0];
 pub const REDUCED_SCALES: &[f32] = &[1.0, 1.5];
