@@ -88,8 +88,8 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         })
 }
 
-/// First-run hint on the Queue screen: the Tools page holds Sequence Player,
-/// Converter and Presets Manager.
+/// First-run hint on the Queue screen: the Tools page holds the Sequence
+/// Viewer (preview, grade, video export) and Render Presets Manager.
 fn render_tools_hint(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     if state.tools_hint_dismissed {
         return div();
@@ -114,7 +114,7 @@ fn render_tools_hint(state: &AppState, cx: &Context<AppView>) -> blenderui::elem
             span()
                 .text_xs()
                 .text_color(theme::TEXT_SECONDARY)
-                .child("New: the Tools page has Sequence Player, Converter and Presets Manager."),
+                .child("New: the Tools page has Sequence Viewer for preview, grade and video export, plus Render Presets Manager."),
         )
         .child(
             div()

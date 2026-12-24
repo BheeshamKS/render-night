@@ -77,7 +77,7 @@ There is **no "Grade"**, **no "Converter"**, and **no "Sequence Player"** card i
 ```
 TOP BAR:  RENDER NIGHT v0.1.0 | + Add .blend  ▶ Start Queue                 When finished: [Do nothing ▼]  ⋮
 LEFT:     Queue 1(0) / History / Tools / Settings
-MAIN:     ┌ (first-run tools hint, dismissible) "New: the Tools page has Sequence Player, Converter and Presets Manager."  [Open Tools] [×] ┐
+MAIN:     ┌ (first-run tools hint, dismissible) "New: the Tools page has Sequence Viewer for preview, grade and video export, plus Render Presets Manager."  [Open Tools] [×] ┐
           │ (dashed drop zone)                                                                                                    |
           │                  [icon]                                                                                                 |
           │                  Add Blender projects to render                                                                        |
@@ -144,7 +144,7 @@ positioned at pointer, clamped inside window, 190 × 200
 | `History` | Nav rail, 2nd | Switches to History page | Always enabled |
 | `Tools` | Nav rail, 3rd | Switches to Tools page | Always enabled |
 | `Settings` | Nav rail, 4th | Switches to Settings page | Always enabled |
-| `New: the Tools page has Sequence Player, Converter and Presets Manager.` | Queue page, top first-run hint (`tools-hint`) | Informational text. **Stale wording**: Tools now has only Sequence Viewer and Render Presets Manager | Visible until dismissed (`×`) |
+| `New: the Tools page has Sequence Viewer for preview, grade and video export, plus Render Presets Manager.` | Queue page, top first-run hint (`tools-hint`) | Informational text. Matches the two Tools cards: Sequence Viewer and Render Presets Manager | Visible until dismissed (`×`) |
 | `Open Tools` | Hint row, right | Switches to Tools page | Always enabled |
 | `×` (hint) | Hint row, far right | Dismisses the hint for the session | Always enabled |
 | `Add Blender projects to render` / `Opens your system's file browser to pick .blend files` | Empty queue dashed box | Static copy; the box is styled like a drop zone but drag-and-drop is **not supported** | Static |
