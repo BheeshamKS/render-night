@@ -1,6 +1,6 @@
 == Render Night disk guard ==
-target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.2 GB
-  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 11.8 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/tests-workspace.log
   12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
   12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
   16K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
@@ -9,17 +9,17 @@ target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.2 GB
   296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
   480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
   36M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
-  8.2G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+  12G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
 cargo registry: 1.6 GB
-free space:     62 GB (minimum 10 GB)
+free space:     61 GB (minimum 10 GB)
 tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
 OK
-    Checking rn-cli v0.1.0 (/home/bheeshamks/rn-worktrees/grade-g0/crates/rn-cli)
     Checking rn-app v0.1.0 (/home/bheeshamks/rn-worktrees/grade-g0/crates/rn-app)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.46s
+    Checking rn-cli v0.1.0 (/home/bheeshamks/rn-worktrees/grade-g0/crates/rn-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.12s
 == Render Night disk guard ==
-target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.2 GB
-  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 11.8 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/tests-workspace.log
   12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
   12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
   16K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
@@ -28,8 +28,8 @@ target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.2 GB
   296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
   480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
   36M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
-  8.3G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+  12G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
 cargo registry: 1.6 GB
-free space:     62 GB (minimum 10 GB)
+free space:     61 GB (minimum 10 GB)
 tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
 OK

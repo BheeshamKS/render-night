@@ -493,10 +493,6 @@ mod tests {
 
     #[test]
     fn cache_budget_evicts_the_farthest_entry() {
-        let mut cache = CacheState {
-            budget_bytes: 2,
-            ..Default::default()
-        };
         let img = |v: u8| {
             let ci = crate::grade::preview::CachedImage {
                 image: Arc::new(blenderui::paint::Image::from_rgba(1, 1, &[v, v, v, 255]).unwrap()),
@@ -517,8 +513,13 @@ mod tests {
                 elapsed_ms: 0.0,
             }
         };
-        cache.insert(0, img(1), 5);
-        cache.insert(1, img(2), 5);
+        let one = image_bytes(&img(1));
+        let mut cache = CacheState {
+            budget_bytes: one,
+            ..Default::default()
+        };
+        cache.insert(0, img(1), 0);
+        cache.insert(1, img(2), 1);
         assert_eq!(cache.entries.len(), 1);
         assert!(cache.entries.contains_key(&1));
         assert!(cache.bytes <= cache.budget_bytes);

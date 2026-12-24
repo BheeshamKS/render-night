@@ -110,8 +110,8 @@ pub enum Commands {
         /// Render device: auto, gpu, cpu
         #[arg(long, default_value = "auto")]
         device: String,
-        /// Also make a video file with ffmpeg: mp4, mov, webm (a preset name)
-        #[arg(long, default_value = "mp4")]
+        /// Also make a video file with ffmpeg (value: mp4, mov or webm)
+        #[arg(long)]
         video: Option<String>,
         /// Video preset: mp4_h264, mp4_h265, prores, webm, proxy
         #[arg(long)]
