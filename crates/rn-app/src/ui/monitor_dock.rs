@@ -9,16 +9,21 @@ use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
 use super::sparkline::render_sparkline;
+use super::splitter::horizontal_divider;
 use super::theme;
 use super::AppView;
 use crate::state::{AppState, DockTab};
 use rn_core::queue::QueueStatus;
 
-pub fn render_monitor_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+pub fn render_monitor_dock(
+    state: &AppState,
+    cx: &Context<AppView>,
+    viewport_h: f32,
+) -> blenderui::element::Div {
     if !state.monitor_expanded {
         render_slim_bar(state, cx)
     } else {
-        render_full_dock(state, cx)
+        render_full_dock(state, cx, viewport_h)
     }
 }
 
@@ -127,7 +132,16 @@ fn render_slim_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::elemen
         )
 }
 
-fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+fn render_full_dock(
+    state: &AppState,
+    cx: &Context<AppView>,
+    viewport_h: f32,
+) -> blenderui::element::Div {
+    let dock_h = rn_core::config::clamp_splitter(
+        "monitor_dock_h",
+        state.ui_config.splitter("monitor_dock_h"),
+        viewport_h,
+    );
     let active_job_name = state
         .active_job_id
         .as_ref()
@@ -140,12 +154,16 @@ fn render_full_dock(state: &AppState, cx: &Context<AppView>) -> blenderui::eleme
         .styled()
         .flex_none()
         .w_full()
-        .h(px(240.0))
+        .h(px(dock_h))
         .bg(theme::BG_PANEL)
-        .border_t_1()
-        .border_color(theme::BORDER)
         .flex()
         .flex_col()
+        .child(horizontal_divider(
+            "splitter-monitor-dock",
+            "monitor_dock_h",
+            -1.0,
+            cx,
+        ))
         // Dock Header: Tabs + Info + Collapse
         .child(
             div()
@@ -342,7 +360,7 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
             span()
                 .text_xs()
                 .text_color(theme::TEXT_MUTED)
-                .child("Click to open in Sequence Player"),
+                .child("Click to open in Sequence Viewer"),
         );
     } else {
         let status = if preview.is_video && !preview.video_finished {
@@ -425,11 +443,12 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
         .job_name
         .clone()
         .unwrap_or_else(|| "No active job".to_string());
+    let metrics_h = state.ui_config.splitter("preview_metrics_h");
     let metrics = div()
         .id("render-metrics")
         .flex_none()
-        .w(px(220.0))
-        .h_full()
+        .w_full()
+        .h(px(metrics_h))
         .min_h(px(0.0))
         .overflow_y_scroll()
         .bg(theme::BG_PANEL)
@@ -485,9 +504,15 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
         .min_h(px(0.0))
         .w_full()
         .flex()
-        .flex_row()
-        .gap(px(12.0))
+        .flex_col()
+        .gap(px(4.0))
         .child(canvas)
+        .child(horizontal_divider(
+            "splitter-preview-metrics",
+            "preview_metrics_h",
+            1.0,
+            cx,
+        ))
         .child(metrics)
 }
 

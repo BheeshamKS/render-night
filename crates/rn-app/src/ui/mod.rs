@@ -3,6 +3,7 @@
 
 pub mod bulk_bar;
 pub mod context_menu;
+pub mod controls;
 pub mod converter;
 pub mod grade_edit;
 pub mod grade_export;
@@ -13,10 +14,12 @@ pub mod modals;
 pub mod monitor_dock;
 pub mod nav_rail;
 pub mod preflight_banner;
+pub mod proxy_adapter;
 pub mod queue_view;
 pub mod sequence_player;
 pub mod settings_view;
 pub mod sparkline;
+pub mod splitter;
 pub mod theme;
 pub mod toasts;
 pub mod toolbar;
@@ -250,6 +253,23 @@ impl Render for AppView {
                             cx.notify();
                         }
                     }))
+                    // Draggable dividers (monitor dock, job drawer) track the
+                    // pointer on the root so the drag survives leaving the 5 px strip.
+                    .on_mouse_move(cx.listener(
+                        |this, e: &blenderui::events::MouseMoveEvent, window, cx| {
+                            if splitter::root_mouse_move(&mut this.state, e, window) {
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    .on_mouse_up(
+                        blenderui::events::MouseButton::Left,
+                        cx.listener(|this, _e, _window, cx| {
+                            if splitter::root_mouse_up(&mut this.state) {
+                                cx.notify();
+                            }
+                        }),
+                    )
                     // Top Toolbar
                     .child(render_toolbar(&self.state, cx))
                     // Center Work Area (Quick Grade OR Sequence Player OR Nav Rail + views)
@@ -261,7 +281,7 @@ impl Render for AppView {
                             .min_w(px(0.0))
                             .flex()
                             .overflow_hidden()
-                            .child(grade_edit::render_grade_view(&self.state, cx))
+                            .child(grade_edit::render_grade_view(&self.state, cx, vw, vh))
                     } else if self.state.is_sequence_player_open {
                         div()
                             .flex_1()
@@ -291,7 +311,7 @@ impl Render for AppView {
                     .child(if self.state.grade.is_some() {
                         div()
                     } else {
-                        render_monitor_dock(&self.state, cx)
+                        render_monitor_dock(&self.state, cx, vh)
                     })
                     // Floating Context Menu (if any)
                     .child(render_context_menu(&self.state, cx.weak_entity()))

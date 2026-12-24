@@ -273,14 +273,13 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                         .border_1()
                         .border_color(theme::BORDER)
                         .flex()
-                        .flex_col()
                         .items_center()
                         .justify_center()
-                        .gap(px(3.0))
                         .cursor_pointer()
-                        .child(div().size(px(3.0)).rounded_full().bg(theme::TEXT_PRIMARY))
-                        .child(div().size(px(3.0)).rounded_full().bg(theme::TEXT_PRIMARY))
-                        .child(div().size(px(3.0)).rounded_full().bg(theme::TEXT_PRIMARY))
+                        .text_sm()
+                        .font_bold()
+                        .text_color(theme::TEXT_PRIMARY)
+                        .child("?")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.state.active_modal = Some(ModalState::ShortcutsCheatSheet);
                             cx.notify();

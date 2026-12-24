@@ -95,8 +95,8 @@ pub fn create_default_inspect_output(blend_path: &str) -> Value {
         "missingFiles": [],
         "cyclesDevices": [
             {
-                "id": "CUDA_NVIDIA_GeForce_RTX_4090",
-                "name": "NVIDIA GeForce RTX 4090",
+                "id": "CUDA_MOCK_GPU",
+                "name": "Mock GPU",
                 "type": "CUDA",
                 "use": true
             }
