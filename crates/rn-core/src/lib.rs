@@ -1,4 +1,5 @@
 pub mod blender;
+pub mod config;
 pub mod convert;
 pub mod deps;
 pub mod diagnostics;

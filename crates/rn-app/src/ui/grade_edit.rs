@@ -18,15 +18,18 @@ use blenderui::html::*;
 use blenderui::window::{Context, Window};
 use blenderui::{ParentElement, Styled};
 
+use super::controls::{toggle_button, toggle_button_tip};
+use super::splitter::{horizontal_divider, vertical_divider};
 use super::theme;
 use crate::grade::{
     display_spec, read_control, snap_value, CompareMode, ControlSpec, DragKind, GradeGroup,
-    GradeSession, CURVE_PARAM_CONTROLS, DETAIL_NR_CONTROLS, DETAIL_SHARPEN_CONTROLS,
+    GradeSession, ViewerMode, CURVE_PARAM_CONTROLS, DETAIL_NR_CONTROLS, DETAIL_SHARPEN_CONTROLS,
     EFFECTS_CONTROLS, GRADING_WHEELS, GRAIN_CONTROLS, LIGHT_CONTROLS, MIXER_BANDS, MIXER_BAND_KEYS,
     VIGNETTE_CONTROLS,
 };
-use crate::state::AppState;
+use crate::state::{AppState, NavItem};
 use crate::AppView;
+use rn_core::config::ViewerProxy;
 use rn_grade::controls::Track;
 use rn_grade::DevicePreference;
 use std::sync::{Arc, Mutex};
@@ -72,13 +75,18 @@ fn control_title(id: &str) -> String {
     )
 }
 
-pub fn render_grade_view(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+pub fn render_grade_view(
+    state: &AppState,
+    cx: &Context<AppView>,
+    viewport_w: f32,
+    viewport_h: f32,
+) -> blenderui::element::Div {
     let Some(g) = state.grade.as_ref() else {
         return div();
     };
     hydrate_control_helpers(g);
     RENDER_WEAK.with(|cell| *cell.borrow_mut() = Some(cx.weak_entity()));
-    let view = build_grade_view(g, cx);
+    let view = build_grade_view(state, g, cx, viewport_w, viewport_h);
     RENDER_WEAK.with(|cell| *cell.borrow_mut() = None);
     clear_control_helpers();
     view
@@ -103,7 +111,13 @@ fn attach_grade_tooltip(
     }
 }
 
-fn build_grade_view(g: &GradeSession, cx: &Context<AppView>) -> blenderui::element::Div {
+fn build_grade_view(
+    state: &AppState,
+    g: &GradeSession,
+    cx: &Context<AppView>,
+    viewport_w: f32,
+    viewport_h: f32,
+) -> blenderui::element::Div {
     let weak = cx.weak_entity();
     let root = div()
         .styled()
@@ -116,35 +130,35 @@ fn build_grade_view(g: &GradeSession, cx: &Context<AppView>) -> blenderui::eleme
         .flex_col()
         .overflow_hidden()
         .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, window, cx| {
+            let mut changed = crate::ui::splitter::root_mouse_move(&mut this.state, e, window);
             if let Some(g) = this.state.grade.as_mut() {
                 if handle_pointer_move(g, window, e.position.x.0, e.position.y.0, e.modifiers) {
-                    cx.notify();
+                    changed = true;
                 }
+            }
+            if changed {
+                cx.notify();
             }
         }))
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(|this, _e: &MouseUpEvent, _w, cx| {
+                let mut changed = crate::ui::splitter::root_mouse_up(&mut this.state);
                 if let Some(g) = this.state.grade.as_mut() {
                     g.end_interaction();
+                    changed = true;
                 }
-                cx.notify();
+                if changed {
+                    cx.notify();
+                }
             }),
         )
-        .child(render_grade_top_bar(g, cx))
-        .child(
-            div()
-                .flex_1()
-                .min_h(px(0.0))
-                .w_full()
-                .flex()
-                .flex_row()
-                .overflow_hidden()
-                .child(render_presets_column(g, cx))
-                .child(render_viewer_column(g, weak, cx))
-                .child(render_edit_panel(g, weak, cx)),
-        )
-        .child(render_timeline_bar(g, weak, cx));
+        .child(render_viewer_header(state, g, cx))
+        .child(if g.viewer_mode == ViewerMode::Grade {
+            render_grade_body(state, g, weak, cx, viewport_w, viewport_h)
+        } else {
+            render_player_body(state, g, weak, cx, viewport_h)
+        });
     // Floating group copy/paste popup.
     if let Some(popup) = g.group_popup.as_ref() {
         let mut panel = div()
@@ -252,301 +266,685 @@ fn build_grade_view(g: &GradeSession, cx: &Context<AppView>) -> blenderui::eleme
     root
 }
 
-fn render_grade_top_bar(g: &GradeSession, cx: &Context<AppView>) -> blenderui::element::Div {
+/// Slim viewer header shared by Player and Grade mode.
+fn render_viewer_header(
+    state: &AppState,
+    g: &GradeSession,
+    cx: &Context<AppView>,
+) -> blenderui::element::Div {
     let dir_name = g
         .sequence_dir
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("sequence")
         .to_string();
-    let mut versions_row = div().flex().flex_row().items_center().gap(px(4.0));
+    let meta = if g.gaps.is_empty() {
+        format!("{} frames", g.frames.len())
+    } else {
+        format!("{} frames · {} gaps", g.frames.len(), g.gaps.len())
+    };
+    let is_grade = g.viewer_mode == ViewerMode::Grade;
+
+    let running_job = state.active_job_id.as_ref().and_then(|id| {
+        state
+            .queue_state
+            .jobs
+            .iter()
+            .position(|j| &j.id == id)
+            .map(|i| {
+                let total = state.queue_state.jobs.len();
+                let pct = state
+                    .queue_state
+                    .jobs
+                    .get(i)
+                    .map(|j| j.progress.clamp(0.0, 100.0))
+                    .unwrap_or(0.0);
+                (i, total, pct)
+            })
+    });
+    let is_running = state.queue_status == rn_core::queue::QueueStatus::Running;
+    let is_paused = state.queue_status == rn_core::queue::QueueStatus::Paused;
+
+    let mut row = div()
+        .styled()
+        .w_full()
+        .h(px(40.0))
+        .flex_none()
+        .bg(theme::BG_HEADER)
+        .border_b_1()
+        .border_color(theme::BORDER)
+        .px(px(10.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(6.0))
+        .child(
+            Button()
+                .id("grade-close")
+                .child("← Back")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    this.state.close_grade_session();
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("btn-viewer-open")
+                .child("Open…")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    this.state.prompt_sequence_folder();
+                    cx.notify();
+                })),
+        )
+        .child(
+            span()
+                .id("viewer-title")
+                .text_sm()
+                .font_bold()
+                .text_color(theme::TEXT_PRIMARY)
+                .max_w(px(220.0))
+                .truncate()
+                .child(dir_name),
+        )
+        .child(
+            span()
+                .id("viewer-meta")
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .whitespace_nowrap()
+                .child(meta),
+        )
+        .child(div().flex_1().min_w(px(4.0)));
+    if is_running || is_paused {
+        if let Some((idx, total, pct)) = running_job {
+            row = row.child(
+                div()
+                    .id("viewer-queue-pill")
+                    .flex()
+                    .flex_none()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(4.0))
+                    .px(px(8.0))
+                    .py(px(3.0))
+                    .rounded_full()
+                    .bg(theme::STATUS_ACTIVE_BG)
+                    .border_1()
+                    .border_color(theme::ACCENT_GREEN)
+                    .text_xs()
+                    .whitespace_nowrap()
+                    .text_color(theme::STATUS_ACTIVE_TEXT)
+                    .cursor_pointer()
+                    .child(if is_paused {
+                        format!("● Paused job {}/{} · {:.0}%", idx + 1, total, pct)
+                    } else {
+                        format!("● Rendering job {}/{} · {:.0}%", idx + 1, total, pct)
+                    })
+                    .on_click(cx.listener(|this, _e, _w, cx| {
+                        this.state.set_nav_item(NavItem::Queue);
+                        this.state.close_grade_session();
+                        cx.notify();
+                    })),
+            );
+        }
+    }
+    // Proxy dropdown: changes the viewer proxy mode and persists the default.
+    let current_proxy = g.proxy;
+    let mut proxy_dd = Dropdown().id("viewer-proxy-mode").on_change(cx.listener(
+        |this, e: &ChangeEvent, _w, cx| {
+            let proxy = ViewerProxy::from_key(e.value.as_str());
+            this.state.ui_config.viewer_default_proxy = proxy;
+            if let Some(g) = this.state.grade.as_mut() {
+                g.proxy = proxy;
+            }
+            crate::ui::proxy_adapter::apply_viewer_proxy(&mut this.state, proxy);
+            cx.notify();
+        },
+    ));
+    for p in ViewerProxy::ALL {
+        proxy_dd = proxy_dd.child(
+            option()
+                .value(p.key())
+                .selected(p == current_proxy)
+                .child(format!("Proxy: {}", p.label())),
+        );
+    }
+    row.child(proxy_dd)
+        .child(toggle_button_tip(
+            cx,
+            "viewer-mode-grade",
+            "Color Grade",
+            "Toggle the Color Grade workspace",
+            is_grade,
+            |s| {
+                if let Some(g) = s.grade.as_mut() {
+                    g.viewer_mode = if g.viewer_mode == ViewerMode::Grade {
+                        ViewerMode::Player
+                    } else {
+                        ViewerMode::Grade
+                    };
+                }
+            },
+        ))
+        .child(
+            Button()
+                .id("grade-export-open")
+                .child("Export…")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    this.state.open_grade_export();
+                    cx.notify();
+                })),
+        )
+}
+
+/// VLC-style player body: full viewport, optional filmstrip drawer, transport.
+fn render_player_body(
+    state: &AppState,
+    g: &GradeSession,
+    weak: blenderui::window::WeakEntity<AppView>,
+    cx: &Context<AppView>,
+    viewport_h: f32,
+) -> blenderui::element::Div {
+    let mut col = div()
+        .flex_1()
+        .min_h(px(0.0))
+        .w_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .child(render_viewport_area(g, weak, cx, true));
+    if g.filmstrip_open {
+        let h = state
+            .ui_config
+            .splitter("viewer_filmstrip_h")
+            .min((viewport_h * 0.35).max(64.0));
+        col = col
+            .child(horizontal_divider(
+                "splitter-viewer-filmstrip",
+                "viewer_filmstrip_h",
+                -1.0,
+                cx,
+            ))
+            .child(render_filmstrip(g, weak, cx, h));
+    }
+    col.child(render_transport_bar(g, weak, cx, false, true, true))
+}
+
+/// Color Grade workspace: secondary grade bar + Presets | Viewport | Edit.
+fn render_grade_body(
+    state: &AppState,
+    g: &GradeSession,
+    weak: blenderui::window::WeakEntity<AppView>,
+    cx: &Context<AppView>,
+    viewport_w: f32,
+    viewport_h: f32,
+) -> blenderui::element::Div {
+    let presets_collapsed = g.open_sections.contains("ui:presets-collapsed");
+    let edit_collapsed = g.open_sections.contains("ui:edit-collapsed");
+    let base_p = state.ui_config.splitter("viewer_presets_w");
+    let base_e = state.ui_config.splitter("viewer_edit_w");
+    let max_cols = (viewport_w - 260.0).max(360.0);
+    let (mut pw, mut ew) = (base_p, base_e);
+    if pw + ew > max_cols {
+        let over = pw + ew - max_cols;
+        let cut_e = over.min((ew - 280.0).max(0.0));
+        ew -= cut_e;
+        pw = (pw - (over - cut_e)).max(160.0);
+    }
+    if presets_collapsed {
+        pw = 104.0;
+    }
+    if edit_collapsed {
+        ew = ew.min(160.0);
+    }
+    let film_h = state
+        .ui_config
+        .splitter("viewer_filmstrip_h")
+        .min((viewport_h * 0.3).max(64.0));
+
+    let mut viewer_col = div()
+        .flex_1()
+        .min_w(px(0.0))
+        .h_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .child(render_viewport_area(g, weak, cx, false));
+    if g.filmstrip_open {
+        viewer_col = viewer_col
+            .child(horizontal_divider(
+                "splitter-viewer-filmstrip",
+                "viewer_filmstrip_h",
+                -1.0,
+                cx,
+            ))
+            .child(render_filmstrip(g, weak, cx, film_h));
+    }
+    let column_w = viewport_w - pw - ew - 10.0;
+    viewer_col = viewer_col.child(render_transport_bar(
+        g,
+        weak,
+        cx,
+        column_w < 720.0,
+        false,
+        false,
+    ));
+
+    div()
+        .flex_1()
+        .min_h(px(0.0))
+        .w_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .child(render_grade_bar(g, cx))
+        .child(
+            div()
+                .flex_1()
+                .min_h(px(0.0))
+                .w_full()
+                .flex()
+                .flex_row()
+                .overflow_hidden()
+                .child(render_presets_column(g, cx, pw))
+                .child(vertical_divider(
+                    "splitter-viewer-presets",
+                    "viewer_presets_w",
+                    1.0,
+                    cx,
+                ))
+                .child(viewer_col)
+                .child(vertical_divider(
+                    "splitter-viewer-edit",
+                    "viewer_edit_w",
+                    -1.0,
+                    cx,
+                ))
+                .child(render_edit_panel(state, g, weak, cx, ew, viewport_h)),
+        )
+}
+
+/// Secondary grade bar, shown only in Color Grade mode.
+fn render_grade_bar(g: &GradeSession, cx: &Context<AppView>) -> blenderui::element::Div {
+    let mut versions_row = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(3.0))
+        .flex_none();
     for v in &g.versions {
         let name = v.clone();
         let active = *v == g.version_name;
-        versions_row = versions_row.child(
-            Button()
-                .id(format!("grade-version-{v}"))
-                .child(format!(
-                    "{}{}",
-                    v,
-                    if active {
-                        if g.slot == rn_grade::AbSlot::A {
-                            " A"
-                        } else {
-                            " B"
-                        }
+        let btn = Button()
+            .id(format!("grade-version-{v}"))
+            .child(format!(
+                "{}{}",
+                v,
+                if active {
+                    if g.slot == rn_grade::AbSlot::A {
+                        " A"
                     } else {
-                        ""
+                        " B"
                     }
-                ))
-                .on_click(cx.listener(move |this, _e, _w, cx| {
-                    if let Some(g) = this.state.grade.as_mut() {
-                        g.switch_version(&name);
-                    }
-                    cx.notify();
-                })),
-        );
+                } else {
+                    ""
+                }
+            ))
+            .on_click(cx.listener(move |this, _e, _w, cx| {
+                if let Some(g) = this.state.grade.as_mut() {
+                    g.switch_version(&name);
+                }
+                cx.notify();
+            }));
+        versions_row = versions_row.child(btn);
     }
     let device = match g.device_pref {
         DevicePreference::Auto => "auto",
         DevicePreference::Gpu => "gpu",
         DevicePreference::Cpu => "cpu",
     };
+    let row1 =
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(px(4.0))
+            .child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .child("Versions"),
+            )
+            .child(versions_row)
+            .child(
+                Button()
+                    .id("grade-version-new")
+                    .child("+ Version")
+                    .on_click(cx.listener(|this, _e, _w, cx| {
+                        if let Some(g) = this.state.grade.as_mut() {
+                            g.new_version();
+                        }
+                        cx.notify();
+                    })),
+            )
+            .child(Button().id("grade-slot-a").child("A").on_click(cx.listener(
+                |this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.switch_slot(rn_grade::AbSlot::A);
+                    }
+                    cx.notify();
+                },
+            )))
+            .child(Button().id("grade-slot-b").child("B").on_click(cx.listener(
+                |this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.switch_slot(rn_grade::AbSlot::B);
+                    }
+                    cx.notify();
+                },
+            )))
+            .child(div().flex_1().min_w(px(4.0)))
+            .child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .whitespace_nowrap()
+                    .child(if g.applying_visible() {
+                        "Applying…"
+                    } else {
+                        ""
+                    }),
+            )
+            .child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_SECONDARY)
+                    .whitespace_nowrap()
+                    .child(if g.preview_device.is_empty() {
+                        "preview".to_string()
+                    } else {
+                        g.preview_device.clone()
+                    }),
+            )
+            .child(
+                Dropdown()
+                    .id("grade-device")
+                    .on_change(cx.listener(|this, e: &ChangeEvent, _w, cx| {
+                        if let Some(g) = this.state.grade.as_mut() {
+                            g.device_pref = match e.value.as_str() {
+                                "gpu" => DevicePreference::Gpu,
+                                "cpu" => DevicePreference::Cpu,
+                                _ => DevicePreference::Auto,
+                            };
+                            g.request_preview();
+                        }
+                        cx.notify();
+                    }))
+                    .child(
+                        option()
+                            .value("auto")
+                            .selected(device == "auto")
+                            .child("Auto"),
+                    )
+                    .child(option().value("gpu").selected(device == "gpu").child("GPU"))
+                    .child(option().value("cpu").selected(device == "cpu").child("CPU")),
+            );
+
+    let show_orig = g.show_original;
+    let side = g.compare == CompareMode::SideBySide;
+    let split = g.compare == CompareMode::Split;
+    let clip = g.show_clipping;
+    let fit = g.fit;
+    let bw = g.is_bw();
+
+    let row2 = div()
+        .w_full()
+        .flex()
+        .flex_row()
+        .flex_wrap()
+        .items_center()
+        .gap(px(4.0))
+        .child(toggle_button(
+            cx,
+            "grade-before-after",
+            "Original",
+            show_orig,
+            |s| {
+                if let Some(g) = s.grade.as_mut() {
+                    g.show_original = !g.show_original;
+                }
+            },
+        ))
+        .child(toggle_button(
+            cx,
+            "grade-compare-y",
+            "Side by Side",
+            side,
+            |s| {
+                if let Some(g) = s.grade.as_mut() {
+                    g.show_original = false;
+                    g.compare = if g.compare == CompareMode::SideBySide {
+                        CompareMode::Off
+                    } else {
+                        CompareMode::SideBySide
+                    };
+                }
+            },
+        ))
+        .child(toggle_button(
+            cx,
+            "grade-compare-split",
+            "Split",
+            split,
+            |s| {
+                if let Some(g) = s.grade.as_mut() {
+                    g.compare = if g.compare == CompareMode::Split {
+                        CompareMode::Off
+                    } else {
+                        CompareMode::Split
+                    };
+                }
+            },
+        ))
+        .child(toggle_button(cx, "grade-clipping", "Clipping", clip, |s| {
+            if let Some(g) = s.grade.as_mut() {
+                g.show_clipping = !g.show_clipping;
+            }
+        }))
+        .child(toggle_button(
+            cx,
+            "grade-histogram-toggle",
+            "Histogram",
+            g.show_histogram,
+            |s| {
+                if let Some(g) = s.grade.as_mut() {
+                    g.show_histogram = !g.show_histogram;
+                }
+            },
+        ))
+        .child(toggle_button(cx, "grade-zoom-fit", "Fit", fit, |s| {
+            if let Some(g) = s.grade.as_mut() {
+                g.fit = true;
+                g.zoom = 1.0;
+                g.pan_x = 0.0;
+                g.pan_y = 0.0;
+            }
+        }))
+        .child(
+            Button()
+                .id("grade-zoom-100")
+                .child("100%")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.fit = false;
+                        g.zoom = 1.0;
+                        g.pan_x = 0.0;
+                        g.pan_y = 0.0;
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .whitespace_nowrap()
+                .child(if fit {
+                    "Fit".to_string()
+                } else {
+                    format!("{:.0}%", g.zoom * 100.0)
+                }),
+        )
+        .child(
+            div()
+                .h(px(16.0))
+                .w(px(1.0))
+                .bg(theme::BORDER_LIGHT)
+                .mx(px(2.0)),
+        )
+        .child(
+            Button()
+                .id("grade-auto")
+                .child("Auto Tone")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.apply_auto();
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(toggle_button(cx, "grade-bw", "B&W", bw, |s| {
+            if let Some(g) = s.grade.as_mut() {
+                g.toggle_treatment();
+            }
+        }))
+        .child(
+            Button()
+                .id("grade-undo")
+                .child("Undo")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.undo();
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("grade-redo")
+                .child("Redo")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.redo();
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("grade-copy-open")
+                .child("Copy…")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.open_group_popup(false);
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("grade-paste-open")
+                .child("Paste…")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.open_group_popup(true);
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("grade-reset")
+                .child("Reset All")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.reset_all();
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(toggle_button_tip(
+            cx,
+            "viewer-filmstrip",
+            "Filmstrip",
+            "Show or hide the filmstrip",
+            g.filmstrip_open,
+            |s| {
+                if let Some(g) = s.grade.as_mut() {
+                    g.filmstrip_open = !g.filmstrip_open;
+                }
+            },
+        ))
+        .child(
+            span()
+                .text_xs()
+                .text_color(theme::TEXT_MUTED)
+                .max_w(px(140.0))
+                .truncate()
+                .child(g.status_message.clone().unwrap_or_default()),
+        );
+
     div()
-        .styled()
+        .flex_none()
         .w_full()
         .bg(theme::BG_HEADER)
         .border_b_1()
         .border_color(theme::BORDER)
-        .px(px(10.0))
+        .px(px(8.0))
         .py(px(4.0))
         .flex()
         .flex_col()
         .gap(px(4.0))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(8.0))
-                .child(
-                    Button()
-                        .id("grade-close")
-                        .child("Back")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            this.state.close_grade_session();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("btn-viewer-open")
-                        .child("Open Sequence…")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            this.state.prompt_sequence_folder();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    span()
-                        .text_sm()
-                        .font_bold()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .max_w(px(220.0))
-                        .truncate()
-                        .child(format!("Sequence Viewer — {dir_name}")),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child(format!(
-                            "{} frame(s){}",
-                            g.frames.len(),
-                            if g.gaps.is_empty() {
-                                String::new()
-                            } else {
-                                format!(", {} gap(s)", g.gaps.len())
-                            }
-                        )),
-                )
-                .child(div().flex_1())
-                .child(span().text_xs().text_color(theme::TEXT_MUTED).child(
-                    if g.applying_visible() {
-                        "Applying..."
-                    } else {
-                        ""
-                    },
-                ))
-                .child(span().text_xs().text_color(theme::TEXT_SECONDARY).child(
-                    if g.preview_device.is_empty() {
-                        "preview".to_string()
-                    } else {
-                        g.preview_device.clone()
-                    },
-                ))
-                .child(
-                    Dropdown()
-                        .id("grade-device")
-                        .on_change(cx.listener(|this, e: &ChangeEvent, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.device_pref = match e.value.as_str() {
-                                    "gpu" => DevicePreference::Gpu,
-                                    "cpu" => DevicePreference::Cpu,
-                                    _ => DevicePreference::Auto,
-                                };
-                                g.request_preview();
-                            }
-                            cx.notify();
-                        }))
-                        .child(
-                            option()
-                                .value("auto")
-                                .selected(device == "auto")
-                                .child("Auto"),
-                        )
-                        .child(option().value("gpu").selected(device == "gpu").child("GPU"))
-                        .child(option().value("cpu").selected(device == "cpu").child("CPU")),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(4.0))
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child("Versions"),
-                )
-                .child(versions_row)
-                .child(
-                    Button()
-                        .id("grade-version-new")
-                        .child("+ Version")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.new_version();
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(Button().id("grade-slot-a").child("A").on_click(cx.listener(
-                    |this, _e, _w, cx| {
-                        if let Some(g) = this.state.grade.as_mut() {
-                            g.switch_slot(rn_grade::AbSlot::A);
-                        }
-                        cx.notify();
-                    },
-                )))
-                .child(Button().id("grade-slot-b").child("B").on_click(cx.listener(
-                    |this, _e, _w, cx| {
-                        if let Some(g) = this.state.grade.as_mut() {
-                            g.switch_slot(rn_grade::AbSlot::B);
-                        }
-                        cx.notify();
-                    },
-                )))
-                .child(div().flex_1())
-                .child(
-                    Button()
-                        .id("grade-auto")
-                        .child("Auto")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.apply_auto();
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-bw")
-                        .child(if g.is_bw() { "B&W: On" } else { "B&W" })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.toggle_treatment();
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-reset")
-                        .child("Reset All")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.reset_all();
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-export-open")
-                        .child("Export…")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            this.state.open_grade_export();
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-undo")
-                        .child("Undo")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.undo();
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-redo")
-                        .child("Redo")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.redo();
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-copy-open")
-                        .child("Copy...")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.open_group_popup(false);
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-paste-open")
-                        .child("Paste...")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.open_group_popup(true);
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .max_w(px(160.0))
-                        .truncate()
-                        .child(g.status_message.clone().unwrap_or_default()),
-                ),
-        )
+        .child(row1)
+        .child(row2)
 }
 
-fn render_presets_column(g: &GradeSession, cx: &Context<AppView>) -> blenderui::element::Div {
+fn render_presets_column(
+    g: &GradeSession,
+    cx: &Context<AppView>,
+    width: f32,
+) -> blenderui::element::Div {
+    let collapsed = g.open_sections.contains("ui:presets-collapsed");
     let mut col = div()
         .styled()
-        .w(px(198.0))
+        .flex_none()
+        .w(px(width))
         .h_full()
         .bg(theme::BG_PANEL)
-        .border_r_1()
-        .border_color(theme::BORDER)
         .flex()
         .flex_col()
+        .overflow_hidden()
         .child(
             div()
+                .id("grade-presets-collapse")
                 .w_full()
                 .px(px(8.0))
                 .py(px(6.0))
                 .border_b_1()
                 .border_color(theme::BORDER)
                 .flex()
-                .flex_col()
+                .flex_row()
+                .items_center()
                 .gap(px(4.0))
+                .cursor_pointer()
+                .child(
+                    span()
+                        .text_xs()
+                        .text_color(theme::TEXT_SECONDARY)
+                        .child(if collapsed { ">" } else { "v" }),
+                )
                 .child(
                     div()
                         .text_xs()
@@ -554,71 +952,62 @@ fn render_presets_column(g: &GradeSession, cx: &Context<AppView>) -> blenderui::
                         .text_color(theme::TEXT_PRIMARY)
                         .child("PRESETS"),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(4.0))
-                        .child(
-                            span()
-                                .text_xs()
-                                .text_color(theme::TEXT_SECONDARY)
-                                .child("Amount"),
-                        )
-                        .child(
-                            NumberSlider()
-                                .id("grade-preset-amount")
-                                .w(px(96.0))
-                                .min(0.0)
-                                .max(200.0)
-                                .step(1.0)
-                                .value(format!("{:.0}", g.preset_amount))
-                                .on_change(cx.listener(|this, e: &ChangeEvent, _w, cx| {
-                                    if let Some(g) = this.state.grade.as_mut() {
-                                        g.set_preset_amount(e.number);
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            span()
-                                .text_xs()
-                                .text_color(theme::TEXT_MUTED)
-                                .child(format!("{:.0}%", g.preset_amount)),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .gap(px(3.0))
-                        .child(Button().id("grade-preset-save").child("Save").on_click(
-                            cx.listener(|this, _e, _w, cx| {
-                                if let Some(g) = this.state.grade.as_mut() {
-                                    g.save_current_as_preset();
-                                }
-                                cx.notify();
-                            }),
-                        ))
-                        .child(Button().id("grade-preset-import").child("Import").on_click(
-                            cx.listener(|this, _e, _w, cx| {
-                                if let Some(g) = this.state.grade.as_mut() {
-                                    g.import_presets_dialog();
-                                }
-                                cx.notify();
-                            }),
-                        ))
-                        .child(Button().id("grade-preset-export").child("Export").on_click(
-                            cx.listener(|this, _e, _w, cx| {
-                                if let Some(g) = this.state.grade.as_mut() {
-                                    g.export_current_preset_dialog();
-                                }
-                                cx.notify();
-                            }),
-                        )),
-                ),
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        if !g.open_sections.remove("ui:presets-collapsed") {
+                            g.open_sections.insert("ui:presets-collapsed".to_string());
+                        }
+                    }
+                    cx.notify();
+                })),
         );
+    if collapsed {
+        return col;
+    }
+    col = col.child(
+        div()
+            .w_full()
+            .px(px(8.0))
+            .py(px(4.0))
+            .border_b_1()
+            .border_color(theme::BORDER)
+            .flex()
+            .flex_row()
+            .gap(px(3.0))
+            .child(
+                Button()
+                    .id("grade-preset-save")
+                    .child("Save")
+                    .on_click(cx.listener(|this, _e, _w, cx| {
+                        if let Some(g) = this.state.grade.as_mut() {
+                            g.save_current_as_preset();
+                        }
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button()
+                    .id("grade-preset-import")
+                    .child("Import")
+                    .on_click(cx.listener(|this, _e, _w, cx| {
+                        if let Some(g) = this.state.grade.as_mut() {
+                            g.import_presets_dialog();
+                        }
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button()
+                    .id("grade-preset-export")
+                    .child("Export")
+                    .on_click(cx.listener(|this, _e, _w, cx| {
+                        if let Some(g) = this.state.grade.as_mut() {
+                            g.export_current_preset_dialog();
+                        }
+                        cx.notify();
+                    })),
+            ),
+    );
     let mut list = div()
         .id("grade-presets-list")
         .flex()
@@ -632,9 +1021,6 @@ fn render_presets_column(g: &GradeSession, cx: &Context<AppView>) -> blenderui::
 
     let mut groups: Vec<String> = Vec::new();
     for p in &g.presets {
-        if !p.builtin && !groups.contains(&p.group) {
-            // user groups are listed together below
-        }
         if p.builtin && !groups.contains(&p.group) {
             groups.push(p.group.clone());
         }
@@ -901,13 +1287,612 @@ fn draw_timeline(b: Bounds<f32>, p: &mut blenderui::paint::Painter, g: &GradeSes
     }
 }
 
-fn render_timeline_bar(
+thread_local! {
+    static SCRUB_HOVER: std::cell::RefCell<Option<(f32, usize)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn scrub_index_from_x(g: &GradeSession, px_x: f32, b: Bounds<f32>) -> usize {
+    let n = g.frames.len();
+    if n == 0 {
+        return 0;
+    }
+    let x0 = b.origin.x + 6.0;
+    let w = (b.size.width - 12.0).max(1.0);
+    let rel = ((px_x - x0) / w).clamp(0.0, 1.0);
+    ((rel * (n.saturating_sub(1)) as f32).round() as usize).min(n - 1)
+}
+
+fn draw_scrub_bar(
+    b: Bounds<f32>,
+    p: &mut blenderui::paint::Painter,
     g: &GradeSession,
+    hover: Option<(f32, usize)>,
+) {
+    let n = g.frames.len();
+    let x0 = b.origin.x + 6.0;
+    let w = (b.size.width - 12.0).max(1.0);
+    let y = b.origin.y + b.size.height * 0.5;
+    let track = Bounds {
+        origin: point(x0, y - 2.0),
+        size: size(w, 4.0),
+    };
+    p.quad(track, 2.0, theme::BG_INPUT, theme::BORDER, 1.0);
+    let ratio = if n > 1 {
+        g.frame_index as f32 / (n - 1) as f32
+    } else {
+        0.0
+    };
+    if ratio > 0.0 {
+        p.quad(
+            Bounds {
+                origin: point(x0, y - 2.0),
+                size: size(w * ratio, 4.0),
+            },
+            2.0,
+            theme::ACCENT_BLUE,
+            Rgba::TRANSPARENT,
+            0.0,
+        );
+    }
+    if let Some(inp) = g.timeline.in_index {
+        let r = if n > 1 {
+            inp as f32 / (n - 1) as f32
+        } else {
+            0.0
+        };
+        let x = x0 + w * r;
+        p.fill(
+            Bounds {
+                origin: point(x, b.origin.y + 2.0),
+                size: size(2.0, b.size.height - 4.0),
+            },
+            theme::ACCENT_GREEN,
+        );
+    }
+    if let Some(out) = g.timeline.out_index {
+        let r = if n > 1 {
+            out as f32 / (n - 1) as f32
+        } else {
+            0.0
+        };
+        let x = x0 + w * r;
+        p.fill(
+            Bounds {
+                origin: point(x, b.origin.y + 2.0),
+                size: size(2.0, b.size.height - 4.0),
+            },
+            theme::ACCENT_ORANGE,
+        );
+    }
+    let hx = x0 + w * ratio;
+    p.oval(
+        Bounds {
+            origin: point(hx - 5.0, y - 5.0),
+            size: size(10.0, 10.0),
+        },
+        theme::TEXT_PRIMARY,
+        theme::BG_INPUT,
+        1.0,
+    );
+    if let Some((mx, idx)) = hover {
+        if idx < n {
+            let fx = x0
+                + w * (if n > 1 {
+                    idx as f32 / (n - 1) as f32
+                } else {
+                    0.0
+                });
+            p.fill(
+                Bounds {
+                    origin: point(fx - 0.5, b.origin.y + 1.0),
+                    size: size(1.0, b.size.height - 2.0),
+                },
+                theme::TEXT_MUTED,
+            );
+            let label = format!(
+                "Frame {} · {}",
+                g.frames[idx].frame_number.unwrap_or(idx as u64 + 1),
+                crate::grade::timeline::timecode(
+                    g.frames[idx].frame_number.unwrap_or(idx as u64 + 1) as i64,
+                    g.frame_fps()
+                )
+            );
+            let lx = (fx + 6.0)
+                .min(b.origin.x + b.size.width - 120.0)
+                .max(mx.min(b.origin.x));
+            p.text(lx, b.origin.y + 1.0, &label, 10.0, theme::TEXT_PRIMARY);
+        }
+    }
+}
+
+fn render_scrub_bar(
     weak: blenderui::window::WeakEntity<AppView>,
     cx: &Context<AppView>,
 ) -> blenderui::element::Div {
+    let weak_paint = weak;
+    let bounds_map = shared_bounds();
+    let paint =
+        move |b: Bounds<f32>, p: &mut blenderui::paint::Painter, app: &blenderui::window::App| {
+            record_bounds(&bounds_map, "viewer-scrub", b);
+            if let Some(entity) = weak_paint.upgrade_in(app) {
+                let view = entity.read(app);
+                if let Some(g) = view.state.grade.as_ref() {
+                    let hover = SCRUB_HOVER.with(|h| *h.borrow());
+                    draw_scrub_bar(b, p, g, hover);
+                }
+            }
+        };
+    canvas_with(paint)
+        .id("viewer-scrub")
+        .w_full()
+        .h(px(18.0))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, e: &MouseDownEvent, _window, cx| {
+                let Some(g) = this.state.grade.as_mut() else {
+                    return;
+                };
+                if let Some(b) = g.cached_bounds("viewer-scrub") {
+                    g.stop_playback();
+                    g.timeline.scrubbing = true;
+                    let idx = scrub_index_from_x(g, e.position.x.0, b);
+                    g.set_frame_index(idx);
+                }
+                cx.notify();
+            }),
+        )
+        .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _window, cx| {
+            let Some(g) = this.state.grade.as_mut() else {
+                return;
+            };
+            let Some(b) = g.cached_bounds("viewer-scrub") else {
+                return;
+            };
+            let idx = scrub_index_from_x(g, e.position.x.0, b);
+            if g.timeline.scrubbing {
+                g.set_frame_index(idx);
+                cx.notify();
+            } else {
+                let changed = SCRUB_HOVER.with(|h| {
+                    let mut h = h.borrow_mut();
+                    if *h != Some((e.position.x.0, idx)) {
+                        *h = Some((e.position.x.0, idx));
+                        true
+                    } else {
+                        false
+                    }
+                });
+                if changed {
+                    cx.notify();
+                }
+            }
+        }))
+        .on_mouse_up(
+            MouseButton::Left,
+            cx.listener(|this, _e: &MouseUpEvent, _window, cx| {
+                if let Some(g) = this.state.grade.as_mut() {
+                    g.timeline.scrubbing = false;
+                    cx.notify();
+                }
+            }),
+        )
+}
+
+fn render_viewport_area(
+    g: &GradeSession,
+    weak: blenderui::window::WeakEntity<AppView>,
+    cx: &Context<AppView>,
+    floating_controls: bool,
+) -> blenderui::element::Div {
+    let weak_paint = weak;
+    let bounds_map = shared_bounds();
+    let paint =
+        move |b: Bounds<f32>, p: &mut blenderui::paint::Painter, app: &blenderui::window::App| {
+            record_bounds(&bounds_map, "grade-viewer", b);
+            if let Some(entity) = weak_paint.upgrade_in(app) {
+                let view = entity.read(app);
+                if let Some(g) = view.state.grade.as_ref() {
+                    draw_viewer(b, p, g);
+                }
+            }
+        };
+    let canvas_el = canvas_with(paint)
+        .id("grade-viewer")
+        .flex_1()
+        .min_h(px(0.0))
+        .w_full()
+        .on_scroll_wheel(cx.listener(|this, e: &ScrollWheelEvent, _window, cx| {
+            let Some(g) = this.state.grade.as_mut() else {
+                return;
+            };
+            let old = if g.fit {
+                let base = match (g.cached_bounds("grade-viewer"), g.original.as_ref()) {
+                    (Some(b), Some(img)) => {
+                        (b.size.width / img.width as f32).min(b.size.height / img.height as f32)
+                    }
+                    _ => 1.0,
+                };
+                base.max(0.05)
+            } else {
+                g.zoom
+            };
+            let factor = 1.12f32.powf(e.delta.clamp(-6.0, 6.0));
+            g.zoom = (old * factor).clamp(0.05, 16.0);
+            g.fit = false;
+            cx.notify();
+        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, e: &MouseDownEvent, _window, cx| {
+                let Some(g) = this.state.grade.as_mut() else {
+                    return;
+                };
+                let px_x = e.position.x.0;
+                let px_y = e.position.y.0;
+                if g.eyedropper {
+                    if let (Some(b), Some(img)) = (
+                        g.cached_bounds("grade-viewer"),
+                        g.original.as_ref().or(g.graded.as_ref()),
+                    ) {
+                        let rect = viewer_image_rect(b, img.width as f32, img.height as f32, g);
+                        if px_x >= rect.origin.x
+                            && px_x <= rect.origin.x + rect.size.width
+                            && px_y >= rect.origin.y
+                            && px_y <= rect.origin.y + rect.size.height
+                        {
+                            let rx = (px_x - rect.origin.x) / rect.size.width.max(1.0);
+                            let ry = (px_y - rect.origin.y) / rect.size.height.max(1.0);
+                            g.apply_wb_eyedropper(rx, ry);
+                            cx.notify();
+                        }
+                    }
+                    return;
+                }
+                if e.click_count >= 2 {
+                    g.fit = true;
+                    g.zoom = 1.0;
+                    g.pan_x = 0.0;
+                    g.pan_y = 0.0;
+                    cx.notify();
+                    return;
+                }
+                let start_x = px_x;
+                let start_y = px_y;
+                let origin_x = g.pan_x;
+                let origin_y = g.pan_y;
+                let mut i = crate::grade::Interaction::new(
+                    DragKind::Pan {
+                        start_x,
+                        start_y,
+                        origin_x,
+                        origin_y,
+                    },
+                    g.settings.clone(),
+                );
+                i.changed = true;
+                i.last_x = start_x;
+                i.last_y = start_y;
+                g.interaction = Some(i);
+                cx.notify();
+            }),
+        );
+    let area = div()
+        .flex_1()
+        .min_h(px(0.0))
+        .w_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .bg(theme::VIEWPORT_BG)
+        .child(canvas_el);
+    let fit = g.fit;
+    let fit_toggle = toggle_button(cx, "grade-zoom-fit", "Fit", fit, |s| {
+        if let Some(g) = s.grade.as_mut() {
+            g.fit = true;
+            g.zoom = 1.0;
+            g.pan_x = 0.0;
+            g.pan_y = 0.0;
+        }
+    });
+    let zoom_100 = Button()
+        .id("grade-zoom-100")
+        .child("100%")
+        .on_click(cx.listener(|this, _e, _w, cx| {
+            if let Some(g) = this.state.grade.as_mut() {
+                g.fit = false;
+                g.zoom = 1.0;
+                g.pan_x = 0.0;
+                g.pan_y = 0.0;
+            }
+            cx.notify();
+        }));
+    let overlay = div()
+        .absolute()
+        .top(px(8.0))
+        .right(px(8.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(4.0))
+        .child(fit_toggle)
+        .child(zoom_100);
+    if floating_controls {
+        area.child(overlay)
+    } else {
+        area
+    }
+}
+
+fn render_transport_bar(
+    g: &GradeSession,
+    weak: blenderui::window::WeakEntity<AppView>,
+    cx: &Context<AppView>,
+    compact: bool,
+    show_fit: bool,
+    show_filmstrip: bool,
+) -> blenderui::element::Div {
+    let playing = g.timeline.playing;
+    let speed = g.timeline.speed.abs().max(1.0);
+    let in_on = g.timeline.in_index.is_some();
+    let out_on = g.timeline.out_index.is_some();
+    let cur = g
+        .current_frame()
+        .frame_number
+        .unwrap_or(g.frame_index as u64 + 1);
+    let next_speed = if speed < 1.5 {
+        2.0
+    } else if speed < 3.0 {
+        4.0
+    } else {
+        1.0
+    };
+    let shuttle = attach_grade_tooltip(
+        div()
+            .id("viewer-shuttle")
+            .px(px(6.0))
+            .py(px(2.0))
+            .rounded_sm()
+            .bg(theme::BG_PANEL_ALT)
+            .border_1()
+            .border_color(theme::BORDER)
+            .text_xs()
+            .whitespace_nowrap()
+            .text_color(theme::TEXT_SECONDARY)
+            .cursor_pointer()
+            .child(format!("{:.0}×", speed))
+            .on_click(cx.listener(move |this, _e, _w, cx| {
+                if let Some(g) = this.state.grade.as_mut() {
+                    if g.timeline.playing {
+                        g.start_playback(next_speed);
+                    } else {
+                        g.timeline.speed = next_speed;
+                    }
+                }
+                cx.notify();
+            })),
+        "viewer-shuttle".to_string(),
+        "Shuttle speed — J / K / L shuttle keys".to_string(),
+    );
+    let mut left = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(2.0))
+        .flex_shrink_0()
+        .child(
+            Button()
+                .id("grade-tl-prev")
+                .px(px(6.0))
+                .py(px(2.0))
+                .child(if compact { "◀" } else { "◀ Prev" })
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.step_frame(-1);
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("grade-tl-play")
+                .px(px(6.0))
+                .py(px(2.0))
+                .child(if playing {
+                    if compact {
+                        "❚❚"
+                    } else {
+                        "❚❚ Pause"
+                    }
+                } else if compact {
+                    "▶"
+                } else {
+                    "▶ Play"
+                })
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.toggle_play();
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("grade-tl-next")
+                .px(px(6.0))
+                .py(px(2.0))
+                .child(if compact { "▶" } else { "Next ▶" })
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.step_frame(1);
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(if compact { div() } else { shuttle })
+        .child(
+            Button()
+                .id("grade-tl-in")
+                .px(px(6.0))
+                .py(px(2.0))
+                .child(if compact { "In" } else { "Set In" })
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.set_in_marker();
+                    }
+                    cx.notify();
+                })),
+        )
+        .child(
+            Button()
+                .id("grade-tl-out")
+                .px(px(6.0))
+                .py(px(2.0))
+                .child(if compact { "Out" } else { "Set Out" })
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.set_out_marker();
+                    }
+                    cx.notify();
+                })),
+        );
+    if in_on || out_on {
+        left = left.child(
+            Button()
+                .id("grade-tl-clear")
+                .px(px(6.0))
+                .py(px(2.0))
+                .child("Clear")
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        g.clear_markers();
+                    }
+                    cx.notify();
+                })),
+        );
+    }
+    let _ = weak;
+    div()
+        .flex_none()
+        .w_full()
+        .bg(theme::TRANSPORT_BG)
+        .border_t_1()
+        .border_color(theme::BORDER)
+        .px(px(4.0))
+        .py(px(5.0))
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .child(render_scrub_bar(weak, cx))
+        .child(
+            div()
+                .w_full()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(2.0))
+                .child(left)
+                .child(div().flex_1().min_w(px(0.0)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(4.0))
+                        .min_w(px(0.0))
+                        .overflow_hidden()
+                        .child(if compact {
+                            span()
+                                .id("grade-timecode")
+                                .text_xs()
+                                .font_bold()
+                                .text_color(theme::TEXT_PRIMARY)
+                                .whitespace_nowrap()
+                                .child(g.frame_timecode())
+                        } else {
+                            span()
+                                .id("grade-timecode")
+                                .text_sm()
+                                .font_bold()
+                                .text_color(theme::TEXT_PRIMARY)
+                                .whitespace_nowrap()
+                                .child(g.frame_timecode())
+                        })
+                        .child(if compact {
+                            div()
+                        } else {
+                            span()
+                                .id("viewer-frame-counter")
+                                .text_xs()
+                                .text_color(theme::TEXT_SECONDARY)
+                                .whitespace_nowrap()
+                                .child(format!("Frame {} / {}", cur, g.frames.len()))
+                        })
+                        .child(if compact {
+                            div()
+                        } else {
+                            span()
+                                .text_xs()
+                                .text_color(theme::TEXT_MUTED)
+                                .whitespace_nowrap()
+                                .child(format!("{:.0} fps", g.frame_fps()))
+                        })
+                        .child(if show_fit {
+                            toggle_button(cx, "grade-zoom-fit", "Fit", g.fit, |s| {
+                                if let Some(g) = s.grade.as_mut() {
+                                    g.fit = true;
+                                    g.zoom = 1.0;
+                                    g.pan_x = 0.0;
+                                    g.pan_y = 0.0;
+                                }
+                            })
+                        } else {
+                            div()
+                        })
+                        .child(if show_fit {
+                            Button()
+                                .id("grade-zoom-100")
+                                .child("100%")
+                                .on_click(cx.listener(|this, _e, _w, cx| {
+                                    if let Some(g) = this.state.grade.as_mut() {
+                                        g.fit = false;
+                                        g.zoom = 1.0;
+                                        g.pan_x = 0.0;
+                                        g.pan_y = 0.0;
+                                    }
+                                    cx.notify();
+                                }))
+                        } else {
+                            div()
+                        })
+                        .child(if show_filmstrip {
+                            toggle_button_tip(
+                                cx,
+                                "viewer-filmstrip",
+                                "Filmstrip",
+                                "Show or hide the filmstrip",
+                                g.filmstrip_open,
+                                |s| {
+                                    if let Some(g) = s.grade.as_mut() {
+                                        g.filmstrip_open = !g.filmstrip_open;
+                                    }
+                                },
+                            )
+                        } else {
+                            div()
+                        }),
+                ),
+        )
+}
+
+fn render_filmstrip(
+    g: &GradeSession,
+    weak: blenderui::window::WeakEntity<AppView>,
+    cx: &Context<AppView>,
+    height: f32,
+) -> blenderui::element::Div {
     let cache = g.timeline.cache.lock().ok().map(|c| c.clone());
-    let (cache_building, cache_progress, cache_total, cache_bytes, cache_label) = cache
+    let (cache_building, cache_progress, cache_total, cache_label) = cache
         .map(|c| {
             let mb = c.bytes as f64 / (1024.0 * 1024.0);
             let label = if c.building {
@@ -917,17 +1902,14 @@ fn render_timeline_bar(
             } else {
                 "Cache graded preview".to_string()
             };
-            (c.building, c.progress, c.total, c.bytes, label)
+            (c.building, c.progress, c.total, label)
         })
-        .unwrap_or((false, 0, 0, 0, "Cache graded preview".to_string()));
-    let _ = (cache_progress, cache_total, cache_bytes);
+        .unwrap_or((false, 0, 0, "Cache graded preview".to_string()));
     let playing = g.timeline.playing;
     let speed = g.timeline.speed;
     let fps = g.timeline.measured_fps;
     let dropped = g.timeline.dropped;
     let graded = g.timeline.graded;
-    let in_on = g.timeline.in_index.is_some();
-    let out_on = g.timeline.out_index.is_some();
     let weak_paint = weak;
     let bounds_map = shared_bounds();
     let paint =
@@ -940,275 +1922,136 @@ fn render_timeline_bar(
                 }
             }
         };
+    let body_h = (height - 28.0).max(20.0);
     div()
+        .flex_none()
         .w_full()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(8.0))
+        .h(px(height))
         .bg(theme::BG_PANEL)
-        .border_t_1()
-        .border_color(theme::BORDER)
-        .px(px(8.0))
-        .py(px(6.0))
-        // Left: transport controls.
+        .flex()
+        .flex_col()
+        .overflow_hidden()
         .child(
             div()
+                .w_full()
+                .h(px(28.0))
                 .flex_none()
-                .w(px(216.0))
                 .flex()
                 .flex_row()
-                .flex_wrap()
                 .items_center()
                 .gap(px(4.0))
+                .px(px(8.0))
+                .bg(theme::BG_HEADER)
+                .border_b_1()
+                .border_color(theme::BORDER)
                 .child(
                     Button()
-                        .id("grade-tl-play")
-                        .child(if playing { "Pause" } else { "Play" })
+                        .id("grade-tl-zoom-out")
+                        .child("-")
                         .on_click(cx.listener(|this, _e, _w, cx| {
                             if let Some(g) = this.state.grade.as_mut() {
-                                g.toggle_play();
+                                g.timeline.zoom = (g.timeline.zoom / 1.5).max(1.0);
                             }
                             cx.notify();
                         })),
                 )
-                .child(Button().id("grade-tl-j").child("J").on_click(cx.listener(
-                    |this, _e, _w, cx| {
-                        if let Some(g) = this.state.grade.as_mut() {
-                            g.shuttle("j");
+                .child(
+                    Button()
+                        .id("grade-tl-zoom-in")
+                        .child("+")
+                        .on_click(cx.listener(|this, _e, _w, cx| {
+                            if let Some(g) = this.state.grade.as_mut() {
+                                g.timeline.zoom = (g.timeline.zoom * 1.5).min(8.0);
+                            }
+                            cx.notify();
+                        })),
+                )
+                .child(toggle_button(
+                    cx,
+                    "grade-tl-graded",
+                    "Timeline: Graded",
+                    graded,
+                    |s| {
+                        if let Some(g) = s.grade.as_mut() {
+                            g.timeline.graded = !g.timeline.graded;
                         }
-                        cx.notify();
                     },
-                )))
-                .child(Button().id("grade-tl-k").child("K").on_click(cx.listener(
-                    |this, _e, _w, cx| {
-                        if let Some(g) = this.state.grade.as_mut() {
-                            g.shuttle("k");
-                        }
-                        cx.notify();
-                    },
-                )))
-                .child(Button().id("grade-tl-l").child("L").on_click(cx.listener(
-                    |this, _e, _w, cx| {
-                        if let Some(g) = this.state.grade.as_mut() {
-                            g.shuttle("l");
-                        }
-                        cx.notify();
-                    },
-                )))
+                ))
                 .child(
                     Button()
-                        .id("grade-tl-prev")
-                        .child("Prev")
+                        .id("grade-cache-preview")
+                        .child(cache_label)
                         .on_click(cx.listener(|this, _e, _w, cx| {
                             if let Some(g) = this.state.grade.as_mut() {
-                                g.step_frame(-1);
+                                g.toggle_cache_graded_preview();
                             }
                             cx.notify();
                         })),
-                )
-                .child(
-                    Button()
-                        .id("grade-tl-next")
-                        .child("Next")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.step_frame(1);
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-tl-in")
-                        .child(if in_on { "In: set" } else { "Set In" })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.set_in_marker();
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-tl-out")
-                        .child(if out_on { "Out: set" } else { "Set Out" })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.set_out_marker();
-                            }
-                            cx.notify();
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .child(
-                    div()
-                        .w_full()
-                        .flex()
-                        .flex_row()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(4.0))
-                        .child(
-                            Button()
-                                .id("grade-tl-zoom-out")
-                                .child("-")
-                                .on_click(cx.listener(|this, _e, _w, cx| {
-                                    if let Some(g) = this.state.grade.as_mut() {
-                                        g.timeline.zoom = (g.timeline.zoom / 1.5).max(1.0);
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Button()
-                                .id("grade-tl-zoom-in")
-                                .child("+")
-                                .on_click(cx.listener(|this, _e, _w, cx| {
-                                    if let Some(g) = this.state.grade.as_mut() {
-                                        g.timeline.zoom = (g.timeline.zoom * 1.5).min(8.0);
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Button()
-                                .id("grade-tl-graded")
-                                .child(if graded {
-                                    "Timeline: Graded"
-                                } else {
-                                    "Timeline: Original"
-                                })
-                                .on_click(cx.listener(|this, _e, _w, cx| {
-                                    if let Some(g) = this.state.grade.as_mut() {
-                                        g.timeline.graded = !g.timeline.graded;
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Button()
-                                .id("grade-cache-preview")
-                                .child(cache_label)
-                                .on_click(cx.listener(|this, _e, _w, cx| {
-                                    if let Some(g) = this.state.grade.as_mut() {
-                                        g.toggle_cache_graded_preview();
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            span()
-                                .text_xs()
-                                .text_color(theme::TEXT_SECONDARY)
-                                .truncate()
-                                .child(if playing {
-                                    format!(
-                                        "Playback {:.0} fps at {:.0}x · dropped {}",
-                                        fps,
-                                        speed.abs().max(1.0),
-                                        dropped
-                                    )
-                                } else if cache_building {
-                                    format!(
-                                        "Caching {:.0}%",
-                                        if cache_total > 0 {
-                                            100.0 * cache_progress as f32 / cache_total as f32
-                                        } else {
-                                            0.0
-                                        }
-                                    )
-                                } else {
-                                    String::new()
-                                }),
-                        ),
-                )
-                .child({
-                    canvas_with(paint)
-                        .id("grade-timeline")
-                        .w_full()
-                        .h(px(86.0))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, e: &MouseDownEvent, _window, cx| {
-                                let Some(g) = this.state.grade.as_mut() else {
-                                    return;
-                                };
-                                if let Some(b) = g.cached_bounds("grade-timeline") {
-                                    g.stop_playback();
-                                    g.timeline.scrubbing = true;
-                                    g.set_frame_from_timeline_x(e.position.x.0, b);
-                                }
-                                cx.notify();
-                            }),
-                        )
-                        .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _window, cx| {
-                            let Some(g) = this.state.grade.as_mut() else {
-                                return;
-                            };
-                            if g.timeline.scrubbing {
-                                if let Some(b) = g.cached_bounds("grade-timeline") {
-                                    g.set_frame_from_timeline_x(e.position.x.0, b);
-                                    cx.notify();
-                                }
-                            }
-                        }))
-                        .on_mouse_up(
-                            MouseButton::Left,
-                            cx.listener(|this, _e: &MouseUpEvent, _window, cx| {
-                                if let Some(g) = this.state.grade.as_mut() {
-                                    g.timeline.scrubbing = false;
-                                    cx.notify();
-                                }
-                            }),
-                        )
-                }),
-        )
-        // Right: timecode and frame readout.
-        .child(
-            div()
-                .flex_none()
-                .w(px(132.0))
-                .flex()
-                .flex_col()
-                .items_end()
-                .gap(px(2.0))
-                .child(
-                    span()
-                        .id("grade-timecode")
-                        .text_sm()
-                        .font_bold()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .child(g.frame_timecode()),
                 )
                 .child(
                     span()
                         .text_xs()
                         .text_color(theme::TEXT_SECONDARY)
-                        .child(format!(
-                            "Frame {} / {}",
-                            g.current_frame()
-                                .frame_number
-                                .unwrap_or(g.frame_index as u64 + 1),
-                            g.frames.len()
-                        )),
+                        .truncate()
+                        .child(if playing {
+                            format!(
+                                "Playback {:.0} fps at {:.0}x · dropped {}",
+                                fps,
+                                speed.abs().max(1.0),
+                                dropped
+                            )
+                        } else if cache_building {
+                            format!(
+                                "Caching {:.0}%",
+                                if cache_total > 0 {
+                                    100.0 * cache_progress as f32 / cache_total as f32
+                                } else {
+                                    0.0
+                                }
+                            )
+                        } else {
+                            String::new()
+                        }),
+                ),
+        )
+        .child(
+            canvas_with(paint)
+                .id("grade-timeline")
+                .w_full()
+                .h(px(body_h))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, e: &MouseDownEvent, _window, cx| {
+                        let Some(g) = this.state.grade.as_mut() else {
+                            return;
+                        };
+                        if let Some(b) = g.cached_bounds("grade-timeline") {
+                            g.stop_playback();
+                            g.timeline.scrubbing = true;
+                            g.set_frame_from_timeline_x(e.position.x.0, b);
+                        }
+                        cx.notify();
+                    }),
                 )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child(format!(
-                            "{:.0} fps · {:.0}x",
-                            g.frame_fps(),
-                            speed.abs().max(1.0)
-                        )),
+                .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _window, cx| {
+                    let Some(g) = this.state.grade.as_mut() else {
+                        return;
+                    };
+                    if g.timeline.scrubbing {
+                        if let Some(b) = g.cached_bounds("grade-timeline") {
+                            g.set_frame_from_timeline_x(e.position.x.0, b);
+                            cx.notify();
+                        }
+                    }
+                }))
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(|this, _e: &MouseUpEvent, _window, cx| {
+                        if let Some(g) = this.state.grade.as_mut() {
+                            g.timeline.scrubbing = false;
+                            cx.notify();
+                        }
+                    }),
                 ),
         )
 }
@@ -1410,282 +2253,8 @@ fn draw_viewer(b: Bounds<f32>, p: &mut blenderui::paint::Painter, g: &GradeSessi
     }
 }
 
-fn render_viewer_column(
-    g: &GradeSession,
-    weak: blenderui::window::WeakEntity<AppView>,
-    cx: &Context<AppView>,
-) -> blenderui::element::Div {
-    let show_orig = g.show_original;
-    let side = g.compare == CompareMode::SideBySide;
-    let split = g.compare == CompareMode::Split;
-    let clip = g.show_clipping;
-    let fit = g.fit;
-    div()
-        .flex_1()
-        .min_w(px(0.0))
-        .h_full()
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .bg(theme::BG_WINDOW)
-        .child(
-            div()
-                .w_full()
-                .px(px(6.0))
-                .py(px(3.0))
-                .bg(theme::BG_PANEL)
-                .border_b_1()
-                .border_color(theme::BORDER)
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap(px(4.0))
-                .child(
-                    Button()
-                        .id("grade-zoom-fit")
-                        .child(if fit { "Fit: On" } else { "Fit" })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.fit = true;
-                                g.zoom = 1.0;
-                                g.pan_x = 0.0;
-                                g.pan_y = 0.0;
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-zoom-100")
-                        .child("100%")
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.fit = false;
-                                g.zoom = 1.0;
-                                g.pan_x = 0.0;
-                                g.pan_y = 0.0;
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-before-after")
-                        .child(if show_orig {
-                            "Original: On"
-                        } else {
-                            "Original"
-                        })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.show_original = !g.show_original;
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-compare-y")
-                        .child(if side { "Side: On" } else { "Side by Side" })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.show_original = false;
-                                g.compare = if g.compare == CompareMode::SideBySide {
-                                    CompareMode::Off
-                                } else {
-                                    CompareMode::SideBySide
-                                };
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-compare-split")
-                        .child(if split { "Split: On" } else { "Split" })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.compare = if g.compare == CompareMode::Split {
-                                    CompareMode::Off
-                                } else {
-                                    CompareMode::Split
-                                };
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-clipping")
-                        .child(if clip { "Clipping: On" } else { "Clipping" })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.show_clipping = !g.show_clipping;
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Button()
-                        .id("grade-histogram-toggle")
-                        .child(if g.show_histogram {
-                            "Histogram: On"
-                        } else {
-                            "Histogram"
-                        })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.show_histogram = !g.show_histogram;
-                            }
-                            cx.notify();
-                        })),
-                )
-                .child(div().flex_1())
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child(if fit {
-                            "Fit".to_string()
-                        } else {
-                            format!("{:.0}%", g.zoom * 100.0)
-                        }),
-                ),
-        )
-        .child({
-            let weak_paint = weak;
-            let bounds_map = shared_bounds();
-            let paint = move |b: Bounds<f32>,
-                              p: &mut blenderui::paint::Painter,
-                              app: &blenderui::window::App| {
-                record_bounds(&bounds_map, "grade-viewer", b);
-                if let Some(entity) = weak_paint.upgrade_in(app) {
-                    let view = entity.read(app);
-                    if let Some(g) = view.state.grade.as_ref() {
-                        draw_viewer(b, p, g);
-                    }
-                }
-            };
-            canvas_with(paint)
-                .id("grade-viewer")
-                .flex_1()
-                .min_h(px(0.0))
-                .w_full()
-                .on_scroll_wheel(cx.listener(|this, e: &ScrollWheelEvent, _window, cx| {
-                    let Some(g) = this.state.grade.as_mut() else {
-                        return;
-                    };
-                    let old = if g.fit {
-                        // Convert the fit scale into an absolute zoom on first scroll.
-                        let base = match (g.cached_bounds("grade-viewer"), g.original.as_ref()) {
-                            (Some(b), Some(img)) => (b.size.width / img.width as f32)
-                                .min(b.size.height / img.height as f32),
-                            _ => 1.0,
-                        };
-                        base.max(0.05)
-                    } else {
-                        g.zoom
-                    };
-                    let factor = 1.12f32.powf(e.delta.clamp(-6.0, 6.0));
-                    g.zoom = (old * factor).clamp(0.05, 16.0);
-                    g.fit = false;
-                    cx.notify();
-                }))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, e: &MouseDownEvent, _window, cx| {
-                        let Some(g) = this.state.grade.as_mut() else {
-                            return;
-                        };
-                        let px_x = e.position.x.0;
-                        let px_y = e.position.y.0;
-                        if g.eyedropper {
-                            if let (Some(b), Some(img)) = (
-                                g.cached_bounds("grade-viewer"),
-                                g.original.as_ref().or(g.graded.as_ref()),
-                            ) {
-                                let rect =
-                                    viewer_image_rect(b, img.width as f32, img.height as f32, g);
-                                if px_x >= rect.origin.x
-                                    && px_x <= rect.origin.x + rect.size.width
-                                    && px_y >= rect.origin.y
-                                    && px_y <= rect.origin.y + rect.size.height
-                                {
-                                    let rx = (px_x - rect.origin.x) / rect.size.width.max(1.0);
-                                    let ry = (px_y - rect.origin.y) / rect.size.height.max(1.0);
-                                    g.apply_wb_eyedropper(rx, ry);
-                                    cx.notify();
-                                }
-                            }
-                            return;
-                        }
-                        if e.click_count >= 2 {
-                            g.fit = true;
-                            g.zoom = 1.0;
-                            g.pan_x = 0.0;
-                            g.pan_y = 0.0;
-                            cx.notify();
-                            return;
-                        }
-                        let start_x = px_x;
-                        let start_y = px_y;
-                        let origin_x = g.pan_x;
-                        let origin_y = g.pan_y;
-                        let mut i = crate::grade::Interaction::new(
-                            DragKind::Pan {
-                                start_x,
-                                start_y,
-                                origin_x,
-                                origin_y,
-                            },
-                            g.settings.clone(),
-                        );
-                        i.changed = true;
-                        i.last_x = start_x;
-                        i.last_y = start_y;
-                        g.interaction = Some(i);
-                        cx.notify();
-                    }),
-                )
-        })
-        .child(
-            div()
-                .w_full()
-                .px(px(8.0))
-                .py(px(3.0))
-                .bg(theme::BG_PANEL)
-                .border_t_1()
-                .border_color(theme::BORDER)
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_SECONDARY)
-                        .child(g.current_frame_label()),
-                )
-                .child(
-                    span()
-                        .text_xs()
-                        .text_color(theme::TEXT_MUTED)
-                        .child(match g.compare {
-                            CompareMode::SideBySide => "Before | After".to_string(),
-                            CompareMode::Split => "Split before/after".to_string(),
-                            CompareMode::Off if g.show_original => "Original".to_string(),
-                            CompareMode::Off => "Graded".to_string(),
-                        }),
-                )
-                .child(span().text_xs().text_color(theme::TEXT_MUTED).child(
-                    match &g.preview_fallback {
-                        Some(reason) => format!("CPU fallback: {reason}"),
-                        None => String::new(),
-                    },
-                )),
-        )
-}
+// The old 3-column viewer column was replaced by `render_viewport_area`,
+// `render_transport_bar` and `render_filmstrip` above.
 
 fn section_header(
     cx: &Context<AppView>,
@@ -1748,10 +2317,100 @@ fn section_header(
 }
 
 fn render_edit_panel(
+    state: &AppState,
     g: &GradeSession,
     weak: blenderui::window::WeakEntity<AppView>,
     cx: &Context<AppView>,
+    width: f32,
+    viewport_h: f32,
 ) -> blenderui::element::Div {
+    let collapsed = g.open_sections.contains("ui:edit-collapsed");
+    let hist_h = state
+        .ui_config
+        .splitter("viewer_histogram_h")
+        .min((viewport_h * 0.3).max(64.0));
+    let mut panel = div()
+        .styled()
+        .flex_none()
+        .w(px(width))
+        .h_full()
+        .bg(theme::BG_PANEL)
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .child(
+            div()
+                .id("grade-edit-collapse")
+                .w_full()
+                .px(px(8.0))
+                .py(px(6.0))
+                .bg(theme::BG_HEADER)
+                .border_b_1()
+                .border_color(theme::BORDER)
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(4.0))
+                .cursor_pointer()
+                .child(
+                    span()
+                        .text_xs()
+                        .text_color(theme::TEXT_SECONDARY)
+                        .child(if collapsed { ">" } else { "v" }),
+                )
+                .child(
+                    span()
+                        .text_xs()
+                        .font_bold()
+                        .text_color(theme::TEXT_PRIMARY)
+                        .child("EDIT"),
+                )
+                .child(div().flex_1())
+                .child(
+                    span()
+                        .text_xs()
+                        .text_color(theme::TEXT_MUTED)
+                        .whitespace_nowrap()
+                        .child(format!(
+                            "{} · {}",
+                            g.version_name,
+                            if g.slot == rn_grade::AbSlot::A {
+                                "A"
+                            } else {
+                                "B"
+                            }
+                        )),
+                )
+                .on_click(cx.listener(|this, _e, _w, cx| {
+                    if let Some(g) = this.state.grade.as_mut() {
+                        if !g.open_sections.remove("ui:edit-collapsed") {
+                            g.open_sections.insert("ui:edit-collapsed".to_string());
+                        }
+                    }
+                    cx.notify();
+                })),
+        );
+    if collapsed {
+        return panel;
+    }
+    if g.show_histogram {
+        panel = panel
+            .child(
+                div()
+                    .w_full()
+                    .h(px(hist_h))
+                    .flex_none()
+                    .p(px(6.0))
+                    .bg(theme::BG_HEADER)
+                    .child(render_histogram(g)),
+            )
+            .child(horizontal_divider(
+                "splitter-viewer-histogram",
+                "viewer_histogram_h",
+                1.0,
+                cx,
+            ));
+    }
     let mut scroll = div()
         .id("grade-edit-scroll")
         .flex_1()
@@ -1764,37 +2423,7 @@ fn render_edit_panel(
         .gap(px(8.0))
         .on_scroll_wheel(cx.listener(|_, _e: &ScrollWheelEvent, _w, cx| cx.notify()));
 
-    scroll = scroll.child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(6.0))
-            .child(
-                span()
-                    .text_xs()
-                    .font_bold()
-                    .text_color(theme::TEXT_PRIMARY)
-                    .child("EDIT"),
-            )
-            .child(div().flex_1())
-            .child(
-                span()
-                    .text_xs()
-                    .text_color(theme::TEXT_MUTED)
-                    .child(format!(
-                        "{} · {}",
-                        g.version_name,
-                        if g.slot == rn_grade::AbSlot::A {
-                            "A"
-                        } else {
-                            "B"
-                        }
-                    )),
-            ),
-    );
-
-    // Profile dropdown + amount.
+    // Profile dropdown + the single authoritative Amount slider.
     {
         let current_profile = g.profile.id.clone();
         let mut dd = Dropdown().id("grade-profile").on_change(cx.listener(
@@ -1853,11 +2482,44 @@ fn render_edit_panel(
                         )
                         .child(dd),
                 )
-                .child(render_slider_row(cx, "profile.amount")),
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(4.0))
+                        .child(
+                            span()
+                                .text_xs()
+                                .text_color(theme::TEXT_SECONDARY)
+                                .child("Amount"),
+                        )
+                        .child(
+                            NumberSlider()
+                                .id("grade-preset-amount")
+                                .w(px(96.0))
+                                .min(0.0)
+                                .max(200.0)
+                                .step(1.0)
+                                .value(format!("{:.0}", g.preset_amount))
+                                .on_change(cx.listener(|this, e: &ChangeEvent, _w, cx| {
+                                    if let Some(g) = this.state.grade.as_mut() {
+                                        g.set_preset_amount(e.number);
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            span()
+                                .text_xs()
+                                .text_color(theme::TEXT_MUTED)
+                                .child(format!("{:.0}%", g.preset_amount)),
+                        ),
+                ),
         );
     }
 
-    // Light
+    // Light (open by default)
     scroll = scroll.child(render_section(
         cx,
         weak,
@@ -1873,7 +2535,7 @@ fn render_edit_panel(
         },
     ));
 
-    // Color
+    // Color (collapsed; heavy sub-sections collapsed by default)
     scroll = scroll.child(render_section(
         cx,
         weak,
@@ -1890,7 +2552,6 @@ fn render_edit_panel(
         ],
         || {
             let mut body = Vec::new();
-            // White balance row: preset dropdown + eyedropper button.
             let wb_mode = g
                 .settings
                 .get("wb")
@@ -1938,34 +2599,27 @@ fn render_edit_panel(
                     )
                     .child(dd)
                     .child(div().flex_1())
-                    .child(
-                        Button()
-                            .id("grade-wb-picker")
-                            .child(if g.eyedropper {
-                                "Picker: On (W)"
-                            } else {
-                                "Picker (W)"
-                            })
-                            .on_click(cx.listener(|this, _e, _w, cx| {
-                                if let Some(g) = this.state.grade.as_mut() {
-                                    g.eyedropper = !g.eyedropper;
-                                }
-                                cx.notify();
-                            })),
-                    ),
+                    .child(Button().id("grade-wb-picker").child("Picker (W)").on_click(
+                        cx.listener(|this, _e, _w, cx| {
+                            if let Some(g) = this.state.grade.as_mut() {
+                                g.eyedropper = !g.eyedropper;
+                            }
+                            cx.notify();
+                        }),
+                    )),
             );
             for id in ["wb.temp", "wb.tint", "color.vibrance", "color.saturation"] {
                 body.push(render_slider_row(cx, id));
             }
-            body.push(sub_title("Color Mixer"));
+            let mut mixer_body = Vec::new();
             for (band, key) in MIXER_BAND_KEYS.iter().enumerate() {
-                body.push(mixer_band_header(band));
+                mixer_body.push(mixer_band_header(band));
                 for kind in ["hue", "sat", "lum"] {
-                    body.push(render_slider_row(cx, mixer_control_id(key, kind)));
+                    mixer_body.push(render_slider_row(cx, mixer_control_id(key, kind)));
                 }
             }
-            body.push(sub_title("Color Grading"));
-            body.push(render_wheels(cx));
+            body.push(sub_section(cx, g, "color-mixer", "Color Mixer", mixer_body));
+            let mut grading_body = vec![render_wheels(cx)];
             for id in [
                 "grading.shadows.lum",
                 "grading.midtones.lum",
@@ -1976,8 +2630,15 @@ fn render_edit_panel(
                 "grading.blending",
                 "grading.balance",
             ] {
-                body.push(render_slider_row(cx, id));
+                grading_body.push(render_slider_row(cx, id));
             }
+            body.push(sub_section(
+                cx,
+                g,
+                "color-grading",
+                "Color Grading",
+                grading_body,
+            ));
             body
         },
     ));
@@ -2000,7 +2661,7 @@ fn render_edit_panel(
             for c in EFFECTS_CONTROLS {
                 body.push(render_slider_row(cx, c.id));
             }
-            body.push(sub_title("Vignette"));
+            let mut vig = Vec::new();
             let style = g
                 .settings
                 .get("vignette")
@@ -2038,7 +2699,7 @@ fn render_edit_panel(
             ] {
                 dd = dd.child(option().value(value).selected(style == value).child(label));
             }
-            body.push(
+            vig.push(
                 div()
                     .flex()
                     .flex_row()
@@ -2053,18 +2714,20 @@ fn render_edit_panel(
                     .child(dd),
             );
             for c in VIGNETTE_CONTROLS {
-                body.push(render_slider_row(cx, c.id));
+                vig.push(render_slider_row(cx, c.id));
             }
-            body.push(sub_title("Grain"));
+            body.push(sub_section(cx, g, "vignette", "Vignette", vig));
+            let mut grain = Vec::new();
             for c in GRAIN_CONTROLS {
-                body.push(render_slider_row(cx, c.id));
+                grain.push(render_slider_row(cx, c.id));
             }
-            body.push(
+            grain.push(
                 div()
                     .text_xs()
                     .text_color(theme::TEXT_MUTED)
                     .child("Grain seed is set per frame by the engine (frame number)."),
             );
+            body.push(sub_section(cx, g, "grain", "Grain", grain));
             body
         },
     ));
@@ -2078,13 +2741,12 @@ fn render_edit_panel(
         "Tone Curve",
         CURVE_PARAM_CONTROLS.iter().map(|c| c.id).collect(),
         || {
-            let mut body = vec![sub_title("Parametric Curve")];
-            for c in CURVE_PARAM_CONTROLS {
-                body.push(render_slider_row(cx, c.id));
-            }
-            body.push(sub_title("Point Curve"));
-            body.push(render_curve_widget(g, cx));
-            body.push(
+            let param = CURVE_PARAM_CONTROLS
+                .iter()
+                .map(|c| render_slider_row(cx, c.id))
+                .collect();
+            let point = vec![
+                render_curve_widget(g, cx),
                 div()
                     .flex()
                     .flex_row()
@@ -2106,8 +2768,11 @@ fn render_edit_panel(
                             .text_color(theme::TEXT_MUTED)
                             .child("Click adds a point · drag moves · double-click deletes"),
                     ),
-            );
-            body
+            ];
+            vec![
+                sub_section(cx, g, "parametric-curve", "Parametric Curve", param),
+                sub_section(cx, g, "point-curve", "Point Curve", point),
+            ]
         },
     ));
 
@@ -2124,15 +2789,18 @@ fn render_edit_panel(
             .map(|c| c.id)
             .collect(),
         || {
-            let mut body = vec![sub_title("Sharpen")];
-            for c in DETAIL_SHARPEN_CONTROLS {
-                body.push(render_slider_row(cx, c.id));
-            }
-            body.push(sub_title("Noise Reduction"));
-            for c in DETAIL_NR_CONTROLS {
-                body.push(render_slider_row(cx, c.id));
-            }
-            body
+            let sharp = DETAIL_SHARPEN_CONTROLS
+                .iter()
+                .map(|c| render_slider_row(cx, c.id))
+                .collect();
+            let nr = DETAIL_NR_CONTROLS
+                .iter()
+                .map(|c| render_slider_row(cx, c.id))
+                .collect();
+            vec![
+                sub_section(cx, g, "sharpen", "Sharpen", sharp),
+                sub_section(cx, g, "noise-reduction", "Noise Reduction", nr),
+            ]
         },
     ));
 
@@ -2162,21 +2830,17 @@ fn render_edit_panel(
                         .text_color(theme::TEXT_SECONDARY)
                         .child("Treatment"),
                 )
-                .child(
-                    Button()
-                        .id("grade-bw-toggle")
-                        .child(if g.is_bw() {
-                            "Black & White (V)"
-                        } else {
-                            "Color (V)"
-                        })
-                        .on_click(cx.listener(|this, _e, _w, cx| {
-                            if let Some(g) = this.state.grade.as_mut() {
-                                g.toggle_treatment();
-                            }
-                            cx.notify();
-                        })),
-                )];
+                .child(toggle_button(
+                    cx,
+                    "grade-bw-toggle",
+                    "Black & White",
+                    g.is_bw(),
+                    |s| {
+                        if let Some(g) = s.grade.as_mut() {
+                            g.toggle_treatment();
+                        }
+                    },
+                ))];
             body.push(sub_title("B&W Mixer"));
             for band in MIXER_BAND_KEYS {
                 body.push(render_slider_row(cx, bw_control_id(band)));
@@ -2188,22 +2852,65 @@ fn render_edit_panel(
         },
     ));
 
-    div()
-        .styled()
-        .w(px(356.0))
-        .h_full()
-        .bg(theme::BG_PANEL)
-        .border_l_1()
-        .border_color(theme::BORDER)
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .child(if g.show_histogram {
-            render_histogram(g)
-        } else {
-            div()
-        })
-        .child(scroll)
+    panel.child(scroll)
+}
+
+/// Collapsible heavy sub-section inside an Edit section. Collapsed by default.
+fn sub_section(
+    cx: &Context<AppView>,
+    g: &GradeSession,
+    key: &'static str,
+    title: &'static str,
+    body: Vec<blenderui::element::Div>,
+) -> blenderui::element::Div {
+    let full_key = format!("sub:{key}");
+    let open = g.open_sections.contains(&full_key);
+    let toggle_key = full_key.clone();
+    let mut sec = div().flex().flex_col().gap(px(3.0)).child(
+        div()
+            .id(format!("grade-sub-{key}"))
+            .w_full()
+            .px(px(5.0))
+            .py(px(3.0))
+            .bg(theme::BG_AREA)
+            .border_1()
+            .border_color(theme::BORDER)
+            .rounded_xs()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(4.0))
+            .cursor_pointer()
+            .child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .child(if open { "v" } else { ">" }),
+            )
+            .child(
+                span()
+                    .text_xs()
+                    .font_semibold()
+                    .text_color(theme::TEXT_SECONDARY)
+                    .child(title),
+            )
+            .on_click(cx.listener(move |this, _e, _w, cx| {
+                if let Some(g) = this.state.grade.as_mut() {
+                    if !g.open_sections.remove(&toggle_key) {
+                        g.open_sections.insert(toggle_key.clone());
+                    }
+                }
+                cx.notify();
+            })),
+    );
+    if open {
+        let mut inner = div().flex().flex_col().gap(px(3.0));
+        for b in body {
+            inner = inner.child(b);
+        }
+        sec = sec.child(inner);
+    }
+    sec
 }
 
 fn sub_title(name: &str) -> blenderui::element::Div {
@@ -2526,14 +3233,8 @@ fn render_histogram(g: &GradeSession) -> blenderui::element::Div {
     })
     .id("grade-histogram")
     .w_full()
-    .h(px(86.0));
-    div()
-        .w_full()
-        .p(px(6.0))
-        .bg(theme::BG_HEADER)
-        .border_b_1()
-        .border_color(theme::BORDER)
-        .child(el)
+    .h_full();
+    div().w_full().h_full().flex().flex_col().child(el)
 }
 
 fn mixer_band_header(band: usize) -> blenderui::element::Div {

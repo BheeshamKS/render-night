@@ -12,6 +12,7 @@ use blenderui::html::*;
 use blenderui::window::Context;
 use blenderui::{ParentElement, Styled};
 
+use super::controls::toggle_button_owned;
 use super::theme;
 use super::AppView;
 use crate::state::{AppState, DepsStatus};
@@ -24,10 +25,6 @@ pub fn render_grade_export_modal(
     cx: &Context<AppView>,
 ) -> blenderui::element::Div {
     let f = &state.grade_export;
-    let active_grade = state.queue_state.jobs.iter().find(|j| {
-        j.kind == JobKind::Grade && j.status == rn_core::schemas::queue_state::JobStatus::Active
-    });
-
     let seq_dir = state.grade.as_ref().map(|g| g.sequence_dir.clone());
 
     let mut body = div()
@@ -53,7 +50,68 @@ pub fn render_grade_export_modal(
         );
     }
 
-    // Output mode: graded frames (plus optional video) or video only.
+    // Output mode: two clearly separated cards with plain descriptions.
+    let mode_card = |id: &'static str,
+                     title: &'static str,
+                     subtitle: &'static str,
+                     active: bool,
+                     video_only: bool,
+                     cx: &Context<AppView>| {
+        let card = div()
+            .id(id)
+            .flex_1()
+            .min_w(px(0.0))
+            .p(px(10.0))
+            .rounded_sm()
+            .bg(if active {
+                theme::TOGGLE_ACTIVE_BG
+            } else {
+                theme::BG_AREA
+            })
+            .border_1()
+            .border_color(if active {
+                theme::TOGGLE_ACTIVE_BORDER
+            } else {
+                theme::BORDER
+            })
+            .cursor_pointer()
+            .flex()
+            .flex_col()
+            .gap(px(3.0))
+            .attr("role", "radio")
+            .attr("aria-checked", if active { "true" } else { "false" })
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(5.0))
+                    .child(div().size(px(7.0)).rounded_full().bg(if active {
+                        theme::ACCENT_BLUE_LIGHT
+                    } else {
+                        theme::TEXT_DIM
+                    }))
+                    .child(
+                        span()
+                            .text_xs()
+                            .font_bold()
+                            .text_color(theme::TEXT_PRIMARY)
+                            .child(title),
+                    ),
+            )
+            .child(
+                span()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .child(subtitle),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.state.grade_export.video_only = video_only;
+                this.state.grade_export.error = None;
+                cx.notify();
+            }));
+        card
+    };
     body = body.child(
         div()
             .flex()
@@ -64,41 +122,29 @@ pub fn render_grade_export_modal(
                     .text_xs()
                     .font_medium()
                     .text_color(theme::TEXT_SECONDARY)
-                    .child("Output"),
+                    .child("What do you want to export?"),
             )
             .child(
                 div()
                     .flex()
                     .flex_row()
-                    .gap(px(6.0))
-                    .child(
-                        Button()
-                            .id("grade-export-mode-images")
-                            .child(if f.video_only {
-                                "Graded images"
-                            } else {
-                                "● Graded images"
-                            })
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.state.grade_export.video_only = false;
-                                this.state.grade_export.error = None;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button()
-                            .id("grade-export-mode-video")
-                            .child(if f.video_only {
-                                "● Video only (ffmpeg)"
-                            } else {
-                                "Video only (ffmpeg)"
-                            })
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.state.grade_export.video_only = true;
-                                this.state.grade_export.error = None;
-                                cx.notify();
-                            })),
-                    ),
+                    .gap(px(8.0))
+                    .child(mode_card(
+                        "grade-export-mode-images",
+                        "Export Graded Sequence",
+                        "Applies current LightCraft grade; optionally encodes a graded video.",
+                        !f.video_only,
+                        false,
+                        cx,
+                    ))
+                    .child(mode_card(
+                        "grade-export-mode-video",
+                        "Convert Source Video (No Grade)",
+                        "Runs ffmpeg directly on original ungraded frames.",
+                        f.video_only,
+                        true,
+                        cx,
+                    )),
             ),
     );
 
@@ -161,18 +207,16 @@ pub fn render_grade_export_modal(
                 .child(div().flex().flex_row().flex_wrap().gap(px(6.0)).children(
                     ExportFormat::ALL.into_iter().map(|fmt| {
                         let selected = f.format == fmt;
-                        Button()
-                            .id(format!("grade-export-format-{}", fmt.as_str()))
-                            .child(if selected {
-                                format!("● {}", fmt.label())
-                            } else {
-                                fmt.label().to_string()
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.state.grade_export.format = fmt;
-                                this.state.grade_export.error = None;
-                                cx.notify();
-                            }))
+                        toggle_button_owned(
+                            cx,
+                            format!("grade-export-format-{}", fmt.as_str()),
+                            fmt.label().to_string(),
+                            selected,
+                            move |s| {
+                                s.grade_export.format = fmt;
+                                s.grade_export.error = None;
+                            },
+                        )
                     }),
                 )),
         );
@@ -193,17 +237,15 @@ pub fn render_grade_export_modal(
                 .child(div().flex().flex_row().gap(px(6.0)).children(
                     ["auto", "gpu", "cpu"].into_iter().map(|dev| {
                         let selected = f.device == dev;
-                        Button()
-                            .id(format!("grade-export-device-{dev}"))
-                            .child(if selected {
-                                format!("● {}", dev.to_uppercase())
-                            } else {
-                                dev.to_uppercase()
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.state.grade_export.device = dev.to_string();
-                                cx.notify();
-                            }))
+                        toggle_button_owned(
+                            cx,
+                            format!("grade-export-device-{dev}"),
+                            dev.to_uppercase(),
+                            selected,
+                            move |s| {
+                                s.grade_export.device = dev.to_string();
+                            },
+                        )
                     }),
                 )),
         );
@@ -224,36 +266,34 @@ pub fn render_grade_export_modal(
                     .text_color(theme::TEXT_SECONDARY)
                     .child("Video format (ffmpeg converts the source frames)")
             } else {
-                div().flex().flex_row().items_center().gap(px(6.0)).child(
-                    Button()
-                        .id("grade-export-also-video")
-                        .child(if f.also_video {
-                            "☑ Also make a video file"
-                        } else {
-                            "☐ Also make a video file"
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.state.grade_export.also_video =
-                                !this.state.grade_export.also_video;
-                            cx.notify();
-                        })),
-                )
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(toggle_button_owned(
+                        cx,
+                        "grade-export-also-video",
+                        "Also make a video file".to_string(),
+                        f.also_video,
+                        |s| {
+                            s.grade_export.also_video = !s.grade_export.also_video;
+                        },
+                    ))
             })
             .child(div().flex().flex_row().flex_wrap().gap(px(6.0)).children(
                 ConvertPreset::ALL.into_iter().map(|p| {
                     let selected = video_preset == p && (f.video_only || f.also_video);
-                    Button()
-                        .id(format!("grade-export-video-{}", p.id()))
-                        .child(if selected {
-                            format!("● {}", p.label())
-                        } else {
-                            p.label().to_string()
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.state.grade_export.video_preset = p;
-                            this.state.grade_export.also_video = true;
-                            cx.notify();
-                        }))
+                    toggle_button_owned(
+                        cx,
+                        format!("grade-export-video-{}", p.id()),
+                        p.label().to_string(),
+                        selected,
+                        move |s| {
+                            s.grade_export.video_preset = p;
+                            s.grade_export.also_video = true;
+                        },
+                    )
                 }),
             ))
             .child(
@@ -382,24 +422,84 @@ pub fn render_grade_export_modal(
         );
     }
 
-    // Running job progress (from the queue engine)
-    if let Some(job) = active_grade {
+    // Running job progress (from the queue engine): a real progress bar for
+    // the grading step and for the ffmpeg video-encode step.
+    let active_jobs: Vec<(&rn_core::schemas::queue_state::Job, &'static str)> = state
+        .queue_state
+        .jobs
+        .iter()
+        .filter(|j| j.status == rn_core::schemas::queue_state::JobStatus::Active)
+        .filter_map(|j| match j.kind {
+            JobKind::Grade => Some((j, "Grading")),
+            JobKind::Convert => Some((j, "Encoding video")),
+            _ => None,
+        })
+        .collect();
+    for (job, verb) in active_jobs {
         let pct = job.progress.clamp(0.0, 100.0);
         body = body.child(
             div()
+                .id(format!("grade-export-progress-{}", job.id))
                 .p(px(10.0))
                 .rounded_sm()
                 .bg(theme::BG_AREA)
                 .border_1()
                 .border_color(theme::BORDER)
-                .text_xs()
-                .text_color(theme::TEXT_PRIMARY)
-                .child(format!(
-                    "Grading {} · {:.0}% · {}",
-                    job.name,
-                    pct,
-                    job.status_text_or_running()
-                )),
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            span()
+                                .text_xs()
+                                .font_bold()
+                                .text_color(theme::TEXT_PRIMARY)
+                                .truncate()
+                                .child(format!("{} {}", verb, job.name)),
+                        )
+                        .child(
+                            span()
+                                .text_xs()
+                                .text_color(theme::TEXT_SECONDARY)
+                                .child(format!("{:.0}%", pct)),
+                        ),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(8.0))
+                        .rounded_full()
+                        .bg(theme::BG_INPUT)
+                        .border_1()
+                        .border_color(theme::BORDER)
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .id("grade-export-progress-fill")
+                                .h_full()
+                                .style(format!("width: {:.1}%;", pct))
+                                .bg(if job.kind == JobKind::Convert {
+                                    theme::ACCENT_ORANGE
+                                } else {
+                                    theme::ACCENT_GREEN
+                                }),
+                        ),
+                )
+                .child(
+                    span()
+                        .text_xs()
+                        .text_color(theme::TEXT_MUTED)
+                        .truncate()
+                        .child(match job.kind {
+                            JobKind::Convert => "ffmpeg is encoding the video…".to_string(),
+                            _ => job.status_text_or_running(),
+                        }),
+                ),
         );
     }
 

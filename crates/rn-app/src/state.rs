@@ -411,6 +411,8 @@ pub struct AppState {
     pub shutdown_countdown_duration: u32,
     pub preflight_mode: String,
     pub ignored_warning_codes: Vec<String>,
+    /// Persisted user config (viewer proxy, splitters, worker/RAM budget).
+    pub ui_config: rn_core::config::AppConfig,
 
     // Phase R4 Sequence Player
     pub sequence_player: Option<crate::player::SequencePlayer>,
@@ -744,6 +746,7 @@ impl AppState {
             shutdown_countdown_duration: 60,
             preflight_mode: "never_block".to_string(),
             ignored_warning_codes: Vec::new(),
+            ui_config: rn_core::config::AppConfig::load(&app_data_dir),
 
             // Phase R4 defaults
             sequence_player: None,
@@ -791,7 +794,13 @@ impl AppState {
         self.app_data_dir = dir;
         self.history_entries.clear();
         self.load_history();
+        self.ui_config = rn_core::config::AppConfig::load(&self.app_data_dir);
         self
+    }
+
+    /// Write the persisted user config now.
+    pub fn save_ui_config(&self) {
+        let _ = self.ui_config.save(&self.app_data_dir);
     }
 
     /// Read the persisted history, newest first. Called at startup so the
@@ -2558,6 +2567,8 @@ impl AppState {
             self.file_dialog.clone(),
             ui_sender,
         )?;
+        let mut session = session;
+        session.proxy = self.ui_config.viewer_default_proxy;
         self.grade = Some(session);
         self.editing_job_id = None;
         self.active_modal = None;
@@ -4483,7 +4494,7 @@ impl AppState {
                     let has_video = job.as_ref().and_then(Self::video_file_for_job).is_some();
                     let mut actions = vec![ToastAction {
                         id: "open-folder".to_string(),
-                        label: "Open Folder".to_string(),
+                        label: "Open Output Folder".to_string(),
                         kind: ToastActionKind::OpenFolder {
                             path: dir.to_string_lossy().to_string(),
                         },
@@ -4497,7 +4508,7 @@ impl AppState {
                     if has_video {
                         actions.push(ToastAction {
                             id: "view-render".to_string(),
-                            label: "View Render".to_string(),
+                            label: "View Video".to_string(),
                             kind: ToastActionKind::ViewRender {
                                 job_id: job_id.clone(),
                             },
@@ -5189,7 +5200,7 @@ mod device_badge_tests {
             .iter()
             .find(|j| j.id == id)
             .expect("job");
-        assert_eq!(job.device.as_deref(), Some("GPU · RTX 4090"));
+        assert_eq!(job.device.as_deref(), Some("GPU · Mock GPU"));
     }
 
     #[test]
