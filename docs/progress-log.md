@@ -543,3 +543,7 @@ including `Build Application (macos-latest)`.
   with `xdotool`; the Grade screen opened on a 6-frame test sequence with
   36 presets and a preview. The final instance was then restarted clean
   (no automation socket) and left running. No power-off was done.
+
+## Visual overview brief (2026-12-24)
+
+- Added `VISUAL_OVERVIEW.md` at repo root (commit `01e8d5d`): full screen-by-screen wireframes, control tables, flows, shortcuts, known UI limits and review questions, checked against `crates/rn-app/src/ui/**` and current visual baselines.
