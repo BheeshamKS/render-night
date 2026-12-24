@@ -3082,7 +3082,16 @@ impl AppState {
         self.stop_queue();
         self.when_finished = PostAction::None;
         let _ = self.persist_queue();
+        self.cleanup_viewer_on_exit();
         self.active_modal = None;
+    }
+
+    /// Cancel viewer work and remove stale video proxy folders on exit.
+    fn cleanup_viewer_on_exit(&mut self) {
+        self.cancel_video_open();
+        self.stop_sequence_tick_thread();
+        self.save_ui_config();
+        rn_core::media::video::cleanup_video_cache(&self.app_data_dir);
     }
 
     /// Quit path used when the window closes.
@@ -3106,6 +3115,7 @@ impl AppState {
         self.stop_queue();
         self.when_finished = PostAction::None;
         let _ = self.persist_queue();
+        self.cleanup_viewer_on_exit();
         self.active_modal = None;
     }
 

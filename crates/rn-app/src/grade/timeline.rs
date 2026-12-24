@@ -16,8 +16,9 @@ use super::preview::{
     render_preview, CachedImage, PreviewRequest, PreviewResultData, SourceCache, PROXY_MAX,
 };
 
-/// Largest edge of a timeline filmstrip thumbnail, in pixels.
-pub const THUMB_MAX: u32 = 128;
+/// Largest edge of a timeline filmstrip thumbnail, in pixels (160 px wide
+/// gives 160x90 for 16:9 sources).
+pub const THUMB_MAX: u32 = 160;
 /// Default RAM budget for cached graded proxy frames (`RAM Frame Cache Budget`
 /// from Settings replaces this through `GradeSession::set_ram_budget_bytes`).
 pub const CACHE_BUDGET_BYTES: usize = 1536 * 1024 * 1024;

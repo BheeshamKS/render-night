@@ -659,7 +659,15 @@ impl GradeSession {
             return Vec::new();
         }
         const MAX_WINDOW: usize = 64;
-        let (start, visible) = if self.filmstrip_visible > 0 {
+        let (start, visible) = if self.filmstrip_start == 0 && self.filmstrip_visible <= 24 {
+            // UI has not set an explicit viewport yet: follow the playhead
+            // with a small window (never the whole sequence).
+            let start = self
+                .frame_index
+                .saturating_sub(self.filmstrip_visible / 2)
+                .min(n - 1);
+            (start, self.filmstrip_visible)
+        } else if self.filmstrip_visible > 0 {
             (self.filmstrip_start.min(n - 1), self.filmstrip_visible)
         } else {
             let (_, s, v) = filmstrip_layout(
@@ -938,6 +946,11 @@ impl GradeSession {
         if idx != self.frame_index {
             self.frame_index = idx;
             self.request_preview();
+            // Filmstrip follows the playhead after the settle debounce; only
+            // the visible window is ever requested.
+            if self.thumb_debounce_at.is_none() {
+                self.schedule_thumb_refresh();
+            }
         }
     }
 
