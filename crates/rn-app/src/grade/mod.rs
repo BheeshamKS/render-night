@@ -748,6 +748,10 @@ impl GradeSession {
                     // Settled: fetch the higher-resolution preview in the
                     // background and swap it in when ready.
                     self.request_preview_with_mode(false);
+                } else {
+                    // Still interacting: retry after another debounce.
+                    self.preview_settle_at =
+                        Some(now + std::time::Duration::from_millis(SETTLE_DEBOUNCE_MS));
                 }
             }
         }

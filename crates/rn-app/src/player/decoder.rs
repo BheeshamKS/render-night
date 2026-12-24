@@ -240,20 +240,27 @@ impl FrameDecoder {
         let out_w = ((src_w as f32) / scale).round().max(1.0) as u32;
         let out_h = ((src_h as f32) / scale).round().max(1.0) as u32;
 
-        let mut out_rgba = Vec::with_capacity((out_w * out_h * 4) as usize);
-
-        for y in 0..out_h {
-            let src_y = ((y as f32 * scale).floor() as u32).min(src_h - 1);
-            for x in 0..out_w {
-                let src_x = ((x as f32 * scale).floor() as u32).min(src_w - 1);
-                let idx = ((src_y * src_w + src_x) * 4) as usize;
+        // Nearest-neighbour downscale with precomputed x offsets and a
+        // pre-allocated buffer (fast path for 4K -> proxy on 4 cores).
+        let mut out_rgba = vec![0u8; (out_w as usize) * (out_h as usize) * 4];
+        let x_off: Vec<usize> = (0..out_w as usize)
+            .map(|x| {
+                let sx = ((x as u64 * src_w as u64) / out_w as u64).min(src_w as u64 - 1) as usize;
+                sx * 4
+            })
+            .collect();
+        let row_bytes = src_w as usize * 4;
+        for y in 0..out_h as usize {
+            let sy = ((y as u64 * src_h as u64) / out_h as u64).min(src_h as u64 - 1) as usize;
+            let src_row = sy * row_bytes;
+            let dst_row = y * out_w as usize * 4;
+            for (x, &off) in x_off.iter().enumerate() {
+                let idx = src_row + off;
+                let dst = dst_row + x * 4;
                 if idx + 3 < src_rgba.len() {
-                    out_rgba.push(src_rgba[idx]);
-                    out_rgba.push(src_rgba[idx + 1]);
-                    out_rgba.push(src_rgba[idx + 2]);
-                    out_rgba.push(src_rgba[idx + 3]);
+                    out_rgba[dst..dst + 4].copy_from_slice(&src_rgba[idx..idx + 4]);
                 } else {
-                    out_rgba.extend_from_slice(&[0, 0, 0, 255]);
+                    out_rgba[dst..dst + 4].copy_from_slice(&[0, 0, 0, 255]);
                 }
             }
         }

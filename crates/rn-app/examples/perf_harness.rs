@@ -18,7 +18,6 @@ use std::time::{Duration, Instant};
 use rn_app::grade::preview::{
     render_preview, render_preview_sync, Histogram, PreviewRequest, PROXY_MAX,
 };
-use rn_app::grade::timeline::THUMB_MAX;
 use rn_app::grade::{GradeSession, SETTLE_DEBOUNCE_MS, THUMB_DEBOUNCE_MS};
 use rn_app::player::SequencePlayer;
 use rn_app::{FileDialogService, MockFileDialog};
@@ -66,11 +65,17 @@ fn percentile(values: &mut [f64], p: f64) -> f64 {
 
 #[inline(never)]
 fn old_full_histogram(rgba: &[u8]) -> u64 {
-    let mut r = [0u32; 256];
+    // The pre-overhaul Histogram::from_rgba: every pixel, all four channels.
+    let (mut r, mut g, mut b, mut l) = ([0u32; 256], [0u32; 256], [0u32; 256], [0u32; 256]);
     for px in rgba.as_chunks::<4>().0.iter() {
         r[px[0] as usize] += 1;
+        g[px[1] as usize] += 1;
+        b[px[2] as usize] += 1;
+        let lum = (0.2126 * px[0] as f32 + 0.7152 * px[1] as f32 + 0.0722 * px[2] as f32).round()
+            as usize;
+        l[lum.min(255)] += 1;
     }
-    r.iter().map(|&v| v as u64).sum()
+    (r[127] + g[127] + b[127] + l[127]) as u64
 }
 
 fn cpu_time_ms() -> f64 {
@@ -353,6 +358,12 @@ fn main() {
     );
 
     // ---- Idle CPU (viewer paused, polling at 60 Hz for 2 s) ----------------
+    // Let any debounced work (settled preview / thumbnails) finish first.
+    let quiet = Instant::now();
+    while quiet.elapsed() < Duration::from_millis(1500) {
+        g.poll_preview();
+        std::thread::sleep(Duration::from_millis(16));
+    }
     let cpu0 = cpu_time_ms();
     let wall0 = Instant::now();
     while wall0.elapsed() < Duration::from_secs(2) {
@@ -361,7 +372,13 @@ fn main() {
     }
     let cpu = cpu_time_ms() - cpu0;
     let pct = cpu / 2000.0 * 100.0;
-    println!("idle_cpu_pct (polled 60Hz, paused): {:.2}%", pct);
+    let threads = std::fs::read_dir("/proc/self/task")
+        .map(|d| d.count())
+        .unwrap_or(0);
+    println!(
+        "idle_cpu_pct (polled 60Hz, paused): {:.2}% threads={}",
+        pct, threads
+    );
 
     // ---- 4K sequence open --------------------------------------------------
     if n_4k > 0 {

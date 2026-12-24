@@ -97,7 +97,9 @@ impl Histogram {
         if width == 0 || height == 0 {
             return Self::default();
         }
-        let step_x = (width / max_width.max(1)).max(1);
+        let max_w = max_width.max(1);
+        // Round up: the sampled row count is <= max_width pixels wide.
+        let step_x = width.div_ceil(max_w).max(1);
         let step_y = step_x;
         let mut h = Histogram::default();
         for y in (0..height).step_by(step_y as usize) {
@@ -325,6 +327,10 @@ impl PreviewHandle {
                     }
                     let id = *guard;
                     drop(guard);
+                    if Arc::strong_count(&timer_c) <= 1 {
+                        // No PreviewHandle left: stop the timer thread.
+                        return;
+                    }
                     last_id = id;
                     std::thread::sleep(Duration::from_millis(APPLYING_THRESHOLD_MS + 10));
                     if finished_t.load(Ordering::SeqCst) < id
