@@ -73,6 +73,7 @@ fn metrics(rgba: &[u8], width: u32, height: u32, skin: Option<(u32, u32)>) -> Me
     let n = (width * height) as f64;
     let mut clipped = 0u64;
     let mut luma_sum = 0.0;
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     for px in rgba.chunks_exact(4) {
         for &c in &px[..3] {
             if c <= 2 || c >= 253 {
@@ -194,6 +195,7 @@ fn review_all_builtin_presets() {
     let chart_png = encode_png(&Rgba8::from_bytes(128, 96, &chart_rgba).unwrap()).unwrap();
     let eevee = std::fs::read(repo.join("docs/evidence/phase-t/eevee/frame_0001.png")).unwrap();
     let cycles = std::fs::read(repo.join("docs/evidence/f3/cycles-frame-0001.png")).unwrap();
+    #[allow(clippy::type_complexity)]
     let inputs: [(&str, &[u8], Option<(u32, u32)>); 3] = [
         ("test-chart", &chart_png, Some((0, 24))),
         ("eevee-fixture", &eevee, None),

@@ -212,7 +212,7 @@ fn five_caching_loops_keep_memory_within_budget() {
         let thumbs = g.timeline.thumbnail_worker.thumbs.lock().unwrap().len();
         assert!(thumbs <= 8, "thumbnails are bounded to the sequence");
     }
-    let _: usize = total.max(0);
+    let _: usize = total;
 }
 
 #[test]

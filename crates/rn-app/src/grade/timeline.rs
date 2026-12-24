@@ -493,8 +493,10 @@ mod tests {
 
     #[test]
     fn cache_budget_evicts_the_farthest_entry() {
-        let mut cache = CacheState::default();
-        cache.budget_bytes = 2;
+        let mut cache = CacheState {
+            budget_bytes: 2,
+            ..Default::default()
+        };
         let img = |v: u8| {
             let ci = crate::grade::preview::CachedImage {
                 image: Arc::new(blenderui::paint::Image::from_rgba(1, 1, &[v, v, v, 255]).unwrap()),

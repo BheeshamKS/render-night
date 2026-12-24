@@ -2082,11 +2082,11 @@ impl GradeSession {
                 self.shuttle("l");
                 return true;
             }
-            if matches!(ch, Some("j")) || matches!(ch, Some("J")) {
-                if shift || self.timeline.playing {
-                    self.shuttle("j");
-                    return true;
-                }
+            if (matches!(ch, Some("j")) || matches!(ch, Some("J")))
+                && (shift || self.timeline.playing)
+            {
+                self.shuttle("j");
+                return true;
             }
             match (ch, k.as_str(), shift) {
                 (Some("\\"), _, false) | (_, "backslash", false) => {

@@ -96,7 +96,7 @@ fn attach_grade_tooltip(
     id: String,
     text: String,
 ) -> blenderui::element::Div {
-    let weak = RENDER_WEAK.with(|cell| cell.borrow().clone());
+    let weak = RENDER_WEAK.with(|cell| *cell.borrow());
     match weak {
         Some(weak) => crate::ui::tooltip::attach_tooltip(el, weak, id, text),
         None => el,

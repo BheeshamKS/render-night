@@ -138,6 +138,7 @@ pub fn load_grade_settings(
 /// Run a grade export for a folder. Existing output files are skipped, so a
 /// rerun after a crash starts at the first missing frame. Returns the output
 /// folder and the optional video path.
+#[allow(clippy::too_many_arguments)]
 pub fn run_grade_folder(
     input_dir: &Path,
     grade: &GradeSettings,

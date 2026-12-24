@@ -3354,9 +3354,7 @@ impl AppState {
 
     /// Add a "Grade export" job (`kind == grade`) to the existing queue.
     pub fn add_grade_export_job(&mut self) -> Option<String> {
-        let Some(g) = self.grade.as_ref() else {
-            return None;
-        };
+        let g = self.grade.as_ref()?;
         let input_dir = g.sequence_dir.clone();
         let settings = g.settings.clone();
         let frame_count = g.frames.len();
