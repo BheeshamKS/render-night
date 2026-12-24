@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 pub mod preview;
+pub mod timeline;
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
@@ -20,6 +21,7 @@ use preview::{
     render_preview_sync, CachedImage, Histogram, PreviewHandle, PreviewRequest, PreviewResultData,
     APPLYING_THRESHOLD_MS, PROXY_MAX,
 };
+use timeline::{filmstrip_layout, timecode, CacheJob, ThumbJob, TimelineState, DEFAULT_FPS};
 
 pub use rn_grade::controls::ControlSpec;
 
@@ -360,6 +362,13 @@ struct UserPresetsFile {
     favorites: Vec<String>,
 }
 
+struct UiSenderHolder(Option<UiSender>);
+impl UiSenderHolder {
+    fn ui_sender(&self) -> Option<UiSender> {
+        self.0.clone()
+    }
+}
+
 /// One open Quick Grade edit session: sequence, sidecar versions, undo/redo,
 /// presets, preview worker and UI-only state.
 #[derive(Clone, Debug)]
@@ -416,6 +425,8 @@ pub struct GradeSession {
     /// on screen; window.bounds_of is unavailable while a listener runs).
     pub bounds:
         Arc<std::sync::Mutex<std::collections::HashMap<String, blenderui::geometry::Bounds<f32>>>>,
+    /// Timeline, graded thumbnails, playback clock and preview cache (G3).
+    pub timeline: TimelineState,
 }
 
 impl GradeSession {
@@ -477,6 +488,7 @@ impl GradeSession {
                 name: "Color".into(),
                 group: "Basic".into(),
             });
+        let session_ui_sender = UiSenderHolder(ui_sender.clone());
         let mut session = Self {
             sequence_dir: sequence_dir.to_path_buf(),
             frames: seq.frames,
@@ -527,6 +539,7 @@ impl GradeSession {
             file_dialog,
             profile,
             bounds: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
+            timeline: TimelineState::new(session_ui_sender.ui_sender()),
         };
         session.request_preview();
         Ok(session)
@@ -552,9 +565,9 @@ impl GradeSession {
     }
 
     // ---- preview --------------------------------------------------------
-    pub fn request_preview(&mut self) {
-        let frame = self.current_frame().clone();
-        // Hidden color-grading wheels do not affect the preview (UI eye state).
+    /// Settings actually rendered (hidden grading wheels do not affect the
+    /// preview) plus their cache hash.
+    fn preview_settings_and_hash(&self) -> (Value, u64) {
         let mut preview_settings = self.settings.clone();
         for (i, (_, prefix)) in GRADING_WHEELS.iter().enumerate() {
             if !self.wheel_eye[i] {
@@ -574,6 +587,63 @@ impl GradeSession {
                     serde_json::json!(0.0),
                 );
             }
+        }
+        let hash = settings_value_hash(&preview_settings, self.device_pref);
+        (preview_settings, hash)
+    }
+
+    fn sync_timeline_settings(&mut self, preview_settings: &Value, hash: u64) {
+        if self.timeline.settings_hash == hash {
+            return;
+        }
+        self.timeline.settings_hash = hash;
+        self.timeline.generation += 1;
+        let gen = self.timeline.generation;
+        self.timeline.cache_worker.cancel();
+        if let Ok(mut c) = self.timeline.cache.lock() {
+            c.clear();
+            c.building = false;
+            c.settings_hash = hash;
+            c.generation = gen;
+        }
+        if let Ok(mut t) = self.timeline.thumbnail_worker.thumbs.lock() {
+            t.clear();
+        }
+        self.timeline.thumbnail_worker.request(ThumbJob {
+            generation: gen,
+            frames: self.frames.clone(),
+            settings: preview_settings.clone(),
+            device: self.device_pref,
+            settings_hash: hash,
+        });
+    }
+
+    /// Apply a frame from the bounded graded cache when available, so graded
+    /// playback does not re-render cached frames.
+    fn try_cached_preview(&mut self, hash: u64) -> bool {
+        let hit = self.timeline.cache.lock().ok().and_then(|c| {
+            if c.settings_hash == hash && c.generation == self.timeline.generation {
+                c.entries.get(&self.frame_index).cloned()
+            } else {
+                None
+            }
+        });
+        if let Some(mut data) = hit {
+            data.id = self.preview_id;
+            data.elapsed_ms = 0.0;
+            self.apply_preview_result(data);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn request_preview(&mut self) {
+        let frame = self.current_frame().clone();
+        let (preview_settings, hash) = self.preview_settings_and_hash();
+        self.sync_timeline_settings(&preview_settings, hash);
+        if self.try_cached_preview(hash) {
+            return;
         }
         let req = PreviewRequest {
             id: 0,
@@ -603,6 +673,228 @@ impl GradeSession {
         }
     }
 
+    // ---- timeline and graded playback (G3) -------------------------------
+    /// Frame index range for stepping and playback (respects in/out markers).
+    pub fn frame_range(&self) -> (usize, usize) {
+        let last = self.frames.len().saturating_sub(1);
+        let lo = self.timeline.in_index.unwrap_or(0).min(last);
+        let hi = self
+            .timeline
+            .out_index
+            .map(|v| v.min(last).max(lo))
+            .unwrap_or(last);
+        (lo, hi)
+    }
+
+    pub fn set_frame_index(&mut self, index: usize) {
+        let last = self.frames.len().saturating_sub(1);
+        let idx = index.min(last);
+        if idx != self.frame_index {
+            self.frame_index = idx;
+            self.request_preview();
+        }
+    }
+
+    pub fn step_frame(&mut self, delta: i64) {
+        let (lo, hi) = self.frame_range();
+        let cur = self.frame_index as i64;
+        let next = (cur + delta).clamp(lo as i64, hi as i64);
+        if next as usize != self.frame_index {
+            self.frame_index = next as usize;
+            self.request_preview();
+        }
+    }
+
+    /// Map a click at `px_x` inside the filmstrip `bounds` to a frame index.
+    pub fn set_frame_from_timeline_x(
+        &mut self,
+        px_x: f32,
+        bounds: blenderui::geometry::Bounds<f32>,
+    ) {
+        let n = self.frames.len();
+        if n == 0 {
+            return;
+        }
+        let (cell_w, start, visible) =
+            filmstrip_layout(n, bounds.size.width, self.timeline.zoom, self.frame_index);
+        let rel = (px_x - bounds.origin.x).max(0.0);
+        let local = (rel / cell_w.max(0.5)).floor() as usize;
+        let idx = (start + local.min(visible.saturating_sub(1))).min(n - 1);
+        self.set_frame_index(idx);
+    }
+
+    pub fn toggle_play(&mut self) {
+        if self.timeline.playing {
+            self.stop_playback();
+        } else {
+            self.start_playback(1.0);
+        }
+    }
+
+    pub fn start_playback(&mut self, speed: f32) {
+        let speed = if speed < 0.0 {
+            -speed.abs().clamp(1.0, 4.0)
+        } else {
+            speed.abs().clamp(1.0, 4.0)
+        };
+        self.timeline.playing = true;
+        self.timeline.speed = speed;
+        self.timeline.next_due = std::time::Instant::now();
+        self.timeline.measured_fps = 0.0;
+        self.timeline.presentation_times.clear();
+        self.request_preview();
+    }
+
+    pub fn stop_playback(&mut self) {
+        self.timeline.playing = false;
+        self.timeline.speed = 1.0;
+        self.timeline.measured_fps = 0.0;
+        self.timeline.presentation_times.clear();
+    }
+
+    /// J / K / L shuttle: K stops; L starts or speeds up forward playback;
+    /// J starts or speeds up reverse playback.
+    pub fn shuttle(&mut self, key: &str) {
+        match key {
+            "k" => self.stop_playback(),
+            "l" => {
+                if self.timeline.playing && self.timeline.speed > 0.0 {
+                    let next = match self.timeline.speed {
+                        s if s < 1.5 => 2.0,
+                        s if s < 3.0 => 4.0,
+                        _ => 1.0,
+                    };
+                    self.start_playback(next);
+                } else {
+                    self.start_playback(1.0);
+                }
+            }
+            "j" => {
+                if self.timeline.playing && self.timeline.speed < 0.0 {
+                    let next = match self.timeline.speed {
+                        s if s > -1.5 => -2.0,
+                        s if s > -3.0 => -4.0,
+                        _ => -1.0,
+                    };
+                    self.start_playback(next);
+                } else {
+                    self.start_playback(-1.0);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Advance the playback clock (called every UI frame while the editor is
+    /// open). Frames are skipped when the UI cannot keep up and counted as
+    /// dropped; presented frames drive the measured fps readout.
+    pub fn tick_playback(&mut self, now: std::time::Instant) {
+        if !self.timeline.playing || self.frames.is_empty() {
+            return;
+        }
+        let interval = self.timeline.frame_interval();
+        let (lo, hi) = self.frame_range();
+        let mut advanced = 0u64;
+        let mut skips = 0u64;
+        while now >= self.timeline.next_due {
+            let forward = self.timeline.speed >= 0.0;
+            let cur = self.frame_index as i64;
+            let next = if forward {
+                if cur >= hi as i64 {
+                    lo as i64
+                } else {
+                    cur + 1
+                }
+            } else if cur <= lo as i64 {
+                hi as i64
+            } else {
+                cur - 1
+            };
+            self.frame_index = next as usize;
+            advanced += 1;
+            self.timeline.next_due += interval;
+            if now.duration_since(self.timeline.next_due) > interval * 2 {
+                skips += 1;
+            }
+            if advanced > 240 {
+                self.timeline.next_due = now + interval;
+                break;
+            }
+        }
+        if advanced > 0 {
+            if advanced > 1 {
+                self.timeline.dropped += (advanced - 1) + skips;
+            } else {
+                self.timeline.dropped += skips;
+            }
+            self.request_preview();
+        }
+    }
+
+    pub fn set_in_marker(&mut self) {
+        self.timeline.in_index = Some(self.frame_index);
+        if let Some(out) = self.timeline.out_index {
+            if out < self.frame_index {
+                self.timeline.out_index = Some(self.frame_index);
+            }
+        }
+    }
+
+    pub fn set_out_marker(&mut self) {
+        self.timeline.out_index = Some(self.frame_index);
+        if let Some(inp) = self.timeline.in_index {
+            if inp > self.frame_index {
+                self.timeline.in_index = Some(self.frame_index);
+            }
+        }
+    }
+
+    pub fn clear_markers(&mut self) {
+        self.timeline.in_index = None;
+        self.timeline.out_index = None;
+        self.status_message = Some("Cleared in/out markers".into());
+    }
+
+    /// Start (or cancel) the "Cache graded preview" worker for the whole
+    /// sequence, bounded by the RAM budget.
+    pub fn toggle_cache_graded_preview(&mut self) {
+        let building = self
+            .timeline
+            .cache
+            .lock()
+            .map(|c| c.building)
+            .unwrap_or(false);
+        if building {
+            self.timeline.cache_worker.cancel();
+            self.status_message = Some("Stopped caching graded preview".into());
+            return;
+        }
+        let (preview_settings, hash) = self.preview_settings_and_hash();
+        self.sync_timeline_settings(&preview_settings, hash);
+        let gen = self.timeline.generation;
+        self.timeline.cache_worker.request(CacheJob {
+            generation: gen,
+            settings_hash: hash,
+            frames: self.frames.clone(),
+            settings: preview_settings,
+            device: self.device_pref,
+            start_index: self.frame_index,
+        });
+        self.status_message = Some("Caching graded preview…".into());
+    }
+
+    pub fn frame_timecode(&self) -> String {
+        let frame_no = self
+            .current_frame()
+            .frame_number
+            .unwrap_or(self.frame_index as u64 + 1);
+        timecode(frame_no as i64, DEFAULT_FPS)
+    }
+
+    pub fn frame_fps(&self) -> f64 {
+        DEFAULT_FPS
+    }
+
     fn apply_preview_result(&mut self, data: PreviewResultData) {
         if data.id != 0 && data.id < self.preview_id {
             return;
@@ -616,6 +908,7 @@ impl GradeSession {
         self.preview_fallback = data.fallback_reason;
         self.preview_pending = false;
         self.preview_error = None;
+        self.timeline.record_presented(std::time::Instant::now());
     }
 
     /// Render the proxy synchronously (headless screenshots and tests).
@@ -1705,6 +1998,77 @@ impl GradeSession {
         } else if alt {
             false
         } else {
+            // Timeline transport shortcuts (G3). K stops, L starts/cycles
+            // forward and J starts/cycles reverse playback; while stopped the
+            // upstream J clipping toggle stays on plain J (Shift+J shuttles
+            // reverse from a stop).
+            match k.as_str() {
+                "left" | "arrowleft" | "ArrowLeft" => {
+                    self.step_frame(-1);
+                    return true;
+                }
+                "right" | "arrowright" | "ArrowRight" => {
+                    self.step_frame(1);
+                    return true;
+                }
+                "home" | "Home" => {
+                    let (lo, _) = self.frame_range();
+                    self.set_frame_index(lo);
+                    return true;
+                }
+                "end" | "End" => {
+                    let (_, hi) = self.frame_range();
+                    self.set_frame_index(hi);
+                    return true;
+                }
+                "space" | "Space" => {
+                    self.toggle_play();
+                    return true;
+                }
+                "k" => {
+                    self.shuttle("k");
+                    return true;
+                }
+                "l" => {
+                    self.shuttle("l");
+                    return true;
+                }
+                "i" => {
+                    self.set_in_marker();
+                    return true;
+                }
+                "o" => {
+                    self.set_out_marker();
+                    return true;
+                }
+                "x" => {
+                    self.clear_markers();
+                    return true;
+                }
+                _ => {}
+            }
+            if matches!(ch, Some("i")) || matches!(ch, Some("I")) {
+                self.set_in_marker();
+                return true;
+            }
+            if matches!(ch, Some("o")) || matches!(ch, Some("O")) {
+                self.set_out_marker();
+                return true;
+            }
+            if matches!(ch, Some("k")) || matches!(ch, Some("K")) {
+                self.shuttle("k");
+                return true;
+            }
+            if matches!(ch, Some("l")) || matches!(ch, Some("L")) {
+                self.shuttle("l");
+                return true;
+            }
+            if matches!(ch, Some("j")) || matches!(ch, Some("J")) {
+                if shift || self.timeline.playing {
+                    self.shuttle("j");
+                    return true;
+                }
+            }
             match (ch, k.as_str(), shift) {
                 (Some("\\"), _, false) | (_, "backslash", false) => {
                     self.show_original = !self.show_original;
@@ -1786,6 +2150,22 @@ impl GradeSession {
             self.frames.len()
         )
     }
+}
+
+fn settings_value_hash(v: &Value, device: DevicePreference) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    match serde_json::to_vec(v) {
+        Ok(bytes) => bytes.hash(&mut h),
+        Err(_) => 0u8.hash(&mut h),
+    }
+    let dev = match device {
+        DevicePreference::Auto => 0u8,
+        DevicePreference::Gpu => 1,
+        DevicePreference::Cpu => 2,
+    };
+    dev.hash(&mut h);
+    h.finish()
 }
 
 fn srgb_to_linear(c: u8) -> f64 {

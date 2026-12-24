@@ -5,6 +5,7 @@ pub mod bulk_bar;
 pub mod context_menu;
 pub mod converter;
 pub mod grade_edit;
+pub mod grade_export;
 pub mod history_view;
 pub mod job_editor;
 pub mod job_row;
@@ -112,6 +113,18 @@ impl Render for AppView {
         self.state.poll_inspect_results();
         self.state.poll_queue_events();
         self.state.poll_grade_preview();
+        let grade_playing = self
+            .state
+            .grade
+            .as_ref()
+            .map(|g| g.timeline.playing)
+            .unwrap_or(false);
+        if grade_playing {
+            if let Some(g) = self.state.grade.as_mut() {
+                g.tick_playback(std::time::Instant::now());
+            }
+            window.request_animation_frame();
+        }
         self.state.poll_preview_decode();
         // The Sequence Player advances on each repaint while it is open (the
         // repaint thread asks for a frame every 16 ms).

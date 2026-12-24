@@ -123,9 +123,60 @@ pub struct AutomationResponse {
     pub history: Option<Vec<serde_json::Value>>,
 }
 /// Serialize the Quick Grade session for e2e assertions (no pixels).
+fn timeline_json(g: &crate::grade::GradeSession) -> serde_json::Value {
+    let cache = g.timeline.cache.lock().ok().map(|c| {
+        serde_json::json!({
+            "building": c.building,
+            "progress": c.progress,
+            "total": c.total,
+            "bytes": c.bytes,
+            "budget_bytes": c.budget_bytes,
+            "frames": c.entries.len(),
+            "generation": c.generation,
+            "settings_hash": c.settings_hash,
+            "device": c.device_used,
+            "fallback": c.fallback_reason,
+        })
+    });
+    let bounds = g.cached_bounds("grade-timeline").map(|b| {
+        serde_json::json!({
+            "x": b.origin.x,
+            "y": b.origin.y,
+            "w": b.size.width,
+            "h": b.size.height,
+        })
+    });
+    let thumbs = g
+        .timeline
+        .thumbnail_worker
+        .thumbs
+        .lock()
+        .map(|t| t.len())
+        .unwrap_or(0);
+    serde_json::json!({
+        "playing": g.timeline.playing,
+        "speed": g.timeline.speed,
+        "measured_fps": g.timeline.measured_fps,
+        "presented": g.timeline.presented,
+        "dropped": g.timeline.dropped,
+        "in_index": g.timeline.in_index,
+        "out_index": g.timeline.out_index,
+        "zoom": g.timeline.zoom,
+        "graded": g.timeline.graded,
+        "scrubbing": g.timeline.scrubbing,
+        "timecode": g.frame_timecode(),
+        "fps": g.frame_fps(),
+        "generation": g.timeline.generation,
+        "settings_hash": g.timeline.settings_hash,
+        "thumb_count": thumbs,
+        "cache": cache,
+        "bounds": bounds,
+    })
+}
+
 fn grade_json(state: &crate::state::AppState) -> Option<serde_json::Value> {
     let g = state.grade.as_ref()?;
-    Some(serde_json::json!({
+    let mut out = serde_json::json!({
         "open": true,
         "sequence_dir": g.sequence_dir.to_string_lossy(),
         "frame": g.current_frame_label(),
@@ -170,7 +221,11 @@ fn grade_json(state: &crate::state::AppState) -> Option<serde_json::Value> {
         "curve_points": g.active_curve_points(),
         "has_preview": g.graded.is_some(),
         "has_histogram": g.histogram.is_some(),
-    }))
+    });
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("timeline".to_string(), timeline_json(g));
+    }
+    Some(out)
 }
 
 /// Starts the IPC automation socket server listening for external test drivers
