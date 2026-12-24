@@ -134,9 +134,14 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                                 .id("btn-queue-stopping")
                                 .child("Stopping…")
                         } else {
-                            let mut btn = Button().id("btn-start-queue").child("▶ Start Queue");
-                            if has_jobs {
-                                btn = btn.on_click(cx.listener(|this, _, _, cx| {
+                            // An empty queue shows a disabled Start button. The
+                            // tooltip says why, instead of a click that does
+                            // nothing.
+                            let start_btn = Button()
+                                .id("btn-start-queue")
+                                .child("▶ Start Queue")
+                                .disabled(!has_jobs)
+                                .on_click(cx.listener(|this, _, _, cx| {
                                     crate::trace_event!(
                                         "UI_EVENT",
                                         "click -> node: btn-start-queue -> handler: start_queue [HANDLED]"
@@ -144,8 +149,16 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                                     this.state.start_queue();
                                     cx.notify();
                                 }));
-                            }
-                            btn
+                            div().flex_none().child(attach_tooltip(
+                                div().id("btn-start-queue-wrap").child(start_btn),
+                                cx.weak_entity(),
+                                "btn-start-queue-wrap",
+                                if has_jobs {
+                                    "Start rendering the queue"
+                                } else {
+                                    "Add at least one .blend file to start"
+                                },
+                            ))
                         })
                         .child(if is_running || is_paused {
                             Button()
@@ -241,24 +254,41 @@ pub fn render_toolbar(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
                         ),
                 )
                 .child(if warning_count > 0 {
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(4.0))
-                        .px(px(6.0))
-                        .py(px(2.0))
-                        .rounded_sm()
-                        .bg(theme::WARNING_BG)
-                        .border_1()
-                        .border_color(theme::WARNING_BORDER)
-                        .child(
-                            span()
-                                .text_xs()
-                                .font_medium()
-                                .text_color(theme::WARNING_TEXT)
-                                .child(format!("! {} warnings", warning_count)),
-                        )
+                    // A real control: it shows the Queue and opens the
+                    // preflight warnings banner.
+                    attach_tooltip(
+                        div()
+                            .id("btn-warnings-chip")
+                            .cursor_pointer()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(4.0))
+                            .px(px(6.0))
+                            .py(px(2.0))
+                            .rounded_sm()
+                            .bg(theme::WARNING_BG)
+                            .border_1()
+                            .border_color(theme::WARNING_BORDER)
+                            .child(
+                                span()
+                                    .text_xs()
+                                    .font_medium()
+                                    .text_color(theme::WARNING_TEXT)
+                                    .child(format!("! {} warnings", warning_count)),
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                crate::trace_event!(
+                                    "UI_EVENT",
+                                    "click -> node: btn-warnings-chip -> handler: open_topbar_warnings [HANDLED]"
+                                );
+                                this.state.open_topbar_warnings();
+                                cx.notify();
+                            })),
+                        cx.weak_entity(),
+                        "btn-warnings-chip",
+                        "Show pre-flight warnings in the Queue",
+                    )
                 } else {
                     div()
                 })

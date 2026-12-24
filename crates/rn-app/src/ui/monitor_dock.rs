@@ -342,7 +342,7 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
             span()
                 .text_xs()
                 .text_color(theme::TEXT_MUTED)
-                .child("Click to open in Sequence Player"),
+                .child("Click to open in Sequence Viewer"),
         );
     } else {
         let status = if preview.is_video && !preview.video_finished {

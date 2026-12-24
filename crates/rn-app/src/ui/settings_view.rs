@@ -41,26 +41,26 @@ pub fn render_settings_view(state: &AppState, cx: &Context<AppView>) -> blenderu
                     div()
                         .text_xs()
                         .text_color(theme::TEXT_MUTED)
-                        .child("Configure Blender installations, rendering defaults, sound alerts, and safety policies."),
+                        .child("Configure Blender installations, rendering defaults, sound alerts, and safety policies. Every value here saves to settings.json."),
                 ),
         )
         // 1. Blender Installations Section
-        .child(render_blender_section(state))
+        .child(render_blender_section(state, cx))
         // 2. Rendering Defaults Section
-        .child(render_rendering_section(state))
+        .child(render_rendering_section(state, cx))
         // 3. Performance & Memory Section
-        .child(render_performance_section(state))
+        .child(render_performance_section(state, cx))
         // 4. Sound & Audio Alerts Section
         .child(render_sound_section(state, cx))
         // 5. Power & Safety Section
-        .child(render_power_safety_section(state))
+        .child(render_power_safety_section(state, cx))
         // 6. Pre-flight Safety Checks Section
-        .child(render_preflight_section(state))
+        .child(render_preflight_section(state, cx))
         // 7. About Render Night Section
         .child(render_about_section(state, cx))
 }
 
-fn render_blender_section(state: &AppState) -> blenderui::element::Div {
+fn render_blender_section(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w_full()
@@ -85,13 +85,25 @@ fn render_blender_section(state: &AppState) -> blenderui::element::Div {
                         .text_color(theme::TEXT_PRIMARY)
                         .child("Blender Installations"),
                 )
-                .child(Button().child("+ Locate Executable (rfd)")),
+                .child(
+                    Button()
+                        .id("btn-locate-blender")
+                        .child("+ Locate Blender Executable…")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-locate-blender -> handler: prompt_locate_blender [HANDLED]"
+                            );
+                            this.state.prompt_locate_blender();
+                            cx.notify();
+                        })),
+                ),
         )
         .child(if state.discovered_blenders.is_empty() {
             div()
                 .text_xs()
                 .text_color(theme::TEXT_MUTED)
-                .child("No Blender installations automatically detected on this system.")
+                .child("No Blender installations automatically detected on this system. Use the button above to pick one by hand.")
         } else {
             div()
                 .flex()
@@ -142,7 +154,7 @@ fn render_blender_section(state: &AppState) -> blenderui::element::Div {
         })
 }
 
-fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
+fn render_rendering_section(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w_full()
@@ -178,7 +190,19 @@ fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
                                 .text_color(theme::TEXT_SECONDARY)
                                 .child("Default Samples (Cycles)"),
                         )
-                        .child(NumberField().value(state.default_samples.to_string())),
+                        .child(
+                            NumberField()
+                                .id("num-default-samples")
+                                .value(state.default_samples.to_string())
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        if let Ok(v) = e.value.trim().parse::<i64>() {
+                                            this.state.set_default_samples(v);
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
+                        ),
                 )
                 .child(
                     div()
@@ -194,9 +218,18 @@ fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
                         )
                         .child(
                             NumberSlider()
+                                .id("slider-default-res-pct")
                                 .min(25.0)
                                 .max(200.0)
-                                .value(state.default_resolution_pct.to_string()),
+                                .value(state.default_resolution_pct.to_string())
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        if let Ok(v) = e.value.trim().parse::<f64>() {
+                                            this.state.set_default_resolution_pct(v);
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
                         ),
                 ),
         )
@@ -220,15 +253,36 @@ fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
                         .child(
                             Dropdown()
                                 .id("dd-device-preference")
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        this.state.set_compute_device_preference(&e.value);
+                                        cx.notify();
+                                    },
+                                ))
                                 .child(
                                     option()
                                         .value("gpu_optix")
-                                        .selected(true)
+                                        .selected(state.compute_device_preference == "gpu_optix")
                                         .child("GPU · OptiX (NVIDIA RTX)"),
                                 )
-                                .child(option().value("gpu_cuda").child("GPU · CUDA (NVIDIA)"))
-                                .child(option().value("gpu_hip").child("GPU · HIP (AMD)"))
-                                .child(option().value("cpu").child("CPU Only")),
+                                .child(
+                                    option()
+                                        .value("gpu_cuda")
+                                        .selected(state.compute_device_preference == "gpu_cuda")
+                                        .child("GPU · CUDA (NVIDIA)"),
+                                )
+                                .child(
+                                    option()
+                                        .value("gpu_hip")
+                                        .selected(state.compute_device_preference == "gpu_hip")
+                                        .child("GPU · HIP (AMD)"),
+                                )
+                                .child(
+                                    option()
+                                        .value("cpu")
+                                        .selected(state.compute_device_preference == "cpu")
+                                        .child("CPU Only"),
+                                ),
                         ),
                 )
                 .child(
@@ -246,20 +300,28 @@ fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
                         .child(
                             Dropdown()
                                 .id("dd-crash-policy")
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        this.state.set_crash_retry_policy(&e.value);
+                                        cx.notify();
+                                    },
+                                ))
                                 .child(
                                     option()
                                         .value("retry_cpu")
-                                        .selected(true)
+                                        .selected(state.crash_retry_policy == "retry_cpu")
                                         .child("Retry frame then CPU fallback (Recommended)"),
                                 )
                                 .child(
                                     option()
                                         .value("retry_same")
+                                        .selected(state.crash_retry_policy == "retry_same")
                                         .child("Retry once on same device"),
                                 )
                                 .child(
                                     option()
                                         .value("never")
+                                        .selected(state.crash_retry_policy == "never")
                                         .child("Never retry / Fail immediately"),
                                 ),
                         ),
@@ -267,7 +329,7 @@ fn render_rendering_section(state: &AppState) -> blenderui::element::Div {
         )
 }
 
-fn render_performance_section(state: &AppState) -> blenderui::element::Div {
+fn render_performance_section(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w_full()
@@ -305,9 +367,18 @@ fn render_performance_section(state: &AppState) -> blenderui::element::Div {
                         )
                         .child(
                             NumberSlider()
+                                .id("slider-worker-threads")
                                 .min(1.0)
                                 .max(16.0)
-                                .value(state.background_thread_limit.to_string()),
+                                .value(state.background_thread_limit.to_string())
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        if let Ok(v) = e.value.trim().parse::<u32>() {
+                                            this.state.set_background_thread_limit(v);
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
                         ),
                 )
                 .child(
@@ -324,9 +395,65 @@ fn render_performance_section(state: &AppState) -> blenderui::element::Div {
                         )
                         .child(
                             NumberSlider()
+                                .id("slider-ram-cache-gb")
                                 .min(1.0)
                                 .max(32.0)
-                                .value(state.memory_cache_budget_gb.to_string()),
+                                .value(state.memory_cache_budget_gb.to_string())
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        if let Ok(v) = e.value.trim().parse::<u32>() {
+                                            this.state.set_ram_cache_budget_gb(v);
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.0))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme::TEXT_SECONDARY)
+                                .child("Viewer Default Proxy"),
+                        )
+                        .child(
+                            Dropdown()
+                                .id("dd-viewer-default-proxy")
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        this.state.set_viewer_default_proxy(&e.value);
+                                        cx.notify();
+                                    },
+                                ))
+                                .child(
+                                    option()
+                                        .value("auto")
+                                        .selected(state.viewer_default_proxy == "auto")
+                                        .child("Auto"),
+                                )
+                                .child(
+                                    option()
+                                        .value("full")
+                                        .selected(state.viewer_default_proxy == "full")
+                                        .child("Full"),
+                                )
+                                .child(
+                                    option()
+                                        .value("half")
+                                        .selected(state.viewer_default_proxy == "half")
+                                        .child("Half"),
+                                )
+                                .child(
+                                    option()
+                                        .value("quarter")
+                                        .selected(state.viewer_default_proxy == "quarter")
+                                        .child("Quarter"),
+                                ),
                         ),
                 ),
         )
@@ -371,9 +498,18 @@ fn render_sound_section(state: &AppState, cx: &Context<AppView>) -> blenderui::e
                         )
                         .child(
                             NumberSlider()
+                                .id("slider-sound-volume")
                                 .min(0.0)
                                 .max(100.0)
-                                .value(state.sound_volume.to_string()),
+                                .value(state.sound_volume.to_string())
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        if let Ok(v) = e.value.trim().parse::<u32>() {
+                                            this.state.set_sound_volume(v);
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
                         ),
                 )
                 .child(
@@ -382,7 +518,17 @@ fn render_sound_section(state: &AppState, cx: &Context<AppView>) -> blenderui::e
                         .flex_row()
                         .items_center()
                         .gap(px(6.0))
-                        .child(Checkbox().checked(state.sound_muted))
+                        .child(
+                            Checkbox()
+                                .id("chk-mute-sound")
+                                .checked(state.sound_muted)
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        this.state.set_sound_muted(e.checked);
+                                        cx.notify();
+                                    },
+                                )),
+                        )
                         .child(
                             span()
                                 .text_xs()
@@ -403,7 +549,7 @@ fn render_sound_section(state: &AppState, cx: &Context<AppView>) -> blenderui::e
         )
 }
 
-fn render_power_safety_section(state: &AppState) -> blenderui::element::Div {
+fn render_power_safety_section(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w_full()
@@ -442,6 +588,20 @@ fn render_power_safety_section(state: &AppState) -> blenderui::element::Div {
                         .child(
                             Dropdown()
                                 .id("dd-settings-post-action")
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        let action = match e.value.as_str() {
+                                            "sleep" => PostAction::Sleep,
+                                            "hibernate" => PostAction::Hibernate,
+                                            "shutdown" => PostAction::Shutdown,
+                                            "restart" => PostAction::Restart,
+                                            "close_app" => PostAction::CloseApp,
+                                            _ => PostAction::None,
+                                        };
+                                        this.state.set_when_finished(action);
+                                        cx.notify();
+                                    },
+                                ))
                                 .child(
                                     option()
                                         .value("none")
@@ -471,6 +631,12 @@ fn render_power_safety_section(state: &AppState) -> blenderui::element::Div {
                                         .value("restart")
                                         .selected(state.when_finished == PostAction::Restart)
                                         .child("Restart"),
+                                )
+                                .child(
+                                    option()
+                                        .value("close_app")
+                                        .selected(state.when_finished == PostAction::CloseApp)
+                                        .child("Close App"),
                                 ),
                         ),
                 )
@@ -486,7 +652,19 @@ fn render_power_safety_section(state: &AppState) -> blenderui::element::Div {
                                 .text_color(theme::TEXT_SECONDARY)
                                 .child("Cancel Countdown Duration (Seconds)"),
                         )
-                        .child(NumberField().value(state.shutdown_countdown_duration.to_string())),
+                        .child(
+                            NumberField()
+                                .id("num-cancel-countdown")
+                                .value(state.shutdown_countdown_duration.to_string())
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        if let Ok(v) = e.value.trim().parse::<u32>() {
+                                            this.state.set_shutdown_countdown_duration(v);
+                                            cx.notify();
+                                        }
+                                    },
+                                )),
+                        ),
                 ),
         )
         // Hard Safety Invariant Callout
@@ -517,7 +695,7 @@ fn render_power_safety_section(state: &AppState) -> blenderui::element::Div {
         )
 }
 
-fn render_preflight_section(state: &AppState) -> blenderui::element::Div {
+fn render_preflight_section(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     div()
         .styled()
         .w_full()
@@ -556,6 +734,12 @@ fn render_preflight_section(state: &AppState) -> blenderui::element::Div {
                         .child(
                             Dropdown()
                                 .id("dd-preflight-mode")
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        this.state.set_preflight_mode(&e.value);
+                                        cx.notify();
+                                    },
+                                ))
                                 .child(
                                     option()
                                         .value("never_block")
@@ -601,9 +785,31 @@ fn render_preflight_section(state: &AppState) -> blenderui::element::Div {
                                     format!(
                                         "{} ignored code(s)",
                                         state.ignored_warning_codes.len()
+                                            + state
+                                                .queue_state
+                                                .jobs
+                                                .iter()
+                                                .map(|j| j
+                                                    .ignored_warning_codes
+                                                    .as_ref()
+                                                    .map(|c| c.len())
+                                                    .unwrap_or(0))
+                                                .sum::<usize>()
                                     ),
                                 ))
-                                .child(Button().child("Clear Ignored")),
+                                .child(
+                                    Button()
+                                        .id("btn-clear-ignored")
+                                        .child("Clear Ignored")
+                                        .on_click(cx.listener(|this, _event, _window, cx| {
+                                            crate::trace_event!(
+                                                "UI_EVENT",
+                                                "click -> node: btn-clear-ignored -> handler: clear_ignored_warnings [HANDLED]"
+                                            );
+                                            this.state.clear_ignored_warnings();
+                                            cx.notify();
+                                        })),
+                                ),
                         ),
                 ),
         )

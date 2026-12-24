@@ -79,12 +79,25 @@ pub fn render_history_view(state: &AppState, cx: &Context<AppView>) -> blenderui
                         .min_w(px(220.0))
                         .child(
                             TextField()
+                                .id("txt-history-search")
                                 .placeholder("Search history by file, project, or scene...")
-                                .value(state.history_search.clone()),
+                                .value(state.history_search.clone())
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        this.state.set_history_search(&e.value);
+                                        cx.notify();
+                                    },
+                                )),
                         )
                         .child(
                             Dropdown()
                                 .id("dd-history-filter")
+                                .on_change(cx.listener(
+                                    |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                        this.state.set_history_filter_value(&e.value);
+                                        cx.notify();
+                                    },
+                                ))
                                 .child(
                                     option()
                                         .value("all")

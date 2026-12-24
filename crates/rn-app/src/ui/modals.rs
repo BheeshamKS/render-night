@@ -334,10 +334,10 @@ fn render_shortcuts_sheet(cx: &Context<AppView>) -> blenderui::element::Div {
         ("?", "Toggle this Keyboard Shortcut Cheat Sheet"),
         (
             "J / K / L",
-            "Sequence Player shuttle controls (1x, 2x, 4x, 8x)",
+            "Sequence Viewer shuttle controls (1x, 2x, 4x, 8x)",
         ),
-        ("Space", "Sequence Player play / pause toggle"),
-        ("F / 1", "Sequence Player fit to window / 100% scale"),
+        ("Space", "Sequence Viewer play / pause toggle"),
+        ("F / 1", "Sequence Viewer fit to window / 100% scale"),
         (
             "Space / K / L",
             "Quick Grade: play-pause / stop / forward shuttle (1x, 2x, 4x)",
@@ -591,8 +591,32 @@ fn render_presets_manager(state: &AppState, cx: &Context<AppView>) -> blenderui:
                 .flex()
                 .flex_row()
                 .gap(px(8.0))
-                .child(Button().child("Export JSON"))
-                .child(Button().child("Import JSON")),
+                .child(
+                    Button()
+                        .id("btn-presets-export")
+                        .child("Export JSON")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-presets-export -> handler: export_presets_via_dialog [HANDLED]"
+                            );
+                            this.state.export_presets_via_dialog();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button()
+                        .id("btn-presets-import")
+                        .child("Import JSON")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-presets-import -> handler: import_presets_via_dialog [HANDLED]"
+                            );
+                            this.state.import_presets_via_dialog();
+                            cx.notify();
+                        })),
+                ),
         )
         .child(if state.presets.is_empty() {
             div()
@@ -637,7 +661,17 @@ fn render_presets_manager(state: &AppState, cx: &Context<AppView>) -> blenderui:
                                     ),
                                 )),
                         )
-                        .child(Button().child("Delete"))
+                        .child({
+                            let pid = p.id.clone();
+                            let armed = state.preset_pending_delete.as_deref() == Some(pid.as_str());
+                            Button()
+                                .id(format!("btn-presets-delete-{}", pid))
+                                .child(if armed { "Confirm delete" } else { "Delete" })
+                                .on_click(cx.listener(move |this, _event, _window, cx| {
+                                    this.state.request_delete_preset(&pid);
+                                    cx.notify();
+                                }))
+                        })
                 }))
         })
 }
@@ -743,10 +777,15 @@ fn render_basic_mode_details(
                         .child("Copy details")
                         .on_click(cx.listener({
                             let reason_copy = reason.to_string();
+                            let log_copy = log_str.clone();
+                            let name_copy = job_name.to_string();
                             move |this, _event, _window, cx| {
-                                this.state.add_toast(
-                                    &format!("Copied details: {}", reason_copy),
-                                    None,
+                                // Writes to the real system clipboard, not a
+                                // toast that pretends to copy.
+                                this.state.copy_job_details(
+                                    &name_copy,
+                                    &reason_copy,
+                                    &log_copy,
                                 );
                                 cx.notify();
                             }

@@ -411,6 +411,12 @@ pub struct AppState {
     pub shutdown_countdown_duration: u32,
     pub preflight_mode: String,
     pub ignored_warning_codes: Vec<String>,
+    /// Default scale for the Sequence Viewer (`auto`, `full`, `half`, `quarter`).
+    pub viewer_default_proxy: String,
+    /// Name typed into `Save as Preset…` in the Job Settings drawer.
+    pub preset_name_input: String,
+    /// First Delete click arms this preset; the second click removes it.
+    pub preset_pending_delete: Option<String>,
 
     // Phase R4 Sequence Player
     pub sequence_player: Option<crate::player::SequencePlayer>,
@@ -694,7 +700,7 @@ impl AppState {
             .get_entries()
             .unwrap_or_default();
 
-        Self {
+        let mut state = Self {
             queue_state: QueueState {
                 version: 1,
                 jobs: Vec::new(),
@@ -735,8 +741,8 @@ impl AppState {
             custom_blender_paths: Vec::new(),
             default_samples: 128,
             default_resolution_pct: 100.0,
-            compute_device_preference: "GPU · OptiX".to_string(),
-            crash_retry_policy: "retry_then_cpu_fallback".to_string(),
+            compute_device_preference: "gpu_optix".to_string(),
+            crash_retry_policy: "retry_cpu".to_string(),
             background_thread_limit: 4,
             memory_cache_budget_gb: 4,
             sound_volume: 80,
@@ -744,6 +750,9 @@ impl AppState {
             shutdown_countdown_duration: 60,
             preflight_mode: "never_block".to_string(),
             ignored_warning_codes: Vec::new(),
+            viewer_default_proxy: "auto".to_string(),
+            preset_name_input: String::new(),
+            preset_pending_delete: None,
 
             // Phase R4 defaults
             sequence_player: None,
@@ -778,7 +787,10 @@ impl AppState {
             picker_rx: Arc::new(std::sync::Mutex::new(picker_rx)),
             picker_in_flight: false,
             inspect_rx: Arc::new(std::sync::Mutex::new(inspect_rx)),
-        }
+        };
+        // The Settings page and History filters persist across restarts.
+        state.load_user_config();
+        state
     }
 
     pub fn with_file_dialog(mut self, file_dialog: Arc<dyn FileDialogService>) -> Self {
@@ -791,6 +803,9 @@ impl AppState {
         self.app_data_dir = dir;
         self.history_entries.clear();
         self.load_history();
+        // A scratch folder must not inherit the operator's settings file.
+        self.reset_user_config_defaults();
+        self.load_user_config();
         self
     }
 
@@ -2087,10 +2102,11 @@ impl AppState {
         self.active_nav_item = item;
     }
 
-    /// Set When Finished PostAction
+    /// Set When Finished PostAction (top bar and Settings page share it).
     pub fn set_when_finished(&mut self, action: PostAction) {
         self.when_finished = action;
         self.queue_state.settings.post_action = action;
+        self.save_user_config();
     }
 
     /// Duplicate selected jobs
@@ -4048,9 +4064,11 @@ impl AppState {
         }
     }
 
-    /// Dismiss the Queue first-run hint that points at the Tools page.
+    /// Dismiss the Queue first-run hint that points at the Tools page. The
+    /// choice survives a restart (`hint_dismissed` in the user config).
     pub fn dismiss_tools_hint(&mut self) {
         self.tools_hint_dismissed = true;
+        self.save_user_config();
     }
 
     /// Close sequence player

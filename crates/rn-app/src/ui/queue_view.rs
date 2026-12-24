@@ -82,14 +82,14 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
         )
         // Slide-Over Job Editor Drawer (when a job is being edited)
         .child(if let Some(job) = editing_job {
-            render_job_editor(job, cx)
+            render_job_editor(job, state, cx)
         } else {
             div()
         })
 }
 
-/// First-run hint on the Queue screen: the Tools page holds Sequence Player,
-/// Converter and Presets Manager.
+/// First-run hint on the Queue screen: the Tools page holds the Sequence
+/// Viewer (preview, grade, video export) and Render Presets Manager.
 fn render_tools_hint(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
     if state.tools_hint_dismissed {
         return div();
@@ -114,7 +114,7 @@ fn render_tools_hint(state: &AppState, cx: &Context<AppView>) -> blenderui::elem
             span()
                 .text_xs()
                 .text_color(theme::TEXT_SECONDARY)
-                .child("New: the Tools page has Sequence Player, Converter and Presets Manager."),
+                .child("New: open the Tools page for Sequence Viewer (player, color grade & export) and Render Presets Manager."),
         )
         .child(
             div()

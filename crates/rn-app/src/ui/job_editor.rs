@@ -8,11 +8,18 @@ use blenderui::window::{Context, WeakEntity};
 use blenderui::{ParentElement, Styled};
 
 use super::theme;
+use super::tooltip::attach_tooltip;
+use crate::state::AppState;
 use crate::AppView;
+use rn_core::ranges::FrameRangeMode;
 use rn_core::schemas::inspect::{InspectOutput, RnaPropertyMeta};
 use rn_core::schemas::queue_state::Job;
 
-pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element::Div {
+pub fn render_job_editor(
+    job: &Job,
+    state: &AppState,
+    cx: &Context<AppView>,
+) -> blenderui::element::Div {
     let inspect_scene = job.inspect.as_ref().and_then(|v| {
         let out: Option<InspectOutput> = serde_json::from_value(v.clone()).ok();
         out.and_then(|o| o.scenes.into_iter().next())
@@ -27,6 +34,11 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
         .to_string();
 
     let is_cycles = current_engine.to_uppercase().contains("CYCLES");
+    let range_mode = job
+        .range_config
+        .as_ref()
+        .map(|c| c.mode)
+        .unwrap_or_default();
     let job_id = job.id.clone();
     let weak = cx.weak_entity();
     let range_start = job.range.start;
@@ -199,6 +211,8 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                                 .text_color(theme::TEXT_MUTED)
                                 .child("Essentials"),
                         )
+                        // Save the current overrides as a reusable Render Preset.
+                        .child(render_preset_save_row(state, cx))
                         // Render Engine
                         .child(render_setting_row(
                             weak,
@@ -387,6 +401,48 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                                         },
                                     ))
                             },
+                        ))
+                        // Frame Range mode: Scene Default, Range or one still.
+                        .child(render_setting_row(
+                            weak,
+                            &job_id,
+                            "frame_range.mode",
+                            "Frame Range Mode",
+                            false,
+                            Dropdown()
+                                .id("dd-range-mode")
+                                .on_change({
+                                    let j = job_id.clone();
+                                    cx.listener(
+                                        move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                            let mode = match e.value.as_str() {
+                                                "simple" => FrameRangeMode::Simple,
+                                                "single" => FrameRangeMode::SingleStill,
+                                                _ => FrameRangeMode::SceneDefault,
+                                            };
+                                            this.state.set_job_range_mode(&j, mode);
+                                            cx.notify();
+                                        },
+                                    )
+                                })
+                                .child(
+                                    option()
+                                        .value("scene_default")
+                                        .selected(range_mode == FrameRangeMode::SceneDefault)
+                                        .child("Scene Default"),
+                                )
+                                .child(
+                                    option()
+                                        .value("simple")
+                                        .selected(range_mode == FrameRangeMode::Simple)
+                                        .child("Range (Start · End · Step)"),
+                                )
+                                .child(
+                                    option()
+                                        .value("single")
+                                        .selected(range_mode == FrameRangeMode::SingleStill)
+                                        .child("Single Frame"),
+                                ),
                         ))
                         // Frame Range (Start, End, Step)
                         .child(
@@ -631,9 +687,110 @@ pub fn render_job_editor(job: &Job, cx: &Context<AppView>) -> blenderui::element
                                 .flex()
                                 .flex_col()
                                 .gap(px(8.0))
-                                .children(render_schema_properties(job, is_cycles, weak)),
+                                .children(render_schema_properties(job, is_cycles, weak, cx)),
                         ),
                 ),
+        )
+}
+
+/// `Save as Preset…` row in the Job Settings drawer: name field + button.
+fn render_preset_save_row(state: &AppState, cx: &Context<AppView>) -> blenderui::element::Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .p(px(8.0))
+        .rounded_sm()
+        .bg(theme::BG_AREA)
+        .border_1()
+        .border_color(theme::BORDER)
+        .child(
+            span()
+                .text_xs()
+                .font_medium()
+                .text_color(theme::TEXT_SECONDARY)
+                .child("Save current overrides as a Render Preset"),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    div().flex_1().min_w(px(0.0)).child(
+                        TextField()
+                            .id("txt-preset-name")
+                            .placeholder("Preset name…")
+                            .value(state.preset_name_input.clone())
+                            .on_change(cx.listener(
+                                |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                                    this.state.set_preset_name_input(&e.value);
+                                    cx.notify();
+                                },
+                            )),
+                    ),
+                )
+                .child(
+                    Button()
+                        .id("btn-save-as-preset")
+                        .child("Save as Preset…")
+                        .on_click(cx.listener(|this, _event, _window, cx| {
+                            crate::trace_event!(
+                                "UI_EVENT",
+                                "click -> node: btn-save-as-preset -> handler: save_preset_from_editing_job [HANDLED]"
+                            );
+                            this.state.save_preset_from_editing_job();
+                            cx.notify();
+                        })),
+                ),
+        )
+}
+
+/// A property Blender will not accept as an override: shown, but disabled
+/// with a tooltip that says why.
+fn render_readonly_row(
+    weak: WeakEntity<AppView>,
+    key: &str,
+    label: &str,
+    value: String,
+) -> blenderui::element::Div {
+    let tip_id = format!("rna-ro-{}", key.replace('.', "-"));
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap(px(4.0))
+                .child(
+                    div().flex_1().min_w(px(0.0)).child(attach_tooltip(
+                        span()
+                            .text_xs()
+                            .font_medium()
+                            .text_color(theme::TEXT_MUTED)
+                            .child(label.to_string()),
+                        weak,
+                        tip_id,
+                        "Read-only in Blender: this property cannot be set by a render override",
+                    )),
+                )
+                .child(
+                    span()
+                        .text_xs()
+                        .text_color(theme::TEXT_DIM)
+                        .child("read-only"),
+                ),
+        )
+        .child(
+            TextField()
+                .id(format!("rna-ro-input-{}", key.replace('.', "-")))
+                .value(value)
+                .disabled(true),
         )
 }
 
@@ -707,6 +864,7 @@ fn render_schema_properties(
     job: &Job,
     is_cycles: bool,
     weak: WeakEntity<AppView>,
+    cx: &Context<AppView>,
 ) -> Vec<blenderui::element::Div> {
     let inspect_out: Option<InspectOutput> = job
         .inspect
@@ -727,7 +885,7 @@ fn render_schema_properties(
     render_props.sort_by(|a, b| a.0.cmp(b.0));
     for (prop_name, meta) in render_props {
         let key = format!("scene.render.{}", prop_name);
-        rows.push(render_rna_field(&key, prop_name, meta, job, weak));
+        rows.push(render_rna_field(&key, prop_name, meta, job, weak, cx));
     }
 
     // 2. Image Settings RNA struct
@@ -735,7 +893,7 @@ fn render_schema_properties(
     image_props.sort_by(|a, b| a.0.cmp(b.0));
     for (prop_name, meta) in image_props {
         let key = format!("scene.image_settings.{}", prop_name);
-        rows.push(render_rna_field(&key, prop_name, meta, job, weak));
+        rows.push(render_rna_field(&key, prop_name, meta, job, weak, cx));
     }
 
     // 3. Engine-Aware RNA Struct: Cycles vs EEVEE
@@ -744,14 +902,14 @@ fn render_schema_properties(
         cycles_props.sort_by(|a, b| a.0.cmp(b.0));
         for (prop_name, meta) in cycles_props {
             let key = format!("scene.cycles.{}", prop_name);
-            rows.push(render_rna_field(&key, prop_name, meta, job, weak));
+            rows.push(render_rna_field(&key, prop_name, meta, job, weak, cx));
         }
     } else {
         let mut eevee_props: Vec<_> = scene.eevee.iter().collect();
         eevee_props.sort_by(|a, b| a.0.cmp(b.0));
         for (prop_name, meta) in eevee_props {
             let key = format!("scene.eevee.{}", prop_name);
-            rows.push(render_rna_field(&key, prop_name, meta, job, weak));
+            rows.push(render_rna_field(&key, prop_name, meta, job, weak, cx));
         }
     }
 
@@ -764,11 +922,23 @@ fn render_rna_field(
     meta: &RnaPropertyMeta,
     job: &Job,
     weak: WeakEntity<AppView>,
+    cx: &Context<AppView>,
 ) -> blenderui::element::Div {
     let is_modified = job.overrides.contains_key(full_key);
     let label = meta.name.as_deref().unwrap_or(prop_name);
+    let field_id = format!("rna-{}", full_key.replace('.', "-"));
 
     let prop_type = meta.property_type.as_deref().unwrap_or("STRING");
+
+    // Blender metadata that is not a settable scalar or enum cannot be part of
+    // an override. Show it, disabled, instead of a control that does nothing.
+    let writable = matches!(prop_type, "ENUM" | "BOOLEAN" | "INT" | "FLOAT" | "STRING");
+    if !writable {
+        return render_readonly_row(weak, full_key, label, format_value(&meta.value));
+    }
+
+    let job_id = job.id.clone();
+    let key = full_key.to_string();
 
     let widget = match prop_type {
         "ENUM" => {
@@ -779,7 +949,15 @@ fn render_rna_field(
                 .or_else(|| meta.value.as_str().map(|s| s.to_string()))
                 .unwrap_or_default();
 
-            let mut dd = Dropdown();
+            let mut dd = Dropdown().id(field_id).on_change({
+                let j = job_id.clone();
+                let k = key.clone();
+                cx.listener(move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                    this.state
+                        .set_job_override(&j, &k, serde_json::json!(e.value));
+                    cx.notify();
+                })
+            });
             if let Some(items) = &meta.enum_items {
                 for item in items {
                     dd = dd.child(
@@ -807,7 +985,15 @@ fn render_rna_field(
                 .or_else(|| meta.value.as_bool())
                 .unwrap_or(false);
 
-            Checkbox().checked(active_bool)
+            Checkbox().id(field_id).checked(active_bool).on_change({
+                let j = job_id.clone();
+                let k = key.clone();
+                cx.listener(move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                    this.state
+                        .set_job_override(&j, &k, serde_json::json!(e.checked));
+                    cx.notify();
+                })
+            })
         }
         "INT" | "FLOAT" => {
             let active_num = job
@@ -816,18 +1002,43 @@ fn render_rna_field(
                 .and_then(|v| v.as_f64())
                 .or_else(|| meta.value.as_f64())
                 .unwrap_or(0.0);
+            let is_int = prop_type == "INT";
+            let on_change = {
+                let j = job_id.clone();
+                let k = key.clone();
+                cx.listener(move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                    let Ok(raw) = e.value.trim().parse::<f64>() else {
+                        return;
+                    };
+                    let value = if is_int {
+                        serde_json::json!(raw.round() as i64)
+                    } else {
+                        serde_json::json!(raw)
+                    };
+                    this.state.set_job_override(&j, &k, value);
+                    cx.notify();
+                })
+            };
 
             if let (Some(min), Some(max)) = (meta.min, meta.max) {
                 if max <= 1000.0 {
                     NumberSlider()
+                        .id(field_id)
                         .min(min)
                         .max(max)
                         .value(active_num.to_string())
+                        .on_change(on_change)
                 } else {
-                    NumberField().value(active_num.to_string())
+                    NumberField()
+                        .id(field_id)
+                        .value(active_num.to_string())
+                        .on_change(on_change)
                 }
             } else {
-                NumberField().value(active_num.to_string())
+                NumberField()
+                    .id(field_id)
+                    .value(active_num.to_string())
+                    .on_change(on_change)
             }
         }
         _ => {
@@ -838,9 +1049,26 @@ fn render_rna_field(
                 .or_else(|| meta.value.as_str().map(|s| s.to_string()))
                 .unwrap_or_default();
 
-            TextField().value(active_str)
+            TextField().id(field_id).value(active_str).on_change({
+                let j = job_id.clone();
+                let k = key.clone();
+                cx.listener(move |this, e: &blenderui::events::ChangeEvent, _w, cx| {
+                    this.state
+                        .set_job_override(&j, &k, serde_json::json!(e.value));
+                    cx.notify();
+                })
+            })
         }
     };
 
     render_setting_row(weak, job.id.as_str(), full_key, label, is_modified, widget)
+}
+
+/// Plain text for a value that is shown but cannot be edited.
+fn format_value(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Null => "—".to_string(),
+        other => other.to_string(),
+    }
 }

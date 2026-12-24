@@ -14,6 +14,7 @@ pub mod state;
 pub mod tool_kinds;
 pub mod tracer;
 pub mod ui;
+pub mod user_config;
 pub mod watchdog;
 
 #[cfg(unix)]
