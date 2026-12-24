@@ -6,6 +6,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Quick Grade (G2/G3/G4/G6).** LightCraft 0.23.0 colour grader for rendered
+  frame sequences:
+  - Edit panel with Light, Color, Effects, Tone Curve, Detail, B&W, colour
+    wheels, 8-band mixer, eyedropper, Auto, B&W toggle, presets, A/B slots and
+    named versions in `.rn-grade/`. Real-range slider tooltips and shortcut
+    sheet entries were added in G6.
+  - Timeline filmstrip with graded/original thumbnails, draggable playhead,
+    In/Out markers, timecode, stepping, Space/J/K/L shuttle, graded playback
+    with measured fps and a 192 MiB-budgeted **Cache graded preview** worker.
+  - **Grade export** queue job kind (`kind: grade`) and `render-night grade`
+    CLI: PNG 8/16-bit, JPEG, TIFF 8/16-bit, EXR linear float, deterministic
+    triangular dither, refuse output inside source, resume from the first
+    missing frame after a crash, optional video through the existing ffmpeg
+    converter; uses the normal queue progress, ETA, pause/stop, history and
+    completion actions.
+  - `--doctor` now reports rn-grade version, LightCraft upstream pin, GPU
+    adapter and Auto device decisions.
+  - G6 preset review on a test chart plus the real EEVEE and Cycles frame
+    fixtures; five built-in presets with heavy chart clipping are hidden.
+- **Licensing:** LightCraft vendored under `third_party/lightcraft/` (MIT OR
+  Apache-2.0) listed in `THIRD_PARTY_LICENSES`/`NOTICE`; CI runs `cargo-deny`
+  (`deny.toml`).
+
+### Known limitations
+
+- G5 (masks, crop, Point Color, Calibration) is not included. See
+  `docs/KNOWN_LIMITATIONS.md` for Quick Grade limits and
+  `docs/verification.md` for the VERIFIED / LOCAL-ONLY / UNVERIFIED list.
+
+---
+
 ## [0.1.0] - 2026-11-23
 
 ### Added

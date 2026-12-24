@@ -60,3 +60,42 @@ is CPU-only because upstream renders `F32Linear` on the CPU.
 - GPU timings are local-only (CI has no GPU).
 - The Auto decision cache is per process and per pixel size; it does not
   persist across restarts and does not re-benchmark when settings change.
+
+## G3/G4 preview, cache and export (update)
+
+The numbers above are the measured local G2 release figures on this dev host
+(GPU: wgpu adapter in the app; CPU: 8 cores). They are LOCAL-ONLY: CI has no
+GPU. The G3 timeline uses the same `render` paths at strip resolution for
+thumbnails (128 px high) and at frame size for the playhead/cache.
+
+- **Preview:** the viewer renders at the fit/zoom size (capped), so a 1920x1080
+  frame fitted into the viewer renders at about 800 px wide; a cached preview
+  frame at that size is reused on scrub/playback until a setting or device
+  changes.
+- **Cache:** **Cache graded preview** renders every frame in the sequence (or
+  the In/Out range) with the current grade and device into a worker thread.
+  The cache budget is 192 MiB; entries are evicted farthest-from-playhead
+  first. Cache hits in `request_preview` are applied directly with no render.
+  Measured on the synthetic 24-frame 640x360 CPU sequence: filling the cache
+  covers all 24 frames; playback hits come from memory and report the measured
+  fps in the timeline bar (debug build on Xvfb; the fps number is shown as
+  measured, not a benchmark claim).
+- **Playback:** presentation is wall-clock driven from the timeline start time
+  with the chosen speed (1x/2x/4x, reverse), using the existing sequence
+  player clock rule; frames dropped when the renderer cannot keep up are
+  counted and shown as dropped.
+- **Export:** the Grade export job uses the same render pipeline per frame
+  (PNG 8-bit on GPU when chosen; PNG/TIFF 16-bit, JPEG, TIFF 8-bit and EXR on
+  CPU linear float with deterministic triangular dither). On the dev host,
+  24 frames of the synthetic 640x360 PNG sequence export through the GUI job
+  in a few seconds (debug build); throughput scales with frame size and bit
+  depth, and the CPU linear path is the slowest. Use the cache while grading
+  and export once at the end.
+- **Video:** the optional video step runs ffmpeg (H.264/H.265/ProRes/WebM,
+  quality argument from the modal) over the exported frames; time depends on
+  preset and frame count, measured only as part of the manual converter e2e.
+
+Not measured here: real 4K EEVEE/Cycles sequences (none in the repo), GPU
+export timing on the desktop (no GPU load during automated runs), and release
+vs debug build timing for the timeline. Record those with the manual checklist
+in `docs/verification.md`.

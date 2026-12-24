@@ -200,3 +200,48 @@ Ground truth screenshots:
 | Right-click context menu unreachable in BUI (BUG-11) | **Fixed** on `rn/f4-menus`, merged. | [evidence/f4-menus](evidence/f4-menus/README.md) |
 | Heavy UI clipping and overlapping on Linux | **Fixed** (`rn/f4-layout`, merged), lint-clean on Xvfb; real desktop UNVERIFIED. | [f4-layout README](evidence/f4-layout/README.md), [f4-repro.md](f4-repro.md) |
 | Tools page / grading page hard to find | **Tools fixed** (`rn/f4-tools`, merged: nav item, Queue hint, real card grid); grading is not in this build (no Grade screen, `rn/grade-g0` untouched). | [f4-tools.md](f4-tools.md), [Tools hint](evidence/f4-tools/e2e/01-empty.png), [Tools cards](evidence/f4-tools/e2e/01b-tools-cards.png) |
+
+## Quick Grade (G2-G4, G6)
+
+- **G5 is not included.** Masks, crop/reframe, Point Color and Calibration are
+  not in this release.
+- **No animation or dynamic masks.** The grade is static per sequence, or per
+  clip range by exporting parts with different `.rn-grade` versions. Analysis
+  stages (Auto, histogram-based helpers) are frozen per sequence so results
+  are stable across frames.
+- **G6 fixtures are small.** The repo has one real EEVEE frame (32x32) and one
+  real Cycles frame; there is no real 24-frame EEVEE sequence. Preview,
+  timeline, cache and export tests use the synthetic 24-frame sequence plus
+  those real single frames. The preset review (`docs/grade-preset-review.md`)
+  uses the same inputs; repeat it on real animation before tuning thresholds.
+- **8-bit output can band.** Strong grades (heavy curves, pushed shadows) on
+  8-bit sky/soft gradients can band. The export dialog warns; use PNG/TIFF
+  16-bit or EXR to avoid it.
+- **EXR and 16-bit are CPU-only.** They use the linear float path with
+  deterministic triangular dither (seed = frame number); GPU preview and GPU
+  8-bit PNG export use the display path, so pixels can differ from the CPU
+  linear path by a few levels on extreme colours.
+- **Auto device choice** benchmarks once per pixel size in memory and does not
+  persist across restarts. Small frames (480x320) pick CPU.
+- **Timeline thumbnails** decode at strip resolution; the viewer decodes the
+  full frame for the playhead and on zoom. Full-frame 4K/8K EXR scrubbing on
+  CPU without the cache can be slow; use **Cache graded preview**.
+- **Cache budget is 192 MiB of RGBA8 thumbnail-like preview data.** Larger
+  sequences only cache the parts around the playhead; cached parts are evicted
+  farthest-from-playhead first and the cache clears on any edit or device
+  change.
+- **Video export** reuses the app's ffmpeg converter/ffprobe resolver. If
+  ffmpeg is missing, the normal auto-download starts; without network the
+  video step reports a clear error and the graded frames are still written.
+  Video step has no separate progress bar inside the grade job (it shows as a
+  finalising step).
+- **J key.** Plain `J` toggles the clipping overlay when stopped and reverse
+  shuttles only while playing (or with `Shift+J` from a stop), preserving the
+  existing Grade clipping-overlay behaviour.
+- **Preset list.** Five built-in LightCraft presets are hidden after the G6
+  review (`docs/grade-preset-review.md`); their definitions remain in the
+  vendored engine and user/imported presets are never filtered.
+- **`--doctor` grade lines** report the app's rn-grade version, upstream pin,
+  adapter and Auto decisions; they do not run a GPU render benchmark.
+- **GUI export e2e** runs on Xvfb with the CPU device and the mock Blender; the
+  GPU export path and real desktop window are covered by local runs only.

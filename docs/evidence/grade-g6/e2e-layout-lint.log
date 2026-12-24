@@ -1,0 +1,46 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-layout-lint.log
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/g3-build.log
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  21M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+layout-lint: 20 screens per cell: queue-empty, queue-3-jobs, job-editor, render-metrics, dock-console, dock-frametimes, settings, settings-dock, settings-shortcuts, history, tools, context-menu, tooltip, sequence-player, modal, converter, converter-no-ffmpeg, grade, toast, selected-toast
+layout-lint: headless-1100x700@1.0 issues=0 ok
+layout-lint: headless-1280x800@1.0 issues=0 ok
+layout-lint: headless-1920x1080@1.0 issues=0 ok
+layout-lint: headless-900x600@1.0-too-small rc=0 issues=0
+layout-lint: headless-800x500@1.0-too-small rc=0 issues=0
+layout-lint: headless-1100x700@1.5 issues=0 ok
+layout-lint: headless-1280x800@1.5 issues=0 ok
+layout-lint: headless-1920x1080@1.5 issues=0 ok
+layout-lint: headless-900x600@1.5-too-small rc=0 issues=0
+layout-lint: headless-800x500@1.5-too-small rc=0 issues=0
+layout-lint: 124 cells, 120 runs, 4 too-small checks, 0 issue(s), 0 failed cell(s) -> /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/layout-lint/report.json
+layout-lint: PASSED
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-layout-lint.log
+  4.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/g3-build.log
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  21M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 15 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+LINT_EXIT=0

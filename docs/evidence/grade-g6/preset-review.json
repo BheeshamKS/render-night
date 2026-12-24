@@ -1,0 +1,1336 @@
+{
+  "baselines": {
+    "cycles-fixture": {
+      "clip": 0.5960286458333334,
+      "mean_luma": 14.362549609375002,
+      "skin_clip": 0.0,
+      "skin_luma": 0.0
+    },
+    "eevee-fixture": {
+      "clip": 0.5107421875,
+      "mean_luma": 30.622631640625002,
+      "skin_clip": 0.0,
+      "skin_luma": 0.0
+    },
+    "test-chart": {
+      "clip": 0.010416666666666666,
+      "mean_luma": 93.9598731771,
+      "skin_clip": 0.0,
+      "skin_luma": 158.46400000000526
+    }
+  },
+  "flagged": [
+    {
+      "id": "lc.cool-morning",
+      "name": "Cool Morning",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)",
+        "cycles-fixture: adds 5.8 pp clipping (total 65.4%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.teal-orange",
+      "name": "Teal & Orange",
+      "reasons": [
+        "test-chart: adds 21.2 pp clipping (total 22.2%, identity 1.0%)",
+        "cycles-fixture: adds 10.6 pp clipping (total 70.2%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.vivid-pop",
+      "name": "Vivid Pop",
+      "reasons": [
+        "test-chart: adds 7.8 pp clipping (total 8.9%, identity 1.0%)"
+      ]
+    },
+    {
+      "id": "lc.bw-high-contrast",
+      "name": "High Contrast B&W",
+      "reasons": [
+        "test-chart: adds 11.6 pp clipping (total 12.6%, identity 1.0%)",
+        "cycles-fixture: adds 29.9 pp clipping (total 89.6%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.bw-selenium",
+      "name": "Selenium Tone",
+      "reasons": [
+        "cycles-fixture: adds 6.2 pp clipping (total 65.8%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.blue-hour",
+      "name": "Blue Hour Boost",
+      "reasons": [
+        "test-chart: adds 13.5 pp clipping (total 14.6%, identity 1.0%)"
+      ]
+    },
+    {
+      "id": "lc.moody",
+      "name": "Moody",
+      "reasons": [
+        "test-chart: adds 16.4 pp clipping (total 17.4%, identity 1.0%)",
+        "cycles-fixture: adds 20.9 pp clipping (total 80.5%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.cinematic",
+      "name": "Cinematic",
+      "reasons": [
+        "test-chart: adds 17.9 pp clipping (total 18.9%, identity 1.0%)",
+        "cycles-fixture: adds 8.9 pp clipping (total 68.5%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.moody-portrait",
+      "name": "Moody Portrait",
+      "reasons": [
+        "cycles-fixture: adds 16.2 pp clipping (total 75.8%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.deep-sky",
+      "name": "Deep Sky",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)"
+      ]
+    },
+    {
+      "id": "lc.misty-morning",
+      "name": "Misty Morning",
+      "reasons": [
+        "eevee-fixture: mean luma 67 above 1.6x identity 31",
+        "cycles-fixture: mean luma 59 above 1.6x identity 14"
+      ]
+    },
+    {
+      "id": "lc.gritty-street",
+      "name": "Gritty Street",
+      "reasons": [
+        "cycles-fixture: adds 9.4 pp clipping (total 69.0%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.neon-night",
+      "name": "Neon Night",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)"
+      ]
+    },
+    {
+      "id": "lc.concrete-cool",
+      "name": "Concrete Cool",
+      "reasons": [
+        "cycles-fixture: adds 10.1 pp clipping (total 69.7%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.fresh-bright",
+      "name": "Fresh & Bright",
+      "reasons": [
+        "test-chart: adds 5.2 pp clipping (total 6.2%, identity 1.0%)"
+      ]
+    },
+    {
+      "id": "lc.dark-moody-food",
+      "name": "Dark & Moody",
+      "reasons": [
+        "cycles-fixture: adds 19.2 pp clipping (total 78.8%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.winter-blue",
+      "name": "Winter Blue",
+      "reasons": [
+        "cycles-fixture: adds 7.6 pp clipping (total 67.3%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.summer-haze",
+      "name": "Summer Haze",
+      "reasons": [
+        "eevee-fixture: mean luma 63 above 1.6x identity 31",
+        "cycles-fixture: mean luma 54 above 1.6x identity 14"
+      ]
+    },
+    {
+      "id": "lc.cross-process",
+      "name": "Cross Process",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)",
+        "cycles-fixture: adds 11.4 pp clipping (total 71.0%, identity 59.6%)"
+      ]
+    },
+    {
+      "id": "lc.bleach-bypass",
+      "name": "Bleach Bypass",
+      "reasons": [
+        "cycles-fixture: adds 15.6 pp clipping (total 75.2%, identity 59.6%)"
+      ]
+    }
+  ],
+  "inputs": [
+    "test-chart",
+    "eevee-fixture",
+    "cycles-fixture"
+  ],
+  "preset_count": 41,
+  "presets": [
+    {
+      "group": "Color",
+      "hidden": false,
+      "id": "lc.warm-glow",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.595703125,
+          "mean_luma": 14.502165820312566,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.509765625,
+          "mean_luma": 31.1029669921874,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.05555555555555555,
+          "mean_luma": 94.62042348633805,
+          "skin_clip": 0.0,
+          "skin_luma": 158.99078437499526
+        }
+      },
+      "name": "Warm Glow",
+      "reasons": []
+    },
+    {
+      "group": "Color",
+      "hidden": true,
+      "id": "lc.cool-morning",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.654296875,
+          "mean_luma": 12.961879492187544,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5104166666666666,
+          "mean_luma": 28.31248437499979,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.09375,
+          "mean_luma": 83.8367457356818,
+          "skin_clip": 0.0,
+          "skin_luma": 142.49526419270882
+        }
+      },
+      "name": "Cool Morning",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)",
+        "cycles-fixture: adds 5.8 pp clipping (total 65.4%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Color",
+      "hidden": true,
+      "id": "lc.teal-orange",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.7018229166666666,
+          "mean_luma": 14.248146093749972,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.525390625,
+          "mean_luma": 29.789527734375067,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.2222222222222222,
+          "mean_luma": 93.95346162108079,
+          "skin_clip": 0.0,
+          "skin_luma": 159.6653437500037
+        }
+      },
+      "name": "Teal & Orange",
+      "reasons": [
+        "test-chart: adds 21.2 pp clipping (total 22.2%, identity 1.0%)",
+        "cycles-fixture: adds 10.6 pp clipping (total 70.2%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Color",
+      "hidden": true,
+      "id": "lc.vivid-pop",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6354166666666666,
+          "mean_luma": 14.264686523437495,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.513671875,
+          "mean_luma": 29.921124023437503,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.08875868055555555,
+          "mean_luma": 89.57581666666611,
+          "skin_clip": 0.0,
+          "skin_luma": 160.80156250000041
+        }
+      },
+      "name": "Vivid Pop",
+      "reasons": [
+        "test-chart: adds 7.8 pp clipping (total 8.9%, identity 1.0%)"
+      ]
+    },
+    {
+      "group": "Color",
+      "hidden": false,
+      "id": "lc.soft-pastel",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5211588541666666,
+          "mean_luma": 15.351863085937488,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.4609375,
+          "mean_luma": 33.814595312499996,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 90.48186018880578,
+          "skin_clip": 0.0,
+          "skin_luma": 134.083632031252
+        }
+      },
+      "name": "Soft Pastel",
+      "reasons": []
+    },
+    {
+      "group": "Film",
+      "hidden": false,
+      "id": "lc.faded-matte",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5211588541666666,
+          "mean_luma": 16.212837890625,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.4609375,
+          "mean_luma": 34.194194921875,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 101.4459763509215,
+          "skin_clip": 0.0,
+          "skin_luma": 156.27072252603728
+        }
+      },
+      "name": "Faded Matte",
+      "reasons": []
+    },
+    {
+      "group": "Film",
+      "hidden": false,
+      "id": "lc.warm-film",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5719401041666666,
+          "mean_luma": 15.364737500000027,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5035807291666666,
+          "mean_luma": 32.390547656250114,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.046549479166666664,
+          "mean_luma": 96.18579943035314,
+          "skin_clip": 0.0,
+          "skin_luma": 156.81975364583107
+        }
+      },
+      "name": "Warm Film",
+      "reasons": []
+    },
+    {
+      "group": "Film",
+      "hidden": false,
+      "id": "lc.muted-film",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.580078125,
+          "mean_luma": 15.044629101562506,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5068359375,
+          "mean_luma": 31.674522656250005,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 100.54583714193893,
+          "skin_clip": 0.0,
+          "skin_luma": 161.2624718749965
+        }
+      },
+      "name": "Muted Film",
+      "reasons": []
+    },
+    {
+      "group": "B&W",
+      "hidden": true,
+      "id": "lc.bw-high-contrast",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.8955078125,
+          "mean_luma": 14.15652421875,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5185546875,
+          "mean_luma": 28.864307617187507,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.1264105902777778,
+          "mean_luma": 98.15324337564988,
+          "skin_clip": 0.0,
+          "skin_luma": 172.04852760416676
+        }
+      },
+      "name": "High Contrast B&W",
+      "reasons": [
+        "test-chart: adds 11.6 pp clipping (total 12.6%, identity 1.0%)",
+        "cycles-fixture: adds 29.9 pp clipping (total 89.6%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "B&W",
+      "hidden": false,
+      "id": "lc.bw-soft",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5423177083333334,
+          "mean_luma": 16.01323984375,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.4759114583333333,
+          "mean_luma": 34.455751953125,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 106.51502921549339,
+          "skin_clip": 0.0,
+          "skin_luma": 160.2565812500001
+        }
+      },
+      "name": "Soft B&W",
+      "reasons": []
+    },
+    {
+      "group": "B&W",
+      "hidden": true,
+      "id": "lc.bw-selenium",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6575520833333334,
+          "mean_luma": 14.068296484375136,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5110677083333334,
+          "mean_luma": 29.441812890625165,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 102.03396022137146,
+          "skin_clip": 0.0,
+          "skin_luma": 164.86874062499567
+        }
+      },
+      "name": "Selenium Tone",
+      "reasons": [
+        "cycles-fixture: adds 6.2 pp clipping (total 65.8%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Landscape",
+      "hidden": false,
+      "id": "lc.crisp-landscape",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5921223958333334,
+          "mean_luma": 11.877863085937499,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5087890625,
+          "mean_luma": 26.963248242187497,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 74.16348916016318,
+          "skin_clip": 0.0,
+          "skin_luma": 121.51335156250154
+        }
+      },
+      "name": "Crisp Landscape",
+      "reasons": []
+    },
+    {
+      "group": "Landscape",
+      "hidden": false,
+      "id": "lc.golden-hour",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5891927083333334,
+          "mean_luma": 12.42924746093759,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5081380208333334,
+          "mean_luma": 28.180082421874967,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 79.06666599935615,
+          "skin_clip": 0.0,
+          "skin_luma": 129.11084348958607
+        }
+      },
+      "name": "Golden Hour",
+      "reasons": []
+    },
+    {
+      "group": "Landscape",
+      "hidden": true,
+      "id": "lc.blue-hour",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5843098958333334,
+          "mean_luma": 15.151699218750048,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5074869791666666,
+          "mean_luma": 33.315404296875194,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.14583333333333334,
+          "mean_luma": 92.82513994139295,
+          "skin_clip": 0.0,
+          "skin_luma": 168.79818749999532
+        }
+      },
+      "name": "Blue Hour Boost",
+      "reasons": [
+        "test-chart: adds 13.5 pp clipping (total 14.6%, identity 1.0%)"
+      ]
+    },
+    {
+      "group": "Portrait",
+      "hidden": false,
+      "id": "lc.soft-skin",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5901692708333334,
+          "mean_luma": 14.488818750000004,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5087890625,
+          "mean_luma": 31.4876583984375,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 95.29845050456447,
+          "skin_clip": 0.0,
+          "skin_luma": 162.96058906249698
+        }
+      },
+      "name": "Soft Skin",
+      "reasons": []
+    },
+    {
+      "group": "Portrait",
+      "hidden": false,
+      "id": "lc.bright-airy",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5472005208333334,
+          "mean_luma": 14.76490273437499,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.482421875,
+          "mean_luma": 33.6852021484375,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 88.29965312500364,
+          "skin_clip": 0.0,
+          "skin_luma": 142.56188164062198
+        }
+      },
+      "name": "Bright & Airy",
+      "reasons": []
+    },
+    {
+      "group": "Style",
+      "hidden": true,
+      "id": "lc.moody",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.8053385416666666,
+          "mean_luma": 10.743263867187483,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5208333333333334,
+          "mean_luma": 22.90138789062506,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.1742621527777778,
+          "mean_luma": 72.99475874023835,
+          "skin_clip": 0.0,
+          "skin_luma": 123.30251041666862
+        }
+      },
+      "name": "Moody",
+      "reasons": [
+        "test-chart: adds 16.4 pp clipping (total 17.4%, identity 1.0%)",
+        "cycles-fixture: adds 20.9 pp clipping (total 80.5%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Style",
+      "hidden": true,
+      "id": "lc.cinematic",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6848958333333334,
+          "mean_luma": 14.9644855468749,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5107421875,
+          "mean_luma": 31.104330078125038,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.18907335069444445,
+          "mean_luma": 93.76543675129336,
+          "skin_clip": 0.0,
+          "skin_luma": 157.33461601562166
+        }
+      },
+      "name": "Cinematic",
+      "reasons": [
+        "test-chart: adds 17.9 pp clipping (total 18.9%, identity 1.0%)",
+        "cycles-fixture: adds 8.9 pp clipping (total 68.5%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Portrait",
+      "hidden": true,
+      "id": "lc.moody-portrait",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.7578125,
+          "mean_luma": 11.000506835937502,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.515625,
+          "mean_luma": 23.696148046875006,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 73.99067807618505,
+          "skin_clip": 0.0,
+          "skin_luma": 123.53033723958556
+        }
+      },
+      "name": "Moody Portrait",
+      "reasons": [
+        "cycles-fixture: adds 16.2 pp clipping (total 75.8%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Portrait",
+      "hidden": false,
+      "id": "lc.golden-glow",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5908203125,
+          "mean_luma": 14.641753320312494,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5087890625,
+          "mean_luma": 31.61464062499997,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 94.94212771811358,
+          "skin_clip": 0.0,
+          "skin_luma": 157.41271992187598
+        }
+      },
+      "name": "Golden Glow",
+      "reasons": []
+    },
+    {
+      "group": "Portrait",
+      "hidden": false,
+      "id": "lc.clean-studio",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6171875,
+          "mean_luma": 14.293649218750003,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.51171875,
+          "mean_luma": 30.213451953125002,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.03225368923611111,
+          "mean_luma": 94.38517542319669,
+          "skin_clip": 0.0,
+          "skin_luma": 161.95029492187754
+        }
+      },
+      "name": "Clean Studio",
+      "reasons": []
+    },
+    {
+      "group": "Landscape",
+      "hidden": false,
+      "id": "lc.crisp-vista",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6064453125,
+          "mean_luma": 12.783779687499996,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.51171875,
+          "mean_luma": 27.8025306640625,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 80.97685701498004,
+          "skin_clip": 0.0,
+          "skin_luma": 135.49821041667022
+        }
+      },
+      "name": "Crisp Vista",
+      "reasons": []
+    },
+    {
+      "group": "Landscape",
+      "hidden": true,
+      "id": "lc.deep-sky",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.60546875,
+          "mean_luma": 12.117081445312495,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.51171875,
+          "mean_luma": 26.60059375,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.09375,
+          "mean_luma": 73.82967757161201,
+          "skin_clip": 0.0,
+          "skin_luma": 132.60452565104163
+        }
+      },
+      "name": "Deep Sky",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)"
+      ]
+    },
+    {
+      "group": "Landscape",
+      "hidden": false,
+      "id": "lc.lush-greens",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.595703125,
+          "mean_luma": 14.406573828125014,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5107421875,
+          "mean_luma": 30.65834921875,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 94.041695947278,
+          "skin_clip": 0.0,
+          "skin_luma": 158.25119023437603
+        }
+      },
+      "name": "Lush Greens",
+      "reasons": []
+    },
+    {
+      "group": "Landscape",
+      "hidden": false,
+      "id": "lc.desert-warmth",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6142578125,
+          "mean_luma": 14.241451562499991,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.51171875,
+          "mean_luma": 30.1748857421875,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.018880208333333332,
+          "mean_luma": 97.59979967449881,
+          "skin_clip": 0.0,
+          "skin_luma": 161.20106249999768
+        }
+      },
+      "name": "Desert Warmth",
+      "reasons": []
+    },
+    {
+      "group": "Landscape",
+      "hidden": true,
+      "id": "lc.misty-morning",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.0,
+          "mean_luma": 58.704608789061645,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.0,
+          "mean_luma": 67.13803964843652,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.0,
+          "mean_luma": 113.68753808592822,
+          "skin_clip": 0.0,
+          "skin_luma": 153.9516233072961
+        }
+      },
+      "name": "Misty Morning",
+      "reasons": [
+        "eevee-fixture: mean luma 67 above 1.6x identity 31",
+        "cycles-fixture: mean luma 59 above 1.6x identity 14"
+      ]
+    },
+    {
+      "group": "Urban",
+      "hidden": true,
+      "id": "lc.gritty-street",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6904296875,
+          "mean_luma": 14.389033789062497,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5146484375,
+          "mean_luma": 29.8260974609375,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.021375868055555556,
+          "mean_luma": 96.94857688803353,
+          "skin_clip": 0.0,
+          "skin_luma": 161.48117942708754
+        }
+      },
+      "name": "Gritty Street",
+      "reasons": [
+        "cycles-fixture: adds 9.4 pp clipping (total 69.0%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Urban",
+      "hidden": true,
+      "id": "lc.neon-night",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6416015625,
+          "mean_luma": 14.092278124999957,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5126953125,
+          "mean_luma": 29.60604746093722,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.09375,
+          "mean_luma": 88.78129912110649,
+          "skin_clip": 0.0,
+          "skin_luma": 160.74163750000102
+        }
+      },
+      "name": "Neon Night",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)"
+      ]
+    },
+    {
+      "group": "Urban",
+      "hidden": true,
+      "id": "lc.concrete-cool",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6969401041666666,
+          "mean_luma": 14.314301562500097,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5126953125,
+          "mean_luma": 30.230258203124915,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010850694444444444,
+          "mean_luma": 97.19890465495604,
+          "skin_clip": 0.0,
+          "skin_luma": 161.7359752604128
+        }
+      },
+      "name": "Concrete Cool",
+      "reasons": [
+        "cycles-fixture: adds 10.1 pp clipping (total 69.7%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Urban",
+      "hidden": false,
+      "id": "lc.faded-urban",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5266927083333334,
+          "mean_luma": 15.900791601562503,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.4638671875,
+          "mean_luma": 33.559774023437505,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 102.1080597330943,
+          "skin_clip": 0.0,
+          "skin_luma": 158.70115794271024
+        }
+      },
+      "name": "Faded Urban",
+      "reasons": []
+    },
+    {
+      "group": "Food",
+      "hidden": true,
+      "id": "lc.fresh-bright",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5804036458333334,
+          "mean_luma": 16.04499218749999,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5068359375,
+          "mean_luma": 34.85666582031251,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.062065972222222224,
+          "mean_luma": 100.32957428383877,
+          "skin_clip": 0.0,
+          "skin_luma": 171.90722981770497
+        }
+      },
+      "name": "Fresh & Bright",
+      "reasons": [
+        "test-chart: adds 5.2 pp clipping (total 6.2%, identity 1.0%)"
+      ]
+    },
+    {
+      "group": "Food",
+      "hidden": false,
+      "id": "lc.warm-table",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6077473958333334,
+          "mean_luma": 14.274290429687499,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.51171875,
+          "mean_luma": 30.279493359374985,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 94.03917086590036,
+          "skin_clip": 0.0,
+          "skin_luma": 158.6133781249967
+        }
+      },
+      "name": "Warm Table",
+      "reasons": []
+    },
+    {
+      "group": "Food",
+      "hidden": true,
+      "id": "lc.dark-moody-food",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.7877604166666666,
+          "mean_luma": 11.666977148437505,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.515625,
+          "mean_luma": 24.6277220703125,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 75.03982200521828,
+          "skin_clip": 0.0,
+          "skin_luma": 129.5372819010398
+        }
+      },
+      "name": "Dark & Moody",
+      "reasons": [
+        "cycles-fixture: adds 19.2 pp clipping (total 78.8%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Seasons",
+      "hidden": false,
+      "id": "lc.autumn-gold",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.595703125,
+          "mean_luma": 14.362685742187494,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5107421875,
+          "mean_luma": 30.61011816406248,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 93.90002721356144,
+          "skin_clip": 0.0,
+          "skin_luma": 157.48799374999723
+        }
+      },
+      "name": "Autumn Gold",
+      "reasons": []
+    },
+    {
+      "group": "Seasons",
+      "hidden": true,
+      "id": "lc.winter-blue",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.6725260416666666,
+          "mean_luma": 14.52363398437506,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5104166666666666,
+          "mean_luma": 30.858083593749818,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.043619791666666664,
+          "mean_luma": 96.5117806315194,
+          "skin_clip": 0.0,
+          "skin_luma": 161.43607187499666
+        }
+      },
+      "name": "Winter Blue",
+      "reasons": [
+        "cycles-fixture: adds 7.6 pp clipping (total 67.3%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Seasons",
+      "hidden": false,
+      "id": "lc.spring-fresh",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5901692708333334,
+          "mean_luma": 14.701429492187494,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5087890625,
+          "mean_luma": 31.685068945312498,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 94.6610348307327,
+          "skin_clip": 0.0,
+          "skin_luma": 158.22669062500213
+        }
+      },
+      "name": "Spring Fresh",
+      "reasons": []
+    },
+    {
+      "group": "Seasons",
+      "hidden": true,
+      "id": "lc.summer-haze",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.0,
+          "mean_luma": 53.5462548828123,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.0,
+          "mean_luma": 63.406006640624554,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.0,
+          "mean_luma": 114.6731432454432,
+          "skin_clip": 0.0,
+          "skin_luma": 160.63332278646382
+        }
+      },
+      "name": "Summer Haze",
+      "reasons": [
+        "eevee-fixture: mean luma 63 above 1.6x identity 31",
+        "cycles-fixture: mean luma 54 above 1.6x identity 14"
+      ]
+    },
+    {
+      "group": "Vintage",
+      "hidden": false,
+      "id": "lc.instant-70s",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5618489583333334,
+          "mean_luma": 15.453113671874936,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.4899088541666667,
+          "mean_luma": 32.54110117187485,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 97.42850434570887,
+          "skin_clip": 0.0,
+          "skin_luma": 155.57130065103735
+        }
+      },
+      "name": "Instant ’70s",
+      "reasons": []
+    },
+    {
+      "group": "Vintage",
+      "hidden": true,
+      "id": "lc.cross-process",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.7096354166666666,
+          "mean_luma": 14.141177148437514,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5143229166666666,
+          "mean_luma": 29.65173632812502,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.09375,
+          "mean_luma": 88.97519544269987,
+          "skin_clip": 0.0,
+          "skin_luma": 160.82812187499485
+        }
+      },
+      "name": "Cross Process",
+      "reasons": [
+        "test-chart: adds 8.3 pp clipping (total 9.4%, identity 1.0%)",
+        "cycles-fixture: adds 11.4 pp clipping (total 71.0%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "Vintage",
+      "hidden": true,
+      "id": "lc.bleach-bypass",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.751953125,
+          "mean_luma": 13.034376757812499,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.515625,
+          "mean_luma": 27.488838671874998,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 92.82729716797782,
+          "skin_clip": 0.0,
+          "skin_luma": 151.52726497395506
+        }
+      },
+      "name": "Bleach Bypass",
+      "reasons": [
+        "cycles-fixture: adds 15.6 pp clipping (total 75.2%, identity 59.6%)"
+      ]
+    },
+    {
+      "group": "B&W",
+      "hidden": false,
+      "id": "lc.bw-sepia",
+      "inputs": {
+        "cycles-fixture": {
+          "clip_fraction": 0.5921223958333334,
+          "mean_luma": 14.75485761718752,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "eevee-fixture": {
+          "clip_fraction": 0.5022786458333334,
+          "mean_luma": 31.171802343749814,
+          "skin_clip": 0.0,
+          "skin_luma": 0.0
+        },
+        "test-chart": {
+          "clip_fraction": 0.010416666666666666,
+          "mean_luma": 103.63571292316108,
+          "skin_clip": 0.0,
+          "skin_luma": 162.07470937499718
+        }
+      },
+      "name": "Sepia Tone",
+      "reasons": []
+    }
+  ],
+  "rule": "hide when a preset adds > 5 pp clipping over identity, moves mean luma outside 0.5x..1.6x identity, or on the chart skin patch adds > 10 pp clipping or leaves luma 40..225"
+}

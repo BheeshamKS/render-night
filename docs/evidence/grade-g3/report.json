@@ -1,0 +1,167 @@
+{
+  "display": ":99",
+  "binary": "/home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui",
+  "size": "1280x800",
+  "checks": [
+    {
+      "name": "timeline canvas has bounds",
+      "ok": true,
+      "detail": "{'h': 86.0, 'w': 1280.0, 'x': 0.0, 'y': 714.0}"
+    },
+    {
+      "name": "timecode readout present",
+      "ok": true,
+      "detail": "00:00:00:01"
+    },
+    {
+      "name": "graded thumbnails cover the sequence",
+      "ok": true,
+      "detail": "thumbs=6"
+    },
+    {
+      "name": "timeline toggle switches to Original thumbnails",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "timeline toggle switches back to Graded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "click on filmstrip moves playhead",
+      "ok": true,
+      "detail": "frame_index=2"
+    },
+    {
+      "name": "timecode follows the playhead",
+      "ok": true,
+      "detail": "00:00:00:03"
+    },
+    {
+      "name": "dragging the playhead scrubs frames",
+      "ok": true,
+      "detail": "frame_index=4"
+    },
+    {
+      "name": "dragging back scrubs to the first frame",
+      "ok": true,
+      "detail": "frame_index=0"
+    },
+    {
+      "name": "scrubbing releases",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Right key steps forward",
+      "ok": true,
+      "detail": "frame_index=1"
+    },
+    {
+      "name": "Set In marks frame 2",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "End jumps to the last frame",
+      "ok": true,
+      "detail": "frame_index=5"
+    },
+    {
+      "name": "Set Out marks frame 6",
+      "ok": true,
+      "detail": "5"
+    },
+    {
+      "name": "Home jumps to In",
+      "ok": true,
+      "detail": "frame_index=2"
+    },
+    {
+      "name": "Left stops at In marker",
+      "ok": true,
+      "detail": "frame_index=2"
+    },
+    {
+      "name": "Right stops at Out marker",
+      "ok": true,
+      "detail": "frame_index=5"
+    },
+    {
+      "name": "x clears in/out markers",
+      "ok": true,
+      "detail": "{'bounds': {'h': 86.0, 'w': 1280.0, 'x': 0.0, 'y': 714.0}, 'cache': {'budget_bytes': 201326592, 'building': False, 'bytes': 0, 'device': '', 'fallback': None, 'frames': 0, 'generation': 2, 'progress': 0, 'settings_hash': 3697054944499429342, 'total': 0}, 'dropped': 0, 'fps': 24.0, 'generation': 2, 'graded': True, 'in_index': None, 'measured_fps': 0.0, 'out_index': None, 'playing': False, 'presented': 9, 'scrubbing': False, 'settings_hash': 3697054944499429342, 'speed': 1.0, 'thumb_count': 6, 'timecode': '00:00:00:06', 'zoom': 1.0}"
+    },
+    {
+      "name": "L starts graded playback",
+      "ok": true,
+      "detail": "1.0"
+    },
+    {
+      "name": "playback advances the playhead",
+      "ok": true,
+      "detail": "presented=14 before=10"
+    },
+    {
+      "name": "playback measures presented fps",
+      "ok": true,
+      "detail": "measured_fps=3.6"
+    },
+    {
+      "name": "J during playback reverses",
+      "ok": true,
+      "detail": "-1.0"
+    },
+    {
+      "name": "K stops playback and resets speed",
+      "ok": true,
+      "detail": "1.0"
+    },
+    {
+      "name": "scrubbing during play stops playback",
+      "ok": true,
+      "detail": "False"
+    },
+    {
+      "name": "scrub during play lands on the dragged frame",
+      "ok": true,
+      "detail": "frame_index=4"
+    },
+    {
+      "name": "Cache graded preview caches all frames",
+      "ok": true,
+      "detail": "{'budget_bytes': 201326592, 'building': False, 'bytes': 16787040, 'device': 'cpu', 'fallback': None, 'frames': 6, 'generation': 2, 'progress': 6, 'settings_hash': 3697054944499429342, 'total': 6}"
+    },
+    {
+      "name": "cache respects the RAM budget",
+      "ok": true,
+      "detail": "16787040 <= 201326592"
+    },
+    {
+      "name": "cache records the render device",
+      "ok": true,
+      "detail": "cpu"
+    },
+    {
+      "name": "slider change during playback bumps generation",
+      "ok": true,
+      "detail": "gen 2->11"
+    },
+    {
+      "name": "stale cached frames are dropped",
+      "ok": true,
+      "detail": "{'budget_bytes': 201326592, 'building': False, 'bytes': 0, 'device': 'cpu', 'fallback': None, 'frames': 0, 'generation': 11, 'progress': 0, 'settings_hash': 7571164548725498846, 'total': 6}"
+    },
+    {
+      "name": "cache stops building stale settings",
+      "ok": true,
+      "detail": "False"
+    }
+  ],
+  "screenshots": [
+    "grade-timeline-e2e-01-cached.png",
+    "grade-timeline-e2e-02-invalidated.png"
+  ],
+  "source_frames_unchanged": true
+}

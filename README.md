@@ -282,6 +282,37 @@ cargo run --bin render-night -- list-blenders
 
 ---
 
+## Quick Grade
+
+Render Night includes **Quick Grade**, a LightCraft-based colour grader for
+rendered image sequences:
+
+- Open it from **Tools → Grade a Sequence…** or the **Grade** action on a finish
+  toast; pick the frames folder with the native picker.
+- Edit with Light, Color, Effects, Tone Curve, Detail and B&W controls, colour
+  wheels, presets (36 built-in after the G6 review, plus user presets and
+  favourites), A/B slots and named versions stored in `.rn-grade/`.
+- Timeline filmstrip with graded thumbnails, draggable playhead, In/Out
+  markers, timecode, stepping, J/K/L shuttle, graded playback with measured fps
+  and a RAM-budgeted **Cache graded preview** button.
+- Export a **Grade export** queue job (PNG 8/16-bit, JPEG, TIFF 8/16-bit, EXR,
+  optional video through the existing ffmpeg converter) or use the CLI:
+
+  ```bash
+  render-night grade <input_dir> --settings v1 --out <dir> --format png16
+  ```
+
+Source frames are never modified, output inside the source folder is refused,
+and an interrupted export resumes from the first missing frame. See
+[docs/grade-user-guide.md](docs/grade-user-guide.md) and
+[docs/grade-perf.md](docs/grade-perf.md).
+
+LightCraft 0.23.0 (upstream commit `6b74c3027d0c2dd7c7c6c9dc600797cbe4ed6025`,
+MIT OR Apache-2.0) is vendored under `third_party/lightcraft/`; see
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) and [NOTICE](NOTICE).
+
+---
+
 ## License
 
 Render Night is licensed under the [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE).

@@ -1,0 +1,54 @@
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  31M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK
+launch: /home/bheeshamks/rn-worktrees/grade-g0/target/debug/render-night-gui --automation /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-export/scratch/automation.sock (DISPLAY=:99)
+window 4194305 appeared after 0.01s (candidates=['4194305'])
+window 4194305 mapped (Map State: IsViewable) after 0.00s
+click nav-tools at screen (399,419) rect={'id': 'nav-tools', 'found': True, 'x': 6.0, 'y': 182.0, 'w': 66.0, 'h': 58.0}
+click btn-open-grade at screen (548,458) rect={'id': 'btn-open-grade', 'found': True, 'x': 115.0, 'y': 240.0, 'w': 146.0, 'h': 20.0}
+click grade-export-open at screen (1278,290) rect={'id': 'grade-export-open', 'found': True, 'x': 876.0, 'y': 72.0, 'w': 83.0, 'h': 20.0}
+PASS Export button opens the Grade export modal 
+PASS default format is PNG 8-bit 
+shot grade-export-e2e-01-modal: captured on attempt 1
+shot grade-export-e2e-01-modal.png mean=0.115 sd=0.099
+click btn-grade-export-add-start at screen (874,794) rect={'id': 'btn-grade-export-add-start', 'found': True, 'x': 465.0, 'y': 576.0, 'w': 99.0, 'h': 20.0}
+PASS Add & Start queues a real grade job {'blend_path': '/home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-export/fixtures/grade_frames', 'end': 24, 'id': 'grade_1_1', 'name': 'grade_frames (PNG 8-bit)', 'start': 1, 'status': 'Done'}
+PASS job was observed running (progress) Fast exports may finish between polls; output check follows
+PASS job finished Done Done
+PASS output folder has one graded file per source frame 24 files in /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-export/fixtures/grade_frames_graded
+PASS graded files are named after the source frames ['frame_0001.png', 'frame_0002.png']
+click grade-close at screen (403,266) rect={'id': 'grade-close', 'found': True, 'x': 10.0, 'y': 48.0, 'w': 66.0, 'h': 20.0}
+click nav-queue at screen (399,291) rect={'id': 'nav-queue', 'found': True, 'x': 6.0, 'y': 54.0, 'w': 66.0, 'h': 58.0}
+shot grade-export-e2e-02-queue: captured on attempt 1
+shot grade-export-e2e-02-queue.png mean=0.193 sd=0.063
+PASS source frames unchanged (sha256)
+QUICK GRADE EXPORT E2E PASSED (7 checks, /home/bheeshamks/rn-worktrees/grade-g0/target/e2e/grade-export)
+== Render Night disk guard ==
+target dir:     /home/bheeshamks/rn-worktrees/grade-g0/target = 8.0 GB
+  8.0K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-timeline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-baseline.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-grade.log
+  12K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e-verify.log
+  36K	/home/bheeshamks/rn-worktrees/grade-g0/target/preset-review.json
+  60K	/home/bheeshamks/rn-worktrees/grade-g0/target/scratch_stage_f
+  296K	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e_test_scratch
+  480K	/home/bheeshamks/rn-worktrees/grade-g0/target/bench_scratch_frames
+  31M	/home/bheeshamks/rn-worktrees/grade-g0/target/e2e
+  8.1G	/home/bheeshamks/rn-worktrees/grade-g0/target/debug
+cargo registry: 1.6 GB
+free space:     63 GB (minimum 10 GB)
+tip: install cargo-sweep (cargo install cargo-sweep) for stale-artifact cleanup
+OK

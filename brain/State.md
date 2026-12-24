@@ -60,3 +60,17 @@
 ### Milestones in `PROJECT.md`
 
 - M1–M7: DONE / parity signed off; `PROJECT.md` now says so and points at the honesty notes.
+
+## 2026-12-24 Quick Grade G2-G4, G6 (`rn/grade-g0`)
+
+- Grade (LightCraft 0.23.0 vendored) is in the app: Tools → Grade a Sequence…,
+  edit panel, presets (36 shown; 5 hidden by G6 review), timeline filmstrip +
+  graded playback + 192 MiB preview cache, Grade export queue job + CLI
+  `render-night grade`, optional video through the ffmpeg resolver, `--doctor`
+  Quick Grade section.
+- G5 (masks/crop/Point Color/Calibration) intentionally out.
+- Evidence: `docs/evidence/grade-g2`, `grade-g3`, `grade-g4`, `grade-g6`;
+  user guide `docs/grade-user-guide.md`; preset review
+  `docs/grade-preset-review.md`; perf `docs/grade-perf.md`.
+- Merged into `main` and GUI relaunched on the desktop from `main` build
+  (see `docs/needs-user.md` Quick Grade section).
