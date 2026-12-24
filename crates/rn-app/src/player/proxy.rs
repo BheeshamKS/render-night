@@ -156,7 +156,10 @@ impl ProxyManager {
         std::thread::Builder::new()
             .name("rn-proxy-encoder".to_string())
             .spawn(move || {
-                let status = Command::new("ffmpeg").args(&args).status();
+                // Same resolution as the converter: PATH, then the build Render
+                // Night downloaded.
+                let ffmpeg = rn_core::convert::ffmpeg_bin();
+                let status = Command::new(ffmpeg).args(&args).status();
                 match status {
                     Ok(s) if s.success() => {
                         tracing::info!("Proxy generation succeeded: {}", out_path.display());

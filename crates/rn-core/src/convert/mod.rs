@@ -14,58 +14,52 @@ use std::time::Instant;
 
 use crate::schemas::convert::{ConvertJobConfig, ConvertPreset};
 
-/// Environment override for the ffmpeg binary. Tests point this at a missing
-/// path to check the install hint.
+/// The ffmpeg binary to run.
+///
+/// Order: the `RN_FFMPEG_BIN` override (kept even when it points at a missing
+/// file, so tests can force the missing-ffmpeg UI), a binary on PATH, then the
+/// static build Render Night downloaded into its own data folder.
 pub fn ffmpeg_bin() -> String {
-    std::env::var("RN_FFMPEG_BIN")
+    if let Some(value) = std::env::var("RN_FFMPEG_BIN")
         .ok()
         .filter(|v| !v.is_empty())
+    {
+        return value;
+    }
+    crate::deps::resolve(crate::deps::Tool::Ffmpeg)
+        .map(|resolved| resolved.path.to_string_lossy().to_string())
         .unwrap_or_else(|| "ffmpeg".to_string())
 }
 
-/// Environment override for the ffprobe binary.
+/// The ffprobe binary to run. Same order as [`ffmpeg_bin`].
 pub fn ffprobe_bin() -> String {
-    std::env::var("RN_FFPROBE_BIN")
+    if let Some(value) = std::env::var("RN_FFPROBE_BIN")
         .ok()
         .filter(|v| !v.is_empty())
+    {
+        return value;
+    }
+    crate::deps::resolve(crate::deps::Tool::Ffprobe)
+        .map(|resolved| resolved.path.to_string_lossy().to_string())
         .unwrap_or_else(|| "ffprobe".to_string())
-}
-
-fn is_executable_file(path: &Path) -> bool {
-    if !path.is_file() {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        path.metadata()
-            .map(|m| m.permissions().mode() & 0o111 != 0)
-            .unwrap_or(false)
-    }
-    #[cfg(not(unix))]
-    {
-        true
-    }
 }
 
 /// True when `bin` (an absolute/relative path or a bare name on PATH) exists.
 pub fn binary_available(bin: &str) -> bool {
-    let p = Path::new(bin);
-    if p.components().count() > 1 || p.is_absolute() {
-        return is_executable_file(p);
-    }
-    if let Ok(path_var) = std::env::var("PATH") {
-        for dir in std::env::split_paths(&path_var) {
-            if is_executable_file(&dir.join(bin)) {
-                return true;
-            }
-        }
-    }
-    false
+    crate::deps::binary_available(bin)
 }
 
 pub fn ffmpeg_available() -> bool {
     binary_available(&ffmpeg_bin())
+}
+
+/// One sentence that tells the user what to do when ffmpeg is missing. The app
+/// downloads ffmpeg itself, so the package-manager command is only a fallback.
+pub fn ffmpeg_missing_message() -> String {
+    format!(
+        "ffmpeg is not installed. Render Night can download it automatically, or install it with: {}",
+        ffmpeg_install_command()
+    )
 }
 
 /// The exact command that installs ffmpeg on this distro.
@@ -94,10 +88,7 @@ pub fn ffmpeg_install_command() -> String {
 /// Encoder names reported by `ffmpeg -hide_banner -encoders`.
 pub fn detect_encoders(ffmpeg: &str) -> Result<std::collections::HashSet<String>, String> {
     if !binary_available(ffmpeg) {
-        return Err(format!(
-            "ffmpeg is not installed. Install it with: {}",
-            ffmpeg_install_command()
-        ));
+        return Err(ffmpeg_missing_message());
     }
     let out = Command::new(ffmpeg)
         .args(["-hide_banner", "-encoders"])
@@ -381,10 +372,7 @@ where
 {
     let ffmpeg = ffmpeg_bin();
     if !binary_available(&ffmpeg) {
-        return Err(format!(
-            "ffmpeg is not installed. Install it with: {}",
-            ffmpeg_install_command()
-        ));
+        return Err(ffmpeg_missing_message());
     }
     if cancel.is_cancelled() {
         return Ok(ConvertOutcome {

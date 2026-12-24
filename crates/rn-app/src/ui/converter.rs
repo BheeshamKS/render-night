@@ -13,7 +13,7 @@ use blenderui::{ParentElement, Styled};
 
 use super::theme;
 use super::AppView;
-use crate::state::AppState;
+use crate::state::{AppState, DepsStatus};
 use rn_core::schemas::convert::ConvertPreset;
 use rn_core::schemas::queue_state::JobKind;
 
@@ -37,35 +37,127 @@ pub fn render_converter_modal(state: &AppState, cx: &Context<AppView>) -> blende
                 .child("Convert a numbered image sequence into a video file with ffmpeg. The job runs in the queue with progress, ETA and cancel."),
         );
 
+    // ffmpeg setup: the app finds a working binary or downloads a pinned
+    // static build into its own data folder. The package-manager command stays
+    // as the last resort, never as the first instruction.
     if !state.converter_ffmpeg_ok {
-        body = body.child(
-            div()
-                .p(px(10.0))
-                .rounded_sm()
-                .bg(theme::WARNING_BG)
-                .border_1()
-                .border_color(theme::WARNING_BORDER)
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .child(
+        let status = &state.deps_setup.status;
+        let failed = matches!(status, DepsStatus::Failed { .. });
+        let title = match status {
+            DepsStatus::Failed { .. } => "ffmpeg could not be downloaded.",
+            DepsStatus::Working { .. } => "Getting ffmpeg ready…",
+            _ => "ffmpeg was not found on this machine. Render Night can get it for you.",
+        };
+        let mut panel = div()
+            .p(px(10.0))
+            .rounded_sm()
+            .bg(theme::WARNING_BG)
+            .border_1()
+            .border_color(theme::WARNING_BORDER)
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .child(
+                div()
+                    .text_xs()
+                    .font_bold()
+                    .text_color(theme::WARNING_TEXT)
+                    .child(title),
+            );
+
+        match status {
+            DepsStatus::Working { label, .. } => {
+                let pct = status.percent();
+                let line = match pct {
+                    Some(p) => format!("{label} {p:.0}%"),
+                    None => label.clone(),
+                };
+                panel = panel
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_semibold()
+                            .text_color(theme::TEXT_PRIMARY)
+                            .child(line),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(8.0))
+                            .bg(theme::BG_INPUT)
+                            .rounded_xs()
+                            .child(
+                                div()
+                                    .w(px(((520.0 * pct.unwrap_or(0.0) / 100.0).max(1.0)) as f32))
+                                    .h(px(8.0))
+                                    .bg(theme::ACCENT_BLUE)
+                                    .rounded_xs(),
+                            ),
+                    );
+            }
+            DepsStatus::Failed { message, .. } => {
+                panel = panel.child(
                     div()
                         .text_xs()
-                        .font_bold()
-                        .text_color(theme::WARNING_TEXT)
-                        .child("ffmpeg was not found on this machine."),
+                        .text_color(theme::STATUS_FAILED_TEXT)
+                        .child(message.clone()),
+                );
+            }
+            _ => {}
+        }
+
+        if !status.is_working() {
+            let button_id = if failed {
+                "btn-conv-ffmpeg-retry"
+            } else {
+                "btn-conv-ffmpeg-download"
+            };
+            let button_label = if failed {
+                "Retry download"
+            } else {
+                "Download ffmpeg automatically"
+            };
+            panel = panel
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            Button()
+                                .id(button_id)
+                                .child(button_label)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    crate::trace_event!(
+                                        "UI_EVENT",
+                                        "click -> node: converter-ffmpeg-download -> handler: start_ffmpeg_setup [HANDLED]"
+                                    );
+                                    this.state.start_ffmpeg_setup();
+                                    cx.notify();
+                                })),
+                        ),
                 )
                 .child(
                     div()
                         .text_xs()
-                        .font_semibold()
-                        .text_color(theme::TEXT_PRIMARY)
-                        .child(format!(
-                            "Install it with: {}",
-                            AppState::converter_install_command()
-                        )),
-                ),
+                        .text_color(theme::TEXT_MUTED)
+                        .child(
+                            "No admin rights needed. It goes into Render Night's own data folder.",
+                        ),
+                );
+        }
+
+        panel = panel.child(
+            div()
+                .text_xs()
+                .text_color(theme::TEXT_SECONDARY)
+                .child(format!(
+                    "Install it with: {} (only needed as a last resort)",
+                    AppState::converter_install_command()
+                )),
         );
+        body = body.child(panel);
     }
 
     // Input sequence
