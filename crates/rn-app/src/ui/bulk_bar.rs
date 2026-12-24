@@ -71,12 +71,12 @@ pub fn render_bulk_bar(state: &AppState, cx: &Context<AppView>) -> blenderui::el
                 }))
                 .child(bulk_button(
                     "bulk-samples",
-                    "Samples: 256",
+                    "Set Samples: 256",
                     state,
                     cx,
                     |s| s.bulk_set_samples(256),
                 ))
-                .child(bulk_button("bulk-res", "Res: 100%", state, cx, |s| {
+                .child(bulk_button("bulk-res", "Set Res: 100%", state, cx, |s| {
                     s.bulk_set_resolution_percentage(100.0)
                 }))
                 .child(bulk_button(

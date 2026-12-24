@@ -66,6 +66,8 @@ pub enum LintScreen {
     Tooltip,
     Modal,
     Viewer,
+    ViewerPlayer,
+    ViewerPlayerFilmstrip,
     ViewerExport,
     ViewerExportVideo,
     ViewerExportNoFfmpeg,
@@ -90,6 +92,8 @@ impl LintScreen {
         LintScreen::Tooltip,
         LintScreen::Modal,
         LintScreen::Viewer,
+        LintScreen::ViewerPlayer,
+        LintScreen::ViewerPlayerFilmstrip,
         LintScreen::ViewerExport,
         LintScreen::ViewerExportVideo,
         LintScreen::ViewerExportNoFfmpeg,
@@ -118,6 +122,8 @@ impl LintScreen {
             LintScreen::Tooltip => "tooltip",
             LintScreen::Modal => "modal",
             LintScreen::Viewer => "viewer",
+            LintScreen::ViewerPlayer => "viewer-player",
+            LintScreen::ViewerPlayerFilmstrip => "viewer-player-filmstrip",
             LintScreen::ViewerExport => "viewer-export",
             LintScreen::ViewerExportVideo => "viewer-export-video",
             LintScreen::ViewerExportNoFfmpeg => "viewer-export-no-ffmpeg",
@@ -256,6 +262,26 @@ impl LintScreen {
                 if let Err(e) = state.open_grade_session(&dir) {
                     eprintln!("layout-lint viewer fixture failed: {e}");
                 }
+                // Existing `viewer` screen is the Color Grade workspace.
+                if let Some(g) = state.grade.as_mut() {
+                    g.viewer_mode = crate::grade::ViewerMode::Grade;
+                }
+            }
+            LintScreen::ViewerPlayer => {
+                let mut s = LintScreen::Viewer.build();
+                if let Some(g) = s.grade.as_mut() {
+                    g.viewer_mode = crate::grade::ViewerMode::Player;
+                    g.filmstrip_open = false;
+                }
+                state = s;
+            }
+            LintScreen::ViewerPlayerFilmstrip => {
+                let mut s = LintScreen::ViewerPlayer.build();
+                if let Some(g) = s.grade.as_mut() {
+                    g.viewer_mode = crate::grade::ViewerMode::Player;
+                    g.filmstrip_open = true;
+                }
+                state = s;
             }
             LintScreen::ViewerExport => {
                 let mut s = LintScreen::Viewer.build();
@@ -1633,5 +1659,45 @@ mod tests {
         // One dimension below the minimum is enough to need the hint.
         assert!(missing_resize_hint(&[root()], 1280.0, 600.0).is_some());
         assert!(missing_resize_hint(&[root()], 900.0, 800.0).is_some());
+    }
+
+    #[test]
+    fn splitter_bounds_cover_every_overhaul_divider() {
+        // Defaults, min and max from the shared contract table.
+        let cases: &[(&str, f32, f32, f32)] = &[
+            ("monitor_dock_h", 240.0, 140.0, 0.6 * 800.0),
+            ("job_drawer_w", 380.0, 320.0, 560.0),
+            ("viewer_presets_w", 240.0, 160.0, 360.0),
+            ("viewer_edit_w", 356.0, 280.0, 520.0),
+            ("viewer_histogram_h", 150.0, 64.0, 200.0),
+            ("viewer_filmstrip_h", 100.0, 64.0, 220.0),
+            ("preview_metrics_h", 140.0, 80.0, 300.0),
+        ];
+        let cfg = rn_core::config::AppConfig::default();
+        for &(key, def, min, max) in cases {
+            let spec = rn_core::config::splitter_def(key).expect(key);
+            assert_eq!(spec.default, def, "{key} default");
+            assert_eq!(spec.min, min, "{key} min");
+            assert_eq!(cfg.splitter(key), def, "{key} default from config");
+            assert_eq!(
+                rn_core::config::clamp_splitter(key, 0.0, 800.0),
+                min,
+                "{key} clamps up to min"
+            );
+            assert_eq!(
+                rn_core::config::clamp_splitter(key, 99999.0, 800.0),
+                max,
+                "{key} clamps down to max"
+            );
+        }
+        // Monitor dock max follows the window height (60% of 640 = 384).
+        assert_eq!(
+            rn_core::config::clamp_splitter("monitor_dock_h", 500.0, 640.0),
+            384.0
+        );
+        assert_eq!(
+            rn_core::config::clamp_splitter("monitor_dock_h", 50.0, 640.0),
+            140.0
+        );
     }
 }

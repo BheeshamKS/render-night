@@ -11,6 +11,7 @@ use super::bulk_bar::render_bulk_bar;
 use super::job_editor::render_job_editor;
 use super::job_row::render_job_row;
 use super::preflight_banner::render_preflight_banner;
+use super::splitter::vertical_divider;
 use super::theme;
 use super::AppView;
 use crate::state::AppState;
@@ -81,6 +82,11 @@ pub fn render_queue_view(state: &AppState, cx: &Context<AppView>) -> blenderui::
                 }),
         )
         // Slide-Over Job Editor Drawer (when a job is being edited)
+        .child(if editing_job.is_some() {
+            vertical_divider("splitter-job-drawer", "job_drawer_w", -1.0, cx)
+        } else {
+            div()
+        })
         .child(if let Some(job) = editing_job {
             render_job_editor(job, state, cx)
         } else {

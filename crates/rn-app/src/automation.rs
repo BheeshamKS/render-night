@@ -176,6 +176,11 @@ fn timeline_json(g: &crate::grade::GradeSession) -> serde_json::Value {
 
 fn grade_json(state: &crate::state::AppState) -> Option<serde_json::Value> {
     let g = state.grade.as_ref()?;
+    let viewer_mode = match g.viewer_mode {
+        crate::grade::ViewerMode::Player => "player",
+        crate::grade::ViewerMode::Grade => "grade",
+    };
+    let proxy_key = g.proxy.key();
     let mut out = serde_json::json!({
         "open": true,
         "sequence_dir": g.sequence_dir.to_string_lossy(),
@@ -222,6 +227,11 @@ fn grade_json(state: &crate::state::AppState) -> Option<serde_json::Value> {
         "has_preview": g.graded.is_some(),
         "has_histogram": g.histogram.is_some(),
     });
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("viewer_mode".into(), serde_json::json!(viewer_mode));
+        obj.insert("filmstrip_open".into(), serde_json::json!(g.filmstrip_open));
+        obj.insert("proxy".into(), serde_json::json!(proxy_key));
+    }
     if let Some(obj) = out.as_object_mut() {
         obj.insert("timeline".to_string(), timeline_json(g));
     }

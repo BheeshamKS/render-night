@@ -75,3 +75,17 @@ pub const SPARKLINE_BAR_SLOW: Rgba = hex_rgb(0xd67929);
 pub const SPARKLINE_BAR_FAILED: Rgba = hex_rgb(0xc53a3a);
 
 pub const OVERLAY_DIM: Rgba = hex_rgba(0x000000a0);
+
+// Viewer + divider tokens (overhaul): neutral frame area, hairline dividers
+// that light up in the accent colour on hover/drag, and focus rings.
+pub const VIEWPORT_BG: Rgba = hex_rgb(0x0b0e14);
+pub const VIEWPORT_BG_DEEP: Rgba = hex_rgb(0x080c12);
+pub const DIVIDER: Rgba = hex_rgb(0x343a44);
+pub const DIVIDER_HOVER: Rgba = hex_rgb(0x5a87cc);
+pub const FOCUS_RING: Rgba = hex_rgb(0x6ea0ee);
+pub const TOOLTIP_BG: Rgba = hex_rgb(0x11151c);
+pub const TOOLTIP_BORDER: Rgba = hex_rgb(0x3f4a5c);
+pub const TRANSPORT_BG: Rgba = hex_rgb(0x141920);
+pub const TOGGLE_ACTIVE_BG: Rgba = hex_rgb(0x243a5a);
+pub const TOGGLE_ACTIVE_BORDER: Rgba = hex_rgb(0x6ea0ee);
+pub const DISABLED_TEXT: Rgba = hex_rgb(0x6d7178);

@@ -384,6 +384,17 @@ impl UiSenderHolder {
 
 /// One open Quick Grade edit session: sequence, sidecar versions, undo/redo,
 /// presets, preview worker and UI-only state.
+/// Viewer presentation mode. Every opened sequence starts in Player mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewerMode {
+    /// Clean VLC-style player: full viewport, transport bar, no grade panels.
+    Player,
+    /// Color Grade workspace toggled from the viewer header.
+    Grade,
+}
+
+/// One open Quick Grade edit session: sequence, sidecar versions, undo/redo,
+/// presets, preview worker and UI-only state.
 #[derive(Clone, Debug)]
 pub struct GradeSession {
     pub sequence_dir: PathBuf,
@@ -411,6 +422,10 @@ pub struct GradeSession {
     pub pan_x: f32,
     pub pan_y: f32,
     pub fit: bool,
+    /// Player (default) or Color Grade workspace.
+    pub viewer_mode: ViewerMode,
+    /// Filmstrip drawer open/closed.
+    pub filmstrip_open: bool,
     pub device_pref: DevicePreference,
     pub presets: Vec<Preset>,
     pub favorites: HashSet<String>,
@@ -525,8 +540,9 @@ impl GradeSession {
             p
         }));
         let favorites: HashSet<String> = user_file.favorites.into_iter().collect();
-        let open_sections: HashSet<String> =
-            ["light", "color"].into_iter().map(String::from).collect();
+        // Only Light is open by default; every heavy sub-section starts
+        // collapsed so the Edit panel is readable at 1000x640 and 1280x800.
+        let open_sections: HashSet<String> = ["light"].into_iter().map(String::from).collect();
         let profile = rn_grade::builtin_profiles()
             .first()
             .cloned()
@@ -562,6 +578,8 @@ impl GradeSession {
             pan_x: 0.0,
             pan_y: 0.0,
             fit: true,
+            viewer_mode: ViewerMode::Player,
+            filmstrip_open: false,
             device_pref: DevicePreference::Auto,
             presets,
             favorites,

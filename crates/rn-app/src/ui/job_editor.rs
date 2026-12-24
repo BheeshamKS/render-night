@@ -20,6 +20,7 @@ pub fn render_job_editor(
     state: &AppState,
     cx: &Context<AppView>,
 ) -> blenderui::element::Div {
+    let drawer_w = state.ui_config.splitter("job_drawer_w");
     let inspect_scene = job.inspect.as_ref().and_then(|v| {
         let out: Option<InspectOutput> = serde_json::from_value(v.clone()).ok();
         out.and_then(|o| o.scenes.into_iter().next())
@@ -118,7 +119,7 @@ pub fn render_job_editor(
     div()
         .styled()
         .flex_none()
-        .w(px(380.0))
+        .w(px(drawer_w))
         .h_full()
         .min_h(px(0.0))
         .bg(theme::BG_PANEL)

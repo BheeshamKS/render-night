@@ -177,7 +177,7 @@ fn test_device_badge_and_progress_at_a_glance() {
         "/p/gpu.blend",
         1,
         100,
-        "GPU · RTX 4090",
+        "GPU · Mock GPU",
         "CYCLES",
         Some(rn_mock_blender::fixtures::create_default_inspect_output(
             "/p/gpu.blend",
@@ -198,12 +198,12 @@ fn test_device_badge_and_progress_at_a_glance() {
     let job1 = state.queue_state.jobs.iter().find(|j| j.id == j1).unwrap();
     let job2 = state.queue_state.jobs.iter().find(|j| j.id == j2).unwrap();
 
-    assert_eq!(job1.device.as_deref(), Some("GPU · RTX 4090"));
+    assert_eq!(job1.device.as_deref(), Some("GPU · Mock GPU"));
     assert_eq!(job2.device.as_deref(), Some("CPU"));
 
     // Check effective settings formatting
     let s1 = state.effective_settings_summary(job1);
-    assert!(s1.contains("GPU · RTX 4090"));
+    assert!(s1.contains("GPU · Mock GPU"));
     assert!(s1.contains("1..100 (100 f)"));
     assert!(s1.contains("Cycles"));
 

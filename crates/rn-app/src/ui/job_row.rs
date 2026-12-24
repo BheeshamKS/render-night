@@ -465,7 +465,7 @@ pub fn render_job_row(
                             actions = actions.child(
                                 Button()
                                     .id(format!("btn-job-open-folder-{}", job.id))
-                                    .child("Folder")
+                                    .child("Open Output Folder")
                                     .on_click(move |_e, _window, app| {
                                         let dir = open_dir.to_string_lossy().to_string();
                                         weak.update(app, |this, _cx| {
@@ -495,7 +495,7 @@ pub fn render_job_row(
                                 actions = actions.child(
                                     Button()
                                         .id(format!("btn-job-view-render-{}", job.id))
-                                        .child("View Render")
+                                        .child("View Video")
                                         .on_click(move |_e, _window, app| {
                                             let id = jid.clone();
                                             weak.update(app, |this, cx| {

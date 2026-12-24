@@ -421,7 +421,6 @@ pub struct AppState {
     pub shutdown_countdown_duration: u32,
     pub preflight_mode: String,
     pub ignored_warning_codes: Vec<String>,
-    /// Default scale for the Sequence Viewer (`auto`, `full`, `half`, `quarter`).
     /// Default scale for the Sequence Viewer. `viewer_proxy_mode()` gives the
     /// enum form used by the decoder; persisted in both config files.
     pub viewer_default_proxy: String,
@@ -837,11 +836,13 @@ impl AppState {
         self.app_data_dir = dir;
         self.history_entries.clear();
         self.load_history();
+        self.ui_config = rn_core::config::AppConfig::load(&self.app_data_dir);
         // A scratch folder must not inherit the operator's settings file.
         self.reset_user_config_defaults();
         self.load_user_config();
         self
     }
+
 
     /// Read the persisted history, newest first. Called at startup so the
     /// History view survives a restart.
@@ -4635,7 +4636,7 @@ impl AppState {
                     let has_video = job.as_ref().and_then(Self::video_file_for_job).is_some();
                     let mut actions = vec![ToastAction {
                         id: "open-folder".to_string(),
-                        label: "Open Folder".to_string(),
+                        label: "Open Output Folder".to_string(),
                         kind: ToastActionKind::OpenFolder {
                             path: dir.to_string_lossy().to_string(),
                         },
@@ -4649,7 +4650,7 @@ impl AppState {
                     if has_video {
                         actions.push(ToastAction {
                             id: "view-render".to_string(),
-                            label: "View Render".to_string(),
+                            label: "View Video".to_string(),
                             kind: ToastActionKind::ViewRender {
                                 job_id: job_id.clone(),
                             },
@@ -5341,7 +5342,7 @@ mod device_badge_tests {
             .iter()
             .find(|j| j.id == id)
             .expect("job");
-        assert_eq!(job.device.as_deref(), Some("GPU · RTX 4090"));
+        assert_eq!(job.device.as_deref(), Some("GPU · Mock GPU"));
     }
 
     #[test]

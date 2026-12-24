@@ -36,22 +36,24 @@ pub fn render_toasts(
     let older_count = len.saturating_sub(VISIBLE_TOASTS);
     let recent = &state.toasts[older_count..];
 
-    let dock_h = if state.monitor_expanded { 240.0 } else { 34.0 };
+    // Toasts stack top-right under the header, away from the viewer transport
+    // bar and divider handles (and clear of the preview dock).
+    let in_viewer = state.grade.is_some();
+    let top = if in_viewer { 92.0 } else { 52.0 };
     let w = STACK_W.min((viewport_w - 24.0).max(200.0));
-    let left = ((viewport_w - w) / 2.0).max(8.0);
-    let bottom = (viewport_h - dock_h - 12.0).max(8.0);
+    let max_h = (viewport_h - top - 24.0).max(80.0);
     let mut stack = div()
         .id("layer-toast")
         .styled()
         .absolute()
-        .bottom(px(dock_h + 12.0))
-        .left(px(left))
+        .top(px(top))
+        .right(px(12.0))
         .w(px(w))
-        .max_h(px((bottom - 8.0).max(80.0)))
+        .max_h(px(max_h))
         .z_index(40)
         .flex()
         .flex_col()
-        .gap(px(6.0));
+        .gap(px(4.0));
 
     if older_count > 0 {
         stack = stack.child(

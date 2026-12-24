@@ -115,7 +115,7 @@ pub fn execute_render_runner(
     let mode = if is_gpu { "GPU" } else { "CPU" };
     let devices = if is_gpu {
         json!([{
-            "name": "NVIDIA RTX Mock 4090",
+            "name": "Mock GPU",
             "type": compute_device_type,
             "use": true
         }])
