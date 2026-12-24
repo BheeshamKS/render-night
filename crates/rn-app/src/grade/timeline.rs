@@ -8,16 +8,19 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use blenderui::window::UiSender;
-use rn_grade::{DevicePreference, FrameEntry};
+use rn_core::media::THUMBNAIL_LRU_CAP;
+use rn_grade::{DevicePreference, FrameEntry, StagedRenderer};
 use serde_json::Value;
 
-use super::preview::{render_preview, CachedImage, PreviewRequest, PreviewResultData, PROXY_MAX};
+use super::preview::{
+    render_preview, CachedImage, PreviewRequest, PreviewResultData, SourceCache, PROXY_MAX,
+};
 
 /// Largest edge of a timeline filmstrip thumbnail, in pixels.
 pub const THUMB_MAX: u32 = 128;
-/// Bounded RAM budget for cached graded proxy frames. Proxies are at most
-/// 640 px on the long edge, so 4K frames are always downscaled before caching.
-pub const CACHE_BUDGET_BYTES: usize = 192 * 1024 * 1024;
+/// Default RAM budget for cached graded proxy frames (`RAM Frame Cache Budget`
+/// from Settings replaces this through `GradeSession::set_ram_budget_bytes`).
+pub const CACHE_BUDGET_BYTES: usize = 1536 * 1024 * 1024;
 /// Sequence fps used for the playback clock and timecode (default source fps).
 pub const DEFAULT_FPS: f64 = 24.0;
 
@@ -37,13 +40,18 @@ pub struct ThumbEntry {
     pub file_size: u64,
 }
 
-/// One request to the thumbnail worker.
+/// One request to the thumbnail worker. `indices` lists only the visible
+/// filmstrip slots (+ a small lookahead), never the whole sequence.
 pub struct ThumbJob {
     pub generation: u64,
     pub frames: Vec<FrameEntry>,
+    pub indices: Vec<usize>,
+    pub center: usize,
     pub settings: Value,
     pub device: DevicePreference,
     pub settings_hash: u64,
+    pub source_cache: Option<Arc<SourceCache>>,
+    pub staged: Option<Arc<StagedRenderer>>,
 }
 
 /// Background worker that renders graded + original filmstrip thumbnails.
@@ -75,7 +83,10 @@ impl ThumbnailWorker {
                         job = newer;
                     }
                     let gen = job.generation;
-                    for (i, frame) in job.frames.iter().enumerate() {
+                    for &i in &job.indices {
+                        let Some(frame) = job.frames.get(i) else {
+                            continue;
+                        };
                         if !job.generation_current(&worker_generation, gen) {
                             break;
                         }
@@ -103,12 +114,29 @@ impl ThumbnailWorker {
                             id: gen,
                             frame: frame.path.clone(),
                             frame_number: frame.frame_number,
+                            frame_index: i as i32,
                             settings: job.settings.clone(),
                             device: job.device,
                             proxy_max: THUMB_MAX,
+                            proxy_mode: rn_core::media::ViewerProxy::Auto,
+                            interactive: false,
+                            want_histogram: false,
+                            want_clipping: false,
+                            source_cache: job.source_cache.clone(),
+                            staged: job.staged.clone(),
                         });
                         if let Ok(data) = result {
                             if let Ok(mut map) = worker_thumbs.lock() {
+                                // Bounded LRU: evict the entry farthest from the playhead.
+                                if !map.contains_key(&i) && map.len() >= THUMBNAIL_LRU_CAP {
+                                    if let Some(far) = map
+                                        .keys()
+                                        .copied()
+                                        .max_by_key(|k| (*k as i64 - job.center as i64).abs())
+                                    {
+                                        map.remove(&far);
+                                    }
+                                }
                                 map.insert(
                                     i,
                                     ThumbEntry {
@@ -231,6 +259,8 @@ pub struct CacheJob {
     pub settings: Value,
     pub device: DevicePreference,
     pub start_index: usize,
+    pub source_cache: Option<Arc<SourceCache>>,
+    pub staged: Option<Arc<StagedRenderer>>,
 }
 
 /// Worker that renders graded proxy frames for the whole sequence into the
@@ -287,9 +317,16 @@ impl CacheWorker {
                             id: gen,
                             frame: frame.path.clone(),
                             frame_number: frame.frame_number,
+                            frame_index: idx as i32,
                             settings: job.settings.clone(),
                             device: job.device,
                             proxy_max: PROXY_MAX,
+                            proxy_mode: rn_core::media::ViewerProxy::Auto,
+                            interactive: false,
+                            want_histogram: false,
+                            want_clipping: false,
+                            source_cache: job.source_cache.clone(),
+                            staged: job.staged.clone(),
                         });
                         if let Ok(data) = result {
                             let device_used = data.device_used.clone();

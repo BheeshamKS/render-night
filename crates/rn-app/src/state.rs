@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use rn_core::blender::discovery::BlenderInstallation;
+pub use rn_core::media::ViewerProxy;
+use rn_core::media::{AppConfig, VideoProxyTask};
 use rn_core::overrides::compatibility::{validate_overrides_for_job, SkippedOverride};
 use rn_core::preflight::checker::{PreflightChecker, PreflightJobInput, PreflightOptions};
 pub use rn_core::queue::QueueStatus;
@@ -237,11 +239,19 @@ impl Default for GradeExportForm {
     }
 }
 
-/// A video file being turned into viewable frames for the Sequence Viewer.
+/// A video file being turned into viewable proxy frames for the Sequence
+/// Viewer (streamed 720p JPEG proxy in the bounded disk cache, cancellable).
 #[derive(Clone)]
 pub struct VideoOpenRequest {
     pub target: PathBuf,
-    pub rx: std::sync::Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Result<PathBuf, String>>>>,
+    pub task: Arc<std::sync::Mutex<VideoProxyTask>>,
+}
+impl VideoOpenRequest {
+    pub fn cancel(&self) {
+        if let Ok(t) = self.task.lock() {
+            t.cancel();
+        }
+    }
 }
 
 impl std::fmt::Debug for VideoOpenRequest {
@@ -411,6 +421,16 @@ pub struct AppState {
     pub shutdown_countdown_duration: u32,
     pub preflight_mode: String,
     pub ignored_warning_codes: Vec<String>,
+
+    // Overhaul shared config fields (persisted in <app data>/config.json).
+    /// Viewer default proxy key: `auto`, `full`, `half` or `quarter`
+    /// (Agent 3 Settings field; use `viewer_proxy_mode()` for the enum).
+    pub viewer_default_proxy: String,
+    /// Persisted user config (viewer proxy, splitters, worker/RAM budget).
+    /// Agent 2's viewer/splitter code reads splitter sizes from here.
+    pub ui_config: AppConfig,
+    /// Set while the sequence repaint thread should wake the UI.
+    pub sequence_tick_hint: Option<Arc<AtomicBool>>,
 
     // Phase R4 Sequence Player
     pub sequence_player: Option<crate::player::SequencePlayer>,
@@ -693,6 +713,17 @@ impl AppState {
         let history_entries = rn_core::history::HistoryStore::new(&app_data_dir)
             .get_entries()
             .unwrap_or_default();
+        let has_config = AppConfig::config_path(&app_data_dir).is_file();
+        let mut ui_config = AppConfig::load(&app_data_dir);
+        if !has_config {
+            // First start: keep the legacy defaults (worker 4, RAM 4 GB) and
+            // mirror them into the config file when something changes.
+            ui_config.worker_threads = 4;
+            ui_config.ram_cache_budget_gb = 4.0;
+        }
+        let hint_dismissed = ui_config.hint_dismissed;
+        // Clean stale/incomplete video proxy folders on startup.
+        rn_core::media::video::cleanup_video_cache(&app_data_dir);
 
         Self {
             queue_state: QueueState {
@@ -737,13 +768,18 @@ impl AppState {
             default_resolution_pct: 100.0,
             compute_device_preference: "GPU · OptiX".to_string(),
             crash_retry_policy: "retry_then_cpu_fallback".to_string(),
-            background_thread_limit: 4,
-            memory_cache_budget_gb: 4,
+            background_thread_limit: rn_core::config::resolve_worker_threads(
+                ui_config.worker_threads,
+            ),
+            memory_cache_budget_gb: ui_config.ram_cache_budget_gb.ceil() as u32,
             sound_volume: 80,
             sound_muted: false,
             shutdown_countdown_duration: 60,
             preflight_mode: "never_block".to_string(),
             ignored_warning_codes: Vec::new(),
+            viewer_default_proxy: ui_config.viewer_default_proxy.key().to_string(),
+            ui_config,
+            sequence_tick_hint: None,
 
             // Phase R4 defaults
             sequence_player: None,
@@ -756,7 +792,7 @@ impl AppState {
             preview: PreviewDockState::default(),
             preview_decode_pool: None,
             last_frames_dir: None,
-            tools_hint_dismissed: false,
+            tools_hint_dismissed: hint_dismissed,
             converter_request: None,
             sequence_tick_stop: None,
             // Phase F4 Converter defaults (lazy encoder probe in open_converter)
@@ -2552,16 +2588,104 @@ impl AppState {
     pub fn open_grade_session(&mut self, dir: &std::path::Path) -> Result<(), String> {
         let ui_sender = self.frame_sender.as_ref().map(|FrameSender(s)| s.clone());
         self.close_sequence_player();
-        let session = crate::grade::GradeSession::open(
+        let mut session = crate::grade::GradeSession::open(
             dir,
             &self.app_data_dir,
             self.file_dialog.clone(),
             ui_sender,
         )?;
+        session.set_ram_budget_bytes(self.ram_budget_bytes());
+        session.proxy = self.viewer_proxy_mode();
         self.grade = Some(session);
         self.editing_job_id = None;
         self.active_modal = None;
         Ok(())
+    }
+
+    /// Enum view of the `viewer_default_proxy` string field.
+    pub fn viewer_proxy_mode(&self) -> ViewerProxy {
+        ViewerProxy::from_key(&self.viewer_default_proxy)
+    }
+
+    /// Effective worker count from `background_thread_limit` (0 = auto:
+    /// `max(1, min(cores - 2, 4))`, clamped 1..=16).
+    pub fn effective_worker_threads(&self) -> u32 {
+        rn_core::config::resolve_worker_threads(self.background_thread_limit)
+    }
+
+    /// RAM cache budget in bytes from `memory_cache_budget_gb`, clamped to
+    /// `0.25 ..= min(4, system RAM / 2)`.
+    pub fn ram_budget_bytes(&self) -> usize {
+        let gb = rn_core::config::clamp_ram_budget_gb(self.memory_cache_budget_gb as f32);
+        (gb as f64 * 1024.0 * 1024.0 * 1024.0) as usize
+    }
+
+    /// Snapshot of the persisted config fields (overhaul shared contract).
+    pub fn config_snapshot(&self) -> AppConfig {
+        AppConfig {
+            viewer_default_proxy: self.viewer_proxy_mode(),
+            worker_threads: self.background_thread_limit,
+            ram_cache_budget_gb: rn_core::config::clamp_ram_budget_gb(
+                self.memory_cache_budget_gb as f32,
+            ),
+            hint_dismissed: self.tools_hint_dismissed,
+            ..self.ui_config.clone()
+        }
+    }
+
+    /// Write the persisted user config now (Agent 2 viewer/splitter path).
+    pub fn save_ui_config(&self) {
+        let mut cfg = self.config_snapshot();
+        cfg.ui_splitters_from(&self.ui_config);
+        if let Err(e) = cfg.save(&self.app_data_dir) {
+            tracing::warn!("config: save failed: {e}");
+        }
+    }
+
+    /// Push the live Settings fields into the worker pool and the open
+    /// viewer caches, then persist. Call after changing worker threads, RAM
+    /// budget or the default proxy if those setters did not call it already.
+    pub fn apply_perf_settings(&mut self) {
+        let effective = self.effective_worker_threads();
+        if let Some(pool) = self.preview_decode_pool.as_ref() {
+            pool.set_worker_threads(self.background_thread_limit);
+        }
+        let ram_bytes = self.ram_budget_bytes();
+        if let Some(player) = self.sequence_player.as_mut() {
+            player.set_worker_threads(self.background_thread_limit);
+            player.set_ram_budget_bytes(ram_bytes);
+        }
+        let mode = self.viewer_proxy_mode();
+        let bytes = ram_bytes;
+        if let Some(g) = self.grade.as_mut() {
+            g.set_ram_budget_bytes(bytes);
+            g.set_proxy_mode(mode);
+        }
+        let _ = effective;
+        self.ui_config.worker_threads = self.background_thread_limit;
+        self.ui_config.ram_cache_budget_gb =
+            rn_core::config::clamp_ram_budget_gb(self.memory_cache_budget_gb as f32);
+        self.ui_config.viewer_default_proxy = mode;
+        self.ui_config.hint_dismissed = self.tools_hint_dismissed;
+        self.save_ui_config();
+    }
+
+    /// Set a splitter size by key (short or long contract key), clamped and
+    /// persisted.
+    pub fn set_splitter_px(&mut self, key: &str, px: f32) {
+        self.ui_config.set_splitter(key, px, f32::INFINITY);
+        self.save_ui_config();
+    }
+
+    /// Read a splitter size by key (short or long contract key).
+    pub fn splitter_px(&self, key: &str) -> f32 {
+        self.ui_config.splitter(key)
+    }
+
+    /// Clamp every splitter to the current window size (call on resize).
+    pub fn clamp_splitters_for_window(&mut self, window_w: f32, window_h: f32) {
+        self.ui_config
+            .clamp_splitters_for_window(window_w, window_h);
     }
 
     /// Open the Sequence Viewer from a path: a frames folder, an image file
@@ -2597,70 +2721,43 @@ impl AppState {
         false
     }
 
-    /// Video file -> temp frames folder -> Sequence Viewer (background ffmpeg).
+    /// Video file -> low-res 720p JPEG proxy sequence in the bounded disk
+    /// cache (`<app data>/viewer/proxy-*`, max 2 GB, LRU eviction) -> Sequence
+    /// Viewer. Runs in the background; cancel it with [`Self::cancel_video_open`].
     pub fn open_video_file(&mut self, path: &Path) {
         if !rn_core::convert::ffmpeg_available() {
             self.add_toast(&rn_core::convert::ffmpeg_missing_message(), None);
             return;
         }
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis())
-            .unwrap_or(0);
-        let stem: String = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("video")
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect();
-        let dir = self
-            .app_data_dir
-            .join("viewer")
-            .join(format!("{stem}-{stamp}"));
-        let _ = std::fs::create_dir_all(&dir);
-        let target = path.to_path_buf();
-        let out_dir = dir.clone();
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::Builder::new()
-            .name("rn-video-viewer".to_string())
-            .spawn(move || {
-                let ffmpeg = rn_core::convert::ffmpeg_bin();
-                let out = out_dir.join("frame_%06d.png");
-                let status = std::process::Command::new(&ffmpeg)
-                    .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
-                    .arg(&target)
-                    .arg("-start_number")
-                    .arg("1")
-                    .arg(&out)
-                    .status();
-                let result = match status {
-                    Ok(s) if s.success() => Ok(out_dir),
-                    Ok(s) => Err(format!("ffmpeg exited with {s}")),
-                    Err(e) => Err(format!("could not start ffmpeg: {e}")),
-                };
-                let _ = tx.send(result);
-            })
-            .ok();
+        // Cancel any previous video extraction before starting a new one.
+        self.cancel_video_open();
+        let task = VideoProxyTask::start(&self.app_data_dir, path);
         self.pending_video_open = Some(VideoOpenRequest {
             target: path.to_path_buf(),
-            rx: std::sync::Arc::new(std::sync::Mutex::new(rx)),
+            task: Arc::new(std::sync::Mutex::new(task)),
         });
         self.add_toast(&format!("Preparing {} for viewing…", path.display()), None);
     }
 
-    /// Poll the background video extraction and open the viewer when ready.
+    /// Cancel an in-progress video proxy extraction (kills ffmpeg).
+    pub fn cancel_video_open(&mut self) {
+        if let Some(req) = self.pending_video_open.take() {
+            req.cancel();
+        }
+    }
+
+    /// Poll the background video proxy extraction and open the viewer when ready.
     pub fn poll_video_open(&mut self) {
         let Some(req) = self.pending_video_open.as_ref() else {
             return;
         };
         let target = req.target.clone();
-        let received = match req.rx.lock() {
-            Ok(rx) => rx.try_recv(),
-            Err(_) => Err(std::sync::mpsc::TryRecvError::Disconnected),
+        let received = match req.task.lock() {
+            Ok(mut task) => task.poll(),
+            Err(_) => Some(Err("video proxy task lost".to_string())),
         };
         match received {
-            Ok(Ok(dir)) => {
+            Some(Ok(dir)) => {
                 self.pending_video_open = None;
                 if let Err(e) = self.open_grade_session(&dir) {
                     self.add_toast(
@@ -2669,21 +2766,22 @@ impl AppState {
                     );
                 }
             }
-            Ok(Err(e)) => {
+            Some(Err(e)) => {
+                let cancelled = e == "cancelled";
                 self.pending_video_open = None;
-                self.add_toast(
-                    &format!("Could not read video {}: {e}", target.display()),
-                    None,
-                );
+                if !cancelled {
+                    self.add_toast(
+                        &format!("Could not read video {}: {e}", target.display()),
+                        None,
+                    );
+                }
             }
-            Err(std::sync::mpsc::TryRecvError::Empty) => {}
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.pending_video_open = None;
-            }
+            None => {}
         }
     }
 
     pub fn close_grade_session(&mut self) {
+        self.cancel_video_open();
         self.grade = None;
     }
 
@@ -3678,9 +3776,21 @@ impl AppState {
         let _ = self.persist_queue();
     }
 
+    /// New SequencePlayer configured from Settings (proxy mode, workers, RAM).
+    fn new_sequence_player(&self, start: i32, end: i32, fps: f64) -> crate::player::SequencePlayer {
+        crate::player::SequencePlayer::with_limits(
+            start,
+            end,
+            fps,
+            self.viewer_proxy_mode(),
+            self.effective_worker_threads(),
+            self.ram_budget_bytes(),
+        )
+    }
+
     /// Open realtime sequence player
     pub fn open_sequence_player(&mut self, start: i32, end: i32, fps: f64) {
-        let player = crate::player::SequencePlayer::new(start, end, fps);
+        let player = self.new_sequence_player(start, end, fps);
         self.sequence_player = Some(player);
         self.is_sequence_player_open = true;
         self.start_sequence_tick_thread();
@@ -3695,13 +3805,25 @@ impl AppState {
         };
         let stop = Arc::new(AtomicBool::new(false));
         let stop_c = Arc::clone(&stop);
+        let hint = self
+            .sequence_player
+            .as_ref()
+            .map(|p| Arc::clone(&p.repaint_hint))
+            .unwrap_or_else(|| Arc::new(AtomicBool::new(true)));
+        self.sequence_tick_hint = Some(Arc::clone(&hint));
         self.sequence_tick_stop = Some(stop);
         std::thread::Builder::new()
             .name("rn-sequence-repaint".to_string())
             .spawn(move || {
+                // Idle discipline: only wake the UI while the player is
+                // playing or a decode is pending; otherwise sleep.
                 while !stop_c.load(Ordering::Relaxed) {
-                    let _ = sender.0.send(|app| app.notify_all());
-                    std::thread::sleep(std::time::Duration::from_millis(16));
+                    if hint.load(Ordering::Relaxed) {
+                        let _ = sender.0.send(|app| app.notify_all());
+                        std::thread::sleep(std::time::Duration::from_millis(16));
+                    } else {
+                        std::thread::sleep(std::time::Duration::from_millis(120));
+                    }
                 }
             })
             .ok();
@@ -3766,7 +3888,7 @@ impl AppState {
             }
             return;
         }
-        let mut player = crate::player::SequencePlayer::new(start, end, fps);
+        let mut player = self.new_sequence_player(start, end, fps);
         player.load_sequence(&dir, &pattern, start, end, fps);
         player.seek_and_load(frame.clamp(start, end));
         self.sequence_player = Some(player);
@@ -3790,7 +3912,7 @@ impl AppState {
                 return false;
             };
             let fps = 24.0;
-            let mut player = crate::player::SequencePlayer::new(seq.start, seq.end, fps);
+            let mut player = self.new_sequence_player(seq.start, seq.end, fps);
             player.load_sequence(dir, &seq.pattern, seq.start, seq.end, fps);
             self.sequence_player = Some(player);
             self.is_sequence_player_open = true;
@@ -4049,15 +4171,20 @@ impl AppState {
     }
 
     /// Dismiss the Queue first-run hint that points at the Tools page.
+    /// Persists across sessions through `hint_dismissed` in the config.
     pub fn dismiss_tools_hint(&mut self) {
         self.tools_hint_dismissed = true;
+        self.ui_config.hint_dismissed = true;
+        self.save_ui_config();
     }
 
     /// Close sequence player
     pub fn close_sequence_player(&mut self) {
         self.stop_sequence_tick_thread();
         self.is_sequence_player_open = false;
-        self.sequence_player = None;
+        if let Some(player) = self.sequence_player.take() {
+            player.decode_pool.cancel_stale();
+        }
     }
 
     /// Handle keyboard shortcut events
@@ -4180,7 +4307,7 @@ impl AppState {
 
     fn ensure_preview_pool(&mut self) -> crate::player::DecodePool {
         if self.preview_decode_pool.is_none() {
-            let pool = crate::player::DecodePool::new(1);
+            let pool = crate::player::DecodePool::from_settings(self.background_thread_limit);
             if let Some(wake) = Self::ui_wake(&self.frame_sender) {
                 pool.set_wake(wake);
             }

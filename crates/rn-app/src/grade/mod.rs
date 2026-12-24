@@ -18,10 +18,23 @@ use serde_json::{Map, Value};
 
 use crate::file_dialog::FileDialogService;
 use preview::{
-    render_preview_sync, CachedImage, Histogram, PreviewHandle, PreviewRequest, PreviewResultData,
+    CachedImage, Histogram, PreviewHandle, PreviewRequest, PreviewResultData, SourceCache,
     APPLYING_THRESHOLD_MS, PROXY_MAX,
 };
-use timeline::{filmstrip_layout, timecode, CacheJob, ThumbJob, TimelineState, DEFAULT_FPS};
+use rn_core::media::cache::split_ram_budget;
+use rn_core::media::ViewerProxy;
+use rn_grade::StagedRenderer;
+use timeline::{
+    filmstrip_layout, timecode, CacheJob, ThumbJob, TimelineState, CACHE_BUDGET_BYTES, DEFAULT_FPS,
+};
+
+/// Debounce after a scrub / slider release / pause before the settled
+/// higher-resolution preview is requested.
+pub const SETTLE_DEBOUNCE_MS: u64 = 180;
+/// Debounce before graded thumbnails re-render after a grade change.
+pub const THUMB_DEBOUNCE_MS: u64 = 250;
+/// Wait / lookahead frames around the playhead for filmstrip thumbnails.
+pub const FILMSTRIP_LOOKAHEAD: usize = 4;
 
 pub use rn_grade::controls::ControlSpec;
 
@@ -427,6 +440,28 @@ pub struct GradeSession {
         Arc<std::sync::Mutex<std::collections::HashMap<String, blenderui::geometry::Bounds<f32>>>>,
     /// Timeline, graded thumbnails, playback clock and preview cache (G3).
     pub timeline: TimelineState,
+    /// Source proxy cache: decoded/downscaled frame bytes, never touched by
+    /// grade edits. Bounded by the RAM cache budget.
+    pub source_cache: Arc<SourceCache>,
+    /// Staged LightCraft pipeline (source decode + stage buffers).
+    pub staged: Arc<StagedRenderer>,
+    /// Viewer proxy mode (`Auto`/`Full`/`Half`/`Quarter`). Agent 2's
+    /// viewer/proxy adapter writes this field directly.
+    pub proxy: ViewerProxy,
+    /// Viewport long edge in px used for `Auto` fitting.
+    pub viewport_edge: u32,
+    /// Visible filmstrip window set by the UI (start index, count).
+    pub filmstrip_start: usize,
+    pub filmstrip_visible: usize,
+    /// True when the last submitted preview was interactive (proxy buffer).
+    last_preview_interactive: bool,
+    /// When to request the settled preview (debounce).
+    preview_settle_at: Option<std::time::Instant>,
+    /// When to refresh visible graded thumbnails (debounce).
+    thumb_debounce_at: Option<std::time::Instant>,
+    /// Overlay/histogram toggles used by the last submitted request.
+    last_want_clipping: bool,
+    last_want_histogram: bool,
 }
 
 impl GradeSession {
@@ -552,9 +587,162 @@ impl GradeSession {
             profile,
             bounds: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
             timeline: TimelineState::new(session_ui_sender.ui_sender()),
+            source_cache: Arc::new(SourceCache::new(split_ram_budget(CACHE_BUDGET_BYTES).0)),
+            staged: Arc::new(StagedRenderer::new()),
+            proxy: ViewerProxy::Auto,
+            viewport_edge: 960,
+            filmstrip_start: 0,
+            filmstrip_visible: 24,
+            last_preview_interactive: false,
+            preview_settle_at: None,
+            thumb_debounce_at: None,
+            last_want_clipping: false,
+            last_want_histogram: true,
         };
+        let budget = split_ram_budget(CACHE_BUDGET_BYTES);
+        if let Ok(mut c) = session.timeline.cache.lock() {
+            c.budget_bytes = budget.1;
+        }
         session.request_preview();
+        // Virtualized filmstrip: only the visible window gets thumbnails.
+        session.request_visible_thumbnails();
         Ok(session)
+    }
+
+    /// Apply the Settings `RAM Frame Cache Budget (GB)` to every cache of this
+    /// session: source proxy cache, graded preview cache and thumbnails.
+    pub fn set_ram_budget_bytes(&mut self, total_bytes: usize) {
+        let (source, graded, _thumbs) = split_ram_budget(total_bytes);
+        self.source_cache.set_budget_bytes(source);
+        if let Ok(mut c) = self.timeline.cache.lock() {
+            c.budget_bytes = graded;
+            c.enforce_budget(self.frame_index);
+        }
+    }
+
+    /// Set the viewer proxy mode from `Proxy: Auto/Full/Half/Quarter`.
+    pub fn set_proxy_mode(&mut self, mode: ViewerProxy) {
+        if self.proxy != mode {
+            self.proxy = mode;
+            self.request_preview();
+            self.schedule_thumb_refresh();
+        }
+    }
+
+    pub fn set_viewport_edge(&mut self, edge: u32) {
+        let edge = edge.clamp(320, 2560);
+        if edge != self.viewport_edge {
+            self.viewport_edge = edge;
+            self.preview_settle_at = Some(
+                std::time::Instant::now() + std::time::Duration::from_millis(SETTLE_DEBOUNCE_MS),
+            );
+        }
+    }
+
+    /// Tell the session which filmstrip slots are visible (called by the
+    /// filmstrip UI on scroll / zoom / resize). Requests thumbnails only for
+    /// those slots + a small lookahead.
+    pub fn set_filmstrip_viewport(&mut self, start: usize, visible: usize) {
+        let start = start.min(self.frames.len().saturating_sub(1));
+        let visible = visible.max(1);
+        if start != self.filmstrip_start || visible != self.filmstrip_visible {
+            self.filmstrip_start = start;
+            self.filmstrip_visible = visible;
+            self.request_visible_thumbnails();
+        }
+    }
+
+    /// Indices of the visible filmstrip slots + ±FILMSTRIP_LOOKAHEAD.
+    pub fn visible_thumb_indices(&self) -> Vec<usize> {
+        let n = self.frames.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        const MAX_WINDOW: usize = 64;
+        let (start, visible) = if self.filmstrip_visible > 0 {
+            (self.filmstrip_start.min(n - 1), self.filmstrip_visible)
+        } else {
+            let (_, s, v) = filmstrip_layout(
+                n,
+                self.viewport_edge as f32,
+                self.timeline.zoom,
+                self.frame_index,
+            );
+            (s, v)
+        };
+        if visible > MAX_WINDOW {
+            // Fit-to-width strips pack many slots into the strip; they are
+            // smaller than a thumbnail, so only thumbnails near the playhead
+            // are requested.
+            let lo = self.frame_index.saturating_sub(MAX_WINDOW / 2);
+            let hi = (lo + MAX_WINDOW).min(n);
+            return (lo..hi).collect();
+        }
+        let lo = start.saturating_sub(FILMSTRIP_LOOKAHEAD);
+        let hi = (start + visible + FILMSTRIP_LOOKAHEAD).min(n);
+        (lo..hi).collect()
+    }
+
+    /// Request thumbnails for the visible window only (low lane, latest wins).
+    pub fn request_visible_thumbnails(&mut self) {
+        let indices = self.visible_thumb_indices();
+        if indices.is_empty() {
+            return;
+        }
+        let (preview_settings, hash) = self.preview_settings_and_hash();
+        if self.timeline.settings_hash != hash {
+            self.timeline.settings_hash = hash;
+        }
+        let gen = self.timeline.thumbnail_worker.bump();
+        self.timeline.thumbnail_worker.request(ThumbJob {
+            generation: gen,
+            frames: self.frames.clone(),
+            indices,
+            center: self.frame_index,
+            settings: preview_settings,
+            device: self.device_pref,
+            settings_hash: hash,
+            source_cache: Some(Arc::clone(&self.source_cache)),
+            staged: Some(Arc::clone(&self.staged)),
+        });
+        self.thumb_debounce_at = None;
+    }
+
+    /// Debounce graded thumbnails: they re-render 250 ms after the last grade
+    /// change, and only for the visible slots.
+    fn schedule_thumb_refresh(&mut self) {
+        self.thumb_debounce_at =
+            Some(std::time::Instant::now() + std::time::Duration::from_millis(THUMB_DEBOUNCE_MS));
+    }
+
+    /// Called every UI frame; fires the debounced thumbnail refresh once due.
+    pub fn poll_debounces(&mut self, now: std::time::Instant) {
+        if (self.show_clipping != self.last_want_clipping
+            || self.show_histogram != self.last_want_histogram)
+            && !self.preview_pending
+        {
+            self.request_preview();
+        }
+        if let Some(due) = self.thumb_debounce_at {
+            if now >= due {
+                self.thumb_debounce_at = None;
+                self.request_visible_thumbnails();
+            }
+        }
+        if let Some(due) = self.preview_settle_at {
+            if now >= due {
+                self.preview_settle_at = None;
+                if !self.timeline.playing
+                    && !self.timeline.scrubbing
+                    && self.interaction.is_none()
+                    && !self.preview_pending
+                {
+                    // Settled: fetch the higher-resolution preview in the
+                    // background and swap it in when ready.
+                    self.request_preview_with_mode(false);
+                }
+            }
+        }
     }
 
     /// Bounds of a cached grade widget id from the last render.
@@ -604,13 +792,15 @@ impl GradeSession {
         (preview_settings, hash)
     }
 
-    fn sync_timeline_settings(&mut self, preview_settings: &Value, hash: u64) {
+    fn sync_timeline_settings(&mut self, _preview_settings: &Value, hash: u64) {
         if self.timeline.settings_hash == hash {
             return;
         }
         self.timeline.settings_hash = hash;
         self.timeline.generation += 1;
         let gen = self.timeline.generation;
+        // Graded preview cache entries are invalid for the new grade: cancel
+        // the full-sequence cache build. The source proxy cache is untouched.
         self.timeline.cache_worker.cancel();
         if let Ok(mut c) = self.timeline.cache.lock() {
             c.clear();
@@ -618,16 +808,12 @@ impl GradeSession {
             c.settings_hash = hash;
             c.generation = gen;
         }
-        if let Ok(mut t) = self.timeline.thumbnail_worker.thumbs.lock() {
-            t.clear();
-        }
-        self.timeline.thumbnail_worker.request(ThumbJob {
-            generation: gen,
-            frames: self.frames.clone(),
-            settings: preview_settings.clone(),
-            device: self.device_pref,
-            settings_hash: hash,
-        });
+        // Cancel in-flight thumbnails (generation bump) and re-render only the
+        // visible slots after the 250 ms settle debounce. Do NOT clear the
+        // whole map here: the LRU keeps old entries bounded and the UI hides
+        // entries whose hash differs.
+        self.timeline.thumbnail_worker.bump();
+        self.schedule_thumb_refresh();
     }
 
     /// Apply a frame from the bounded graded cache when available, so graded
@@ -650,7 +836,19 @@ impl GradeSession {
         }
     }
 
+    /// True while the user is actively interacting (playing, scrubbing, or
+    /// dragging a slider / wheel / curve point). Interactive requests grade
+    /// only the small proxy buffer.
+    pub fn is_interacting(&self) -> bool {
+        self.timeline.playing || self.timeline.scrubbing || self.interaction.is_some()
+    }
+
     pub fn request_preview(&mut self) {
+        let interactive = self.is_interacting();
+        self.request_preview_with_mode(interactive);
+    }
+
+    fn request_preview_with_mode(&mut self, interactive: bool) {
         let frame = self.current_frame().clone();
         let (preview_settings, hash) = self.preview_settings_and_hash();
         self.sync_timeline_settings(&preview_settings, hash);
@@ -664,18 +862,46 @@ impl GradeSession {
         if self.timeline.playing && self.preview_pending {
             return;
         }
+        // Viewport edge from the last painted viewer bounds when available.
+        let viewport_edge = self
+            .cached_bounds("grade-viewer")
+            .map(|b| b.size.width.max(b.size.height) as u32)
+            .unwrap_or(self.viewport_edge);
+        let proxy_max = if interactive {
+            PROXY_MAX
+        } else {
+            viewport_edge.clamp(640, 1280)
+        };
         let req = PreviewRequest {
             id: 0,
             frame: frame.path,
             frame_number: frame.frame_number,
+            frame_index: self.frame_index as i32,
             settings: preview_settings,
             device: self.device_pref,
-            proxy_max: PROXY_MAX,
+            proxy_max,
+            proxy_mode: self.proxy,
+            interactive,
+            want_histogram: self.show_histogram,
+            want_clipping: self.show_clipping,
+            source_cache: Some(Arc::clone(&self.source_cache)),
+            staged: Some(Arc::clone(&self.staged)),
         };
+        self.last_preview_interactive = interactive;
+        self.last_want_clipping = self.show_clipping;
+        self.last_want_histogram = self.show_histogram;
         self.preview_id = self.preview_handle.submit(req);
         self.preview_started = Some(std::time::Instant::now());
         self.preview_pending = true;
         self.preview_error = None;
+        if interactive {
+            // Schedule the settled higher-resolution preview (debounced).
+            self.preview_settle_at = Some(
+                std::time::Instant::now() + std::time::Duration::from_millis(SETTLE_DEBOUNCE_MS),
+            );
+        } else {
+            self.preview_settle_at = None;
+        }
     }
 
     pub fn poll_preview(&mut self) {
@@ -690,6 +916,7 @@ impl GradeSession {
                 }
             }
         }
+        self.poll_debounces(std::time::Instant::now());
     }
 
     // ---- timeline and graded playback (G3) -------------------------------
@@ -898,6 +1125,8 @@ impl GradeSession {
             settings: preview_settings,
             device: self.device_pref,
             start_index: self.frame_index,
+            source_cache: Some(Arc::clone(&self.source_cache)),
+            staged: Some(Arc::clone(&self.staged)),
         });
         self.status_message = Some("Caching graded preview…".into());
     }
@@ -933,12 +1162,25 @@ impl GradeSession {
     /// Render the proxy synchronously (headless screenshots and tests).
     pub fn render_sync(&mut self) -> Result<(), String> {
         let frame = self.current_frame().clone();
-        let data = render_preview_sync(
-            &frame.path,
-            frame.frame_number,
-            &self.settings,
-            self.device_pref,
-        )?;
+        let (preview_settings, _) = self.preview_settings_and_hash();
+        let data = preview::render_preview(&PreviewRequest {
+            id: 0,
+            frame: frame.path,
+            frame_number: frame.frame_number,
+            frame_index: self.frame_index as i32,
+            settings: preview_settings,
+            device: self.device_pref,
+            proxy_max: PROXY_MAX,
+            proxy_mode: self.proxy,
+            interactive: false,
+            want_histogram: self.show_histogram,
+            want_clipping: self.show_clipping,
+            source_cache: Some(Arc::clone(&self.source_cache)),
+            staged: Some(Arc::clone(&self.staged)),
+        })
+        .map_err(|(_, e)| e)?;
+        self.last_want_clipping = self.show_clipping;
+        self.last_want_histogram = self.show_histogram;
         self.apply_preview_result(data);
         Ok(())
     }

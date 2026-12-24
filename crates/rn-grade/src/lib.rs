@@ -21,6 +21,7 @@ pub mod presets;
 pub mod sequence;
 pub mod settings;
 pub mod sidecar;
+pub mod staged;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -48,6 +49,7 @@ pub use presets::{
 pub use sequence::SequenceStablePlan;
 pub use settings::{GradeSettings, GRADE_SCHEMA_VERSION};
 pub use sidecar::{AbSlot, GradeSidecar, GradeVersionFile};
+pub use staged::{stage_diff, StageDirty, StagedRenderer};
 
 /// Vendored LightCraft version and commit.
 pub const UPSTREAM_VERSION: &str = "0.23.0";
@@ -178,7 +180,7 @@ impl InputKind {
     }
 }
 
-fn resolved_settings<'a>(
+pub(crate) fn resolved_settings<'a>(
     info: &SourceInfo,
     settings: &'a DevelopSettings,
     options: &'a RenderOptions,
@@ -194,7 +196,7 @@ fn resolved_settings<'a>(
     resolved
 }
 
-fn gpu_failure_reason(fallback: &lightcraft_gpu::Fallback) -> String {
+pub(crate) fn gpu_failure_reason(fallback: &lightcraft_gpu::Fallback) -> String {
     match fallback.reason() {
         Some(text) => text.to_string(),
         None => lightcraft_gpu::unavailable_reason()
@@ -211,7 +213,7 @@ fn render_cpu_image(
     lightcraft_pipeline::render(arc, info, settings, req).image
 }
 
-fn render_request(width: usize, height: usize) -> RenderRequest {
+pub(crate) fn render_request(width: usize, height: usize) -> RenderRequest {
     RenderRequest::exact(width, height)
 }
 
@@ -415,7 +417,7 @@ pub fn render_working(
 ///
 /// Returns working-space pixels plus, for standard formats and untouched
 /// 8-bit default output, the exact decoded sRGB pixels for identity pass-through.
-fn decode_input(bytes: &[u8]) -> Result<(Rgb32f, Option<Rgba8>, SourceInfo)> {
+pub(crate) fn decode_input(bytes: &[u8]) -> Result<(Rgb32f, Option<Rgba8>, SourceInfo)> {
     match InputKind::sniff(bytes) {
         InputKind::Exr => {
             let working = exr::read_exr_bytes(bytes)?;
