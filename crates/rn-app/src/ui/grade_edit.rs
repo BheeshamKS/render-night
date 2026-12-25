@@ -355,6 +355,21 @@ fn render_viewer_header(
                 .child(meta),
         )
         .child(div().flex_1().min_w(px(4.0)));
+    // Video proxy still extracting: the viewer already shows the first frames.
+    if let Some((frames, total)) = state.video_build_progress {
+        let label = match total.filter(|t| *t > 0) {
+            Some(t) => format!("Building video proxy… {}/{} frames", frames.min(t), t),
+            None => format!("Building video proxy… {frames} frames"),
+        };
+        row = row.child(
+            span()
+                .id("viewer-proxy-progress")
+                .text_xs()
+                .text_color(theme::ACCENT_BLUE)
+                .whitespace_nowrap()
+                .child(label),
+        );
+    }
     if is_running || is_paused {
         if let Some((idx, total, pct)) = running_job {
             row = row.child(
