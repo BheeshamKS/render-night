@@ -177,10 +177,6 @@ class Driver:
 
     def start(self):
         self.scratch.mkdir(parents=True, exist_ok=True)
-        # Start every run with an empty app data folder: a video proxy or frame
-        # cache left by an earlier run in the same scratch folder makes the
-        # video open a cache hit, so the streamed first-frame path never runs.
-        shutil.rmtree(self.scratch / "data", ignore_errors=True)
         for sub in ("config", "data", "cache", "home"):
             (self.scratch / sub).mkdir(parents=True, exist_ok=True)
         # Real PNG frames for the Sequence Player flow (8 distinct frames).
@@ -1129,6 +1125,13 @@ def main():
     args = ap.parse_args()
 
     assert_headless(args.display)
+
+    # Start every gui-e2e run with an empty app data folder: a video proxy or
+    # frame cache left by an earlier run in the same scratch folder makes the
+    # video open a cache hit, so the streamed first-frame path never runs. Done
+    # here, not in Driver.start, because grade-e2e restarts the app on the same
+    # app data on purpose (preset favourites must survive).
+    shutil.rmtree(Path(args.out).resolve() / "scratch" / "data", ignore_errors=True)
 
     binary = Path(args.binary).resolve()
     if not binary.exists():

@@ -195,3 +195,18 @@ Uses the existing Settings field names (no parallel fields):
   video cap.
 - `init_cache_root` / `cleanup_video_cache` / `frame_disk::cleanup` all run at
   startup (`AppState::new`) and exit (`cleanup_viewer_on_exit`).
+
+## Round 3 additions (`rn/oh-perf2-integration`, video wait and per-frame work)
+
+- `rn_core::media::video::proxy_args`: `fast_bilinear` scale, `-an`, `-q:v 5`.
+- `probe_frame_count` tries `stream=nb_frames` first (container header) and
+  falls back to `nb_read_packets`; `VideoProxyTask` runs it on a helper thread
+  and publishes the count through `total_frames()`, which can be `None` for the
+  first frames. The extraction worker counts written frames every 25 ms.
+- `GradeSession::append_proxy_frames(count)` grows the frame list from the
+  worker's count by name; `refresh_sequence()` runs once when the proxy is
+  complete. `AppState::poll_video_open` uses both; the 150 ms rescan is gone.
+- `GradeSession::preview_cache` / `preview_hash()`: the preview settings and
+  their hash are cached and rebuilt only when the grade, the wheel eyes or the
+  device preference change. `request_preview_with_mode` returns before any
+  settings work while a playback preview is in flight.

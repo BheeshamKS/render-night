@@ -368,3 +368,18 @@ Ground truth screenshots:
   folder when the two branches were merged).
 - **Not tested on a real Wayland session or on Windows.** All e2e runs use
   Xvfb (X11).
+
+## Video proxy speed (perf round 3, `rn/oh-perf2-integration`)
+
+- **First proxy frame is about 230 ms, not under 200.** ffmpeg start is about
+  70 ms, opening and parsing a 4K input about 100 ms, then the first decode and
+  JPEG encode. `-threads 4` reaches 167-209 ms but makes the full extraction
+  about 10% slower, so default threads stay.
+- **Full extraction of a 240 frame 4K clip is about 1073-1104 ms, not under
+  800.** The 4K H.264 decode alone is 750-869 ms with every core. A second
+  ffmpeg process on the two halves measured 1492-2397 ms (slower), and VAAPI
+  decode measured 1309-1330 ms (the frame download costs more than the decode
+  saves). A faster path needs a hardware decoder that can hand frames back
+  cheaply, or a proxy at a smaller edge.
+- **Proxy edge stays 1280 px.** A smaller edge would cut the JPEG encode but
+  not the 4K decode, which is the real cost.

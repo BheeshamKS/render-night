@@ -7,6 +7,15 @@ except `export-modal-1280x800.png`, where the source path line prints the
 worktree path (`oh-perf2-integration` instead of `oh-wiring`); that text is the
 only difference, no widget moved.
 
+## Round 3 refresh (video wait and per-frame work)
+
+The two video shots below were taken again on the round 3 tree with
+`tools/e2e/gui-e2e.py --mode e2e`. Differences: the progress line now reads
+`Building video proxy… 2/240 frames` because the frame total is known from the
+container header, and the viewer opens on the first two frames about 230 ms
+after the click instead of 410-420 ms. The line is still readable, in the header
+row, clear of the transport row, and gone once the proxy is complete.
+
 ## Video proxy (looked at by eye)
 
 - `01i-video-proxy-building.png`: the header reads

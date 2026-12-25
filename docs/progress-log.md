@@ -735,3 +735,25 @@ including `Build Application (macos-latest)`.
   `--automation`: a real 250 frame sequence opened, and a 4K clip (240 frames)
   plus a 1080p clip (144 frames) opened as videos, each with a preview. No live
   window screenshot was taken (native Wayland surface).
+
+## Performance round 3: video wait and per-frame work (`rn/oh-perf2-integration`)
+
+- Video proxy ffmpeg args: `fast_bilinear`, `-an`, `-q:v 5`; frame count every
+  25 ms; `ffprobe` off the open path (`nb_frames` header first, packet count as
+  fallback, on a helper thread).
+- Proxy frame list is pushed with `append_proxy_frames`; one rescan when the
+  marker lands. Grade preview settings + hash are cached; playback frames do no
+  JSON work.
+- Two runs each: first frames 230.6/229.4 ms (before 408-424), full extraction
+  1073.4/1103.9 ms (before 1627-1640), 250-frame sequence open 64.7/66.0 ms,
+  proxy refresh 0.216-0.291 ms rescan -> 0.047-0.057 ms append, playback
+  settings hash 0.0343-0.0368 -> 0.0024-0.0031 ms per frame, dock unchanged at
+  0.000 ms.
+- Targets: first frame < 200 ms and full extraction < 800 ms were not met; the
+  4K CPU decode is the floor (750-869 ms). Two-process split and VAAPI measured
+  slower and were rejected. Details in `docs/overhaul-perf-report.md`.
+- `tools/e2e/gui-e2e.py`: the empty-app-data wipe moved out of `Driver.start`
+  into the gui-e2e entry point. In `Driver.start` it also ran on the grade
+  e2e's restart phase and deleted the saved preset favourites, which failed
+  "restart keeps favourite"; both suites pass again (grade 92 checks, gui e2e
+  passed twice).
