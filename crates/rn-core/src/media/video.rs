@@ -6,11 +6,17 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::Arc;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use super::cache::{DiskVideoCache, DEFAULT_DISK_VIDEO_CAP_BYTES};
 use super::pool::CancelToken;
+
+/// Called by the extraction worker when new proxy frames land, so the UI can
+/// paint the progress line without polling at a fixed frame rate.
+pub type ProxyWake = Arc<dyn Fn() + Send + Sync>;
 
 /// Long edge of extracted video proxy frames (about 720p, fast JPEG decode).
 pub const VIDEO_PROXY_MAX_EDGE: u32 = 1280;
@@ -101,6 +107,11 @@ pub struct VideoProxyTask {
     rx: Receiver<Result<PathBuf, String>>,
     cancel: CancelToken,
     completed_dir: Option<PathBuf>,
+    /// Frames written by ffmpeg so far. The viewer may show these while the
+    /// rest of the clip is still being extracted.
+    extracted: Arc<AtomicU64>,
+    /// True once the extraction finished, failed or was cancelled.
+    finished: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for VideoProxyTask {
@@ -116,6 +127,11 @@ impl VideoProxyTask {
     /// on a low-priority background thread. A cancelled task kills ffmpeg and
     /// removes its partial folder.
     pub fn start(app_data_dir: &Path, input: &Path) -> Self {
+        Self::start_with_wake(app_data_dir, input, None)
+    }
+
+    /// Start the extraction and call `wake` when new frames land or it ends.
+    pub fn start_with_wake(app_data_dir: &Path, input: &Path, wake: Option<ProxyWake>) -> Self {
         let viewer_root = app_data_dir.join("viewer");
         let disk = DiskVideoCache::new(&viewer_root, DEFAULT_DISK_VIDEO_CAP_BYTES);
         let cache_key = video_proxy_cache_key(input);
@@ -125,8 +141,13 @@ impl VideoProxyTask {
         let cancel = CancelToken::new();
         let (tx, rx) = mpsc::channel();
 
+        let extracted = Arc::new(AtomicU64::new(0));
+        let finished = Arc::new(AtomicBool::new(false));
+
         if disk.is_complete(&cache_key) && has_frames(&out_dir) {
             let _ = tx.send(Ok(out_dir.clone()));
+            extracted.store(count_frames(&out_dir), Ordering::Relaxed);
+            finished.store(true, Ordering::Relaxed);
             return Self {
                 cache_key,
                 frame_count,
@@ -134,6 +155,8 @@ impl VideoProxyTask {
                 rx,
                 cancel,
                 completed_dir: Some(out_dir),
+                extracted,
+                finished,
             };
         }
 
@@ -142,10 +165,25 @@ impl VideoProxyTask {
         let key_c = cache_key.clone();
         let root_c = viewer_root.clone();
         let cancel_c = cancel.clone();
+        let extracted_c = Arc::clone(&extracted);
+        let finished_c = Arc::clone(&finished);
+        let wake_c = wake.clone();
         let _ = std::thread::Builder::new()
             .name("rn-video-proxy".to_string())
             .spawn(move || {
-                let result = run_extraction(&root_c, &key_c, &input_c, &out_c, &cancel_c);
+                let result = run_extraction(
+                    &root_c,
+                    &key_c,
+                    &input_c,
+                    &out_c,
+                    &cancel_c,
+                    &extracted_c,
+                    wake_c.as_ref(),
+                );
+                finished_c.store(true, Ordering::Relaxed);
+                if let Some(w) = wake_c.as_ref() {
+                    w();
+                }
                 let _ = tx.send(result);
             });
 
@@ -156,7 +194,24 @@ impl VideoProxyTask {
             rx,
             cancel,
             completed_dir: None,
+            extracted,
+            finished,
         }
+    }
+
+    /// Number of proxy frames ffmpeg has written so far.
+    pub fn extracted_frames(&self) -> u64 {
+        self.extracted.load(Ordering::Relaxed)
+    }
+
+    /// Total frames reported by ffprobe, when known (progress only).
+    pub fn total_frames(&self) -> Option<u64> {
+        self.frame_count
+    }
+
+    /// True once the extraction finished, failed or was cancelled.
+    pub fn is_finished(&self) -> bool {
+        self.finished.load(Ordering::Relaxed)
     }
 
     /// Cancel the extraction and kill the ffmpeg child process.
@@ -198,12 +253,24 @@ fn has_frames(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn count_frames(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| e.file_name().to_string_lossy().ends_with(".jpg"))
+                .count() as u64
+        })
+        .unwrap_or(0)
+}
+
 fn run_extraction(
     viewer_root: &Path,
     cache_key: &str,
     input: &Path,
     out_dir: &Path,
     cancel: &CancelToken,
+    extracted: &AtomicU64,
+    wake: Option<&ProxyWake>,
 ) -> Result<PathBuf, String> {
     if !crate::convert::ffmpeg_available() {
         return Err(crate::convert::ffmpeg_missing_message());
@@ -223,7 +290,17 @@ fn run_extraction(
         .spawn()
         .map_err(|e| format!("could not start ffmpeg: {e}"))?;
     let started = Instant::now();
+    let mut last_count = Instant::now();
     let status = loop {
+        if last_count.elapsed() >= Duration::from_millis(80) {
+            let now = count_frames(out_dir);
+            if now != extracted.swap(now, Ordering::Relaxed) {
+                if let Some(w) = wake {
+                    w();
+                }
+            }
+            last_count = Instant::now();
+        }
         if cancel.is_cancelled() {
             let _ = child.kill();
             let _ = child.wait();
@@ -253,6 +330,7 @@ fn run_extraction(
     }
     let _ = disk.mark_complete(out_dir);
     let _ = cache_key;
+    extracted.store(count_frames(out_dir), Ordering::Relaxed);
     if !has_frames(out_dir) {
         let _ = std::fs::remove_dir_all(out_dir);
         return Err("ffmpeg produced no frames".to_string());
@@ -331,6 +409,25 @@ mod tests {
             Some(Ok(d)) => assert_eq!(d, dir),
             other => panic!("expected cached proxy dir, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn task_reports_cached_frames_as_already_extracted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let video = tmp.path().join("clip.mp4");
+        std::fs::write(&video, b"fake video").unwrap();
+        let key = video_proxy_cache_key(&video);
+        let dir = tmp.path().join("viewer").join(format!("proxy-{key}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        for n in 1..=3 {
+            std::fs::write(dir.join(format!("frame_{n:06}.jpg")), b"jpg").unwrap();
+        }
+        DiskVideoCache::new(tmp.path().join("viewer"), DEFAULT_DISK_VIDEO_CAP_BYTES)
+            .mark_complete(&dir)
+            .unwrap();
+        let task = VideoProxyTask::start(tmp.path(), &video);
+        assert_eq!(task.extracted_frames(), 3);
+        assert!(task.is_finished());
     }
 
     #[test]

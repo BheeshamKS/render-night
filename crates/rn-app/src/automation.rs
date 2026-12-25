@@ -234,6 +234,13 @@ fn grade_json(state: &crate::state::AppState) -> Option<serde_json::Value> {
     }
     if let Some(obj) = out.as_object_mut() {
         obj.insert("timeline".to_string(), timeline_json(g));
+        obj.insert(
+            "video_build".to_string(),
+            match state.video_build_progress {
+                Some((frames, total)) => serde_json::json!({ "frames": frames, "total": total }),
+                None => serde_json::Value::Null,
+            },
+        );
     }
     Some(out)
 }
@@ -936,7 +943,16 @@ fn handle_client(stream: UnixStream, sender: &UiSender, weak_view: &WeakEntity<A
                 let weak = *weak_view;
                 let sent = sender.send(move |app: &mut App| {
                     let resp = weak.update(app, |view, cx| {
-                        let result = view.state.open_grade_session(Path::new(&path));
+                        let target = Path::new(&path);
+                        // Folders open a grade session; a video path starts the
+                        // streamed proxy and opens the viewer on its first frames.
+                        let result = if target.is_dir() {
+                            view.state.open_grade_session(target)
+                        } else if view.state.open_viewer_path(target) {
+                            Ok(())
+                        } else {
+                            Err(format!("Cannot open {}", target.display()))
+                        };
                         cx.notify();
                         let grade = grade_json(&view.state);
                         AutomationResponse {

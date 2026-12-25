@@ -576,6 +576,38 @@ class Driver:
         self.click("nav-queue")
         time.sleep(0.4)
 
+    def make_proxy_video(self):
+        """A real H.264 clip long enough that proxy extraction takes a moment."""
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            return None
+        video = self.scratch / "proxy_case.mp4"
+        if not video.exists():
+            run(
+                [
+                    ffmpeg,
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=size=3840x2160:rate=24",
+                    "-t",
+                    "10",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "ultrafast",
+                    "-pix_fmt",
+                    "yuv420p",
+                    str(video),
+                ],
+                timeout=180,
+            )
+        return video
+
     # ---- flows -------------------------------------------------------------
     def fixture_copy(self):
         # Add a scratch copy: the mock resolves // output paths against the
@@ -807,6 +839,72 @@ class Driver:
         self.wait_grade(lambda s: not s.get("open"), desc="viewer close")
         self.click("btn-toggle-dock")
         self.click("nav-queue")
+
+        # ---- Streamed video proxy: first frames + progress line ----
+        video = self.make_proxy_video()
+        if video is None:
+            log("SKIP video proxy early-open (ffmpeg missing)")
+        else:
+            res = self.rpc({"action": "open_grade", "path": str(video)})
+            check("video open starts the streamed proxy", bool(res.get("ok")), str(res))
+            deadline = time.time() + 90
+            early = None
+            progress_layout = False
+            while time.time() < deadline:
+                g = self.rpc({"action": "get_grade"}).get("grade") or {}
+                vb = g.get("video_build")
+                if g.get("open") and vb:
+                    if early is None and g.get("frames", 0) > 0:
+                        early = {
+                            "viewer_frames": g.get("frames"),
+                            "built": vb.get("frames"),
+                            "total": vb.get("total"),
+                        }
+                    if not progress_layout:
+                        lay = self.layout(["viewer-proxy-progress"]).get("layout") or []
+                        if lay and lay[0].get("found"):
+                            progress_layout = True
+                            self.shot("01i-video-proxy-building")
+                    if early is not None and progress_layout:
+                        break
+                elif g.get("open") and early is not None:
+                    break
+                time.sleep(0.03)
+            check(
+                "viewer shows a frame while the video proxy is still extracting",
+                early is not None,
+                str(early),
+            )
+            check(
+                "viewer shows the proxy progress line while it builds",
+                progress_layout,
+                str(progress_layout),
+            )
+            g = self.wait_grade(
+                lambda s: bool(s) and s.get("open") and s.get("has_preview") and not s.get("video_build"),
+                timeout=180,
+                desc="video proxy finishes while the viewer stays open",
+            )
+            final_frames = g.get("frames", 0)
+            check(
+                "first frames showed before the whole clip was extracted",
+                final_frames > early["viewer_frames"],
+                f"early={early} final={final_frames}",
+            )
+            lay = self.layout(["viewer-proxy-progress"]).get("layout") or []
+            check(
+                "progress line goes away when the proxy is complete",
+                not (lay and lay[0].get("found")),
+                str(lay),
+            )
+            check(
+                "the viewer holds the whole proxy sequence",
+                final_frames == (early.get("total") or final_frames),
+                f"final={final_frames} total={early.get('total')}",
+            )
+            self.shot("01j-video-proxy-done")
+            self.click("grade-close")
+            self.wait_grade(lambda s: not s.get("open"), desc="video viewer close")
 
         self.add_blend()
         st = self.state()

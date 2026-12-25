@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rn_core::blender::discovery::BlenderInstallation;
 pub use rn_core::media::ViewerProxy;
@@ -363,6 +363,32 @@ pub struct ConsoleLogLine {
     pub is_error: bool,
 }
 
+/// Lines kept in `console_logs`; older lines are dropped.
+pub const MAX_CONSOLE_LINES: usize = 5_000;
+/// Lines copied into the monitor dock snapshot (the tab scrolls, 1000 is
+/// far more than a person reads).
+pub const CONSOLE_VIEW_LINES: usize = 1_000;
+/// Longest single line kept, so one runaway build line cannot grow the log.
+pub const MAX_CONSOLE_LINE_CHARS: usize = 1_000;
+
+/// Cached snapshot the monitor dock draws. Rebuilt only when a new log line
+/// arrives, never on every UI frame.
+#[derive(Debug)]
+pub struct ConsoleViewCache {
+    version: u64,
+    lines: Arc<Vec<ConsoleLogLine>>,
+}
+
+impl Default for ConsoleViewCache {
+    fn default() -> Self {
+        Self {
+            // Never matches a fresh state, so a directly edited log is shown.
+            version: u64::MAX,
+            lines: Arc::new(Vec::new()),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct FrameTimeSample {
     pub frame: i32,
@@ -390,6 +416,9 @@ pub struct AppState {
     pub active_dock_tab: DockTab,
     pub active_nav_item: NavItem,
     pub console_logs: Vec<ConsoleLogLine>,
+    /// Changes only when `console_logs` changes; the dock snapshot cache uses it.
+    console_version: u64,
+    console_view_cache: Arc<std::sync::Mutex<ConsoleViewCache>>,
     pub frame_times: Vec<FrameTimeSample>,
     pub preview_image_path: Option<PathBuf>,
     pub when_finished: PostAction,
@@ -441,6 +470,14 @@ pub struct AppState {
     pub is_sequence_player_open: bool,
     /// Video file extraction for View Render (ffmpeg worker result).
     pub pending_video_open: Option<VideoOpenRequest>,
+    /// A video proxy that is still extracting after the viewer already opened
+    /// on its first frames. Cancelled when the viewer closes.
+    pub video_build: Option<VideoOpenRequest>,
+    /// Frames written / total frames while `video_build` runs; drawn as the
+    /// progress line in the viewer header.
+    pub video_build_progress: Option<(u64, Option<u64>)>,
+    /// Earliest time the viewer frame list is rescanned while a proxy builds.
+    video_next_refresh: Instant,
 
     // Quick Grade Edit panel session (G2)
     pub grade: Option<crate::grade::GradeSession>,
@@ -750,6 +787,8 @@ impl AppState {
             active_dock_tab: DockTab::Preview,
             active_nav_item: NavItem::Queue,
             console_logs: Vec::new(),
+            console_version: 0,
+            console_view_cache: Arc::new(std::sync::Mutex::new(ConsoleViewCache::default())),
             frame_times: Vec::new(),
             preview_image_path: None,
             when_finished: PostAction::None,
@@ -793,6 +832,9 @@ impl AppState {
             sequence_player: None,
             is_sequence_player_open: false,
             pending_video_open: None,
+            video_build: None,
+            video_build_progress: None,
+            video_next_refresh: Instant::now(),
 
             // Quick Grade defaults
             grade: None,
@@ -2747,7 +2789,13 @@ impl AppState {
         }
         // Cancel any previous video extraction before starting a new one.
         self.cancel_video_open();
-        let task = VideoProxyTask::start(&self.app_data_dir, path);
+        // The worker wakes the UI when frames land, so the progress line moves
+        // without a fixed-rate repaint loop.
+        let task = VideoProxyTask::start_with_wake(
+            &self.app_data_dir,
+            path,
+            Self::ui_wake(&self.frame_sender),
+        );
         self.pending_video_open = Some(VideoOpenRequest {
             target: path.to_path_buf(),
             task: Arc::new(std::sync::Mutex::new(task)),
@@ -2755,37 +2803,136 @@ impl AppState {
         self.add_toast(&format!("Preparing {} for viewing…", path.display()), None);
     }
 
-    /// Cancel an in-progress video proxy extraction (kills ffmpeg).
+    /// Cancel an in-progress video proxy extraction (kills ffmpeg). This also
+    /// stops the background build after the viewer already opened.
     pub fn cancel_video_open(&mut self) {
         if let Some(req) = self.pending_video_open.take() {
             req.cancel();
         }
+        if let Some(req) = self.video_build.take() {
+            req.cancel();
+        }
+        self.video_build_progress = None;
     }
 
-    /// Poll the background video proxy extraction and open the viewer when ready.
+    /// Poll the background video proxy extraction. The viewer opens as soon as
+    /// the first proxy frames exist; the rest of the clip keeps building and
+    /// the viewer frame list grows with it. Cancelled by `cancel_video_open`.
     pub fn poll_video_open(&mut self) {
-        let Some(req) = self.pending_video_open.as_ref() else {
+        const FIRST_FRAMES: u64 = 2;
+        const REFRESH_MS: u64 = 150;
+        if self.pending_video_open.is_none() && self.video_build.is_none() {
             return;
-        };
-        let target = req.target.clone();
-        let received = match req.task.lock() {
-            Ok(mut task) => task.poll(),
-            Err(_) => Some(Err("video proxy task lost".to_string())),
-        };
-        match received {
-            Some(Ok(dir)) => {
-                self.pending_video_open = None;
-                if let Err(e) = self.open_grade_session(&dir) {
-                    self.add_toast(
-                        &format!("Could not open video {}: {e}", target.display()),
+        }
+
+        // 1. Waiting for the first frames.
+        if self.pending_video_open.is_some() {
+            let (received, frames, total, target) = {
+                let Some(req) = self.pending_video_open.as_ref() else {
+                    return;
+                };
+                let target = req.target.clone();
+                match req.task.lock() {
+                    Ok(mut task) => (
+                        task.poll(),
+                        task.extracted_frames(),
+                        task.total_frames(),
+                        target,
+                    ),
+                    Err(_) => (
+                        Some(Err("video proxy task lost".to_string())),
+                        0,
                         None,
-                    );
+                        target,
+                    ),
+                }
+            };
+            if let Some(result) = received {
+                // Finished before any frame was needed (cache hit, one-frame
+                // clip) or failed: open or report now.
+                self.pending_video_open = None;
+                self.video_build_progress = None;
+                match result {
+                    Ok(dir) => {
+                        if let Err(e) = self.open_grade_session(&dir) {
+                            self.add_toast(
+                                &format!("Could not open video {}: {e}", target.display()),
+                                None,
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        if e != "cancelled" {
+                            self.add_toast(
+                                &format!("Could not read video {}: {e}", target.display()),
+                                None,
+                            );
+                        }
+                    }
+                }
+                return;
+            }
+            if frames >= FIRST_FRAMES {
+                let Some(req) = self.pending_video_open.take() else {
+                    return;
+                };
+                let dir = req.task.lock().ok().map(|t| t.out_dir.clone());
+                let Some(dir) = dir else {
+                    return;
+                };
+                if self.open_grade_session(&dir).is_ok() {
+                    self.video_build = Some(req);
+                    self.video_build_progress = Some((frames, total));
+                    self.video_next_refresh = Instant::now();
+                } else {
+                    req.cancel();
+                }
+            }
+            return;
+        }
+
+        // 2. The viewer is open; keep the frame list and progress current.
+        let (received, frames, total, target) = {
+            let Some(req) = self.video_build.as_ref() else {
+                return;
+            };
+            let target = req.target.clone();
+            match req.task.lock() {
+                Ok(mut task) => (
+                    task.poll(),
+                    task.extracted_frames(),
+                    task.total_frames(),
+                    target,
+                ),
+                Err(_) => (
+                    Some(Err("video proxy task lost".to_string())),
+                    0,
+                    None,
+                    target,
+                ),
+            }
+        };
+        self.video_build_progress = Some((frames, total));
+        let now = Instant::now();
+        if now >= self.video_next_refresh {
+            if let Some(g) = self.grade.as_mut() {
+                if g.refresh_sequence() {
+                    self.video_next_refresh = now + Duration::from_millis(REFRESH_MS);
+                }
+            }
+        }
+        match received {
+            Some(Ok(_)) => {
+                self.video_build = None;
+                self.video_build_progress = None;
+                if let Some(g) = self.grade.as_mut() {
+                    g.refresh_sequence();
                 }
             }
             Some(Err(e)) => {
-                let cancelled = e == "cancelled";
-                self.pending_video_open = None;
-                if !cancelled {
+                self.video_build = None;
+                self.video_build_progress = None;
+                if e != "cancelled" {
                     self.add_toast(
                         &format!("Could not read video {}: {e}", target.display()),
                         None,
@@ -3954,6 +4101,10 @@ impl AppState {
     /// (decode pool, read-ahead ring buffer, LRU frame cache). Returns false
     /// and shows a message when the folder has no image frames.
     pub fn open_sequence_folder(&mut self, dir: &Path) -> bool {
+        // A new folder replaces any video proxy that is still building.
+        if self.video_build.is_some() || self.pending_video_open.is_some() {
+            self.cancel_video_open();
+        }
         // The merged Sequence Viewer (grade session) is the one viewer.
         if let Err(e) = self.open_grade_session(dir) {
             // Fall back to the old player for formats the grader cannot
@@ -4339,18 +4490,41 @@ impl AppState {
         }
     }
 
-    /// Append console log line
+    /// Append console log line. The retained list and the copied line text are
+    /// both capped, so a long build cannot grow them without a bound.
     pub fn append_log(&mut self, stream: &str, line: &str, is_error: bool) {
+        let line = if line.chars().count() > MAX_CONSOLE_LINE_CHARS {
+            line.chars().take(MAX_CONSOLE_LINE_CHARS).collect()
+        } else {
+            line.to_string()
+        };
         let entry = ConsoleLogLine {
             timestamp: 1732300000,
             stream: stream.to_string(),
-            line: line.to_string(),
+            line,
             is_error,
         };
         self.console_logs.push(entry);
-        if self.console_logs.len() > 100_000 {
-            self.console_logs.remove(0);
+        if self.console_logs.len() > MAX_CONSOLE_LINES {
+            let excess = self.console_logs.len() - MAX_CONSOLE_LINES;
+            self.console_logs.drain(0..excess);
         }
+        self.console_version = self.console_version.wrapping_add(1);
+    }
+
+    /// Snapshot the monitor dock console tab draws. The copy is made only when
+    /// a new line arrived, never on every UI frame.
+    pub fn console_view(&self) -> Arc<Vec<ConsoleLogLine>> {
+        let mut cache = match self.console_view_cache.lock() {
+            Ok(c) => c,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if cache.version != self.console_version {
+            let start = self.console_logs.len().saturating_sub(CONSOLE_VIEW_LINES);
+            cache.lines = Arc::new(self.console_logs[start..].to_vec());
+            cache.version = self.console_version;
+        }
+        Arc::clone(&cache.lines)
     }
 
     fn ui_wake(frame_sender: &Option<FrameSender>) -> Option<crate::player::DecodeWake> {

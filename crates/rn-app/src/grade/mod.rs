@@ -629,6 +629,30 @@ impl GradeSession {
         Ok(session)
     }
 
+    /// Rescan the sequence folder and append frames that appeared since the
+    /// session opened. Used while a video proxy is still being extracted:
+    /// the viewer opens on the first frames and grows with the clip. Returns
+    /// true when the frame list changed.
+    pub fn refresh_sequence(&mut self) -> bool {
+        let Ok(seq) = rn_grade::discover_sequence(&self.sequence_dir) else {
+            return false;
+        };
+        if seq.frames.len() == self.frames.len() {
+            return false;
+        }
+        self.frames = seq.frames;
+        self.gaps = seq.gaps;
+        if self.frames.is_empty() {
+            return false;
+        }
+        self.frame_index = self.frame_index.min(self.frames.len() - 1);
+        // The old entries stay valid (they are keyed by frame index), and the
+        // new tail gets decoded on demand.
+        self.request_preview();
+        self.request_visible_thumbnails();
+        true
+    }
+
     /// Apply the Settings `RAM Frame Cache Budget (GB)` to every cache of this
     /// session: source proxy cache, graded preview cache and thumbnails.
     pub fn set_ram_budget_bytes(&mut self, total_bytes: usize) {

@@ -517,7 +517,9 @@ fn render_preview_tab(state: &AppState, cx: &Context<AppView>) -> blenderui::ele
 }
 
 fn render_console_tab(state: &AppState) -> blenderui::element::Div {
-    let logs_clone = state.console_logs.clone();
+    // Cached snapshot: rebuilt only when a new log line arrives, so this frame
+    // costs one Arc clone instead of copying the whole log.
+    let logs_clone = state.console_view();
     let count = logs_clone.len();
 
     div()
