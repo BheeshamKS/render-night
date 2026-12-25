@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use rn_core::blender::discovery::BlenderInstallation;
 pub use rn_core::media::ViewerProxy;
@@ -477,8 +477,6 @@ pub struct AppState {
     /// progress line in the viewer header.
     pub video_build_progress: Option<(u64, Option<u64>)>,
     /// Earliest time the viewer frame list is rescanned while a proxy builds.
-    video_next_refresh: Instant,
-
     // Quick Grade Edit panel session (G2)
     pub grade: Option<crate::grade::GradeSession>,
     // Phase F4 Preview dock
@@ -834,7 +832,6 @@ impl AppState {
             pending_video_open: None,
             video_build: None,
             video_build_progress: None,
-            video_next_refresh: Instant::now(),
 
             // Quick Grade defaults
             grade: None,
@@ -2820,7 +2817,6 @@ impl AppState {
     /// the viewer frame list grows with it. Cancelled by `cancel_video_open`.
     pub fn poll_video_open(&mut self) {
         const FIRST_FRAMES: u64 = 2;
-        const REFRESH_MS: u64 = 150;
         if self.pending_video_open.is_none() && self.video_build.is_none() {
             return;
         }
@@ -2883,7 +2879,6 @@ impl AppState {
                 if self.open_grade_session(&dir).is_ok() {
                     self.video_build = Some(req);
                     self.video_build_progress = Some((frames, total));
-                    self.video_next_refresh = Instant::now();
                 } else {
                     req.cancel();
                 }
@@ -2913,12 +2908,11 @@ impl AppState {
             }
         };
         self.video_build_progress = Some((frames, total));
-        let now = Instant::now();
-        if now >= self.video_next_refresh {
-            if let Some(g) = self.grade.as_mut() {
-                if g.refresh_sequence() {
-                    self.video_next_refresh = now + Duration::from_millis(REFRESH_MS);
-                }
+        // The extraction worker already knows how many frames it wrote, so the
+        // list grows from that count instead of rescanning the folder.
+        if let Some(g) = self.grade.as_mut() {
+            if frames > 0 {
+                g.append_proxy_frames(frames);
             }
         }
         match received {

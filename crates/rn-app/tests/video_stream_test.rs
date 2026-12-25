@@ -33,6 +33,28 @@ fn grade_session_appends_frames_that_appear_while_the_proxy_builds() {
 }
 
 #[test]
+fn proxy_frames_are_appended_from_the_worker_count_without_a_rescan() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("proxy-append");
+    std::fs::create_dir_all(&dir).unwrap();
+    write_png(&dir.join("frame_000001.jpg.png"), [200, 10, 10]);
+    write_png(&dir.join("frame_000002.jpg.png"), [10, 200, 10]);
+
+    let dialog: Arc<dyn FileDialogService> = Arc::new(MockFileDialog::new());
+    let mut g = GradeSession::open(&dir, tmp.path(), dialog, None).expect("open proxy");
+    assert_eq!(g.frames.len(), 2);
+
+    // The worker says it wrote 6 frames; the list grows by name, no scan.
+    assert!(g.append_proxy_frames(6));
+    assert_eq!(g.frames.len(), 6);
+    assert_eq!(g.frames[5].file_name, "frame_000006.jpg");
+    assert_eq!(g.frames[5].frame_number, Some(6));
+    // Asking again for the same count is a no-op.
+    assert!(!g.append_proxy_frames(6));
+    assert_eq!(g.frames.len(), 6);
+}
+
+#[test]
 fn console_snapshot_is_capped_and_rebuilt_only_when_a_line_arrives() {
     let tmp = tempfile::tempdir().unwrap();
     let mut state = AppState::new().with_app_data_dir(tmp.path().to_path_buf());

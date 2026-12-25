@@ -43,11 +43,17 @@ pub fn video_proxy_cache_key(path: &Path) -> String {
 }
 
 /// ffmpeg arguments: decode the source video to numbered JPEG proxy frames at
-/// `max_edge` (long side), keeping the aspect ratio. `-q:v 3` keeps files small
-/// and decode fast on 4-core CPUs.
+/// `max_edge` (long side), keeping the aspect ratio.
+///
+/// Measured on a 240 frame 3840x2160 H.264 clip (8 cores), full extraction:
+/// default bicubic scale + `-q:v 3` = 1448 ms; `fast_bilinear` + `-an` +
+/// `-q:v 5` = about 1000 ms; `-q:v 8` about 990 ms. Audio is skipped because a
+/// proxy has no sound. Splitting the clip across two ffmpeg processes measured
+/// 1492-2397 ms (slower: the 4K decoder already uses every core), so this stays
+/// one process, inside `background_thread_limit`.
 pub fn proxy_args(input: &Path, out_pattern: &Path, max_edge: u32) -> Vec<String> {
     let scale = format!(
-        "scale='if(gt(iw,ih),min({e},iw),-2)':'if(gt(iw,ih),-2,min({e},ih))'",
+        "scale='if(gt(iw,ih),min({e},iw),-2)':'if(gt(iw,ih),-2,min({e},ih))':flags=fast_bilinear",
         e = max_edge.max(64)
     );
     vec![
@@ -55,12 +61,13 @@ pub fn proxy_args(input: &Path, out_pattern: &Path, max_edge: u32) -> Vec<String
         "-loglevel".to_string(),
         "error".to_string(),
         "-y".to_string(),
+        "-an".to_string(),
         "-i".to_string(),
         input.to_string_lossy().to_string(),
         "-vf".to_string(),
         scale,
         "-q:v".to_string(),
-        "3".to_string(),
+        "5".to_string(),
         "-start_number".to_string(),
         "1".to_string(),
         out_pattern.to_string_lossy().to_string(),
@@ -71,8 +78,28 @@ pub fn proxy_args(input: &Path, out_pattern: &Path, max_edge: u32) -> Vec<String
 /// available. Used for progress reporting only; `None` is not an error.
 pub fn probe_frame_count(path: &Path) -> Option<u64> {
     let ffprobe = crate::convert::ffprobe_bin();
-    let out = Command::new(ffprobe)
-        .args([
+    // Fast path: mp4/mov carry the frame count in the container, so ffprobe
+    // answers from the header instead of reading every packet.
+    if let Some(n) = run_probe(
+        Path::new(&ffprobe),
+        &[
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=nb_frames",
+            "-of",
+            "csv=p=0",
+        ],
+        path,
+    ) {
+        return Some(n);
+    }
+    // Fallback: count packets (reads the whole file; some containers need it).
+    run_probe(
+        Path::new(&ffprobe),
+        &[
             "-v",
             "error",
             "-select_streams",
@@ -82,7 +109,14 @@ pub fn probe_frame_count(path: &Path) -> Option<u64> {
             "stream=nb_read_packets",
             "-of",
             "csv=p=0",
-        ])
+        ],
+        path,
+    )
+}
+
+fn run_probe(ffprobe: &Path, args: &[&str], path: &Path) -> Option<u64> {
+    let out = Command::new(ffprobe)
+        .args(args)
         .arg(path)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -91,18 +125,20 @@ pub fn probe_frame_count(path: &Path) -> Option<u64> {
     if !out.status.success() {
         return None;
     }
-    String::from_utf8_lossy(&out.stdout)
-        .trim()
+    let text = String::from_utf8_lossy(&out.stdout);
+    text.trim()
         .lines()
         .next()
-        .and_then(|s| s.trim().parse::<u64>().ok())
+        .map(|s| s.trim())?
+        .parse::<u64>()
+        .ok()
+        .filter(|n| *n > 0)
 }
 
 /// Handle to one background video proxy extraction. Poll it from the UI
 /// thread; cancel it when the viewer closes or another video is opened.
 pub struct VideoProxyTask {
     pub cache_key: String,
-    pub frame_count: Option<u64>,
     pub out_dir: PathBuf,
     rx: Receiver<Result<PathBuf, String>>,
     cancel: CancelToken,
@@ -112,6 +148,9 @@ pub struct VideoProxyTask {
     extracted: Arc<AtomicU64>,
     /// True once the extraction finished, failed or was cancelled.
     finished: Arc<AtomicBool>,
+    /// Frames the probe reported (0 while unknown). Probed on a helper thread
+    /// so a slow container scan never delays the first proxy frame.
+    total: Arc<AtomicU64>,
 }
 
 impl std::fmt::Debug for VideoProxyTask {
@@ -137,27 +176,43 @@ impl VideoProxyTask {
         let cache_key = video_proxy_cache_key(input);
         disk.cleanup(Some(&cache_key));
         let out_dir = disk.entry_dir(&cache_key);
-        let frame_count = probe_frame_count(input);
         let cancel = CancelToken::new();
+        let total = Arc::new(AtomicU64::new(0));
         let (tx, rx) = mpsc::channel();
 
         let extracted = Arc::new(AtomicU64::new(0));
         let finished = Arc::new(AtomicBool::new(false));
 
         if disk.is_complete(&cache_key) && has_frames(&out_dir) {
+            let cached = count_frames(&out_dir);
             let _ = tx.send(Ok(out_dir.clone()));
-            extracted.store(count_frames(&out_dir), Ordering::Relaxed);
+            extracted.store(cached, Ordering::Relaxed);
+            total.store(cached, Ordering::Relaxed);
             finished.store(true, Ordering::Relaxed);
             return Self {
                 cache_key,
-                frame_count,
                 out_dir: out_dir.clone(),
                 rx,
                 cancel,
                 completed_dir: Some(out_dir),
                 extracted,
                 finished,
+                total,
             };
+        }
+
+        // Probe on a helper thread: `nb_read_packets` reads the whole file and
+        // must not sit between the click and the first proxy frame.
+        {
+            let input = input.to_path_buf();
+            let total_c = Arc::clone(&total);
+            let _ = std::thread::Builder::new()
+                .name("rn-video-probe".to_string())
+                .spawn(move || {
+                    if let Some(n) = probe_frame_count(&input) {
+                        total_c.store(n, Ordering::Relaxed);
+                    }
+                });
         }
 
         let input_c = input.to_path_buf();
@@ -189,13 +244,13 @@ impl VideoProxyTask {
 
         Self {
             cache_key,
-            frame_count,
             out_dir,
             rx,
             cancel,
             completed_dir: None,
             extracted,
             finished,
+            total,
         }
     }
 
@@ -204,9 +259,13 @@ impl VideoProxyTask {
         self.extracted.load(Ordering::Relaxed)
     }
 
-    /// Total frames reported by ffprobe, when known (progress only).
+    /// Total frames reported by ffprobe, when known (progress only). The probe
+    /// runs in the background, so this can be `None` for the first frames.
     pub fn total_frames(&self) -> Option<u64> {
-        self.frame_count
+        match self.total.load(Ordering::Relaxed) {
+            0 => None,
+            n => Some(n),
+        }
     }
 
     /// True once the extraction finished, failed or was cancelled.
@@ -292,7 +351,10 @@ fn run_extraction(
     let started = Instant::now();
     let mut last_count = Instant::now();
     let status = loop {
-        if last_count.elapsed() >= Duration::from_millis(80) {
+        // Count every loop tick (25 ms): the viewer opens on the first two
+        // frames, so a coarse timer would add up to its whole period to the
+        // wait before the first frame shows.
+        if last_count.elapsed() >= Duration::from_millis(25) {
             let now = count_frames(out_dir);
             if now != extracted.swap(now, Ordering::Relaxed) {
                 if let Some(w) = wake {
@@ -365,6 +427,8 @@ mod tests {
         assert!(args.contains(&"-vf".to_string()));
         let vf = &args[args.iter().position(|a| a == "-vf").unwrap() + 1];
         assert!(vf.contains("min(1280,iw)") && vf.contains("min(1280,ih)"));
+        assert!(vf.contains("fast_bilinear"), "cheap scale filter wins");
+        assert!(args.contains(&"-an".to_string()), "proxy has no audio");
         assert!(args.iter().any(|a| a.ends_with("frame_%06d.jpg")));
         assert!(args.contains(&"1".to_string()));
     }

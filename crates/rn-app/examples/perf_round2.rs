@@ -11,11 +11,21 @@
 //      until the whole clip is extracted. Uses real ffmpeg; skipped when it is
 //      missing. Nothing in the user's media or real app data is touched.
 
+use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use rn_app::grade::GradeSession;
 use rn_app::state::AppState;
+use rn_app::{FileDialogService, MockFileDialog};
 use rn_core::media::VideoProxyTask;
+
+fn write_jpeg(path: &Path, rgb: [u8; 3]) {
+    // JPEG has no alpha channel; save RGB.
+    let img = image::RgbImage::from_pixel(32, 18, image::Rgb(rgb));
+    img.save(path).expect("save jpeg");
+}
 
 fn flush(tag: &str, text: &str) {
     println!("[{tag}] {text}");
@@ -79,6 +89,73 @@ fn main() {
         "monitor_dock_console_ms: old_clone={old:.3} new_cached={new:.3} new_cached_plus_new_line={new_with_line:.3} retained={} copied={}",
         state.console_logs.len(),
         state.console_view().len()
+    );
+
+    // ---- Grade settings hash per playback frame --------------------------
+    let seq = scratch.join("seq_small");
+    std::fs::create_dir_all(&seq).expect("small sequence");
+    for i in 1..=8u32 {
+        write_jpeg(
+            &seq.join(format!("shot_{i:04}.png")),
+            [i as u8 * 20, 40, 90],
+        );
+    }
+    let dialog: Arc<dyn FileDialogService> = Arc::new(MockFileDialog::new());
+    let mut g = GradeSession::open(&seq, &app_data, dialog.clone(), None).expect("grade session");
+    // Old per-frame work: clone the whole settings JSON, serialize it and hash
+    // it (what `preview_settings_and_hash` did on every presented frame).
+    let old_hash = avg_ms(200, || {
+        use std::hash::{Hash, Hasher};
+        let v = g.settings.clone();
+        let bytes = serde_json::to_vec(&v).expect("settings json");
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        bytes.hash(&mut h);
+        std::hint::black_box(h.finish());
+    });
+    // New path: cached hash, no JSON work while the grade is unchanged.
+    let new_hash = avg_ms(200, || {
+        std::hint::black_box(g.preview_hash());
+    });
+    println!("playback_settings_hash_ms: old_clone_serialize_hash={old_hash:.4} new_cached={new_hash:.4}");
+
+    // ---- Frame list growth while a proxy builds --------------------------
+    let proxy = scratch.join("proxy_measure");
+    std::fs::create_dir_all(&proxy).expect("proxy dir");
+    write_jpeg(&proxy.join("frame_000001.jpg"), [10, 10, 10]);
+    write_jpeg(&proxy.join("frame_000002.jpg"), [20, 20, 20]);
+    let mut gp =
+        GradeSession::open(&proxy, &app_data, dialog.clone(), None).expect("proxy session");
+    for i in 3..=240u32 {
+        write_jpeg(
+            &proxy.join(format!("frame_{i:06}.jpg")),
+            [(i % 200) as u8, 30, 60],
+        );
+    }
+    // Old: rescan the folder (called every 150 ms while building).
+    let t = Instant::now();
+    for _ in 0..10 {
+        gp.refresh_sequence();
+    }
+    let rescan_ms = t.elapsed().as_secs_f64() * 1000.0 / 10.0;
+    // New: append the frames the worker already counted (one call).
+    let proxy2 = scratch.join("proxy_measure2");
+    std::fs::create_dir_all(&proxy2).expect("proxy dir 2");
+    write_jpeg(&proxy2.join("frame_000001.jpg"), [10, 10, 10]);
+    write_jpeg(&proxy2.join("frame_000002.jpg"), [20, 20, 20]);
+    let mut ga = GradeSession::open(&proxy2, &app_data, dialog.clone(), None).expect("proxy 2");
+    for i in 3..=240u32 {
+        write_jpeg(
+            &proxy2.join(format!("frame_{i:06}.jpg")),
+            [(i % 200) as u8, 30, 60],
+        );
+    }
+    let t = Instant::now();
+    ga.append_proxy_frames(240);
+    let append_ms = t.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "proxy_refresh_ms: old_rescan={rescan_ms:.3} new_append={append_ms:.3} frames_after={} rescans_per_second={:.1}",
+        ga.frames.len(),
+        1000.0 / 150.0
     );
 
     // ---- Video proxy: first frame vs full extraction ---------------------

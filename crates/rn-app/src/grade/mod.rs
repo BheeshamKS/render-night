@@ -395,6 +395,18 @@ pub enum ViewerMode {
 
 /// One open Quick Grade edit session: sequence, sidecar versions, undo/redo,
 /// presets, preview worker and UI-only state.
+/// Cached result of `preview_settings_and_hash`: the grade JSON work (clone,
+/// wheel-eye overrides, serialize and hash) runs only when the grade, the
+/// wheel eyes or the device change, never per playback frame.
+#[derive(Clone, Debug)]
+struct PreviewCacheEntry {
+    settings: Value,
+    wheel_eye: [bool; 3],
+    device: DevicePreference,
+    preview: Value,
+    hash: u64,
+}
+
 #[derive(Clone, Debug)]
 pub struct GradeSession {
     pub sequence_dir: PathBuf,
@@ -477,6 +489,8 @@ pub struct GradeSession {
     /// Overlay/histogram toggles used by the last submitted request.
     last_want_clipping: bool,
     last_want_histogram: bool,
+    /// Preview settings + hash cache (see [`PreviewCacheEntry`]).
+    preview_cache: Option<PreviewCacheEntry>,
 }
 
 impl GradeSession {
@@ -618,6 +632,7 @@ impl GradeSession {
             thumb_debounce_at: None,
             last_want_clipping: false,
             last_want_histogram: true,
+            preview_cache: None,
         };
         let budget = split_ram_budget(CACHE_BUDGET_BYTES);
         if let Ok(mut c) = session.timeline.cache.lock() {
@@ -822,8 +837,31 @@ impl GradeSession {
 
     // ---- preview --------------------------------------------------------
     /// Settings actually rendered (hidden grading wheels do not affect the
-    /// preview) plus their cache hash.
-    fn preview_settings_and_hash(&self) -> (Value, u64) {
+    /// preview) plus their cache hash. The result is cached and rebuilt only
+    /// when the grade JSON, the wheel eyes or the device change, so a playback
+    /// frame does no clone/serialize/hash work.
+    fn preview_settings_and_hash(&mut self) -> (Value, u64) {
+        let hash = self.ensure_preview_cache();
+        let preview = self
+            .preview_cache
+            .as_ref()
+            .map(|c| c.preview.clone())
+            .unwrap_or_default();
+        (preview, hash)
+    }
+
+    /// Hash of the cached preview settings, rebuilt only when the grade, the
+    /// wheel eyes or the device change. Never clones the settings tree when the
+    /// cache is warm.
+    fn ensure_preview_cache(&mut self) -> u64 {
+        if let Some(c) = self.preview_cache.as_ref() {
+            if c.device == self.device_pref
+                && c.wheel_eye == self.wheel_eye
+                && c.settings == self.settings
+            {
+                return c.hash;
+            }
+        }
         let mut preview_settings = self.settings.clone();
         for (i, (_, prefix)) in GRADING_WHEELS.iter().enumerate() {
             if !self.wheel_eye[i] {
@@ -845,7 +883,43 @@ impl GradeSession {
             }
         }
         let hash = settings_value_hash(&preview_settings, self.device_pref);
-        (preview_settings, hash)
+        self.preview_cache = Some(PreviewCacheEntry {
+            settings: self.settings.clone(),
+            wheel_eye: self.wheel_eye,
+            device: self.device_pref,
+            preview: preview_settings,
+            hash,
+        });
+        hash
+    }
+
+    /// Hash of the settings the preview renders. Cached: repeated calls with an
+    /// unchanged grade do no JSON serialize/hash work and no settings clone.
+    /// Used by the preview request and the perf harness.
+    pub fn preview_hash(&mut self) -> u64 {
+        self.ensure_preview_cache()
+    }
+
+    /// Append the proxy frames the extraction worker already counted, without
+    /// rescanning the folder. Proxy frames are written as `frame_000001.jpg`
+    /// upwards, so the next entries are known by name. Valid only while a
+    /// video proxy builds; `refresh_sequence()` stays the authority and runs
+    /// once when the proxy is complete.
+    pub fn append_proxy_frames(&mut self, count: u64) -> bool {
+        let have = self.frames.len() as u64;
+        if count <= have {
+            return false;
+        }
+        let dir = self.sequence_dir.clone();
+        for n in (have + 1)..=count {
+            let file_name = format!("frame_{n:06}.jpg");
+            self.frames.push(FrameEntry {
+                path: dir.join(&file_name),
+                file_name,
+                frame_number: Some(n),
+            });
+        }
+        true
     }
 
     fn sync_timeline_settings(&mut self, _preview_settings: &Value, hash: u64) {
@@ -905,17 +979,18 @@ impl GradeSession {
     }
 
     fn request_preview_with_mode(&mut self, interactive: bool) {
+        // During playback keep at most one preview in flight: the worker is
+        // slower than the 24 fps playhead, and submitting every step would
+        // make every result stale (dropped by the id check in
+        // apply_preview_result) so nothing would ever be presented. Checked
+        // before any settings work, so a skipped playback frame costs nothing.
+        if self.timeline.playing && self.preview_pending {
+            return;
+        }
         let frame = self.current_frame().clone();
         let (preview_settings, hash) = self.preview_settings_and_hash();
         self.sync_timeline_settings(&preview_settings, hash);
         if self.try_cached_preview(hash) {
-            return;
-        }
-        // During playback keep at most one preview in flight: the worker is
-        // slower than the 24 fps playhead, and submitting every step would
-        // make every result stale (dropped by the id check in
-        // apply_preview_result) so nothing would ever be presented.
-        if self.timeline.playing && self.preview_pending {
             return;
         }
         // Viewport edge from the last painted viewer bounds when available.
