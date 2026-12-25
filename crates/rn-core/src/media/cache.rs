@@ -427,7 +427,9 @@ impl DiskVideoCache {
         let mut entries: Vec<(PathBuf, u64, SystemTime, bool)> = Vec::new();
         for e in rd.flatten() {
             let path = e.path();
-            if !path.is_dir() {
+            // The viewer root also holds the preview frame cache; only proxy
+            // folders are ours to delete.
+            if !path.is_dir() || !is_proxy_entry(&path) {
                 continue;
             }
             let complete = Self::complete_marker(&path).is_file();
@@ -460,10 +462,28 @@ impl DiskVideoCache {
         }
     }
 
-    /// Total bytes currently used under the cache root.
+    /// Total bytes currently used by proxy folders under the cache root.
+    /// Other folders that share the viewer root (the preview frame cache) are
+    /// not counted against the video cap.
     pub fn used_bytes(&self) -> u64 {
-        dir_size(&self.root)
+        let Ok(rd) = std::fs::read_dir(&self.root) else {
+            return 0;
+        };
+        rd.flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir() && is_proxy_entry(p))
+            .map(|p| dir_size(&p))
+            .sum()
     }
+}
+
+/// True for one video proxy entry folder (`proxy-<key>`) under the viewer
+/// root. The preview frame cache (`frame-cache/`) lives next to these and must
+/// never be treated as an incomplete proxy.
+fn is_proxy_entry(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with("proxy-"))
 }
 
 fn dir_size(path: &Path) -> u64 {
@@ -567,5 +587,30 @@ mod tests {
         assert!(d2.exists(), "kept entry survives");
         assert!(!d1.exists(), "LRU entry evicted over cap");
         assert!(small.used_bytes() <= 1500);
+    }
+
+    #[test]
+    fn video_cleanup_leaves_the_sibling_frame_cache_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = DiskVideoCache::new(tmp.path(), 16 * 1024 * 1024);
+        // The preview frame cache shares the viewer root and has no proxy
+        // marker, so a naive cleanup would delete it as "incomplete".
+        let frame_cache = tmp.path().join("frame-cache");
+        std::fs::create_dir_all(&frame_cache).unwrap();
+        std::fs::write(frame_cache.join("entry.jpg"), vec![0u8; 4096]).unwrap();
+        std::fs::write(frame_cache.join("entry.complete"), b"ok").unwrap();
+
+        let proxy = cache.entry_dir("kept");
+        std::fs::create_dir_all(&proxy).unwrap();
+        std::fs::write(proxy.join("frame_000001.jpg"), vec![0u8; 2048]).unwrap();
+        cache.mark_complete(&proxy).unwrap();
+
+        cache.cleanup(None);
+
+        assert!(frame_cache.join("entry.jpg").is_file());
+        assert!(proxy.join("frame_000001.jpg").is_file());
+        // The complete marker (2 bytes) is inside the proxy folder; the 4 KiB
+        // frame cache entry is outside it and must not be counted.
+        assert_eq!(cache.used_bytes(), 2050, "only proxy bytes count");
     }
 }
