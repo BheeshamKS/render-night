@@ -29,49 +29,53 @@ impl FrameDecoder {
         interactive: bool,
     ) -> StdResult<DecodedFrame, String> {
         let t0 = Instant::now();
-        let (width, height, rgba) = Self::decode_raw(path)?;
-        let edge = resolve_proxy_max_edge(mode, width.max(height), viewport_edge, interactive);
-        if let Some(edge) = edge {
-            if width.max(height) > edge {
-                let (w, h, small) = Self::downscale_rgba(width, height, &rgba, edge, edge);
+        // The proxy edge is derived from the source's long edge. The source
+        // size is read from the header only (no pixels) so the decoder can
+        // work at the drawn size (BUI: JPEG DCT scaling, PNG box filter in C).
+        let src_long = Self::probe_long_edge(path).unwrap_or(3840);
+        match resolve_proxy_max_edge(mode, src_long, viewport_edge, interactive) {
+            Some(edge) => {
+                let img = crate::decode::decode_file_scaled(path, Some(edge))?;
                 let duration_ms = (Instant::now() - t0).as_secs_f64() * 1000.0;
-                return Ok(DecodedFrame::new(
+                Ok(DecodedFrame::new(
                     frame_number,
-                    w,
-                    h,
-                    small,
+                    img.width,
+                    img.height,
+                    img.rgba,
                     true,
                     duration_ms,
-                ));
+                ))
+            }
+            None => {
+                let img = crate::decode::decode_file_scaled(path, None)?;
+                let duration_ms = (Instant::now() - t0).as_secs_f64() * 1000.0;
+                Ok(DecodedFrame::new(
+                    frame_number,
+                    img.width,
+                    img.height,
+                    img.rgba,
+                    false,
+                    duration_ms,
+                ))
             }
         }
-        let duration_ms = (Instant::now() - t0).as_secs_f64() * 1000.0;
-        Ok(DecodedFrame::new(
-            frame_number,
-            width,
-            height,
-            rgba,
-            mode != ViewerProxy::Full,
-            duration_ms,
-        ))
     }
 
-    fn decode_raw(path: &Path) -> StdResult<(u32, u32, Vec<u8>), String> {
-        if !path.exists() {
-            return Err(format!("File does not exist: {}", path.display()));
-        }
+    /// Source long edge from the file header, or `None` when the format has no
+    /// header probe (EXR).
+    fn probe_long_edge(path: &Path) -> Option<u32> {
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("")
-            .to_lowercase();
+            .to_ascii_lowercase();
         if ext == "exr" {
-            Self::decode_exr(path)
-        } else if ext == "jpg" || ext == "jpeg" {
-            Self::decode_jpeg(path)
-        } else {
-            Self::decode_generic(path)
+            return None;
         }
+        let reader = image::ImageReader::open(path).ok()?;
+        let reader = reader.with_guessed_format().ok()?;
+        let (w, h) = reader.into_dimensions().ok()?;
+        Some(w.max(h))
     }
 
     /// Decodes an image file into contiguous RGBA bytes.
@@ -170,52 +174,7 @@ impl FrameDecoder {
     }
 
     fn decode_exr(path: &Path) -> StdResult<(u32, u32, Vec<u8>), String> {
-        let image = read_first_rgba_layer_from_file(
-            path,
-            |resolution, _| {
-                let w = resolution.width();
-                let h = resolution.height();
-                vec![[0.0f32; 4]; w * h]
-            },
-            |pixel_vector, position, (r, g, b, a): (f32, f32, f32, f32)| {
-                pixel_vector[position.y() * position.width() + position.x()] = [r, g, b, a];
-            },
-        )
-        .map_err(|e| format!("EXR decode error: {}", e))?;
-
-        let width = image.layer_data.size.width() as u32;
-        let height = image.layer_data.size.height() as u32;
-
-        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-        for pixel in image.layer_data.channel_data.pixels {
-            // sRGB tone map & clamp HDR float values into 8-bit RGBA (NaN-safe)
-            let r = if pixel[0].is_nan() {
-                0
-            } else {
-                (pixel[0].clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0) as u8
-            };
-            let g = if pixel[1].is_nan() {
-                0
-            } else {
-                (pixel[1].clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0) as u8
-            };
-            let b = if pixel[2].is_nan() {
-                0
-            } else {
-                (pixel[2].clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0) as u8
-            };
-            let a = if pixel[3].is_nan() {
-                255
-            } else {
-                (pixel[3].clamp(0.0, 1.0) * 255.0) as u8
-            };
-            rgba.push(r);
-            rgba.push(g);
-            rgba.push(b);
-            rgba.push(a);
-        }
-
-        Ok((width, height, rgba))
+        decode_exr_file(path)
     }
 
     fn decode_generic(path: &Path) -> StdResult<(u32, u32, Vec<u8>), String> {
@@ -267,4 +226,55 @@ impl FrameDecoder {
 
         (out_w, out_h, out_rgba)
     }
+}
+
+/// Decode an EXR file to sRGB 8-bit RGBA (the `exr` crate; BUI 0.5.1 has no
+/// EXR decoder). Shared by the preview decode module.
+pub(crate) fn decode_exr_file(path: &Path) -> StdResult<(u32, u32, Vec<u8>), String> {
+    let image = read_first_rgba_layer_from_file(
+        path,
+        |resolution, _| {
+            let w = resolution.width();
+            let h = resolution.height();
+            vec![[0.0f32; 4]; w * h]
+        },
+        |pixel_vector, position, (r, g, b, a): (f32, f32, f32, f32)| {
+            pixel_vector[position.y() * position.width() + position.x()] = [r, g, b, a];
+        },
+    )
+    .map_err(|e| format!("EXR decode error: {}", e))?;
+
+    let width = image.layer_data.size.width() as u32;
+    let height = image.layer_data.size.height() as u32;
+
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for pixel in image.layer_data.channel_data.pixels {
+        // sRGB tone map & clamp HDR float values into 8-bit RGBA (NaN-safe)
+        let r = if pixel[0].is_nan() {
+            0
+        } else {
+            (pixel[0].clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0) as u8
+        };
+        let g = if pixel[1].is_nan() {
+            0
+        } else {
+            (pixel[1].clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0) as u8
+        };
+        let b = if pixel[2].is_nan() {
+            0
+        } else {
+            (pixel[2].clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0) as u8
+        };
+        let a = if pixel[3].is_nan() {
+            255
+        } else {
+            (pixel[3].clamp(0.0, 1.0) * 255.0) as u8
+        };
+        rgba.push(r);
+        rgba.push(g);
+        rgba.push(b);
+        rgba.push(a);
+    }
+
+    Ok((width, height, rgba))
 }

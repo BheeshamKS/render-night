@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 
 use blenderui::paint::Image;
 use blenderui::window::UiSender;
-use image::imageops::FilterType;
 use rn_core::media::{SourceKey, SourceProxyCache, ViewerProxy};
 use rn_grade::{DevicePreference, RenderOptions, StagedRenderer};
 use serde_json::Value;
@@ -373,20 +372,6 @@ impl PreviewHandle {
     }
 }
 
-fn resize_rgba(img: image::DynamicImage, max_edge: u32) -> (u32, u32, Vec<u8>) {
-    let (w, h) = (img.width(), img.height());
-    let scale = (max_edge as f32 / w.max(h).max(1) as f32).min(1.0);
-    let nw = ((w as f32 * scale).round() as u32).max(1);
-    let nh = ((h as f32 * scale).round() as u32).max(1);
-    let resized = if (nw, nh) != (w, h) {
-        img.resize_exact(nw, nh, FilterType::Triangle)
-    } else {
-        img
-    };
-    let rgba = resized.to_rgba8();
-    (rgba.width(), rgba.height(), rgba.into_raw())
-}
-
 fn encode_png_rgba(w: u32, h: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let enc = image::codecs::png::PngEncoder::new(&mut out);
@@ -439,16 +424,41 @@ fn decode_source_cached(
             ));
         }
     }
-    let bytes = std::fs::read(&req.frame).map_err(|e| format!("read frame: {e}"))?;
-    let img = image::load_from_memory(&bytes).map_err(|e| format!("decode frame: {e}"))?;
-    let src_long = img.width().max(img.height());
-    let target = rn_core::media::resolve_preview_max_edge(
-        req.proxy_mode,
-        src_long,
-        req.proxy_max.max(320),
-        req.interactive,
-    );
-    let (w, h, rgba) = resize_rgba(img, target);
+    // Decode at the drawn size: BUI's C decoders (PNG box scale in C, JPEG
+    // DCT scaling) and the disk frame cache for repeat opens; EXR goes through
+    // the `exr` crate (BUI 0.5.1 has no EXR decoder).
+    let is_exr = req
+        .frame
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("exr"));
+    let target = if is_exr {
+        rn_core::media::resolve_preview_max_edge(
+            req.proxy_mode,
+            100_000,
+            req.proxy_max.max(320),
+            req.interactive,
+        )
+    } else {
+        let src_long = std::fs::File::open(&req.frame)
+            .ok()
+            .and_then(|f| {
+                image::ImageReader::new(std::io::BufReader::new(f))
+                    .with_guessed_format()
+                    .ok()
+            })
+            .and_then(|r| r.into_dimensions().ok())
+            .map(|(w, h)| w.max(h))
+            .unwrap_or(3840);
+        rn_core::media::resolve_preview_max_edge(
+            req.proxy_mode,
+            src_long,
+            req.proxy_max.max(320),
+            req.interactive,
+        )
+    };
+    let decoded = crate::decode::decode_file_scaled(&req.frame, Some(target))?;
+    let (w, h, rgba) = (decoded.width, decoded.height, decoded.rgba);
     let proxy_png = encode_png_rgba(w, h, &rgba)?;
     let original = Arc::new(rgba);
     if let Some(cache) = source_cache {

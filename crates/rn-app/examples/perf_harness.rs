@@ -331,6 +331,9 @@ fn main() {
         (d, p95)
     };
     let cold = scrub_pass("png_cold");
+    // Let the background small-frame writer finish (a real user never re-scrubs
+    // within the same millisecond).
+    let _ = rn_app::frame_disk::flush_pending(Duration::from_secs(30));
     let warm = scrub_pass("png_warm");
     println!(
         "scrub_repeat_speedup: median={:.1}x p95={:.1}x",
