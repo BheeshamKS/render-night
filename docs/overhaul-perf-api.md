@@ -166,3 +166,32 @@ Uses the existing Settings field names (no parallel fields):
     edge bucket). LRU order is the `.complete` marker mtime.
 - `FrameDecoder::decode_file_proxy` and the grade preview
   (`decode_source_cached`) both go through `decode_file_scaled`.
+
+## Round 2 part 2 additions (branch `rn/oh-perf2-video`)
+
+- `rn_core::media::video::VideoProxyTask`: `start_with_wake(app_data_dir,
+  input, Option<ProxyWake>)`, `extracted_frames()`, `total_frames()`,
+  `is_finished()`; the cache-hit path counts the cached frames and reports
+  finished at once. `ProxyWake = Arc<dyn Fn() + Send + Sync>`.
+- `GradeSession::refresh_sequence() -> bool` rescans the sequence folder and
+  appends frames that appeared (used while a video proxy builds).
+- `AppState` (crates/rn-app/src/state.rs): `video_build`, `video_build_progress`,
+  `poll_video_open()` (opens the viewer at 2 frames, then appends at most every
+  150 ms), `cancel_video_open()` cancels pending and building tasks,
+  `console_view() -> Arc<Vec<ConsoleLogLine>>` (cached snapshot, rebuilt only
+  when a line arrives; `CONSOLE_VIEW_LINES = 1000`, `MAX_CONSOLE_LINES = 5000`,
+  `MAX_CONSOLE_LINE_CHARS = 1000`).
+- UI ids: `viewer-proxy-progress` in the viewer header.
+- Automation: `open_grade` accepts a video file path and `grade` JSON has
+  `video_build`; `crates/rn-app/examples/perf_round2.rs` measures dock console
+  and video first-frame timings.
+
+## Round 2 integration (`rn/oh-perf2-integration`)
+
+- Both caches share `<app data>/viewer/`: the video proxy folders
+  (`proxy-<key>/`) and the disk frame cache (`frame-cache/`).
+  `DiskVideoCache::cleanup` and `used_bytes()` now only consider `proxy-*`
+  folders, so the frame cache is never deleted or counted against the 2 GB
+  video cap.
+- `init_cache_root` / `cleanup_video_cache` / `frame_disk::cleanup` all run at
+  startup (`AppState::new`) and exit (`cleanup_viewer_on_exit`).

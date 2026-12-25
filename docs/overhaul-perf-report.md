@@ -69,8 +69,9 @@ applied live through `set_workers` without restarting playback.
    into a 720p (<= 1280 px) JPEG sequence under
    `<app data>/viewer/proxy-<key>/` with a `.complete` marker, 2 GB LRU cap,
    stale/incomplete directory cleanup on startup and exit; `open_video_file`
-   is cancellable and kills ffmpeg. The viewer still waits for extraction
-   before opening the timeline (no streaming playback yet).
+   is cancellable and kills ffmpeg. Since round 2 part 2 the viewer opens on
+   the first two proxy frames and appends the rest while extraction runs (see
+   the round 2 part 2 section below).
 7. **Staged LightCraft pipeline + lazy histogram/clipping + idle discipline**:
    `rn_grade::StagedRenderer` with `StageDirty` flags, source decode cache and
    stage cache; interactive drags grade the 640 px proxy buffer from the
@@ -169,3 +170,81 @@ Still slow / not met:
   before downscaling; that is the ~36-40 ms median.
 - EXR decode is unchanged (`exr` crate, full buffer, CPU-only), because BUI
   0.5.1 cannot read EXR.
+
+## Round 2 part 2: video proxy and UI loop (`rn/oh-perf2-video`)
+
+Base `origin/rn/oh-integration` (`1a35279`). Harness:
+`cargo run -p rn-app --release --example perf_round2` (console cost on a full
+5000-line log; a generated 240 frame 3840x2160 H.264 clip for the proxy).
+
+- Streamed video proxy: `VideoProxyTask` counts the frames ffmpeg has written
+  (polled every 80 ms) and wakes the UI through a `ProxyWake` callback when new
+  frames land and when extraction ends. `AppState::poll_video_open()` opens the
+  viewer once two proxy frames exist, then calls `GradeSession::refresh_
+  sequence()` to append the rest at most every 150 ms. The viewer header shows
+  `Building video proxy… n/total frames` (`viewer-proxy-progress`) and removes
+  it on `.complete`. Close or folder switch cancels ffmpeg. Cache layout
+  (`viewer/proxy-<key>`, `.complete`, 2 GB LRU) is unchanged; the cache-hit
+  path reports the cached frame count as already extracted.
+- Monitor dock console: `AppState::console_view()` returns a cached
+  `Arc<Vec<ConsoleLogLine>>` rebuilt only when `console_version` changes, so
+  the tab no longer clones the whole log on every UI frame. Retained log lines
+  are capped at 5000, the copied view at 1000 and each line at 1000 chars.
+
+| Case (two runs, integration tree) | Before | After | Target |
+| --- | --- | --- | --- |
+| Video first 2 frames shown | 1627-1640 ms (full extraction) | 408-424 ms | show before extraction ends |
+| Video full extraction (240 x 4K) | 1640 ms | 1627-1640 ms (unchanged) | - |
+| Dock console per UI frame (5000 lines) | 0.72-0.79 ms | 0.000 ms (0.076-0.094 ms with a new line every frame) | no per-frame log copy |
+
+Still slow / not met: ffmpeg extraction is a single process and takes about
+1.6 s for 240 4K frames (the first two frames arrive after ~0.42 s); a clip
+whose first keyframe is late delays the first frame by the same amount;
+`refresh_sequence()` rescans the proxy folder every 150 ms while building; and
+the per-frame grade-settings JSON clone/hash during playback was not changed.
+
+## Round 2 integration (`rn/oh-perf2-integration`)
+
+The two round 2 branches are merged here (`--no-ff`): `rn/oh-perf2-decode`
+(scaled preview decode + disk frame cache) and `rn/oh-perf2-video` (streamed
+video proxy + dock console snapshot). One real conflict was found and fixed:
+`DiskVideoCache::cleanup` deleted every folder under `<app data>/viewer/`
+without a `.complete` marker, which included the sibling `frame-cache/` folder
+on every video start and on exit. Cleanup and `used_bytes()` now touch only
+`proxy-*` folders (`crates/rn-core/src/media/cache.rs`, unit test
+`video_cleanup_leaves_the_sibling_frame_cache_alone`).
+
+`crates/rn-app/tests/cache_coexist_test.rs` proves both caches live together:
+both initialise under one app data folder, a repeat preview read hits the
+frame cache while a video still streams its proxy, and exit removes an
+incomplete proxy folder and an orphan frame-cache marker while keeping the
+completed entries.
+
+Combined harness on the merged tree (release, `nice -n 10`, load 1.7-2.3 on the
+shared machine; two runs of `perf_harness` then `perf_round2`):
+
+| Case | Run 1 / Run 2 | Before round 2 (round 1 / part 1) |
+| --- | --- | --- |
+| 1080p open | 62.6 / 65.0 ms | 92-94 ms |
+| 4K cold open | 136.9 / 140.4 ms | 192-193 ms |
+| 4K repeat open 1 | 34.4 / 34.9 ms | 190-195 ms |
+| 4K repeat open 2 | 30.9 / 35.6 ms | 198-247 ms |
+| PNG cold scrub p95 (median) | 45.0 / 45.9 ms (37.0 / 36.6) | 41.9-53.0 ms |
+| PNG warm scrub p95 (median) | 17.2 / 13.9 ms (12.9 / 11.1) | 44.8-46.7 ms |
+| Video first frames / full extraction | 423.8 / 1640.0, 408.2 / 1626.8 ms | 1627-1640 ms wait |
+| Dock console per frame | 0.792 -> 0.000, 0.723 -> 0.000 ms | 0.72-0.79 ms |
+
+Expectations not met, plainly:
+- **10x repeat open / scrub: not met.** 4K repeat open is ~5-6x faster than
+  before (30-36 ms vs 190-247 ms); warm PNG scrub is ~3-4x faster (11-17 ms
+  p95 vs 45-47 ms). A warm hit still decodes a 1280 px JPEG and the first
+  preview of a new session still encodes its proxy PNG and runs the first
+  LightCraft grade.
+- **Cold PNG scrub: not met.** It is still 37 ms median / 45-46 ms p95: PNG has
+  no scaled decoder in BUI 0.5.1 or the `image` build here, so the full 1080p
+  PNG is decoded once before downscaling.
+- **100x dock cost: met in the common case.** The cached view is a refcount
+  bump (measured 0.000 ms vs 0.72-0.79 ms per frame, a 100x+ drop); the worst
+  case (a new line every frame) is ~8-10x cheaper (0.08-0.09 ms).
+- **No EXR in BUI 0.5.1.** EXR previews still use the `exr` crate at full size.
+

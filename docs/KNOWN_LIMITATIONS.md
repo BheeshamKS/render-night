@@ -346,7 +346,25 @@ Ground truth screenshots:
   size and edge. It is capped at `memory_cache_budget_gb` clamped to 192 MiB ..
   2 GiB. An entry is written by one background writer thread, so a scrub back
   to the same frame within a few milliseconds of the first one can miss.
-- **Repeat speedups are moderate, not 10x:** warm scrub is about 12-14 ms p95
-  (~3.3x over cold), and re-opening a 4K sequence is about 39 ms (~5x), because
-  the first preview still encodes its proxy PNG and runs the first grade for
-  the new session.
+- **Repeat speedups are moderate, not 10x:** warm scrub is about 11-17 ms p95
+  (~3-4x over cold), and re-opening a 4K sequence is about 31-36 ms (~5-6x),
+  because the first preview still encodes its proxy PNG and runs the first
+  grade for the new session.
+
+## Video proxy, dock console and merged caches (perf round 2, `rn/oh-perf2-video` and `rn/oh-perf2-integration`)
+
+- **Video proxy still extracts the whole clip with one ffmpeg process.** The
+  viewer shows the first two frames at about 0.42 s, but a 240 frame 4K clip
+  takes about 1.6 s to finish. A clip whose first keyframe is late shows its
+  first frame only after that keyframe is extracted.
+- **The frame list is rescanned every 150 ms while a proxy builds.**
+  `GradeSession::refresh_sequence()` walks the proxy folder during the build;
+  it is cheap for typical clips but grows with the frame count.
+- **Per-frame grade settings JSON clone/hash during playback was not changed.**
+  It was suspected but not measured in round 2.
+- **Both disk caches share `<app data>/viewer/`.** The frame cache is
+  `frame-cache/`, the video proxies are `proxy-<key>/`; video cleanup only
+  removes `proxy-*` folders now (it used to delete the sibling `frame-cache/`
+  folder when the two branches were merged).
+- **Not tested on a real Wayland session or on Windows.** All e2e runs use
+  Xvfb (X11).

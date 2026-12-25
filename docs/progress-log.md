@@ -696,3 +696,42 @@ including `Build Application (macos-latest)`.
   - Harness: `cargo run -p rn-app --release --example perf_round2` (two runs
     quoted in the report). Tests: `rn-core` video task cache count,
     `crates/rn-app/tests/video_stream_test.rs`.
+
+## Performance round 2 integration (branch `rn/oh-perf2-integration`)
+
+- Merged `rn/oh-perf2-decode` (9963f11..87757d1) then `rn/oh-perf2-video`
+  (fb26b42) with `--no-ff` from `origin/rn/oh-integration` (`1a35279`).
+  `state.rs` and `grade/mod.rs` merged without conflict and keep the frame
+  cache init/cleanup next to the video cache hooks with one `save_ui_config`
+  writer; only `docs/progress-log.md` conflicted, and both entries are kept.
+- Merge bug found and fixed: `DiskVideoCache::cleanup` deleted every folder
+  under `<app data>/viewer/` without a `.complete` marker, which included the
+  new `frame-cache/` folder, so starting a video wiped the preview cache.
+  Cleanup and `used_bytes()` now touch only `proxy-*` folders
+  (`crates/rn-core/src/media/cache.rs`, test
+  `video_cleanup_leaves_the_sibling_frame_cache_alone`).
+- New integration test `crates/rn-app/tests/cache_coexist_test.rs`: both caches
+  initialise in one session, a repeat preview read hits the frame cache while a
+  240 frame clip still streams its proxy, and exit cleanup removes an
+  incomplete proxy folder and an orphan frame marker while keeping completed
+  entries.
+- Combined harness, two runs each (release, `nice -n 10`, load 1.7-2.3):
+  1080p open 62.6/65.0 ms; 4K cold 136.9/140.4 ms; 4K repeat 34.4/34.9 and
+  30.9/35.6 ms; PNG cold scrub p95 45.0/45.9 ms (median 37.0/36.6); PNG warm
+  scrub p95 17.2/13.9 ms (median 12.9/11.1); video first frames 423.8/408.2 ms
+  vs full extraction 1640.0/1626.8 ms; dock console per frame 0.792/0.723 ms
+  before, 0.000 ms after (0.094/0.076 ms with a new line every frame).
+  Numbers and gaps in `docs/overhaul-perf-report.md`.
+- `tools/e2e/gui-e2e.py`: the run now wipes `scratch/data` at start. The video
+  e2e failed on a second run in the same output folder because the proxy from
+  the first run made the video open a cache hit, so the streamed first-frame
+  path never ran; two back-to-back runs pass now.
+- Evidence in `docs/evidence/oh-perf2/`: the video building/done shots (looked
+  at by eye: the progress line is readable, in the header row, not over the
+  transport row, and gone when done) plus the five 1280x800 baseline screens.
+  Verify mode matches every baseline except the export modal, where only the
+  embedded worktree path text differs.
+- Live desktop run on the operator's display (`DISPLAY=:0`, Wayland) with
+  `--automation`: a real 250 frame sequence opened, and a 4K clip (240 frames)
+  plus a 1080p clip (144 frames) opened as videos, each with a preview. No live
+  window screenshot was taken (native Wayland surface).
