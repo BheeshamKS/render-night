@@ -3,7 +3,9 @@
 
 #[cfg(unix)]
 pub mod automation;
+pub mod decode;
 pub mod file_dialog;
+pub mod frame_disk;
 pub mod grade;
 pub mod guards;
 pub mod layout_lint;

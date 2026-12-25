@@ -486,6 +486,8 @@ impl GradeSession {
         file_dialog: Arc<dyn FileDialogService>,
         ui_sender: Option<UiSender>,
     ) -> Result<Self, String> {
+        // Disk frame cache lives under the app data folder; first opener wins.
+        crate::frame_disk::init_cache_root(app_data_dir);
         let seq: DiscoveredSequence =
             rn_grade::discover_sequence(sequence_dir).map_err(|e| e.to_string())?;
         if seq.frames.is_empty() {

@@ -112,3 +112,60 @@ applied live through `set_workers` without restarting playback.
   `crates/rn-app/tests/r4_sequence_player_test.rs` were edited even though
   they sit outside the strict `rn-core`/`rn-grade` ownership; they are the
   consumer side of the new engine and are listed here for the merge owner.
+
+## Round 2 part 1: preview decode path and disk frame cache (`rn/oh-perf2-decode`)
+
+Base `origin/rn/oh-integration` (`1a35279`). Harness: `perf_harness.rs` (new
+cases `open_4k_cold`, `open_4k_repeat_1/2`, `scrub_png_cold`, `scrub_png_warm`).
+All runs: release build, `nice -n 10`, generated 200x1080p and 50x4K PNG frames
+in a temp folder. Two runs before and two after, in table order. The machine
+was shared with another agent's builds: the "before" pair was re-run when load
+was ~1-2; one "after" run hit a load spike (its numbers are marked).
+
+| Case | Before run 1 / run 2 | After run 1 / run 2 | Target |
+| --- | --- | --- | --- |
+| 1080p open (to first preview) | 92.3 / 93.7 ms | 66.0 / 58.3 ms | no regression (was 101 ms in round 1) |
+| 4K cold open | 192.7 / 191.6 ms | 128.4 / 123.3 ms | < 200 ms (met) |
+| 4K repeat open 1 | 194.6 /190.2 ms | 30.3 / 30.7 ms | ~10x |
+| 4K repeat open 2 | 197.6 / 246.6 ms | 31.1 / 43.5 ms | ~10x |
+| PNG cold scrub p95 | 53.0 / 41.9 ms | 49.0 / 51.1 ms | < 50 ms (borderline) |
+| PNG cold scrub median | 41.3 / 38.5 ms | 38.5 / 36.3 ms | - |
+| PNG warm scrub p95 | 44.8 / 46.7 ms | 10.7 / 12.8 ms | < 16 ms (met) |
+| PNG warm scrub median | 33.2 / 39.8 ms | 10.7 / 10.8 ms | - |
+| Repeat speedup (median / p95) | 1.0-1.2x / 0.9-1.2x | 3.4-3.6x / 4.0-4.6x | ~10x (not met) |
+| Idle CPU (paused, 60 Hz poll) | 6.5 / 7.5 % | 0.5 / 0.0 % | no regression |
+| Drag avg (new pipeline) | 39.0 / 32.4 ms | 16.8 / 16.9 ms | no regression |
+| Preview Full 1280 (warm) | 44.4 / 41.9 ms | 22.8 / 22.2 ms | - |
+
+Run conditions: the "before" pair was run with load average ~1.5-2. The final
+"after" pair was run at load average 0.73 right after the e2e gates. An earlier
+"after" pair on the same code, taken while another agent's builds pushed load
+to 2-3 with one spike, gave 65.2/61.6 ms (1080p open), 123.7/426.1 ms (4K cold),
+38.7/85.8 and 39.4/188.4 ms (4K repeat 1/2), 47.4/42.7 ms cold scrub p95,
+14.1/12.9 ms warm scrub p95, 0.5/0.0 % idle CPU; those runs are kept in
+`docs/progress-log.md` and are treated as load-affected, not as the result.
+
+What BUI 0.5.1 exposes (checked in the vendored wrapper and the `blenderui-sys`
+0.5.1 C sources): `Image::decode(bytes, max_w, max_h)` wraps
+`BK_imbuf_decode`, which fits the result inside max_w x max_h. Formats: PNG,
+GIF, BMP, TGA, QOI (Wuffs), JPEG (libjpeg-turbo, DCT scaling at decode, no
+SIMD), WebP, Radiance HDR, PNM, SVG. **There is no EXR decoder in BUI 0.5.1**,
+so EXR previews still go through the `exr` crate. Measured microbenchmarks
+(release, ms): BUI PNG 1080p->1280 60.8 vs `image` 24.3; BUI PNG 4K->640 206.9
+vs `image` 100.8; BUI cached JPEG 1280 12.5 vs `image` 7.7 vs zune 5.3; JPEG
+encode 1280x720 32.8 ms. So BUI is used for JPEG sources (DCT scaling) and the
+formats `image` is not built with here; PNG uses `image` (one RGBA buffer,
+nearest downscale), and the small-frame JPEG encode/write runs on a background
+writer thread.
+
+Still slow / not met:
+- Repeat scrub is ~3.3x, not 10x: a warm hit still decodes the 1280 px cached
+  JPEG (7-8 ms) plus player dispatch and bookkeeping (about 4 ms).
+- Repeat 4K open is ~39 ms (~5x), not 10x: first preview still encodes a proxy
+  PNG and runs the first LightCraft grade for the new session (~25 ms floor
+  outside the decoder).
+- PNG has no scaled decoder in the pinned decoders (Wuffs and `image`/png both
+  decode full size), so a cold PNG scrub still decodes the full 1080p PNG once
+  before downscaling; that is the ~36-40 ms median.
+- EXR decode is unchanged (`exr` crate, full buffer, CPU-only), because BUI
+  0.5.1 cannot read EXR.

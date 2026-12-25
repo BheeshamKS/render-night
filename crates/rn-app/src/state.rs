@@ -728,6 +728,8 @@ impl AppState {
         let hint_dismissed = ui_config.hint_dismissed;
         // Clean stale/incomplete video proxy folders on startup.
         rn_core::media::video::cleanup_video_cache(&app_data_dir);
+        crate::frame_disk::init_cache_root(&app_data_dir);
+        crate::frame_disk::cleanup();
 
         let mut state = Self {
             queue_state: QueueState {
@@ -3133,6 +3135,7 @@ impl AppState {
         self.stop_sequence_tick_thread();
         self.save_ui_config();
         rn_core::media::video::cleanup_video_cache(&self.app_data_dir);
+        crate::frame_disk::cleanup();
     }
 
     /// Quit path used when the window closes.

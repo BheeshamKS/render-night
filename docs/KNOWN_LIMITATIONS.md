@@ -329,3 +329,24 @@ Ground truth screenshots:
   [51501488245](https://github.com/BheeshamKS/render-night/actions/runs/51501488245)
   (25/25 jobs success), so this is a runner-availability limit, not a build
   failure. It was not chased further.
+
+## Preview decode and disk frame cache (perf round 2, `rn/oh-perf2-decode`)
+
+- **BUI 0.5.1 has no EXR decoder.** Its `BKImBuf` decoders cover PNG, GIF, BMP,
+  TGA, QOI, JPEG, WebP, Radiance HDR, PNM and SVG only. EXR previews still use
+  the `exr` crate (full buffer, CPU-only).
+- **PNG still decodes at full size before downscaling.** Neither the `image`
+  crate nor BUI's Wuffs build decodes PNG directly at a smaller size; BUI's PNG
+  path measured about 2x slower than the `image` crate here (1080p: 60 ms vs
+  24 ms), so PNG stays on `image` with one RGBA buffer and a tight nearest
+  downscale. A cold PNG scrub is about 36-40 ms median; JPEG DCT scaling is
+  used where the source is JPEG.
+- **Disk frame cache** lives in `<app data>/viewer/frame-cache/` as small JPEGs
+  (quality 88; 320/480/640/960/1280 px edges) keyed by source path, mtime,
+  size and edge. It is capped at `memory_cache_budget_gb` clamped to 192 MiB ..
+  2 GiB. An entry is written by one background writer thread, so a scrub back
+  to the same frame within a few milliseconds of the first one can miss.
+- **Repeat speedups are moderate, not 10x:** warm scrub is about 12-14 ms p95
+  (~3.3x over cold), and re-opening a 4K sequence is about 39 ms (~5x), because
+  the first preview still encodes its proxy PNG and runs the first grade for
+  the new session.
