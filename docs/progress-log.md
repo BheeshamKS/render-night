@@ -649,13 +649,23 @@ including `Build Application (macos-latest)`.
   `scrub_png_cold`, `scrub_png_warm` (fresh `SequencePlayer` per pass so only
   the disk cache is shared), plus the existing 1080p open. Two runs each,
   quoted in the report (`docs/overhaul-perf-report.md`).
-- Measured (quiet machine, load ~1-3; two runs):
-  - 1080p open: 92-94 ms -> 62-65 ms.
-  - 4K cold open: 190-197 ms -> 124 ms (second run under a load spike was
-    426 ms; see report).
-  - 4K repeat open: 190-245 ms -> 39 ms (~5x).
-  - PNG cold scrub p95: 42-53 ms -> 43-47 ms (median 36-40 ms).
-  - PNG warm scrub p95: 45-47 ms -> 13-14 ms (~3.3x, target <16 ms met).
-  - Idle CPU 0.0-0.5 %; drag, dropped frames unchanged.
-- Gates and remaining gaps: see `docs/overhaul-perf-report.md` (end of round 2
-  section).
+- Measured (quiet machine, load 0.7-2; two runs each, before and after):
+  - 1080p open: 92-94 ms -> 58-66 ms.
+  - 4K cold open: 192-193 ms -> 123-128 ms (target <200 ms met).
+  - 4K repeat open: 190-247 ms -> 30-44 ms (~5-6x, target 10x not met).
+  - PNG cold scrub p95: 42-53 ms -> 49-51 ms (median 36-39 ms).
+  - PNG warm scrub p95: 45-47 ms -> 11-13 ms (median 10.7 ms, target <16 ms
+    met); repeat speedup 3.4-4.6x (target 10x not met).
+  - Idle CPU 0.0-0.5 %; drag avg 17 ms; playback 96 presented, 0 dropped.
+- Gates: `cargo fmt --all --check` OK; `cargo clippy --workspace --tests -- -D
+  warnings` OK; `cargo test --workspace` OK once `target/debug/rn-mock-blender`
+  and `target/debug/render-night` exist in the worktree (the CLI and r2 tests
+  look for them under `<repo>/target`, while the shared CARGO_TARGET_DIR lives
+  outside the repo; copies were placed there, no source change); `cargo test -p
+  rn-core -p rn-grade -p rn-mock-blender -p rn-spike` OK; `tools/check-quiet-rules.py`
+  OK (85 files); `tools/check-docs.sh` OK; `tools/disk-guard.sh` OK (after
+  `cargo clean -p rn-app -p rn-cli -p rn-spike -p rn-mock-blender`); layout
+  lint PASSED (reduced matrix, 0 issues); `grade-e2e.py` PASSED (92 checks);
+  `gui-e2e.py --mode e2e` PASSED.
+- Remaining gaps: see `docs/overhaul-perf-report.md` and
+  `docs/KNOWN_LIMITATIONS.md`.

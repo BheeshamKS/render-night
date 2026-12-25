@@ -124,18 +124,26 @@ was ~1-2; one "after" run hit a load spike (its numbers are marked).
 
 | Case | Before run 1 / run 2 | After run 1 / run 2 | Target |
 | --- | --- | --- | --- |
-| 1080p open (to first preview) | 92.3 / 93.7 ms | 65.2 / 61.6 ms | no regression (was 101 ms in round 1) |
-| 4K cold open | 192.7 / 191.6 ms | 123.7 / 426.1 ms (run 2 under load spike) | < 200 ms |
-| 4K repeat open 1 | 194.6 / 190.2 ms | 38.7 / 85.8 ms | ~10x |
-| 4K repeat open 2 | 197.6 / 246.6 ms | 39.4 / 188.4 ms | ~10x |
-| PNG cold scrub p95 | 53.0 / 41.9 ms | 47.4 / 42.7 ms | < 50 ms |
-| PNG cold scrub median | 41.3 / 38.5 ms | 40.1 / 35.7 ms | - |
-| PNG warm scrub p95 | 44.8 / 46.7 ms | 14.1 / 12.9 ms | < 16 ms |
-| PNG warm scrub median | 33.2 / 39.8 ms | 12.0 / 11.8 ms | - |
-| Repeat speedup (median / p95) | 1.0-1.2x / 0.9-1.2x | 3.0-3.4x / 3.3-3.4x | ~10x |
+| 1080p open (to first preview) | 92.3 / 93.7 ms | 66.0 / 58.3 ms | no regression (was 101 ms in round 1) |
+| 4K cold open | 192.7 / 191.6 ms | 128.4 / 123.3 ms | < 200 ms (met) |
+| 4K repeat open 1 | 194.6 /190.2 ms | 30.3 / 30.7 ms | ~10x |
+| 4K repeat open 2 | 197.6 / 246.6 ms | 31.1 / 43.5 ms | ~10x |
+| PNG cold scrub p95 | 53.0 / 41.9 ms | 49.0 / 51.1 ms | < 50 ms (borderline) |
+| PNG cold scrub median | 41.3 / 38.5 ms | 38.5 / 36.3 ms | - |
+| PNG warm scrub p95 | 44.8 / 46.7 ms | 10.7 / 12.8 ms | < 16 ms (met) |
+| PNG warm scrub median | 33.2 / 39.8 ms | 10.7 / 10.8 ms | - |
+| Repeat speedup (median / p95) | 1.0-1.2x / 0.9-1.2x | 3.4-3.6x / 4.0-4.6x | ~10x (not met) |
 | Idle CPU (paused, 60 Hz poll) | 6.5 / 7.5 % | 0.5 / 0.0 % | no regression |
-| Drag avg (new pipeline) | 39.0 / 32.4 ms | 33.6 / 17.1 ms | no regression |
-| 4K cold open, earlier shared-load run | 339-461 ms (load ~8) | - | - |
+| Drag avg (new pipeline) | 39.0 / 32.4 ms | 16.8 / 16.9 ms | no regression |
+| Preview Full 1280 (warm) | 44.4 / 41.9 ms | 22.8 / 22.2 ms | - |
+
+Run conditions: the "before" pair was run with load average ~1.5-2. The final
+"after" pair was run at load average 0.73 right after the e2e gates. An earlier
+"after" pair on the same code, taken while another agent's builds pushed load
+to 2-3 with one spike, gave 65.2/61.6 ms (1080p open), 123.7/426.1 ms (4K cold),
+38.7/85.8 and 39.4/188.4 ms (4K repeat 1/2), 47.4/42.7 ms cold scrub p95,
+14.1/12.9 ms warm scrub p95, 0.5/0.0 % idle CPU; those runs are kept in
+`docs/progress-log.md` and are treated as load-affected, not as the result.
 
 What BUI 0.5.1 exposes (checked in the vendored wrapper and the `blenderui-sys`
 0.5.1 C sources): `Image::decode(bytes, max_w, max_h)` wraps

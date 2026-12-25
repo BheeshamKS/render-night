@@ -142,3 +142,27 @@ Uses the existing Settings field names (no parallel fields):
 `crates/rn-app/examples/perf_harness.rs`:
 `cargo run -p rn-app --release --example perf_harness -- [frames_1080p]
 [frames_4k]`. Measured numbers are in `docs/overhaul-perf-report.md`.
+
+## Round 2 additions (branch `rn/oh-perf2-decode`)
+
+- `rn_app::decode` (`crates/rn-app/src/decode.rs`):
+  - `decode_file_scaled(path, Option<edge>) -> Result<DecodedImage, String>`:
+    decodes a frame at (at most) `edge` px on the long side. Checks the disk
+    frame cache first (non-EXR, `edge > 0`), uses BUI (`blenderui-sys`
+    `BK_imbuf_decode`) for JPEG sources and BUI-only formats, the `image`
+    crate for PNG, and the `exr` crate for EXR (BUI 0.5.1 has no EXR decoder).
+  - `encode_jpeg(w, h, rgba, quality) -> Option<Vec<u8>>`.
+  - `DecodedImage { width, height, rgba, decoder, disk_hit, ms }` (`decoder`
+    is `"disk-jpeg"`, `"bui"`, `"image"`, `"exr"`).
+- `rn_app::frame_disk` (`crates/rn-app/src/frame_disk.rs`):
+  - `init_cache_root(app_data_dir)` — sets `<app data>/viewer/frame-cache/`
+    once per process and caps it at `memory_cache_budget_gb` clamped to
+    192 MiB..2 GiB. Called from `GradeSession::open`, `AppState::new`.
+  - `get_jpeg(path, edge)`, `submit_encode(path, edge, w, h, rgba)` (background
+    writer), `flush_pending(timeout)`, `cleanup()` (startup/exit; called from
+    `AppState::new` and `cleanup_viewer_on_exit`), `total_bytes()`,
+    `entry_count()`, `bucket_edge(edge)` (320/480/640/960/1280), `cap_bytes()`.
+  - Entries: `<key>.jpg` + `<key>.complete`; key = hash(path, mtime ns, size,
+    edge bucket). LRU order is the `.complete` marker mtime.
+- `FrameDecoder::decode_file_proxy` and the grade preview
+  (`decode_source_cached`) both go through `decode_file_scaled`.
