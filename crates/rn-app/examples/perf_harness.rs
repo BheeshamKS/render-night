@@ -291,57 +291,51 @@ fn main() {
     );
 
     // ---- Scrub latency -----------------------------------------------------
-    // OLD: synchronous full-res seek_and_load on uncached frames.
-    let mut player = SequencePlayer::with_limits(
-        1,
-        n_png as i32,
-        24.0,
-        ViewerProxy::Auto,
-        0,
-        cfg.ram_budget_bytes(),
-    );
-    player.load_sequence(&dir_1080, "frame_####.png", 1, n_png as i32, 24.0);
-    player.set_interactive(true);
-    let mut old_scrub = Vec::new();
-    for f in 5..13 {
-        let target = ((f * 17) % n_png as i32).max(1);
-        // Drop the frame from the cache so we measure a cold decode.
-        let _ = target;
-        let t = Instant::now();
-        player.seek_and_load(target);
-        old_scrub.push(t.elapsed().as_secs_f64() * 1000.0);
-    }
-    // NEW: non-blocking scrub_to; wait for the decoded proxy frame.
-    let mut new_scrub_submit = Vec::new();
-    let mut new_scrub_decode = Vec::new();
-    let mut player2 = SequencePlayer::with_limits(
-        1,
-        n_png as i32,
-        24.0,
-        ViewerProxy::Auto,
-        0,
-        cfg.ram_budget_bytes(),
-    );
-    player2.load_sequence(&dir_1080, "frame_####.png", 1, n_png as i32, 24.0);
-    player2.set_interactive(true);
-    for f in 20..28 {
-        let target = ((f * 13) % n_png as i32).max(1);
-        let t = Instant::now();
-        player2.scrub_to(target);
-        new_scrub_submit.push(t.elapsed().as_secs_f64() * 1000.0);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while player2.pending_frame.is_some() && Instant::now() < deadline {
-            player2.tick(Instant::now());
-            std::thread::sleep(Duration::from_millis(1));
+    // Each pass uses a fresh SequencePlayer (empty RAM frame cache), so the
+    // only shared state between the cold and warm pass is the disk frame
+    // cache under the app data folder.
+    let scrub_frames: Vec<i32> = (0..12)
+        .map(|i| (((i * 13 + 7) % (n_png as i32 - 1)) + 1) as i32)
+        .collect();
+    let scrub_pass = |label: &str| -> (f64, f64) {
+        let mut player = SequencePlayer::with_limits(
+            1,
+            n_png as i32,
+            24.0,
+            ViewerProxy::Auto,
+            0,
+            cfg.ram_budget_bytes(),
+        );
+        player.load_sequence(&dir_1080, "frame_####.png", 1, n_png as i32, 24.0);
+        player.set_interactive(true);
+        let mut submit = Vec::new();
+        let mut decode = Vec::new();
+        for &target in &scrub_frames {
+            let t = Instant::now();
+            player.scrub_to(target);
+            submit.push(t.elapsed().as_secs_f64() * 1000.0);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while player.pending_frame.is_some() && Instant::now() < deadline {
+                player.tick(Instant::now());
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            decode.push(t.elapsed().as_secs_f64() * 1000.0);
         }
-        new_scrub_decode.push(t.elapsed().as_secs_f64() * 1000.0);
-    }
-    let old_p95 = percentile(&mut old_scrub, 0.95);
-    let new_p95 = percentile(&mut new_scrub_decode, 0.95);
-    let submit_p95 = percentile(&mut new_scrub_submit, 0.95);
+        let d = percentile(&mut decode, 0.5);
+        let p95 = percentile(&mut decode, 0.95);
+        let sub = percentile(&mut submit, 0.95);
+        println!(
+            "scrub_{label}: n={} median={:.1} ms p95={:.1} ms ui_submit_p95={:.3} ms (1920x1080 PNG, fresh player)",
+            scrub_frames.len(), d, p95, sub
+        );
+        (d, p95)
+    };
+    let cold = scrub_pass("png_cold");
+    let warm = scrub_pass("png_warm");
     println!(
-        "scrub_ms: old_sync_p95={:.1} new_async_p95={:.1} new_ui_submit_p95={:.3} (proxy-first, 1080p PNG)",
-        old_p95, new_p95, submit_p95
+        "scrub_repeat_speedup: median={:.1}x p95={:.1}x",
+        cold.0 / warm.0.max(0.001),
+        cold.1 / warm.1.max(0.001)
     );
 
     // ---- Playback clock (monotonic, frame drop) ---------------------------
@@ -380,7 +374,7 @@ fn main() {
         pct, threads
     );
 
-    // ---- 4K sequence open --------------------------------------------------
+    // ---- 4K sequence open (cold = fresh app data, repeat = same frames) ----
     if n_4k > 0 {
         flush(
             "info",
@@ -388,13 +382,34 @@ fn main() {
         );
         let dir_4k = scratch.join("seq_4k");
         write_png_sequence(&dir_4k, n_4k, 3840, 2160);
+        let app_cold = scratch.join("appdata_4k_cold");
         let t = Instant::now();
-        let mut g4 = GradeSession::open(&dir_4k, &app_data, dialog.clone(), None).expect("open 4k");
-        let p = wait_preview(&mut g4);
+        let mut g4c =
+            GradeSession::open(&dir_4k, &app_cold, dialog.clone(), None).expect("open 4k");
+        let p = wait_preview(&mut g4c);
         println!(
-            "open_time_4k[{n_4k}]: total={:.1} ms first_preview={:.1} ms",
+            "open_4k_cold[{n_4k}]: total={:.1} ms first_preview={:.1} ms",
             t.elapsed().as_secs_f64() * 1000.0,
             p
+        );
+        let app_warm = scratch.join("appdata_4k_repeat");
+        let t = Instant::now();
+        let mut g4w1 =
+            GradeSession::open(&dir_4k, &app_warm, dialog.clone(), None).expect("open 4k a");
+        let p1 = wait_preview(&mut g4w1);
+        println!(
+            "open_4k_repeat_1[{n_4k}]: total={:.1} ms first_preview={:.1} ms",
+            t.elapsed().as_secs_f64() * 1000.0,
+            p1
+        );
+        let t = Instant::now();
+        let mut g4w2 =
+            GradeSession::open(&dir_4k, &app_warm, dialog.clone(), None).expect("open 4k b");
+        let p2 = wait_preview(&mut g4w2);
+        println!(
+            "open_4k_repeat_2[{n_4k}]: total={:.1} ms first_preview={:.1} ms",
+            t.elapsed().as_secs_f64() * 1000.0,
+            p2
         );
     }
 
